@@ -93,7 +93,6 @@ impl Parts {
     pub const NONE: Parts = Parts(0);
 
     /// This set and `part`.
-    #[allow(dead_code)]
     pub fn with(self, part: Part) -> Parts {
         Parts(self.0 | part.bit())
     }

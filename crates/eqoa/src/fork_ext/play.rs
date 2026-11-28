@@ -4857,6 +4857,19 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A play made takes what its observers hold, not what the last play left held: a part held for a
+    /// play that is gone is shown again in the next. Control: the line in `Play::new` removed fails this.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_new_play_does_not_inherit_the_parts_held_before_it() {
+        use crate::hideui::{Part, Parts, hold, shows};
+        use crate::fork_ext::addons::visibility::{HudClaimsRegistry, publish_claims};
+        publish_claims(&HudClaimsRegistry::new());
+        hold(Parts::NONE.with(Part::Chat).with(Part::Pet));
+        assert!(!shows(Part::Chat), "the control: held before the play is made");
+        let _p = play();
+        assert!(shows(Part::Chat) && shows(Part::Pet), "the new play starts with what its observers hold");
+    }
     /// The host's observer answers each frame with the parts a mod holds, and the Stat Window is given
     /// back by the "Use the game's windows" switch. Control: with nothing held it holds nothing.
     #[test]
