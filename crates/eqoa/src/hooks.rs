@@ -1,8 +1,10 @@
 //! What a build can attach to the game from outside: an observer of what the
-//! game does (`Play::observers`), a layer over the finished frame
-//! (`App::overlay`) and a layer over a map's picture (`Map::overlay`). All
-//! three are empty in the game as it is, and the game does not look for them
-//! anywhere else.
+//! game does (`Play::observers`) and a layer over the finished frame
+//! (`App::overlay`). Both are empty in the game as it is, and the game does
+//! not look for them anywhere else.
+//!
+//! A layer over a map's picture (`Map::overlay`) is the third; it is empty
+//! too.
 
 use crate::play::Play;
 use crate::walker::Walker;
@@ -57,6 +59,7 @@ pub trait Overlay {
 }
 
 /// What a layer draws with (`viewer`'s frame).
+#[allow(dead_code)] // a layer reads these; none is attached in this tree
 pub struct OverlayFrame<'a> {
     /// None where there is no window to draw into (a test).
     pub window: Option<&'a Arc<Window>>,

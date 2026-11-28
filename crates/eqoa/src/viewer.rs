@@ -5650,6 +5650,7 @@ impl App {
     /// true when the layer took it. Where the pointer is shut (`pointer_shut`)
     /// the layer sees only a release, to let go of what it held.
     fn overlay_event(&mut self, event: &WindowEvent) -> bool {
+        if self.overlay.is_none() || self.gfx.is_none() { return false; }
         let shut = self.pointer_shut(event);
         let release = matches!(event, WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Released)
             || matches!(event, WindowEvent::MouseInput { state: ElementState::Released, .. });
@@ -7396,8 +7397,7 @@ impl App {
                     p.indoor_probe(w, self.frame_s);
                 }
                 crate::fork_ext::hud_stage("hud: mods");
-                let over_target = frame.as_ref().map(|f| &f.texture).or(g.offscreen.as_ref()).map(|t| t.create_view(&Default::default()));
-                let over = over_target.as_ref().and_then(|target| self.overlay.as_mut().and_then(|o| o.frame(crate::hooks::OverlayFrame { window: Some(&g.window), device: &g.device, queue: &g.queue, format: g.config.format, size: (g.config.width, g.config.height), target, depth: &g.depth, ui: g.renderer.ui.as_mut(), view_proj: Some(view.view_proj), play: self.play.as_ref(), walker: self.walker.as_ref(), server: self.booted.as_ref().and_then(|s| s.server.as_deref()) })));
+                let over = self.overlay.as_mut().and_then(|o| o.frame(crate::hooks::OverlayFrame { window: Some(&g.window), device: &g.device, queue: &g.queue, format: g.config.format, size: (g.config.width, g.config.height), target: &frame.as_ref().map(|f| &f.texture).or(g.offscreen.as_ref())?.create_view(&Default::default()), depth: &g.depth, ui: g.renderer.ui.as_mut(), view_proj: Some(view.view_proj), play: self.play.as_ref(), walker: self.walker.as_ref(), server: self.booted.as_ref().and_then(|s| s.server.as_deref()) }));
                 if let (Some(p), Some(w)) = (&mut self.play, &self.walker) {
                     // Hide UI (`hideui`): a window up or the update's question
                     // shows it all again; the loading screen is never hidden
