@@ -145,13 +145,13 @@ fn the_call_lines_stand_where_the_game_is() {
         source.contains("overlay: Option<Box<dyn crate::hooks::Overlay>>,"),
         "App holds the layer"
     );
-    has("fn recover(", "if let Some(o) = &mut self.overlay { o.device_remade(); }");
+    has("fn reattach(", "if let Some(o) = &mut self.overlay { o.device_remade(); }");
     {
         // the layer is told once the new device is in `self.gfx`
-        let recover = function(&source, "fn recover(");
-        let put = recover.find("self.gfx = Some(g);").expect("recover puts the new graphics in place");
-        let told = recover.find("o.device_remade()").expect("recover tells the layer");
-        assert!(put < told, "recover tells the layer before the new device is in place");
+        let recover = function(&source, "fn reattach(");
+        let put = recover.find("self.gfx = Some(g);").expect("reattach puts the new graphics in place");
+        let told = recover.find("o.device_remade()").expect("reattach tells the layer");
+        assert!(put < told, "reattach tells the layer before the new device is in place");
     }
     has("fn exiting(", "self.overlay = None;");
     has("fn device_event(", "o.holds_mouse()");
