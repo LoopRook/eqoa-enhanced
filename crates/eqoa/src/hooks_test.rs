@@ -1,10 +1,9 @@
 //! What an observer (`hooks::Observer`) is told: in the order the game does
 //! things, at any frame rate, and nothing when there is none. The frame tests
 //! run `Play::frame` on a made-up world and a graphics adapter (a software
-//! one counts) and SKIP, loudly, without one; the others need the player's
-//! disc (`EQOA_ISO`) for the fixture's text tables.
+//! one counts) and SKIP, loudly, without one; the others need neither a disc
+//! nor an adapter.
 
-use super::offline_hud_test::fixture_play;
 use super::*;
 use crate::hooks::Observer;
 use std::cell::RefCell;
@@ -49,17 +48,14 @@ impl Observer for Recorder {
 }
 
 /// A play with no observer of its own, and one with a recorder.
-fn play_with(log: Option<&Log>) -> Option<Play> {
-    if std::env::var_os("EQOA_ISO").is_none() {
-        eprintln!("SKIP: no EQOA_ISO for the fixture's text tables");
-        return None;
-    }
-    let mut p = fixture_play();
+fn play_with(log: Option<&Log>) -> Play {
+    let mut p = commands::play();
+    p.target = 0x200;
     p.observers.clear();
     if let Some(log) = log {
         p.observers.push(Box::new(Recorder(log.clone())));
     }
-    Some(p)
+    p
 }
 
 /// A world of one empty leaf: enough for `Play::frame` to run.
@@ -126,6 +122,14 @@ fn chat(p: &mut Play, text: &str) {
     tell(p, 0x00CE, &w.data);
 }
 
+/// A state channel's update (the channel is the message's type).
+fn state_channel(p: &mut Play, channel: u8, body: &[u8]) {
+    p.session.state = net::session::State::World;
+    let ep = p.session.drdp.system_endpoint;
+    let dst = p.session.drdp.eps[ep].id;
+    p.session.drdp.endpoint_send(ep, dst, body, channel);
+}
+
 fn lockout(p: &mut Play, index: u8, token: u32, ms: i32) {
     let mut w = net::stream::Writer::default();
     w.u8(index).u32(token).signed(ms as i64);
@@ -133,29 +137,33 @@ fn lockout(p: &mut Play, index: u8, token: u32, ms: i32) {
 }
 
 /// What the game did with the same script, without a word of the observer's.
-fn state(p: &Play) -> (u32, u64) {
-    (p.ability_token, p.event_no)
+fn state(p: &Play) -> (u32, u64, i32) {
+    (p.ability_token, p.event_no, p.stats.stat[0])
 }
 
 #[test]
 fn an_observer_is_told_a_fight_in_order() {
     let Some(mut rig) = Rig::new() else { return };
     let log = Log::default();
-    let (Some(mut seen), Some(mut unseen)) = (play_with(Some(&log)), play_with(None)) else { return };
+    let (mut seen, mut unseen) = (play_with(Some(&log)), play_with(None));
     for p in [&mut seen, &mut unseen] {
         chat(p, "You hit a training dummy for 12 damage.");
         lockout(p, 3, 77, 1500);
+        let mut stats = vec![0u8; 4 * 28 + 1];
+        stats[0] = 5;
+        state_channel(p, 0x42, &stats);
         rig.frame(p, 0, true);
         p.fake_damage("self", 12, "target", 0);
     }
     assert_eq!(
         log.take(),
-        ["frame*", "event:Chat", "text:You hit a training dummy for 12 damage.", "handled", "event:AbilityLockout", "handled", "hit:100:12:200"],
+        ["frame*", "event:Chat", "text:You hit a training dummy for 12 damage.", "handled", "event:AbilityLockout", "handled", "event:State", "handled", "hit:100:12:200"],
         "frame first, then each event with what it told, its handling last"
     );
     // the control: with none, nothing is told, and the game is where it was
     assert_eq!(state(&seen), state(&unseen));
     assert_eq!(state(&unseen).0, 77, "the script did reach the game");
+    assert_eq!(state(&unseen).2, 5, "and so did the 0x42 packet");
     assert!(unseen.observers.is_empty() && log.take().is_empty());
 }
 
@@ -164,7 +172,7 @@ fn an_observer_is_told_a_fight_in_order() {
 fn a_second_at(hz: f64) -> (usize, usize, Vec<String>) {
     let Some(mut rig) = Rig::new() else { return (0, 0, Vec::new()) };
     let log = Log::default();
-    let Some(mut p) = play_with(Some(&log)) else { return (0, 0, Vec::new()) };
+    let mut p = play_with(Some(&log));
     let mut clock = crate::frames::Frames::default();
     let (mut drawn, mut game) = (0, 0);
     let mut told = Vec::new();
@@ -202,7 +210,7 @@ fn an_observer_is_told_the_same_at_30_and_165_hz() {
 #[test]
 fn text_hit_and_art_reach_an_observer() {
     let log = Log::default();
-    let (Some(mut seen), Some(mut unseen)) = (play_with(Some(&log)), play_with(None)) else { return };
+    let (mut seen, mut unseen) = (play_with(Some(&log)), play_with(None));
     log.take();
     seen.add_chat("A line.".into(), [1.0; 4]);
     assert_eq!(log.take(), ["text:A line."]);
@@ -212,11 +220,13 @@ fn text_hit_and_art_reach_an_observer() {
     // the art turned, and the line the game says of it
     let told = log.take();
     assert!(told.len() == 2 && told[0] == "art" && told[1].starts_with("text:Art: "), "{told:?}");
-    // the control: none, nothing told, and the game takes the same line
+    // the control: none, nothing told, and the game takes the same lines
     unseen.add_chat("A line.".into(), [1.0; 4]);
     unseen.fake_damage("self", 5, "target", 0);
     unseen.art_changed(esf::Era::default());
     assert!(log.take().is_empty() && unseen.observers.is_empty());
+    assert!(!unseen.chat.is_empty(), "the play without an observer took the lines");
+    assert_eq!(seen.chat, unseen.chat, "the same lines in the chat box, told or not");
 }
 
 /// The text of `play.rs` from the start of function `name` to the next one at
@@ -234,7 +244,7 @@ fn the_call_lines_stand_where_the_game_is() {
     let source = include_str!("play.rs");
     let at = |body: &str, line: &str| body.find(line).unwrap_or_else(|| panic!("`{line}` is not there"));
     let frame = body_of(source, "pub fn frame(&mut self, walker: &mut Walker");
-    let begin = at(&frame, "begin_iteration(self, game_frame);");
+    let begin = at(&frame, "self.take_modules(sound.as_deref_mut());");
     let told = at(&frame, "o.frame(self, walker, lib, game_frame);");
     let drawn = at(&frame, "self.drawn = self.drawn.wrapping_add(1);");
     let events = at(&frame, "for e in events {");
@@ -244,7 +254,9 @@ fn the_call_lines_stand_where_the_game_is() {
     assert!(events < event, "an event is told inside the loop of events");
     assert!(event < frame[event..].find("match e {").map_or(usize::MAX, |m| m + event), "told before the game handles it");
     assert!(frame[event..].find("match e {").is_some_and(|m| m + event < handled), "handled after the game has");
-    assert!(frame[handled..].find("for e in events").is_none() && frame[handled..].find("divert_event").is_none(), "handled last in the loop");
+    let rest = &frame[handled..];
+    assert!(rest.find("for e in events").is_none() && rest.find("match e {").is_none(), "handled last in the loop");
+    assert!(rest.find("self.agree_entity_view();").is_some_and(|end| rest[..end].matches('}').count() >= 2), "the loop ends after it");
     assert!(body_of(source, "fn add_chat(&mut self, text: String").contains("o.text(&text, color, self.speaker_of(&text, color));"));
     assert!(body_of(source, "pub fn art_changed(&mut self, era: esf::Era)").contains("o.art_changed();"));
     let hit = body_of(source, "fn damage_indication_tagged(");

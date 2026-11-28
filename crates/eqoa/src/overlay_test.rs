@@ -168,9 +168,22 @@ fn the_call_lines_stand_where_the_game_is() {
     // in the world: recorded before the HUD is made, submitted after the final resolve
     let redraw = &source[source.rfind("self.last_view = Some(view.view_proj);").unwrap()..];
     let record = redraw.find("let over = ").expect("the frame records the layer");
+    let statement = &redraw[record..record + redraw[record..].find(';').unwrap()];
+    assert!(statement.contains("o.frame("), "`let over` records the layer through `o.frame(`");
     let hud = redraw.find("p.hud(").expect("the frame makes the HUD");
     let resolve = redraw.find("g.renderer.scale.resolve(").expect("the frame resolves the scene");
     let submit = redraw.find(".chain(over)").expect("the frame submits the layer");
     assert!(record < hud, "the layer is recorded before the HUD is made");
     assert!(hud < resolve && resolve < submit, "the layer is submitted after the scene's final resolve");
+}
+
+/// With no layer (or no graphics yet) the event is not looked at: the guard is
+/// the function's first line, ahead of the game's pointer rule.
+#[test]
+fn without_a_layer_the_event_is_not_looked_at() {
+    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/viewer.rs")).unwrap();
+    let body = function(&source, "fn overlay_event(");
+    let guard = body.find("if self.overlay.is_none() || self.gfx.is_none() { return false; }").expect("a guard for no layer");
+    let shut = body.find("self.pointer_shut(").expect("the pointer rule");
+    assert!(guard < shut, "the guard comes before the pointer rule");
 }
