@@ -16,8 +16,8 @@ RE_CHECKSUM_LINE = re.compile(r"^[0-9a-f]{64}\s+\S+")
 ALLOWED_EXTENSIONS = {".json", ".lua", ".md", ".png", ".ttf", ".txt"}
 # Files the client ships and the mutation tests read as text: a CR byte means the file was saved CRLF.
 TEXT_EXTENSIONS = {".json", ".lua", ".md", ".txt"}
-# Only the fork's own mods (eqoa_*) must be LF. Vendored FrontiersForge mods and font notices stay byte for byte as
-# shipped upstream (CRLF), so they are not checked; neither is any `resources` folder.
+# Only the fork's own mods (eqoa_*) must be LF. Vendored notices and data under a `resources` folder stay byte for byte
+# as shipped upstream, so they are not checked.
 
 
 def find_files_with_cr(bundled_dir):
