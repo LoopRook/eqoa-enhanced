@@ -682,11 +682,17 @@ impl Runtime {
     /// Device recovery drops every GPU object. Flush addon state before the
     /// replacement runtime lazily attaches to the new device and reloads it.
     pub fn for_new_device(mut self) -> Self {
+        self.renew();
+        self
+    }
+
+    /// `for_new_device` in place.
+    pub fn renew(&mut self) {
         self.shutdown();
         let mut next = Self::new(self.paths.clone());
         next.default_server = self.default_server.clone();
         next.open = self.open;
-        next
+        *self = next;
     }
 
     pub fn shutdown(&mut self) {
