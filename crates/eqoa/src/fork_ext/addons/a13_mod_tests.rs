@@ -847,7 +847,7 @@ fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_wh
     let host = Host::for_addon(&round).unwrap();
     let bridge = Bridge::install(&host).unwrap();
     // both mods see one set of hide claims, as the manager gives them (`hidden_by` reads it)
-    let health = Rc::new(RefCell::new(super::health::HealthBarClaimsRegistry::new()));
+    let health = Rc::new(RefCell::new(super::claims::HealthBarClaimsRegistry::new()));
     let claims = Rc::new(RefCell::new(super::visibility::HudClaimsRegistry::new()));
     let mut fixture = crate::play::Play::bundled_ui_fixture();
     let snapshot = fixture.forge_snapshot(None);
@@ -856,7 +856,7 @@ fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_wh
         h.snapshot.set(snapshot);
         let lease = super::visibility::VisibilityLease::with_hud_claims(health.clone(), claims.clone()).unwrap();
         lease.update(snapshot.health, true);
-        super::visibility::install_managed_health_adapter(h, &lease).unwrap();
+        super::visibility::install_hud_api(h, &lease).unwrap();
         leases.push(lease);
     }
     host.run_addon(&round).unwrap();

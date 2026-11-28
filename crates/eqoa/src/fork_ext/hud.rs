@@ -236,7 +236,7 @@ pub(crate) use asked::*;
 mod tests {
     use super::*;
     use super::super::{Hud, HudState, MemberState, PatchMember, PetState};
-    use crate::fork_ext::addons::health::InstanceToken;
+    use crate::fork_ext::addons::claims::InstanceToken;
     use crate::fork_ext::addons::visibility::HudClaimsRegistry;
 
     fn set_claims(elements: &[&str]) {
@@ -995,7 +995,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_hud_claims_draw_again_after_pause_reload_and_shutdown() {
         use crate::fork_ext::addons::{
-            health::HealthSnapshot,
+            claims::HealthSnapshot,
             host::Snapshot,
             manager::{Command, Manager},
         };

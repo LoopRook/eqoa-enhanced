@@ -135,11 +135,10 @@ fn with_reference_host<T>(
     let host = super::host::Host::for_addon(addon)?;
     super::file_io::install(&host, addon, Some(scratch.0.join("data")))?;
     let visibility = super::visibility::VisibilityLease::new(Rc::new(RefCell::new(
-        super::health::HealthBarClaimsRegistry::new(),
+        super::claims::HealthBarClaimsRegistry::new(),
     )))?;
     visibility.update(host.snapshot.get().health, false);
-    super::visibility::install_managed_health_adapter(&host, &visibility)?;
-    super::player::install_player_adapter(&host)?;
+    super::visibility::install_hud_api(&host, &visibility)?;
     let _entry = host.compile_addon_entry(addon)?;
     let _bridge = super::bridge::Bridge::install(&host)?;
 

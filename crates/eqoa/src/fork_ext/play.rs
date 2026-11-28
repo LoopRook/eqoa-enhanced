@@ -4276,7 +4276,7 @@ mod tests {
         publish_claims(&HudClaimsRegistry::new());
         assert_eq!(host.held(&p), crate::hideui::Parts::NONE, "the control: nothing held");
         let mut reg = HudClaimsRegistry::new();
-        let token = crate::fork_ext::addons::health::InstanceToken::next().unwrap();
+        let token = crate::fork_ext::addons::claims::InstanceToken::next().unwrap();
         reg.disable("chat_window", token, "test");
         reg.disable("hotbar_draw_compact", token, "test");
         publish_claims(&reg);
@@ -4339,7 +4339,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_chat_history_r2_scrolls_claimed_chat_and_keeps_ability_bar() {
         use crate::fork_ext::addons::{
-            health::InstanceToken,
+            claims::InstanceToken,
             visibility::{HudClaimsRegistry, publish_claims},
         };
         struct Discard;
@@ -4686,7 +4686,7 @@ mod tests {
         publish(false);
         assert!(health_redraw(&mut p, false, false));
         let mut reg = crate::fork_ext::addons::visibility::HudClaimsRegistry::new();
-        let tok = crate::fork_ext::addons::health::InstanceToken::next().unwrap();
+        let tok = crate::fork_ext::addons::claims::InstanceToken::next().unwrap();
         reg.disable("compass_face", tok, "test");
         crate::fork_ext::addons::visibility::publish_claims(&reg);
         assert!(
@@ -4721,7 +4721,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_play_click_gates_hidden_compass_ability_bar_and_chat_while_keys_and_typing_work() {
         use crate::fork_ext::addons::{
-            health::InstanceToken,
+            claims::InstanceToken,
             visibility::{HudClaimsRegistry, publish, publish_claims},
         };
         use crate::mouse::Click;
@@ -4917,7 +4917,7 @@ mod tests {
     fn forge_addon_manager_open_from_options_exits_mode_34_and_restores_all_hud_elements_and_connect_gap_cache()
      {
         use crate::fork_ext::addons::{
-            health::InstanceToken,
+            claims::InstanceToken,
             visibility::{HudClaimsRegistry, publish, publish_claims},
         };
         struct Reset;
@@ -5385,7 +5385,7 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_minimap_stays_up_in_chat_history_mode() {
-        use crate::fork_ext::addons::health::InstanceToken;
+        use crate::fork_ext::addons::claims::InstanceToken;
         use crate::fork_ext::addons::visibility::{HudClaimsRegistry, publish_claims};
 
         struct Reset;

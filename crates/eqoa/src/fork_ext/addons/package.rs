@@ -1394,62 +1394,6 @@ mod round7a_tests {
 mod round7a_more_tests {
     use super::super::*;
     #[test]
-    fn round7a_player_install_order_retains_members() {
-        use std::{
-            cell::{Cell, RefCell},
-            rc::Rc,
-        };
-        let reference = host::Host::new().unwrap();
-        player::install_player_adapter(&reference).unwrap();
-        let mlua::Value::Table(reference_table) =
-            reference.registered_modules()["frontiers_forge.player"].clone()
-        else {
-            panic!()
-        };
-        let expected: std::collections::BTreeSet<String> = reference_table
-            .pairs::<String, mlua::Value>()
-            .map(|p| p.unwrap().0)
-            .collect();
-        assert!(expected.contains("GetName"));
-        for health_first in [false, true] {
-            let host = host::Host::new().unwrap();
-            let install_health = || {
-                health::install_health_adapter(
-                    &host,
-                    health::InstanceToken(700),
-                    Rc::new(Cell::new(health::HealthSnapshot::default())),
-                    Rc::new(RefCell::new(health::HealthBarClaimsRegistry::new())),
-                )
-                .unwrap()
-            };
-            if health_first {
-                install_health();
-            }
-            player::install_player_adapter(&host).unwrap();
-            if !health_first {
-                install_health();
-            }
-            let modules = host.registered_modules();
-            let mlua::Value::Table(t) = &modules["frontiers_forge.player"] else {
-                panic!()
-            };
-            assert!(
-                t.get::<mlua::Value>("GetName").unwrap().is_function(),
-                "health_first={health_first}"
-            );
-            assert!(t.get::<mlua::Value>("GetCurrentHp").unwrap().is_function());
-            let actual: std::collections::BTreeSet<String> = t
-                .clone()
-                .pairs::<String, mlua::Value>()
-                .map(|p| p.unwrap().0)
-                .collect();
-            assert_eq!(
-                actual, expected,
-                "full player member set, health_first={health_first}"
-            );
-        }
-    }
-    #[test]
     fn round7a_files_list_overlay_and_bounds() {
         let root = std::env::temp_dir().join(format!(
             "eqoa_round7a_files_{}_{:?}",

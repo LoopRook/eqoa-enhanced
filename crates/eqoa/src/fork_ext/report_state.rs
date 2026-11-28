@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn round4b_gate_report_includes_claimed_hud_elements_and_movement_flags() {
-        use crate::fork_ext::addons::health::InstanceToken;
+        use crate::fork_ext::addons::claims::InstanceToken;
         struct Reset;
         impl Drop for Reset {
             fn drop(&mut self) {

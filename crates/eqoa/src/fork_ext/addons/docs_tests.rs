@@ -186,12 +186,11 @@ fn run_package(addon: &DiscoveredAddon, data: PathBuf) -> Result<Vec<String>, St
     let host = Host::for_addon(addon).map_err(|e| e.to_string())?;
     super::file_io::install(&host, addon, Some(data)).map_err(|e| e.to_string())?;
     let visibility = super::visibility::VisibilityLease::with_hud_claims(
-        std::rc::Rc::new(std::cell::RefCell::new(super::health::HealthBarClaimsRegistry::new())),
+        std::rc::Rc::new(std::cell::RefCell::new(super::claims::HealthBarClaimsRegistry::new())),
         std::rc::Rc::new(std::cell::RefCell::new(super::visibility::HudClaimsRegistry::new())),
     )
     .map_err(|e| e.to_string())?;
-    super::visibility::install_managed_health_adapter(&host, &visibility).map_err(|e| e.to_string())?;
-    super::player::install_player_adapter(&host).map_err(|e| e.to_string())?;
+    super::visibility::install_hud_api(&host, &visibility).map_err(|e| e.to_string())?;
     let entry = host.compile_addon_entry(addon).map_err(|e| e.to_string())?;
     let bridge = Bridge::install(&host).map_err(|e| e.to_string())?;
     super::native_events::clear(&host);

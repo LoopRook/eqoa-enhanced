@@ -19,14 +19,14 @@ pub(crate) struct Snapshot {
     pub start_menu: bool,
     pub ui_mode: u32,
     pub ui_busy: bool,
-    pub health: super::health::HealthSnapshot,
+    pub health: super::claims::HealthSnapshot,
     pub weapon_sets: super::weapon_sets::WeaponSetsSnapshot,
     pub chat_history: crate::fork_ext::chat_history::ChatHistorySnapshot,
 }
 impl Snapshot {
     pub fn managed(mut self) -> Self {
         if !self.in_game {
-            self.health = super::health::HealthSnapshot::unavailable();
+            self.health = super::claims::HealthSnapshot::unavailable();
             self.weapon_sets = super::weapon_sets::WeaponSetsSnapshot::default();
             self.chat_history = crate::fork_ext::chat_history::snapshot(false);
         }

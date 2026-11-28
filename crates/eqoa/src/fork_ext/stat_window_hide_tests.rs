@@ -4,7 +4,7 @@
 //! (claims, release, `all`) are in `addons/a12_tests.rs`.
 use super::*;
 use crate::fork_ext::addons::{
-    health::InstanceToken,
+    claims::InstanceToken,
     visibility::{HudClaimsRegistry, publish_claims},
 };
 

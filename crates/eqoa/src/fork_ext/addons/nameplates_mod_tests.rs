@@ -6,7 +6,7 @@ use super::{
     action_broker,
     bridge::Bridge,
     discovery::{DiscoveredAddon, EntryMode},
-    health::{HealthBarClaimsRegistry, HealthSnapshot},
+    claims::{HealthBarClaimsRegistry, HealthSnapshot},
     host::Host,
     native_a12, native_a3,
     native_core::{CORE, Core},
@@ -123,7 +123,7 @@ struct Hud {
 fn attach(host: &Host) -> Hud {
     let claims = Rc::new(RefCell::new(HudClaimsRegistry::new()));
     let lease = VisibilityLease::with_hud_claims(Rc::new(RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
-    visibility::install_managed_health_adapter(host, &lease).unwrap();
+    visibility::install_hud_api(host, &lease).unwrap();
     lease.update(HealthSnapshot::new(true, 100, 100), true);
     Hud { claims, lease }
 }

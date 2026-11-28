@@ -579,7 +579,7 @@ mod tests {
         live_capture_fixture(false);
     }
     fn live_capture_fixture(check_draw_count: bool) {
-        use super::super::{health, textures, visibility};
+        use super::super::{claims, textures, visibility};
         use dear_imgui_wgpu::{WgpuInitInfo, WgpuRenderer};
         let instance = wgpu::Instance::default();
         let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
@@ -610,12 +610,12 @@ mod tests {
         h.lua.set_app_data(bank.clone());
         let claims = Rc::new(RefCell::new(visibility::HudClaimsRegistry::new()));
         let lease = visibility::VisibilityLease::with_hud_claims(
-            Rc::new(RefCell::new(health::HealthBarClaimsRegistry::new())),
+            Rc::new(RefCell::new(claims::HealthBarClaimsRegistry::new())),
             claims.clone(),
         )
         .unwrap();
         lease.update(h.snapshot.get().health, true);
-        visibility::install_managed_health_adapter(&h, &lease).unwrap();
+        visibility::install_hud_api(&h, &lease).unwrap();
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {

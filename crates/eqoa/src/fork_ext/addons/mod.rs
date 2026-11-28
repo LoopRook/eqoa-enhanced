@@ -84,7 +84,7 @@ pub(crate) mod fonts;
 mod gems;
 pub(crate) mod guides;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) mod health;
+pub(crate) mod claims;
 pub(crate) mod host;
 pub(crate) mod hud_layer;
 pub(crate) mod hud_layout;

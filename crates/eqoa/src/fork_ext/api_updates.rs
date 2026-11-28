@@ -79,7 +79,7 @@ struct PlayerData {
     stats: net::dump::Stats,
     player_stats: Option<std::rc::Rc<Json>>,
     known: bool,
-    health: crate::fork_ext::addons::health::HealthSnapshot,
+    health: crate::fork_ext::addons::claims::HealthSnapshot,
     target: Option<u32>,
     pet: Option<u32>,
     auto: bool,

@@ -1,7 +1,7 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
 //! Managed desired visibility is separate from the standalone effective registry.
 use super::{
-    health::{self, HealthBarClaimsRegistry, HealthSnapshot, InstanceToken},
+    claims::{self, HealthBarClaimsRegistry, HealthSnapshot, InstanceToken},
     host::Host,
 };
 use mlua::Value;
@@ -162,14 +162,14 @@ pub(crate) struct VisibilityLease {
 impl VisibilityLease {
     pub fn new(
         registry: Rc<RefCell<HealthBarClaimsRegistry>>,
-    ) -> Result<Self, super::health::TokenExhaustionError> {
+    ) -> Result<Self, super::claims::TokenExhaustionError> {
         Self::with_hud_claims(registry, Rc::new(RefCell::new(HudClaimsRegistry::new())))
     }
 
     pub fn with_hud_claims(
         registry: Rc<RefCell<HealthBarClaimsRegistry>>,
         hud_claims: Rc<RefCell<HudClaimsRegistry>>,
-    ) -> Result<Self, super::health::TokenExhaustionError> {
+    ) -> Result<Self, super::claims::TokenExhaustionError> {
         Ok(Self {
             snapshot: Rc::new(Cell::new(HealthSnapshot::unavailable())),
             intent: Rc::new(RefCell::new(Intent {
@@ -228,15 +228,15 @@ fn disable_element(
     element: &str,
     owner: Option<String>,
 ) -> mlua::Result<bool> {
-    let label = owner.as_deref().unwrap_or(health::ANONYMOUS_OWNER);
-    if label.len() > health::MAX_OWNER_LABEL_BYTES {
+    let label = owner.as_deref().unwrap_or(claims::ANONYMOUS_OWNER);
+    if label.len() > claims::MAX_OWNER_LABEL_BYTES {
         return Err(mlua::Error::runtime("owner label exceeds 128 bytes limit"));
     }
     if !intent.active {
         return Ok(false);
     }
     let set = intent.desired.entry(element.to_string()).or_default();
-    if !set.contains(label) && set.len() >= health::MAX_OWNERS_PER_VM {
+    if !set.contains(label) && set.len() >= claims::MAX_OWNERS_PER_VM {
         return Err(mlua::Error::runtime(
             "VM owner claims limit exceeded (max 32)",
         ));
@@ -252,7 +252,7 @@ fn enable_element(
     element: &str,
     owner: Option<String>,
 ) -> bool {
-    let label = owner.as_deref().unwrap_or(health::ANONYMOUS_OWNER);
+    let label = owner.as_deref().unwrap_or(claims::ANONYMOUS_OWNER);
     if let Some(set) = intent.desired.get_mut(element) {
         set.remove(label);
     }
@@ -438,7 +438,7 @@ fn install_native(host: &Host, lease: &VisibilityLease) -> mlua::Result<()> {
                     .borrow()
                     .desired
                     .get(*leaf)
-                    .is_some_and(|labels| labels.len() >= health::MAX_OWNERS_PER_VM)
+                    .is_some_and(|labels| labels.len() >= claims::MAX_OWNERS_PER_VM)
             }) {
                 return error(lua, "eqoa.hud.hide", "quota", "HUD claim limit reached");
             }
@@ -811,8 +811,8 @@ mod tests {
         let b = VisibilityLease::new(registry.clone()).unwrap();
         let host_a = host();
         let host_b = host();
-        install_managed_health_adapter(&host_a, &a).unwrap();
-        install_managed_health_adapter(&host_b, &b).unwrap();
+        install_hud_api(&host_a, &a).unwrap();
+        install_hud_api(&host_b, &b).unwrap();
         a.update(HealthSnapshot::unavailable(), true);
         host_a
             .execute(
@@ -867,7 +867,7 @@ mod tests {
         let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
         let lease = VisibilityLease::new(registry.clone()).unwrap();
         let host = host();
-        install_managed_health_adapter(&host, &lease).unwrap();
+        install_hud_api(&host, &lease).unwrap();
         lease.update(HealthSnapshot::unavailable(), true);
         assert!(
             host.execute("require('frontiers_forge.ui').DisableHealthBar(string.rep('x',129))")
@@ -893,7 +893,7 @@ mod tests {
         let hud_claims = Rc::new(RefCell::new(HudClaimsRegistry::new()));
         let lease = VisibilityLease::with_hud_claims(registry.clone(), hud_claims.clone()).unwrap();
         let host = host();
-        install_managed_health_adapter(&host, &lease).unwrap();
+        install_hud_api(&host, &lease).unwrap();
         lease.update(HealthSnapshot::new(true, 100, 100), true);
 
         let script = r#"
@@ -948,8 +948,8 @@ mod tests {
             VisibilityLease::with_hud_claims(registry.clone(), hud_claims.clone()).unwrap();
         let host_a = host();
         let host_b = host();
-        install_managed_health_adapter(&host_a, &lease_a).unwrap();
-        install_managed_health_adapter(&host_b, &lease_b).unwrap();
+        install_hud_api(&host_a, &lease_a).unwrap();
+        install_hud_api(&host_b, &lease_b).unwrap();
 
         lease_a.update(HealthSnapshot::new(true, 100, 100), true);
         lease_b.update(HealthSnapshot::new(true, 100, 100), true);
@@ -1021,7 +1021,7 @@ mod tests {
         let hud_claims = Rc::new(RefCell::new(HudClaimsRegistry::new()));
         let lease = VisibilityLease::with_hud_claims(registry.clone(), hud_claims.clone()).unwrap();
         let host = host();
-        install_managed_health_adapter(&host, &lease).unwrap();
+        install_hud_api(&host, &lease).unwrap();
         lease.update(HealthSnapshot::new(true, 100, 100), true);
 
         host.execute(
@@ -1065,7 +1065,7 @@ mod tests {
         let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
         let lease = VisibilityLease::new(registry).unwrap();
         let host = host();
-        install_managed_health_adapter(&host, &lease).unwrap();
+        install_hud_api(&host, &lease).unwrap();
 
         let script = r#"
             local UI = require("frontiers_forge.ui")
@@ -1117,8 +1117,8 @@ mod tests {
         let native = Host::new().unwrap();
         let a = VisibilityLease::with_hud_claims(health.clone(), hud.clone()).unwrap();
         let b = VisibilityLease::with_hud_claims(health, hud).unwrap();
-        install_managed_health_adapter(&forge, &a).unwrap();
-        install_managed_health_adapter(&native, &b).unwrap();
+        install_hud_api(&forge, &a).unwrap();
+        install_hud_api(&native, &b).unwrap();
         a.update(HealthSnapshot::new(true, 50, 100), true);
         b.update(HealthSnapshot::new(true, 50, 100), true);
         forge.execute("ui=require('frontiers_forge.ui');assert(ui.DisableUI('arbitrary label'));assert(ui.DisableHealthBar('another label'))").unwrap();
@@ -1145,7 +1145,7 @@ mod round4_tests {
         let lease =
             VisibilityLease::new(Rc::new(RefCell::new(HealthBarClaimsRegistry::new()))).unwrap();
         lease.update(snapshot.health, true);
-        install_managed_health_adapter(&h, &lease).unwrap();
+        install_hud_api(&h, &lease).unwrap();
         h.execute("all=assert(eqoa.hud.hide('all'));assert(#eqoa.hud.hidden_by('minimap')==0)")
             .unwrap();
         publish_claims(&lease.intent.borrow().hud_claims.borrow());

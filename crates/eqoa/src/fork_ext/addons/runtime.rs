@@ -1474,7 +1474,7 @@ mod tests {
                 let mut encoder = device.create_command_encoder(&Default::default());
                 let snapshot = Snapshot {
                     in_game: true,
-                    health: super::super::health::HealthSnapshot::new(true, 1, 100),
+                    health: super::super::claims::HealthSnapshot::new(true, 1, 100),
                     ..Default::default()
                 };
                 render_managed(
@@ -2012,7 +2012,7 @@ mod tests {
         plan.fault = Some(fault);
         let snapshot = Snapshot {
             in_game: true,
-            health: super::super::health::HealthSnapshot::new(true, 1, 100),
+            health: super::super::claims::HealthSnapshot::new(true, 1, 100),
             ..Default::default()
         };
         let error = render_managed(

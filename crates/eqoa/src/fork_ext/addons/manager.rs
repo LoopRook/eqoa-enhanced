@@ -155,7 +155,7 @@ pub(crate) struct Manager {
     awaiting_render: bool,
     snapshot: Snapshot,
     health_waiting: bool,
-    health_claims: Rc<RefCell<super::health::HealthBarClaimsRegistry>>,
+    health_claims: Rc<RefCell<super::claims::HealthBarClaimsRegistry>>,
     hud_claims: Rc<RefCell<super::visibility::HudClaimsRegistry>>,
     legacy_settings_gen: u64,
     #[cfg(test)]
@@ -193,7 +193,7 @@ impl Manager {
             awaiting_render: false,
             snapshot: Snapshot::default(),
             health_waiting: false,
-            health_claims: Rc::new(RefCell::new(super::health::HealthBarClaimsRegistry::new())),
+            health_claims: Rc::new(RefCell::new(super::claims::HealthBarClaimsRegistry::new())),
             hud_claims: Rc::new(RefCell::new(super::visibility::HudClaimsRegistry::new())),
             legacy_settings_gen: 0,
             #[cfg(test)]
@@ -1849,7 +1849,7 @@ mod tests {
                 .contains("current-world")
         );
         let ready = Snapshot {
-            health: super::super::health::HealthSnapshot::new(true, 0, 100),
+            health: super::super::claims::HealthSnapshot::new(true, 0, 100),
             ..waiting
         };
         gpu.begin();
@@ -2155,7 +2155,7 @@ mod tests {
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
         let mut full = Snapshot {
             in_game: true,
-            health: super::super::health::HealthSnapshot::new(true, 1, 1),
+            health: super::super::claims::HealthSnapshot::new(true, 1, 1),
             ..Default::default()
         };
         full.player.level = 77;
