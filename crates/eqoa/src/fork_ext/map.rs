@@ -14,18 +14,18 @@ pub(crate) fn draw_minimap(map: &crate::map::Map, device: &wgpu::Device, enc: &m
 
 /// The host's layer over each map picture (`hooks::MapOverlay`): the guides a mod draws, over the
 /// minimap's and the world map's picture, with each map's own transform.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct HostMapOverlay;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn map_overlay() -> Box<dyn crate::hooks::MapOverlay> {
     Box::new(HostMapOverlay)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl crate::hooks::MapOverlay for HostMapOverlay {
     fn draw(&self, ui: &mut render::ui::Ui, white: usize, world: i32, project: &dyn Fn([f32; 2]) -> [f32; 2], bounds: [f32; 4], _mini: bool) {
-        #[cfg(not(target_arch = "wasm32"))]
         crate::fork_ext::addons::guides::draw(ui, white, world, project, bounds);
-        #[cfg(target_arch = "wasm32")]
-        let _ = (ui, white, world, project, bounds);
     }
 }
 

@@ -18,6 +18,7 @@ pub(in crate::play) fn merchant_mut(w: &mut super::NpcWindows) -> &mut crate::me
 }
 
 /// The merchant window to change and the shop it reads, as two borrows (the window draws against the shop).
+#[cfg(test)]
 pub(in crate::play) fn merchant_and_shop(w: &mut super::NpcWindows) -> (&mut crate::merchant::Merchant, &crate::merchant::Shop) {
     (&mut w.merchant, &w.shop)
 }

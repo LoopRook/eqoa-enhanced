@@ -45,6 +45,7 @@ impl Play {
     }
 
     /// Whether that water is still owed.
+    #[cfg(test)]
     pub(super) fn fish_water_owed(&self) -> bool {
         self.fish.water.is_some()
     }
