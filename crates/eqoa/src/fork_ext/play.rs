@@ -1783,15 +1783,19 @@ impl crate::hooks::Observer for HostObserver {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Play {
-    /// The health this play was told of (channel 0x42): the host's observer
-    /// holds it, so it ends with the `Play`.
-    pub(crate) fn forge_health(&self) -> std::cell::RefMut<'_, crate::fork_ext::addons::game_health::GameHealth> {
-        let host = self
-            .observers
+    fn host_observer(&self) -> &HostObserver {
+        self.observers
             .iter()
             .find_map(|o| o.as_any()?.downcast_ref::<HostObserver>())
-            .expect("the host's observer is in every play's list");
-        host.health.borrow_mut()
+            .expect("the host's observer is in every play's list")
+    }
+    /// The health this play was told of (channel 0x42): the host's observer
+    /// holds it, so it ends with the `Play`.
+    pub(crate) fn forge_health(&self) -> std::cell::Ref<'_, crate::fork_ext::addons::game_health::GameHealth> {
+        self.host_observer().health.borrow()
+    }
+    pub(crate) fn forge_health_mut(&self) -> std::cell::RefMut<'_, crate::fork_ext::addons::game_health::GameHealth> {
+        self.host_observer().health.borrow_mut()
     }
 }
 
@@ -4732,8 +4736,8 @@ pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) 
         } else {
             Default::default()
         };
-        let hud_changed = play.forge_health().hud_changed(hidden);
-        let vis_changed = play.forge_health().vis_changed(vis);
+        let hud_changed = play.forge_health_mut().hud_changed(hidden);
+        let vis_changed = play.forge_health_mut().vis_changed(vis);
         let layer_dirty = crate::fork_ext::addons::hud_layer::take_dirty();
         hud_changed || vis_changed || layer_dirty || options_closed || step || loading_changed
     }
@@ -5205,7 +5209,7 @@ mod tests {
         bytes[28..32].copy_from_slice(&0_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
         assert!(!p.forge_snapshot(None).managed().in_game);
-        p.forge_health().receive(&bytes);
+        p.forge_health_mut().receive(&bytes);
         assert!(
             p.forge_snapshot(None).managed().in_game,
             "zero HP remains an in-game death"
@@ -5229,12 +5233,12 @@ mod tests {
             "connect gap restores health despite previously published claim"
         );
         p.session.self_id = Some(0x100);
-        p.forge_health().reset();
+        p.forge_health_mut().reset();
         assert!(
             !p.forge_snapshot(None).managed().in_game,
             "same id with reset has no fresh receipt"
         );
-        p.forge_health().receive(&bytes);
+        p.forge_health_mut().receive(&bytes);
         assert!(health_redraw(&mut p, false, false));
         publish(false);
         assert!(health_redraw(&mut p, false, false));
@@ -5494,7 +5498,7 @@ mod tests {
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health().receive(&bytes);
+        p.forge_health_mut().receive(&bytes);
         assert!(!health_redraw(&mut p, false, false));
 
         // Simulate opening Start Menu -> Options -> Extended -> Enhanced (Play.mode == 34),
@@ -5592,7 +5596,7 @@ mod tests {
 
         // Reconnect restores readiness and reapplies active claims:
         p.session.self_id = Some(0x100);
-        p.forge_health().receive(&bytes);
+        p.forge_health_mut().receive(&bytes);
         assert!(health_redraw(&mut p, false, false));
         assert!(!crate::hud::fork_hud::compass_visible(&hud_state));
         assert!(!crate::hud::fork_hud::ability_bar_visible());
@@ -5693,7 +5697,7 @@ mod tests {
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health().receive(&bytes);
+        p.forge_health_mut().receive(&bytes);
         let creature = |id: u32, name: &str| net::entity::Entity {
             id,
             creature: Some(net::entity::Creature {
@@ -5749,7 +5753,7 @@ mod tests {
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health().receive(&bytes);
+        p.forge_health_mut().receive(&bytes);
         assert!(p.forge_snapshot(None).in_game);
 
         // 1. Mode 0: Normal gameplay (nothing open)
