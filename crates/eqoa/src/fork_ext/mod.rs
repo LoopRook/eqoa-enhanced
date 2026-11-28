@@ -25,6 +25,8 @@ pub(crate) mod loot_source;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod loot_by_id;
 pub mod chat_history;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod host_slots;
 pub mod mods;
 pub mod player_stats;
 pub mod release;
@@ -71,6 +73,8 @@ pub(crate) fn loot_requested(_id: u32) {
 
 /// The layer this build puts over the game's frame (`App::overlay`): the mods'.
 pub fn overlay() -> Option<Box<dyn crate::hooks::Overlay>> {
+    #[cfg(not(target_arch = "wasm32"))]
+    host_slots::install();
     #[cfg(not(target_arch = "wasm32"))]
     return Some(Box::new(addons::layer::Layer::from_env()));
     #[cfg(target_arch = "wasm32")]

@@ -182,7 +182,7 @@ fn collect_reference(host: &super::host::Host) -> crate::Result<Json> {
     Ok(json!({
         "schema_version":1,"api":"eqoa/1",
         "metadata":{
-            "client_version":include_str!("../../../../VERSION").trim(),
+            "client_version":super::build_slots::client_version(),
             "commit":crate::update::COMMIT.unwrap_or("unstamped local build"),
             "platform":format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
             "generated_utc":date,
@@ -631,7 +631,7 @@ mod tests {
     //
     // Not live yet. During the candidate phase `frozen_violations` above is the guard, unchanged. These
     // functions are the rule that replaces it at the final freeze: a provisional name may then be
-    // corrected, but only when `docs/modding/eqoa-1-corrections.json` lists it and FORK-UPDATE-NOTES.md
+    // corrected, but only when `docs/modding/eqoa-1-corrections.json` lists it and the build's update notes
     // names it. With an empty corrections list the rule gives exactly `frozen_violations`' answer
     // (`eqoa1_final_rule_equals_the_live_guard_without_corrections`).
 
@@ -771,7 +771,7 @@ mod tests {
                     None
                 } else {
                     Some(format!(
-                        "{line} (listed in eqoa-1-corrections.json, but FORK-UPDATE-NOTES.md does not name `{name}`)"
+                        "{line} (listed in eqoa-1-corrections.json, but the build's update notes do not name `{name}`)"
                     ))
                 }
             })
@@ -785,8 +785,10 @@ mod tests {
     }
 
     fn update_notes() -> String {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../FORK-UPDATE-NOTES.md");
-        std::fs::read_to_string(path).expect("FORK-UPDATE-NOTES.md")
+        crate::fork_ext::host_slots::slots();
+        let name = crate::fork_ext::addons::build_slots::update_notes();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(name);
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{name}: {e}"))
     }
 
     fn committed_tiers() -> TierRecord {

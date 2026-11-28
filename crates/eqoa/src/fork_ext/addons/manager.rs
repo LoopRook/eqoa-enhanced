@@ -1070,7 +1070,7 @@ impl Manager {
             // A bundled package exactly as a release of this client shipped it carries that release's own
             // grants: re-adopted silently, the player's choice kept (fix round 3 item 5).
             Some(_)
-                if crate::fork_ext::bundled::is_shipped_package(
+                if super::build_slots::is_shipped(
                     &addon.id,
                     &addon.package_root,
                     &self.root,
