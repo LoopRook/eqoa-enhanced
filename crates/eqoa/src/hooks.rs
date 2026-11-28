@@ -58,7 +58,8 @@ pub trait Overlay {
 
 /// What a layer draws with (`viewer`'s frame).
 pub struct OverlayFrame<'a> {
-    pub window: &'a Arc<Window>,
+    /// None where there is no window to draw into (a test).
+    pub window: Option<&'a Arc<Window>>,
     pub device: &'a wgpu::Device,
     pub queue: &'a wgpu::Queue,
     pub format: wgpu::TextureFormat,

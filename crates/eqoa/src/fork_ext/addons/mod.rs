@@ -6,6 +6,7 @@ pub mod modtools;
 mod capture;
 pub(crate) mod game_health;
 pub(crate) mod runtime;
+pub(crate) mod layer;
 pub(crate) mod sound;
 pub(crate) mod visibility;
 pub(crate) use runtime::Runtime;
