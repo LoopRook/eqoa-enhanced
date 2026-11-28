@@ -114,7 +114,7 @@ fn pack_view(play: &Play) -> Json {
 /// The merchant window's mode, its menu's options and the list's rows (`MerchantState`, `Container.view`):
 /// buying lists the wares, selling the pack; the menu lists neither.
 fn merchant_window(play: &Play, shop: &net::dump::ItemList) -> (Json, Json) {
-    let (mode, option, sel) = play.npcw.merchant.read_state();
+    let (mode, option, sel) = play.npcw.merchant_state();
     let mode_name = match mode {
         1 => "sell",
         2 => "buy",
@@ -241,7 +241,7 @@ pub(super) fn build(play: &Play) -> [Json; 4] {
 /// merchant window's mode, menu option and list row, while a merchant is open.
 fn windows_raw(play: &Play) -> Json {
     let (tab, _, lit) = play.items.read_state();
-    let (mode, option, row) = play.npcw.merchant.read_state();
+    let (mode, option, row) = play.npcw.merchant_state();
     let merchant = crate::play::fork_hooks::merchant_session_open(play) && play.npcw.shop.id.is_some();
     json!({
         "page": {
@@ -270,7 +270,7 @@ fn key(play: &Play) -> u64 {
         .hash(&mut h);
     (play.dump.player.p34, play.dump.player.p38).hash(&mut h);
     // the item page's tab and lit row, the merchant window's mode, option and row: what a key moves
-    (play.items.visible, play.items.read_state(), play.npcw.merchant.read_state(), play.start.is_some()).hash(&mut h);
+    (play.items.visible, play.items.read_state(), play.npcw.merchant_state(), play.start.is_some()).hash(&mut h);
     (
         play.dump.inventory.items.len(),
         play.dump.bank.items.items.len(),

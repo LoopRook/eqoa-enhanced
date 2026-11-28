@@ -1378,7 +1378,7 @@ fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
         items: vec![NetItem { inv_index: 0, quantity: 1, item: m_item, ..Default::default() }],
         ..Default::default()
     };
-    p.npcw.merchant.mode = 2; // Buy list
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).mode = 2; // Buy list
     frame(&p, Some(&w), &h);
     h.execute(
         r#"

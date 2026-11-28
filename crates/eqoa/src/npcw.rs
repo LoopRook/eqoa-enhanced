@@ -22,7 +22,7 @@ pub struct NpcWindows {
     auto_loot: AutoLoot,
     /// `m_merchant` and its fields (0x00B7)
     pub shop: Shop,
-    pub merchant: Merchant,
+    merchant: Merchant,
     merchant_open: bool,
     /// `VIClient`'s trade fields
     pub trade_state: TradeState,
@@ -33,6 +33,9 @@ pub struct NpcWindows {
 }
 
 impl NpcWindows {
+    /// The merchant window's mode, its menu's lit option and its list's lit row.
+    pub fn merchant_state(&self) -> (i32, i32, i32) { self.merchant.read_state() }
+    /// The corpse window's two lists: the inventory's and the loot's.
     pub fn loot_lists(&self) -> (&crate::wndlist::WndList, &crate::wndlist::WndList) { self.loot.read_list() }
 }
 
@@ -897,5 +900,15 @@ mod tests {
         assert!(p.npcw_opcode(0x0085, &[4]));
         assert!(p.npcw_opcode(0x0085, &[]));
         assert_eq!(p.chat.len(), lines, "nothing said");
+    }
+
+    /// The merchant window's state read through `merchant_state` is the window's own mode, lit option and lit row.
+    #[test]
+    fn the_merchant_state_is_the_windows_mode_option_and_row() {
+        let mut p = play();
+        assert_eq!(p.npcw.merchant_state(), p.npcw.merchant.read_state());
+        p.npcw.merchant.mode = 2;
+        assert_eq!(p.npcw.merchant_state().0, 2, "its mode");
+        assert_eq!(p.npcw.merchant_state(), p.npcw.merchant.read_state());
     }
 }

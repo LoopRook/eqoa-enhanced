@@ -6,6 +6,22 @@
 //! with the list the server sent.
 use super::Play;
 
+/// The merchant window's state, for the code that drives or reads it (`npcw` keeps the field private; its own
+/// `merchant_state` is the read-only tuple).
+pub(in crate::play) fn merchant(w: &super::NpcWindows) -> &crate::merchant::Merchant {
+    &w.merchant
+}
+
+/// The merchant window, to change.
+pub(in crate::play) fn merchant_mut(w: &mut super::NpcWindows) -> &mut crate::merchant::Merchant {
+    &mut w.merchant
+}
+
+/// The merchant window to change and the shop it reads, as two borrows (the window draws against the shop).
+pub(in crate::play) fn merchant_and_shop(w: &mut super::NpcWindows) -> (&mut crate::merchant::Merchant, &crate::merchant::Shop) {
+    (&mut w.merchant, &w.shop)
+}
+
 /// The corpse window opens, as 0x0018's handler leaves it when no mod holds the window.
 pub(in crate::play) fn show_loot(play: &mut Play) {
     play.npcw.loot_open = true;

@@ -1198,8 +1198,8 @@ impl Play {
     pub(crate) fn bags_merchant_open(&mut self) {
         let vui = crate::ui::Vui::new(Default::default(), Default::default(), vec![]);
         let greeting = self.npcw.shop.greeting.clone();
-        self.npcw.merchant.open(&vui, &mut Quiet, &greeting);
-        self.npcw.merchant.visible = true;
+        crate::play::npcw::fork_pass::merchant_mut(&mut self.npcw).open(&vui, &mut Quiet, &greeting);
+        crate::play::npcw::fork_pass::merchant_mut(&mut self.npcw).visible = true;
         self.bags_merchant_keys(&[]);
     }
     /// Keys pressed in the merchant window (each down and up), the window drawn after each.
@@ -1211,14 +1211,15 @@ impl Play {
         let coin = self.dump.player.p34 as i32;
         let (can_use, icon) = (|_: &NetItem| true, |_: &NetItem| 0);
         let npcw = &mut self.npcw;
-        let view = crate::merchant::View { info: &info, shop: &npcw.shop, coin, can_use: &can_use, inv_icon: &icon };
+        let (merchant, shop) = crate::play::npcw::fork_pass::merchant_and_shop(npcw);
+        let view = crate::merchant::View { info: &info, shop, coin, can_use: &can_use, inv_icon: &icon };
         let (mut cues, mut out) = (Vec::new(), Vec::new());
-        npcw.merchant.draw(&vui, &mut r, &view, &mut cues, &mut out);
+        merchant.draw(&vui, &mut r, &view, &mut cues, &mut out);
         for k in keys {
             for down in [true, false] {
-                npcw.merchant.key(&vui, &mut r, &view, *k, down, &mut cues, &mut out);
+                merchant.key(&vui, &mut r, &view, *k, down, &mut cues, &mut out);
             }
-            npcw.merchant.draw(&vui, &mut r, &view, &mut cues, &mut out);
+            merchant.draw(&vui, &mut r, &view, &mut cues, &mut out);
         }
     }
     /// The start menu has been built (the item page with it, allocated but not showing).
@@ -1699,11 +1700,11 @@ impl Play {
             greeting: Vec::new(),
             pending: false,
         };
-        self.npcw.merchant.visible = true;
+        crate::play::npcw::fork_pass::merchant_mut(&mut self.npcw).visible = true;
         self.mode = 10;
     }
     pub(crate) fn bags_close_merchant(&mut self) {
-        self.npcw.merchant.visible = false;
+        crate::play::npcw::fork_pass::merchant_mut(&mut self.npcw).visible = false;
         self.npcw.shop.id = None;
         self.mode = 0;
     }
@@ -2079,7 +2080,7 @@ fn round6b_merchant_buy_sell_bank_move_bank_money_and_loot() {
         greeting: Vec::new(),
         pending: false,
     };
-    p.npcw.merchant.visible = true;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = true;
     p.mode = 10;
     p.forge_snapshot(None);
 
@@ -2176,7 +2177,7 @@ fn round6b_merchant_buy_sell_bank_move_bank_money_and_loot() {
     host.execute("assert(results[#results].ok == false and results[#results].reason == 'not enough tunar')").unwrap();
 
     // Bank mode 11: move & bank_money
-    p.npcw.merchant.visible = false;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = false;
     p.npcw.shop.id = None;
     p.mode = 11;
     p.bank.state = 0;
@@ -2319,7 +2320,7 @@ fn round6b_transactions_route_through_native_consumers_and_camera_hook() {
         greeting: Vec::new(),
         pending: false,
     };
-    p.npcw.merchant.visible = true;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = true;
     p.mode = 10;
     let before = p.session.sends_lost;
     key_tick(&mut p, "next_fn = function() return eqoa.actions.sell(h_pot, 1) end");
@@ -2409,7 +2410,7 @@ fn round6c_no_false_confirmations_unrelated_invadd_or_corpse_close() {
         greeting: Vec::new(),
         pending: false,
     };
-    p.npcw.merchant.visible = true;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = true;
     p.mode = 10;
     p.forge_snapshot(None);
 
@@ -2510,7 +2511,7 @@ fn round6c_no_false_confirmations_unrelated_invadd_or_corpse_close() {
     native_events::dispatch(&host).unwrap();
     host.execute("assert(ares[#ares].phase == 'server' and ares[#ares].state == 'completed' and ares[#ares].ok == true)").unwrap();
     // Cleanly close merchant before step 2 -> resets nicely for corpse test.
-    p.npcw.merchant.visible = false;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = false;
     p.npcw.shop.id = None;
     p.mode = 0;
     tick(&mut p);
@@ -3671,7 +3672,7 @@ fn round65_window_takeover_scopes_own_and_all() {
     p.target = 9102;
     apply(&mut p, opcode(0x00B7, shop_bytes(9102, 90, 110, &[sword()], "Welcome")));
     assert_eq!(p.mode, 10, "scope=own must leave player-opened merchant window showing (mode 10)");
-    p.npcw.merchant.visible = false;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = false;
     p.npcw.shop = Default::default();
     p.mode = 0;
 
@@ -3867,7 +3868,7 @@ fn round65_fix_m2_pending_open_never_claims_a_player_started_open() {
     apply(&mut p, opcode(0x00B7, shop_bytes(9005, 90, 110, &[sword()], "Lee")));
     assert_eq!(p.mode, 10, "a player-started merchant must stay native beside a pending talk");
     p.mode = 0;
-    p.npcw.merchant.visible = false;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = false;
     p.npcw.shop = Default::default();
     apply(&mut p, opcode(0x00B7, shop_bytes(9002, 90, 110, &[sword()], "Kim")));
     assert_eq!(p.mode, 0, "the pending talk must still claim its own merchant");
@@ -3940,7 +3941,7 @@ fn round65_fix_m3_hidden_session_end_while_mode_nonzero_is_deferred_not_dropped(
     assert!(window_takeover::has_activity(), "the owed close must keep the takeover state alive");
     // the player closes their window; the owed close goes out now
     p.mode = 0;
-    p.npcw.merchant.visible = false;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = false;
     p.npcw.shop = Default::default();
     let before = p.session.sends_lost;
     super::super::begin_iteration(&mut p, true);

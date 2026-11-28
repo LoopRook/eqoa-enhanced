@@ -231,6 +231,7 @@ fn fill(list: &mut WndList, l: &ItemList, rows: usize, worn: bool, icon: &dyn Fn
 }
 
 impl Bank {
+    /// The player's inventory list and the bank's list.
     pub fn read_lists(&self) -> (&WndList, &WndList) {
         (&self.item.inv, &self.item.bank)
     }

@@ -179,6 +179,7 @@ impl Default for Trainer {
 }
 
 impl Trainer {
+    /// The lit row and the mode.
     pub fn read_state(&self) -> (i32, i32) {
         (self.sel, self.mode)
     }

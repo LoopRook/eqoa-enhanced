@@ -161,6 +161,7 @@ pub struct MainMenu {
 }
 
 impl MainMenu {
+    /// The menu shown (the sub-menu's while it is up), its lit row and its top row.
     pub fn read_state(&self) -> (usize, i32, i32) {
         match &self.sub {
             Some(sub) if sub.visible => sub.read_state(),

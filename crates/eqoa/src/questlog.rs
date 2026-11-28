@@ -121,6 +121,7 @@ impl Default for QuestLog {
 }
 
 impl QuestLog {
+    /// The lit quest and the top row of the list.
     pub fn read_state(&self) -> (i32, i32) {
         (self.sel, self.top)
     }

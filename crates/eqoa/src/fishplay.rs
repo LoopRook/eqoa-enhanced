@@ -22,7 +22,7 @@ pub struct Fishing {
     ly: f32,
     /// `Splash`'s `FindWater`, for the next frame, which has the scene: the
     /// player's actor, the walk's committed place and its angles then
-    pub(crate) water: Option<(i32, Vect3<Ee>, Vect3<Ee>)>,
+    water: Option<(i32, Vect3<Ee>, Vect3<Ee>)>,
     /// `LoadTargetEffect`'s splash, made the first time it is wanted (None
     /// with no texture for it)
     splash: Option<SplashFx>,
@@ -39,6 +39,16 @@ pub fn owns(mode: i32) -> bool {
 }
 
 impl Play {
+    /// `Splash`'s `FindWater` owed to the next frame: the player's actor, the walk's place and its angles.
+    pub(super) fn fish_water_set(&mut self, water: Option<(i32, Vect3<Ee>, Vect3<Ee>)>) {
+        self.fish.water = water;
+    }
+
+    /// Whether that water is still owed.
+    pub(super) fn fish_water_owed(&self) -> bool {
+        self.fish.water.is_some()
+    }
+
     /// A key for the fishing window, handled with the next HUD frame.
     pub fn fishing_key(&mut self, key: i32, down: bool) {
         self.fish.keys.push((key, down));
@@ -451,5 +461,17 @@ mod tests {
             p.fish.wnd.blur();
         }
         assert!(!p.fish.wnd.chat_on);
+    }
+
+    /// The water owed to the next frame is set through its function and told owed until the frame takes it.
+    #[test]
+    fn the_water_owed_is_set_and_told_through_its_functions() {
+        let mut p = play();
+        assert!(!p.fish_water_owed());
+        p.fish_water_set(Some((3, Vect3::default(), Vect3::default())));
+        assert!(p.fish_water_owed());
+        assert_eq!(p.fish.water.as_ref().map(|w| w.0), Some(3));
+        p.fish_water_set(None);
+        assert!(!p.fish_water_owed());
     }
 }
