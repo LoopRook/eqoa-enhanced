@@ -1270,6 +1270,7 @@ mod tests {
     include!("bag_viewer_tests.rs");
     include!("bag_multi_window_tests.rs");
     include!("perf_round_tests.rs");
+    include!("retired_mod_hud_tests.rs");
     include!("window_conflict_manager_tests.rs");
 
     use super::super::big_stack;
