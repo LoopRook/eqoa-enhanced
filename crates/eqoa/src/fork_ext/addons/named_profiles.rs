@@ -1150,7 +1150,7 @@ mod tests {
         for (class, role) in expected.into_iter().enumerate() {
             assert_eq!(class_role(class as u8), role);
         }
-        assert_eq!(super::super::player::CLASSES[14], "Alchemist");
+        assert_eq!(super::super::names::CLASSES[14], "Alchemist");
         assert_eq!(class_role(255), DEFAULT);
     }
 }

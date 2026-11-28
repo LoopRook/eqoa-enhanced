@@ -1612,12 +1612,6 @@ pub(crate) fn observe_text(_text: &str, _color: [f32; 4], _speaker: Option<(u16,
 #[path = "report_state.rs"]
 mod report_state;
 
-/// Capture every received 0x00CD before addon frames can coalesce its transitions.
-pub(crate) fn ability_lockout(_index: u8, _lockout: i32) {
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::fork_ext::addons::ability::record_lockout(_index as u32, _lockout.max(0) as u32);
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -1756,7 +1750,6 @@ impl crate::hooks::Observer for HostObserver {
         match event {
             Event::State { channel: 0x42, data } => self.health.borrow_mut().receive(data),
             Event::Disconnected(_) | Event::WorldEntry { .. } => self.health.borrow_mut().reset(),
-            Event::AbilityLockout { index, lockout, .. } => ability_lockout(*index, *lockout),
             _ => {}
         }
     }
@@ -3985,604 +3978,21 @@ impl Play {
         }
         api_capture::updates::refresh(self, walker);
         let timed_build = crate::fork_ext::addons::addon_perf::section("snapshot.build");
-        // Between two of the game's 30 Hz steps the last snapshot is reused with the live parts patched in
-        // (input, and the player's position, velocity, heading and the camera-driven fields from the view).
+        // Between two of the game's 30 Hz steps the last snapshot is reused.
         if !api_capture::updates::stepped()
-            && let Some(mut snapshot) = api_capture::updates::latest()
+            && let Some(snapshot) = api_capture::updates::latest()
         {
             drop(timed_build);
-            snapshot.input = crate::fork_ext::addons::input::live_snapshot();
-            crate::fork_ext::addons::native_core::CORE.with(|c| {
-                crate::fork_ext::addons::native_projection::apply(&mut snapshot, &c.borrow().view)
-            });
             return snapshot;
         }
         let key = api_capture::updates::key(self, walker);
-        if let Some(mut snapshot) = api_capture::updates::cached(key) {
+        if let Some(snapshot) = api_capture::updates::cached(key) {
             drop(timed_build);
-            snapshot.input = crate::fork_ext::addons::input::live_snapshot();
-            crate::fork_ext::addons::native_core::CORE.with(|c| {
-                crate::fork_ext::addons::native_projection::apply(&mut snapshot, &c.borrow().view)
-            });
             return snapshot;
         }
         let connected = self.session.self_id.is_some() && self.disconnected.is_none() && !self.quit;
         let hud_ready = self.hud_ready() && !self.loading_up();
         let in_game = connected && hud_ready;
-
-        let player = if in_game {
-            let mut name_buf = [0u8; 24];
-            let name_bytes = self.player.name.as_bytes();
-            let copy_len = name_bytes.len().min(24);
-            name_buf[..copy_len].copy_from_slice(&name_bytes[..copy_len]);
-
-            let (position, velocity, heading_rad) = if let Some(w) = walker {
-                let pos = w.cam.walk.phys.position;
-                let vel = w.cam.walk.phys.velocity;
-                let h_rad = w.cam.walk.phys.angles.x.0;
-                (
-                    [pos.x.0, pos.y.0, pos.z.0],
-                    [vel.x.0, vel.y.0, vel.z.0],
-                    h_rad,
-                )
-            } else if let Some((at, _)) = self.self_at {
-                (at, [0.0, 0.0, 0.0], 0.0)
-            } else {
-                ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], 0.0)
-            };
-
-            let target_entity_id = if self.target == u32::MAX {
-                0
-            } else {
-                self.target
-            };
-            let pet_entity_id = if self.pet_id == u32::MAX {
-                None
-            } else {
-                Some(self.pet_id)
-            };
-
-            let cur_pwr = self.stats.stat.get(9).copied().unwrap_or(0).max(0) as u32;
-            let max_pwr = self.stats.stat.get(10).copied().unwrap_or(0).max(0) as u32;
-            let base_pwr = self.stats.base.get(10).copied().unwrap_or(0).max(0) as u32;
-
-            let class_id = self.dump.player.class.clamp(0, 14) as u32;
-            let race_id = self.dump.player.race.clamp(0, 9) as u32;
-
-            let location = if let Some(w) = walker {
-                let g = w.scene.grid.as_ref();
-                let p = w.cam.walk.committed.position;
-                let world = self.world_id();
-                let cols = g.map_or(1, |g| g.cols);
-                let rows = g.map_or(1, |g| g.rows);
-                let cell = g.map_or(1.0, |g| g.cell_size.0);
-                let origin = g.map_or([0.0; 3], |g| [g.origin.x.0, g.origin.y.0, g.origin.z.0]);
-                let bounds = self
-                    .start
-                    .as_ref()
-                    .and_then(|s| s.bounds.get(world as usize).copied().flatten());
-
-                if cols == 1 && rows == 1 {
-                    let mut loc =
-                        crate::fork_ext::addons::player::PlayerLocationSnapshot::default();
-                    loc.place[..3].copy_from_slice(b"***");
-                    loc.place_len = 3;
-                    loc.name[..3].copy_from_slice(b"***");
-                    loc.name_len = 3;
-                    loc.valid = true;
-                    loc
-                } else if cell > 0.0 {
-                    let col = if p.x.0 < 0.0 {
-                        (p.x.0 / cell).ceil() as i32
-                    } else {
-                        (p.x.0 / cell).floor() as i32
-                    };
-                    let row = if p.z.0 < 0.0 {
-                        (p.z.0 / cell).ceil() as i32
-                    } else {
-                        (p.z.0 / cell).floor() as i32
-                    };
-                    let in_cell_x = p.x.0 - col as f32 * cell - origin[0];
-                    let in_cell_z = p.z.0 - row as f32 * cell - origin[2];
-                    let r_idx = row - 1;
-                    let c_idx = col - 1;
-
-                    let zone_id = if let Some(b) = bounds {
-                        if c_idx < b[0] || b[1] < c_idx || r_idx < b[2] || b[3] < r_idx {
-                            641
-                        } else {
-                            crate::zones::zone(world, r_idx, c_idx).unwrap_or(641)
-                        }
-                    } else {
-                        641
-                    };
-
-                    let place_str = self
-                        .words
-                        .as_ref()
-                        .map(|w| w.get(zone_id as i32, 0))
-                        .unwrap_or("");
-                    const DIRS: [[i32; 3]; 3] =
-                        [[1426, 1422, 1427], [1425, 1430, 1424], [1428, 1423, 1429]];
-                    let third = |v: f32| {
-                        if v < -333.34 {
-                            0
-                        } else if v <= 333.34 {
-                            1
-                        } else {
-                            2
-                        }
-                    };
-                    let dir_id = DIRS[third(in_cell_z)][third(in_cell_x)];
-                    let compass_str = self.words.as_ref().map(|w| w.get(dir_id, 0)).unwrap_or("");
-                    let name_str = if compass_str.is_empty() {
-                        place_str.to_string()
-                    } else {
-                        format!("{place_str} ({compass_str})")
-                    };
-
-                    let mut loc =
-                        crate::fork_ext::addons::player::PlayerLocationSnapshot::default();
-                    let p_bytes = place_str.as_bytes();
-                    let p_len = p_bytes.len().min(64);
-                    loc.place[..p_len].copy_from_slice(&p_bytes[..p_len]);
-                    loc.place_len = p_len as u8;
-
-                    let c_bytes = compass_str.as_bytes();
-                    let c_len = c_bytes.len().min(16);
-                    loc.compass[..c_len].copy_from_slice(&c_bytes[..c_len]);
-                    loc.compass_len = c_len as u8;
-
-                    let n_bytes = name_str.as_bytes();
-                    let n_len = n_bytes.len().min(80);
-                    loc.name[..n_len].copy_from_slice(&n_bytes[..n_len]);
-                    loc.name_len = n_len as u8;
-
-                    loc.cell_x = col;
-                    loc.cell_z = row;
-                    loc.valid = true;
-                    loc
-                } else {
-                    crate::fork_ext::addons::player::PlayerLocationSnapshot::default()
-                }
-            } else {
-                crate::fork_ext::addons::player::PlayerLocationSnapshot::default()
-            };
-
-            let cm_flags =
-                crate::fork_ext::addons::native_core::CORE.with(|c| c.borrow().mastery_flags);
-            crate::fork_ext::addons::player::PlayerSnapshot {
-                name: name_buf,
-                name_len: copy_len as u8,
-                level: self.dump.player.level.max(0) as u32,
-                exp: self.dump.player.exp.max(0) as u32,
-                exp_debt: self.dump.player.p2c.max(0) as u32,
-                current_hp: self
-                    .forge_health()
-                    .snapshot(connected, hud_ready)
-                    .current_hp
-                    .max(0) as u32,
-                max_hp: self
-                    .forge_health()
-                    .snapshot(connected, hud_ready)
-                    .max_hp
-                    .max(0) as u32,
-                base_hp: self.stats.base.get(8).copied().unwrap_or(0).max(0) as u32,
-                current_pwr: cur_pwr,
-                max_pwr: max_pwr,
-                base_pwr: base_pwr,
-                total_str: self.stats.stat.get(0).copied().unwrap_or(0).max(0) as u32,
-                total_sta: self.stats.stat.get(1).copied().unwrap_or(0).max(0) as u32,
-                total_agi: self.stats.stat.get(2).copied().unwrap_or(0).max(0) as u32,
-                total_dex: self.stats.stat.get(3).copied().unwrap_or(0).max(0) as u32,
-                total_wis: self.stats.stat.get(4).copied().unwrap_or(0).max(0) as u32,
-                total_int: self.stats.stat.get(5).copied().unwrap_or(0).max(0) as u32,
-                total_cha: self.stats.stat.get(6).copied().unwrap_or(0).max(0) as u32,
-                base_str: self.stats.base.get(0).copied().unwrap_or(0).max(0) as u32,
-                base_sta: self.stats.base.get(1).copied().unwrap_or(0).max(0) as u32,
-                base_agi: self.stats.base.get(2).copied().unwrap_or(0).max(0) as u32,
-                base_dex: self.stats.base.get(3).copied().unwrap_or(0).max(0) as u32,
-                base_wis: self.stats.base.get(4).copied().unwrap_or(0).max(0) as u32,
-                base_int: self.stats.base.get(5).copied().unwrap_or(0).max(0) as u32,
-                base_cha: self.stats.base.get(6).copied().unwrap_or(0).max(0) as u32,
-                ac: self.stats.stat.get(14).copied().unwrap_or(0).max(0) as u32,
-                poison_resist: self.stats.stat.get(22).copied().unwrap_or(0).max(0) as u32,
-                disease_resist: self.stats.stat.get(23).copied().unwrap_or(0).max(0) as u32,
-                fire_resist: self.stats.stat.get(24).copied().unwrap_or(0).max(0) as u32,
-                cold_resist: self.stats.stat.get(25).copied().unwrap_or(0).max(0) as u32,
-                lightning_resist: self.stats.stat.get(26).copied().unwrap_or(0).max(0) as u32,
-                arcane_resist: self.stats.stat.get(27).copied().unwrap_or(0).max(0) as u32,
-                cms: if cm_flags.available_spent {
-                    self.cm.m.x0c.max(0) as u32
-                } else {
-                    0
-                },
-                cms_spent: if cm_flags.available_spent {
-                    self.cm.m.x10.max(0) as u32
-                } else {
-                    0
-                },
-                cm_pct: if cm_flags.share {
-                    self.cm.m.x08.clamp(0, 100) as u32
-                } else {
-                    0
-                },
-                cm_available: cm_flags.available_spent,
-                cm_pct_available: cm_flags.share,
-                position,
-                velocity,
-                heading_rad,
-                entity_id: self.self_id32().unwrap_or(0),
-                target_entity_id,
-                pet_entity_id,
-                is_auto_attacking: self.auto_attack,
-                is_dead: self.death.is_some(),
-                class_id,
-                race_id,
-                location,
-                available: true,
-            }
-        } else {
-            crate::fork_ext::addons::player::PlayerSnapshot::default()
-        };
-
-        let group = if in_game && self.group.in_group {
-            let mut members = [crate::fork_ext::addons::group::GroupMemberSnapshot::default();
-                crate::fork_ext::addons::group::MAX_GROUP_MEMBERS];
-            let count = self
-                .group
-                .members
-                .len()
-                .min(crate::fork_ext::addons::group::MAX_GROUP_MEMBERS);
-            for (i, m) in self.group.members.iter().take(count).enumerate() {
-                let mut name_buf = [0u8; 24];
-                let bytes = m.name.as_bytes();
-                let copy_len = bytes.len().min(24);
-                name_buf[..copy_len].copy_from_slice(&bytes[..copy_len]);
-                members[i] = crate::fork_ext::addons::group::GroupMemberSnapshot {
-                    entity_id: m.id,
-                    name: name_buf,
-                    name_len: copy_len as u8,
-                    active: m.active,
-                    hp_known: m.hp_known != 0,
-                    percent_hp_255: m.hp,
-                    position: m.pos,
-                };
-            }
-            crate::fork_ext::addons::group::GroupSnapshot {
-                in_group: true,
-                is_leader: self
-                    .group
-                    .members
-                    .first()
-                    .is_some_and(|m| Some(m.id) == self.self_id32()),
-                member_count: count as u8,
-                members,
-            }
-        } else {
-            crate::fork_ext::addons::group::GroupSnapshot::default()
-        };
-
-        let entities = if in_game {
-            let mut snap_entities = [crate::fork_ext::addons::entity::EntitySnapshot::default();
-                crate::fork_ext::addons::entity::MAX_ENTITIES];
-            let record_of = |e: &net::entity::Entity| {
-                let mut name_buf = [0u8; 24];
-                let mut name_len = 0u8;
-                let mut level = 0u8;
-                let mut target_id = 0u32;
-                let mut class_byte = 0u8;
-                let mut status_flags = 0u8;
-                if let Some(c) = &e.creature {
-                    let bytes = c.name.as_bytes();
-                    let copy_len = bytes.len().min(24);
-                    name_buf[..copy_len].copy_from_slice(&bytes[..copy_len]);
-                    name_len = copy_len as u8;
-                    level = c.level;
-                    target_id = c.target;
-                    class_byte = c.p256;
-                    status_flags = c.flags262;
-                }
-                let is_target = self.target != u32::MAX && self.target != 0 && e.id == self.target;
-                let disposition = if is_target { self.target_info } else { None };
-                crate::fork_ext::addons::entity::EntitySnapshot {
-                    id: e.id,
-                    level,
-                    health_percent_255: e.p19,
-                    position: e.pos,
-                    name: name_buf,
-                    name_len,
-                    target_id,
-                    class_byte,
-                    status_flags,
-                    disposition,
-                    is_populated: e.id != 0 && level > 0,
-                }
-            };
-            for i in 0..crate::fork_ext::addons::entity::RETAIL_RECORDS {
-                if let Some(Some(e)) = self.entities.slots.get(i) {
-                    snap_entities[i] = record_of(e);
-                }
-            }
-            // Slot 0 invariant: 0th index is always the player in FrontiersForge.
-            // If slot 0 is not populated or has id 0, synthesize slot 0 from player state:
-            if !snap_entities[0].is_populated {
-                let player_id = self.self_id32().unwrap_or(0);
-                let hp_pct_255 = if player.max_hp > 0 {
-                    ((player.current_hp as u64 * 255) / player.max_hp as u64).min(255) as u8
-                } else {
-                    0
-                };
-                let is_target =
-                    self.target != u32::MAX && self.target != 0 && player_id == self.target;
-                let disposition = if is_target { self.target_info } else { None };
-                snap_entities[0] = crate::fork_ext::addons::entity::EntitySnapshot {
-                    id: player_id,
-                    level: player.level.min(255) as u8,
-                    health_percent_255: hp_pct_255,
-                    position: player.position,
-                    name: player.name,
-                    name_len: player.name_len,
-                    target_id: player.target_entity_id,
-                    class_byte: 2, // 2 is player character
-                    status_flags: 0,
-                    disposition,
-                    is_populated: player_id != 0 && player.level > 0,
-                };
-            }
-            // A server keeping more than the game's 24 slots (NPC/PC Display)
-            // can put whom the HUD follows past them, where the game's list
-            // never reaches: the records after the 24 hold those, the target
-            // first, so a mod's target box, pet or group frame finds them by id.
-            let mut next = crate::fork_ext::addons::entity::RETAIL_RECORDS;
-            let group = self.group.members[..self.group.count()]
-                .iter()
-                .map(|m| m.id);
-            let tot_id = self
-                .entities
-                .slots
-                .iter()
-                .flatten()
-                .find(|e| e.id == self.target)
-                .and_then(|e| e.creature.as_ref())
-                .map(|c| c.target)
-                .filter(|&t| t != 0 && t != u32::MAX && t != self.target);
-            let followed = [Some(self.target), Some(self.pet_id), self.self_id32()]
-                .into_iter()
-                .flatten()
-                .chain(group)
-                .chain(tot_id);
-            for id in followed {
-                if next == snap_entities.len() {
-                    break;
-                }
-                if id == 0 || id == u32::MAX || snap_entities[..next].iter().any(|r| r.id == id) {
-                    continue;
-                }
-                if let Some(e) = self.entities.slots.iter().flatten().find(|e| e.id == id) {
-                    snap_entities[next] = record_of(e);
-                    next += 1;
-                }
-            }
-            crate::fork_ext::addons::entity::EntitiesSnapshot {
-                count: 24,
-                entities: snap_entities,
-            }
-        } else {
-            crate::fork_ext::addons::entity::EntitiesSnapshot::default()
-        };
-
-        let abilities = if in_game {
-            let mut snap_abilities = [crate::fork_ext::addons::ability::AbilitySnapshot::default();
-                crate::fork_ext::addons::ability::MAX_ABILITIES];
-            let mut ability_count = 0usize;
-            for a in self.abilities.values() {
-                if ability_count >= crate::fork_ext::addons::ability::MAX_ABILITIES {
-                    break;
-                }
-                let mut name_buf = [0u8; 32];
-                let n_bytes = a.name.as_bytes();
-                let n_len = n_bytes.len().min(32);
-                name_buf[..n_len].copy_from_slice(&n_bytes[..n_len]);
-
-                let mut desc_buf = [0u8; 64];
-                let d_bytes = a.desc.as_bytes();
-                let d_len = d_bytes.len().min(64);
-                desc_buf[..d_len].copy_from_slice(&d_bytes[..d_len]);
-
-                let bg_ref = if a.icon_back != 0 && a.icon_back != -1 {
-                    (a.icon_back as i32) as u32
-                } else {
-                    0
-                };
-                let fg_ref = if a.icon_front != 0 && a.icon_front != -1 {
-                    (a.icon_front as i32) as u32
-                } else {
-                    0
-                };
-
-                snap_abilities[ability_count] = crate::fork_ext::addons::ability::AbilitySnapshot {
-                    id: a.id as u32,
-                    display_index: a.display_index.max(0) as u32,
-                    spellbook_slot: a.slot.max(0) as u32,
-                    level: a.level.max(0) as u32,
-                    range: a.range,
-                    cast_time: a.cast_time.max(0) as u32,
-                    power_cost: a.power_cost.max(0) as u32,
-                    icon_background_ref: bg_ref,
-                    icon_foreground_ref: fg_ref,
-                    scope: a.scope.max(0) as u32,
-                    cooldown_seconds: a.cooldown.max(0) as u32,
-                    cooldown_lockout_ms: a.lockout.max(0) as u32,
-                    equip_requirements: a.equip_req.max(0) as u32,
-                    name: name_buf,
-                    name_len: n_len as u8,
-                    description: desc_buf,
-                    desc_len: d_len as u8,
-                    valid: a.valid != 0,
-                };
-                ability_count += 1;
-            }
-
-            let mut snap_items = [crate::fork_ext::addons::ability::ItemSnapshot::default();
-                crate::fork_ext::addons::ability::MAX_ITEM_RECORDS];
-            for (k, it) in self
-                .dump
-                .inventory
-                .items
-                .iter()
-                .enumerate()
-                .take(crate::fork_ext::addons::ability::MAX_ITEM_RECORDS)
-            {
-                let mut name_buf = [0u8; 32];
-                let n_bytes = it.item.name.as_bytes();
-                let n_len = n_bytes.len().min(32);
-                name_buf[..n_len].copy_from_slice(&n_bytes[..n_len]);
-
-                let mut desc_buf = [0u8; 64];
-                let d_bytes = it.item.desc.as_bytes();
-                let d_len = d_bytes.len().min(64);
-                desc_buf[..d_len].copy_from_slice(&d_bytes[..d_len]);
-
-                let icon_raw = crate::inventory::item_icon(it, net::session::EXPANSION_FLAGS);
-                let icon_ref = if icon_raw != 0 && icon_raw != -1 {
-                    (icon_raw as i32) as u32
-                } else {
-                    0
-                };
-
-                snap_items[k] = crate::fork_ext::addons::ability::ItemSnapshot {
-                    name: name_buf,
-                    name_len: n_len as u8,
-                    description: desc_buf,
-                    desc_len: d_len as u8,
-                    icon_ref,
-                    slot_id: (k + 1) as u32,
-                    populated: true,
-                };
-            }
-
-            let mut bars = [crate::fork_ext::addons::ability::AbilityBarSnapshot::default();
-                crate::fork_ext::addons::ability::MAX_BARS];
-            let selected_bar = (self.hud_menus.sel.clamp(0, 2)) as u8;
-
-            for b in 0..3 {
-                let def = &self.hud_menus.defs[b];
-                let slot_count = (def.count.clamp(0, 5)) as u8;
-                let selected_slot = (self.hud_menus.menus[b].sel.clamp(0, 4)) as u8;
-                let mut slots =
-                    [crate::fork_ext::addons::ability::AbilityBarSlotSnapshot::default();
-                        crate::fork_ext::addons::ability::MAX_BAR_SLOTS];
-
-                for (s_idx, entry) in def.entries.iter().take(5).enumerate() {
-                    let (source_type, source_index, ability_icon_ref) = if entry.msg == 0x8060000 {
-                        let raw_idx = snap_abilities[..ability_count]
-                            .iter()
-                            .position(|ab| ab.id == entry.id as u32)
-                            .map(|idx| (idx + 1) as u32)
-                            .unwrap_or(0);
-                        let icon_ref = if raw_idx > 0 && (raw_idx as usize) <= ability_count {
-                            snap_abilities[raw_idx as usize - 1].icon_foreground_ref as i32
-                        } else {
-                            -1
-                        };
-                        (0x8060000, raw_idx, icon_ref)
-                    } else if entry.msg == 0x2030000 {
-                        let item_idx = entry.id.max(0) as usize;
-                        let icon_ref =
-                            if item_idx < snap_items.len() && snap_items[item_idx].populated {
-                                snap_items[item_idx].icon_ref as i32
-                            } else {
-                                -1
-                            };
-                        (0x2030000, item_idx as u32, icon_ref)
-                    } else {
-                        (0, 0, -1)
-                    };
-                    slots[s_idx] = crate::fork_ext::addons::ability::AbilityBarSlotSnapshot {
-                        source_type,
-                        source_index,
-                        ability_icon_ref,
-                    };
-                }
-
-                bars[b] = crate::fork_ext::addons::ability::AbilityBarSnapshot {
-                    slot_count,
-                    selected_slot,
-                    slots,
-                };
-            }
-
-            // Diagnostic slot change telemetry (throttled: emit once when slot layout changes)
-            static PREV_SLOTS: std::sync::Mutex<Option<[[(u32, u32, [u8; 32], u8); 5]; 3]>> =
-                std::sync::Mutex::new(None);
-            let mut current_slots = [[(0u32, 0u32, [0u8; 32], 0u8); 5]; 3];
-            for b in 0..3 {
-                for s in 0..5 {
-                    let slot = &bars[b].slots[s];
-                    if slot.source_type == 0x8060000
-                        && slot.source_index >= 1
-                        && (slot.source_index as usize) <= ability_count
-                    {
-                        let ab = &snap_abilities[slot.source_index as usize - 1];
-                        current_slots[b][s] = (
-                            ab.icon_background_ref,
-                            ab.icon_foreground_ref,
-                            ab.name,
-                            ab.name_len,
-                        );
-                    } else if slot.source_type == 0x2030000
-                        && (slot.source_index as usize) < snap_items.len()
-                    {
-                        let it = &snap_items[slot.source_index as usize];
-                        if it.populated {
-                            current_slots[b][s] = (0, it.icon_ref, it.name, it.name_len);
-                        }
-                    }
-                }
-            }
-            if let Ok(mut prev_guard) = PREV_SLOTS.lock() {
-                if prev_guard.as_ref() != Some(&current_slots) {
-                    for b in 0..3 {
-                        for s in 0..bars[b].slot_count as usize {
-                            let (bg, fg, name_bytes, name_len) = current_slots[b][s];
-                            let name = if name_len > 0 {
-                                String::from_utf8_lossy(&name_bytes[..name_len as usize])
-                                    .to_string()
-                            } else {
-                                "empty".to_string()
-                            };
-                            eprintln!(
-                                "[hotbar] bar {b} slot {s} -> (bg: 0x{bg:08X}, fg: 0x{fg:08X}) {name}"
-                            );
-                        }
-                    }
-                    *prev_guard = Some(current_slots);
-                }
-            }
-
-            crate::fork_ext::addons::ability::AbilitiesSnapshot {
-                ability_count: ability_count as u16,
-                selected_bar,
-                abilities: snap_abilities,
-                bars,
-                items: snap_items,
-            }
-        } else {
-            crate::fork_ext::addons::ability::AbilitiesSnapshot::default()
-        };
-
-        let chat = if in_game {
-            crate::fork_ext::addons::chat::snapshot_chat(&self.chat, self.session.now())
-        } else {
-            crate::fork_ext::addons::chat::ChatSnapshot::default()
-        };
-
-        let combat = if in_game {
-            crate::fork_ext::addons::combat::snapshot_combat_events()
-        } else {
-            crate::fork_ext::addons::combat::CombatSnapshot::default()
-        };
 
         // The full-screen map counts as a menu: on the PS2 it is a page of the start menu.
         let start_menu = in_game
@@ -4606,7 +4016,7 @@ impl Play {
                 || self.search.open
                 || self.typing.is_some());
 
-        let mut snapshot = crate::fork_ext::addons::host::Snapshot {
+        let snapshot = crate::fork_ext::addons::host::Snapshot {
             capture_pending: false,
             character: crate::fork_ext::addons::named_profiles::CharacterSnapshot::new(
                 connected,
@@ -4618,10 +4028,6 @@ impl Play {
             ui_mode,
             ui_busy,
             health: self.forge_health().snapshot(connected, hud_ready),
-            player,
-            group,
-            entities,
-            abilities,
             weapon_sets: self
                 .hud
                 .as_ref()
@@ -4636,21 +4042,10 @@ impl Play {
                     )
                 })
                 .unwrap_or_default(),
-            chat,
-            combat,
-            input: crate::fork_ext::addons::input::live_snapshot(),
-            effects: crate::fork_ext::addons::effects::EffectsSnapshot::from_native(&self.effects),
-            journal: crate::fork_ext::addons::quest_log::JournalSnapshot::from_titles(
-                in_game,
-                &self.quests.titles,
-            ),
             chat_history: crate::fork_ext::chat_history::snapshot(
                 in_game && self.mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat),
             ),
         };
-        crate::fork_ext::addons::native_core::CORE.with(|c| {
-            crate::fork_ext::addons::native_projection::apply(&mut snapshot, &c.borrow().view)
-        });
         api_capture::updates::cache(key, snapshot);
         api_capture::updates::note_build();
         snapshot
@@ -4830,8 +4225,6 @@ impl Play {
         _color: Option<[u8; 3]>,
         _tag: Option<net::session::NumberTag>,
     ) {
-        #[cfg(not(target_arch = "wasm32"))]
-        crate::fork_ext::addons::combat::record_combat_event(_attacker, _amount, _defender);
         #[cfg(not(target_arch = "wasm32"))]
         // the tag byte is read only where the game's own number colours read it (`number_rgb`): never on a server whose
         // client patch carries the colour itself (S2 `damage_rgb`)

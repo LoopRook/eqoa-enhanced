@@ -61,7 +61,7 @@ impl NamedSession {
     }
 }
 pub(crate) fn class_display(class: u8) -> String {
-    match crate::fork_ext::addons::player::CLASSES
+    match crate::fork_ext::addons::names::CLASSES
         .get(class as usize)
         .copied()
     {
@@ -72,7 +72,7 @@ pub(crate) fn class_display(class: u8) -> String {
 
 pub(crate) fn class_default_button_label(character: Option<&Character>) -> String {
     match character.and_then(|c| {
-        crate::fork_ext::addons::player::CLASSES
+        crate::fork_ext::addons::names::CLASSES
             .get(c.class as usize)
             .copied()
     }) {

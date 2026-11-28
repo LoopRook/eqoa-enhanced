@@ -141,6 +141,10 @@ pub(crate) struct Discovery {
     pub diagnostics: Vec<DiscoveryDiagnostic>,
 }
 
+/// What the player is told about a script or folder made for FrontiersForge (no `mod.json`): shown beside the mods.
+pub(crate) const FORGE_STYLE_REASON: &str =
+    "Made for FrontiersForge (no mod.json). This client runs eqoa/1 mods only.";
+
 fn is_support_or_hidden(name: &str) -> bool {
     name.starts_with('.')
         || name.eq_ignore_ascii_case("modules")
@@ -258,60 +262,6 @@ pub(crate) fn discover(root: &Path) -> Discovery {
     // Discover directly within the root
     discover_script_root(&canonical_root, &canonical_root, &mut ctx);
 
-    // Look for immediate child directories that contain a scripts/ folder (Layout 3: e.g. root/FrontiersForge/scripts/)
-    if let Ok(entries) = fs::read_dir(&canonical_root) {
-        for entry in entries {
-            let entry = match entry {
-                Ok(e) => e,
-                Err(err) => {
-                    ctx.add_diagnostic(
-                        canonical_root.clone(),
-                        format!(
-                            "Failed to read directory entry in {}: {err}",
-                            canonical_root.display()
-                        ),
-                    );
-                    continue;
-                }
-            };
-            let path = entry.path();
-            if path.is_dir() {
-                let dir_name = path.file_name().unwrap_or_default().to_string_lossy();
-                if is_support_or_hidden(&dir_name) {
-                    continue;
-                }
-                let scripts_subdir = path.join("scripts");
-                if scripts_subdir.exists() || scripts_subdir.is_symlink() {
-                    match scripts_subdir.canonicalize() {
-                        Ok(canon_scripts) => {
-                            if canon_scripts.starts_with(&canonical_root) {
-                                if canon_scripts.is_dir() {
-                                    discover_script_root(&canon_scripts, &canon_scripts, &mut ctx);
-                                } else {
-                                    ctx.add_diagnostic(
-                                        scripts_subdir,
-                                        "Script path is not a directory",
-                                    );
-                                }
-                            } else {
-                                ctx.add_diagnostic(
-                                    scripts_subdir,
-                                    "Script directory escapes canonical root via symlink",
-                                );
-                            }
-                        }
-                        Err(e) => {
-                            ctx.add_diagnostic(
-                                scripts_subdir,
-                                format!("Failed to resolve script directory: {e}"),
-                            );
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     // Process duplicates: duplicate IDs compare case-insensitively across ALL roots.
     // Exclude ALL colliding candidates and report each.
     let mut id_map: HashMap<String, Vec<usize>> = HashMap::new();
@@ -408,62 +358,7 @@ fn discover_script_root(script_root: &Path, canonical_root: &Path, ctx: &mut Dis
                 if is_support_or_hidden(&stem) {
                     continue;
                 }
-                let canonical_entry = match file.canonicalize() {
-                    Ok(p) => p,
-                    Err(e) => {
-                        ctx.add_diagnostic(
-                            file,
-                            format!("Failed to canonicalize loose script: {e}"),
-                        );
-                        continue;
-                    }
-                };
-
-                if !canonical_entry.starts_with(canonical_root) {
-                    ctx.add_diagnostic(
-                        file,
-                        "Loose script file escapes canonical root via symlink",
-                    );
-                    continue;
-                }
-
-                let mut module_dirs = Vec::new();
-                let mut resource_dirs = Vec::new();
-
-                if let Some(m) = resolve_support_dir(
-                    &script_root.join("modules"),
-                    canonical_root,
-                    "Shared modules",
-                    ctx,
-                ) {
-                    module_dirs.push(m);
-                }
-
-                if let Some(r) = resolve_support_dir(
-                    &script_root.join("resources"),
-                    canonical_root,
-                    "Shared resources",
-                    ctx,
-                ) {
-                    resource_dirs.push(r);
-                }
-
-                ctx.candidates.push(DiscoveredAddon {
-                    id: stem.to_string(),
-                    name: stem.to_string(),
-                    entry: canonical_entry,
-                    script_root: script_root.to_path_buf(),
-                    package_root: script_root.to_path_buf(),
-                    module_dirs: deduplicate_dirs(module_dirs),
-                    resource_dirs: deduplicate_dirs(resource_dirs),
-                    api: None,
-                    entry_mode: Default::default(),
-                    capabilities_declared: false,
-                    requested_capabilities: Vec::new(),
-                    extensions: Default::default(),
-                    initially_enabled: false,
-                    mods_root: Some(canonical_root.to_path_buf()),
-                });
+                ctx.add_diagnostic(file, FORGE_STYLE_REASON);
             }
         }
     }
@@ -521,7 +416,7 @@ fn discover_script_root(script_root: &Path, canonical_root: &Path, ctx: &mut Dis
             );
         } else {
             // Layout 2: Legacy package directory (precedence: <package>.lua, main.lua, init.lua)
-            parse_legacy_package(&canonical_pkg, script_root, canonical_root, &dir_name, ctx);
+            parse_legacy_package(&canonical_pkg, &dir_name, ctx);
         }
     }
 }
@@ -854,105 +749,15 @@ fn parse_native_manifest(
     });
 }
 
-fn parse_legacy_package(
-    package_root: &Path,
-    script_root: &Path,
-    canonical_root: &Path,
-    dir_name: &str,
-    ctx: &mut DiscoveryCtx,
-) {
-    // Precedence: 1. <package>.lua, 2. main.lua, 3. init.lua
-    let named_entry = package_root.join(format!("{dir_name}.lua"));
-    let main_entry = package_root.join("main.lua");
-    let init_entry = package_root.join("init.lua");
-
-    let entry_file = if named_entry.is_file() {
-        Some(named_entry)
-    } else if main_entry.is_file() {
-        Some(main_entry)
-    } else if init_entry.is_file() {
-        Some(init_entry)
-    } else {
-        None
-    };
-
-    let entry_file = match entry_file {
-        Some(f) => f,
-        None => return, // Not an addon directory
-    };
-
-    let canonical_entry = match entry_file.canonicalize() {
-        Ok(p) => p,
-        Err(e) => {
-            ctx.add_diagnostic(
-                entry_file,
-                format!("Failed to canonicalize package entry: {e}"),
-            );
-            return;
-        }
-    };
-
-    if !canonical_entry.starts_with(package_root) || !canonical_entry.starts_with(canonical_root) {
-        ctx.add_diagnostic(
-            entry_file,
-            "Package entry file escapes package root via symlink",
-        );
-        return;
+/// A folder with a `<name>.lua`, `main.lua` or `init.lua` and no `mod.json` is a FrontiersForge add-on. It is listed
+/// with its reason, not run.
+fn parse_legacy_package(package_root: &Path, dir_name: &str, ctx: &mut DiscoveryCtx) {
+    let has_entry = [format!("{dir_name}.lua"), "main.lua".to_string(), "init.lua".to_string()]
+        .iter()
+        .any(|name| package_root.join(name).is_file());
+    if has_entry {
+        ctx.add_diagnostic(package_root.to_path_buf(), FORGE_STYLE_REASON);
     }
-
-    let mut module_dirs = Vec::new();
-    let mut resource_dirs = Vec::new();
-
-    if let Some(m) = resolve_support_dir(
-        &package_root.join("modules"),
-        canonical_root,
-        "Package modules",
-        ctx,
-    ) {
-        module_dirs.push(m);
-    }
-    if let Some(m) = resolve_support_dir(
-        &script_root.join("modules"),
-        canonical_root,
-        "Shared modules",
-        ctx,
-    ) {
-        module_dirs.push(m);
-    }
-
-    if let Some(r) = resolve_support_dir(
-        &package_root.join("resources"),
-        canonical_root,
-        "Package resources",
-        ctx,
-    ) {
-        resource_dirs.push(r);
-    }
-    if let Some(r) = resolve_support_dir(
-        &script_root.join("resources"),
-        canonical_root,
-        "Shared resources",
-        ctx,
-    ) {
-        resource_dirs.push(r);
-    }
-
-    ctx.candidates.push(DiscoveredAddon {
-        id: dir_name.to_string(),
-        name: dir_name.to_string(),
-        entry: canonical_entry,
-        script_root: script_root.to_path_buf(),
-        package_root: package_root.to_path_buf(),
-        module_dirs: deduplicate_dirs(module_dirs),
-        resource_dirs: deduplicate_dirs(resource_dirs),
-        api: None,
-        entry_mode: Default::default(),
-        capabilities_declared: false,
-        requested_capabilities: Vec::new(),
-        extensions: Default::default(),
-        initially_enabled: false,
-        mods_root: Some(canonical_root.to_path_buf()),
-    });
 }
 
 #[cfg(test)]

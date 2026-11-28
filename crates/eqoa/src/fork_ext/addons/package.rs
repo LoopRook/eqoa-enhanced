@@ -211,7 +211,6 @@ impl Drop for LoadingGuard {
 pub(crate) fn install_package_loader(
     lua: &Lua,
     addon: &DiscoveredAddon,
-    util_table: Table,
     bit_table: Table,
     os_table: Table,
     host_registry: Rc<RefCell<HashMap<String, Value>>>,
@@ -219,64 +218,11 @@ pub(crate) fn install_package_loader(
     let package: Table = lua.globals().get("package")?;
     let package_loaded: Table = package.get("loaded")?;
 
-    // Pre-populate frontiers_forge.util, bit, and os in package.loaded
-    package_loaded.set("frontiers_forge.util", Value::Table(util_table.clone()))?;
+    // Pre-populate bit and os in package.loaded
     package_loaded.set("bit", Value::Table(bit_table.clone()))?;
     package_loaded.set("os", Value::Table(os_table.clone()))?;
     package_loaded.set("coroutine", Value::Nil)?;
 
-    // Pinned quest.lua:20-35 and cave.lua:69,167,196,204,216,230,237.
-    // These APIs accept raw addresses/code caves, which the native API excludes.
-    host_registry.borrow_mut().insert(
-        "frontiers_forge.util".into(),
-        Value::Table(util_table.clone()),
-    );
-    for (module, names) in [
-        ("quest", &["new", "GetName"][..]),
-        (
-            "cave",
-            &[
-                "IsRegionZero",
-                "Alloc",
-                "Reserve",
-                "Get",
-                "Free",
-                "Release",
-                "Info",
-            ][..],
-        ),
-    ] {
-        let table = lua.create_table()?;
-        for name in names {
-            super::native::refuse_member(
-                lua,
-                &table,
-                &format!("frontiers_forge.{module}.{name}"),
-                "unsupported",
-                None,
-                "raw memory is excluded; use eqoa.quests for native quest records",
-                super::native::RefusalShape::ForgeNil,
-            )?;
-        }
-        let mt = lua.create_table()?;
-        let prefix = format!("frontiers_forge.{module}");
-        mt.set(
-            "__index",
-            lua.create_function(move |lua, (_, key): (Table, String)| {
-                super::native::diagnose(
-                    lua,
-                    &format!("{prefix}.{key}"),
-                    "unknown_symbol",
-                    "unknown Forge member",
-                );
-                Ok(Value::Nil)
-            })?,
-        )?;
-        table.set_metatable(Some(mt))?;
-        host_registry
-            .borrow_mut()
-            .insert(format!("frontiers_forge.{module}"), Value::Table(table));
-    }
     let addon_data = addon.clone();
     let host_reg = host_registry;
     let loading_stack = Rc::new(RefCell::new(Vec::<String>::new()));
@@ -300,9 +246,6 @@ pub(crate) fn install_package_loader(
             return Ok(val.clone());
         }
         // Native modules take precedence over disk lookup
-        if name == "frontiers_forge.util" {
-            return Ok(Value::Table(util_table.clone()));
-        }
         if name == "bit" {
             return Ok(Value::Table(bit_table.clone()));
         }

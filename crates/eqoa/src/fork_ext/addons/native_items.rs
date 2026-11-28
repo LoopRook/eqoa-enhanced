@@ -942,6 +942,5 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     constants(lua, "items", "stats", &STATS)?;
     constants(lua, "items", "attack_types", &ATTACKS)?;
     super::gems::install(lua)?;
-    super::items_forge::install(host)?;
     Ok(())
 }

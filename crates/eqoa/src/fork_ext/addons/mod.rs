@@ -33,10 +33,9 @@ pub(crate) fn take_open_request() -> bool {
 pub(crate) fn take_close_options_on_open() -> bool {
     CLOSE_OPTIONS_ON_OPEN.swap(false, std::sync::atomic::Ordering::AcqRel)
 }
-pub(crate) mod ability;
 pub(crate) mod addon_perf;
-mod object_cache;
 mod record_raw;
+pub(crate) mod names;
 pub(crate) mod action_broker;
 pub(crate) mod actions;
 pub(crate) mod window_actions;
@@ -74,10 +73,7 @@ mod chat_history_tests;
 mod docs_tests;
 #[cfg(test)]
 pub(crate) mod example_mods;
-pub(crate) mod combat;
 pub(crate) mod discovery;
-pub(crate) mod effects;
-pub(crate) mod entity;
 mod file_io;
 mod exchange;
 mod player_files;
@@ -85,10 +81,7 @@ mod map_migration;
 mod option_buttons;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod fonts;
-#[cfg(test)]
-mod gpu_test;
 mod gems;
-pub(crate) mod group;
 pub(crate) mod guides;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod health;
@@ -100,7 +93,6 @@ mod hud_textures;
 mod icon_tests;
 pub(crate) mod icons;
 pub(crate) mod input;
-mod items_forge;
 mod json_save;
 pub(crate) mod manager;
 
@@ -130,7 +122,6 @@ pub(crate) mod native_core;
 pub(crate) mod native_events;
 pub(crate) mod native_items;
 mod native_media;
-pub(crate) mod native_projection;
 pub(crate) mod native_r6a;
 pub(crate) mod native_a3;
 pub(crate) mod frame_actions;
@@ -196,11 +187,9 @@ mod perf_delta_tests;
 mod perf_delta_event_tests;
 pub(crate) mod options;
 pub(crate) mod package;
-pub(crate) mod player;
 pub(crate) mod pointer_api;
 pub(crate) mod pointer_order;
 mod profile;
-pub(crate) mod quest_log;
 #[cfg(test)]
 mod round_3_picture_tests;
 #[cfg(test)]
@@ -211,7 +200,6 @@ mod sandbox;
 #[cfg(unix)]
 pub(crate) mod rooted;
 pub(crate) mod sound_mix;
-mod spike;
 pub(crate) mod storage;
 pub(crate) mod write_queue;
 pub(crate) mod stall_probe;

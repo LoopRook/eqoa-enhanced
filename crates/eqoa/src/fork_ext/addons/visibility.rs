@@ -260,236 +260,6 @@ fn enable_element(
     true
 }
 
-pub(crate) fn install_managed_health_adapter(
-    host: &Host,
-    lease: &VisibilityLease,
-) -> mlua::Result<()> {
-    if host
-        .lua
-        .named_registry_value::<mlua::Table>("eqoa_modules")
-        .is_ok()
-    {
-        install_native(host, lease)?;
-    }
-    let token = lease.intent.borrow().token;
-    let registry = lease.intent.borrow().registry.clone();
-    if !host.has_host_module("frontiers_forge.player") {
-        health::install_health_adapter(host, token, lease.snapshot.clone(), registry)?;
-    }
-
-    let ui = host.lua.create_table()?;
-    let intent = lease.intent.clone();
-    let snapshot = lease.snapshot.clone();
-
-    // 1. Single element functions
-    macro_rules! bind_element {
-        ($disable_name:literal, $enable_name:literal, $elem_key:literal) => {{
-            let intent_d = intent.clone();
-            let snapshot_d = snapshot.clone();
-            ui.set(
-                $disable_name,
-                host.lua.create_function(move |_, owner: Option<String>| {
-                    let mut i = intent_d.borrow_mut();
-                    let s = snapshot_d.get();
-                    disable_element(&mut i, s, $elem_key, owner)
-                })?,
-            )?;
-            let intent_e = intent.clone();
-            let snapshot_e = snapshot.clone();
-            ui.set(
-                $enable_name,
-                host.lua.create_function(move |_, owner: Option<String>| {
-                    let mut i = intent_e.borrow_mut();
-                    let s = snapshot_e.get();
-                    Ok(enable_element(&mut i, s, $elem_key, owner))
-                })?,
-            )?;
-        }};
-    }
-
-    bind_element!("DisableHealthBar", "EnableHealthBar", "health_bar");
-    bind_element!("DisablePowerBar", "EnablePowerBar", "power_bar");
-    bind_element!("DisableMainExpBar", "EnableMainExpBar", "main_exp_bar");
-    bind_element!(
-        "DisableSecondaryExpBar",
-        "EnableSecondaryExpBar",
-        "secondary_exp_bar"
-    );
-    bind_element!(
-        "DisableTargetNameplate",
-        "EnableTargetNameplate",
-        "target_nameplate"
-    );
-    bind_element!(
-        "DisableGroupMemberPanel",
-        "EnableGroupMemberPanel",
-        "group_member_panel"
-    );
-    bind_element!(
-        "DisableGroupCompassMarkers",
-        "EnableGroupCompassMarkers",
-        "group_compass_marks"
-    );
-    bind_element!("DisablePetPanel", "EnablePetPanel", "pet_panel");
-    bind_element!(
-        "DisableActiveEffectsDisplay",
-        "EnableActiveEffectsDisplay",
-        "active_effects"
-    );
-    bind_element!("DisableChatWindow", "EnableChatWindow", "chat_window");
-
-    // 2. Compound element functions
-    // Experience bars
-    let intent_d = intent.clone();
-    let snapshot_d = snapshot.clone();
-    ui.set(
-        "DisableExperienceBars",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_d.borrow_mut();
-            let s = snapshot_d.get();
-            let m = disable_element(&mut i, s, "main_exp_bar", owner.clone())?;
-            let sec = disable_element(&mut i, s, "secondary_exp_bar", owner)?;
-            Ok(m && sec)
-        })?,
-    )?;
-    let intent_e = intent.clone();
-    let snapshot_e = snapshot.clone();
-    ui.set(
-        "EnableExperienceBars",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_e.borrow_mut();
-            let s = snapshot_e.get();
-            let m = enable_element(&mut i, s, "main_exp_bar", owner.clone());
-            let sec = enable_element(&mut i, s, "secondary_exp_bar", owner);
-            Ok(m && sec)
-        })?,
-    )?;
-
-    // Compass
-    let intent_d = intent.clone();
-    let snapshot_d = snapshot.clone();
-    ui.set(
-        "DisableCompass",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_d.borrow_mut();
-            let s = snapshot_d.get();
-            let face = disable_element(&mut i, s, "compass_face", owner.clone())?;
-            let back = disable_element(&mut i, s, "compass_back", owner)?;
-            Ok(face && back)
-        })?,
-    )?;
-    let intent_e = intent.clone();
-    let snapshot_e = snapshot.clone();
-    ui.set(
-        "EnableCompass",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_e.borrow_mut();
-            let s = snapshot_e.get();
-            let face = enable_element(&mut i, s, "compass_face", owner.clone());
-            let back = enable_element(&mut i, s, "compass_back", owner);
-            Ok(face && back)
-        })?,
-    )?;
-
-    // Ability Bar
-    let intent_d = intent.clone();
-    let snapshot_d = snapshot.clone();
-    ui.set(
-        "DisableAbilityBar",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_d.borrow_mut();
-            let s = snapshot_d.get();
-            let c = disable_element(&mut i, s, "hotbar_draw_compact", owner.clone())?;
-            let e = disable_element(&mut i, s, "hotbar_draw_expanded", owner)?;
-            Ok(c && e)
-        })?,
-    )?;
-    let intent_e = intent.clone();
-    let snapshot_e = snapshot.clone();
-    ui.set(
-        "EnableAbilityBar",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_e.borrow_mut();
-            let s = snapshot_e.get();
-            let c = enable_element(&mut i, s, "hotbar_draw_compact", owner.clone());
-            let e = enable_element(&mut i, s, "hotbar_draw_expanded", owner);
-            Ok(c && e)
-        })?,
-    )?;
-
-    // Group Display
-    let intent_d = intent.clone();
-    let snapshot_d = snapshot.clone();
-    ui.set(
-        "DisableGroupDisplay",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_d.borrow_mut();
-            let s = snapshot_d.get();
-            let p = disable_element(&mut i, s, "group_member_panel", owner.clone())?;
-            let m = disable_element(&mut i, s, "group_compass_marks", owner)?;
-            Ok(p && m)
-        })?,
-    )?;
-    let intent_e = intent.clone();
-    let snapshot_e = snapshot.clone();
-    ui.set(
-        "EnableGroupDisplay",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_e.borrow_mut();
-            let s = snapshot_e.get();
-            let p = enable_element(&mut i, s, "group_member_panel", owner.clone());
-            let m = enable_element(&mut i, s, "group_compass_marks", owner);
-            Ok(p && m)
-        })?,
-    )?;
-
-    // Global UI
-    let intent_d = intent.clone();
-    let snapshot_d = snapshot.clone();
-    ui.set(
-        "DisableUI",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_d.borrow_mut();
-            let s = snapshot_d.get();
-            let mut all = true;
-            for el in ALL_UI_ELEMENTS {
-                all = disable_element(&mut i, s, el, owner.clone())? && all;
-            }
-            Ok(all)
-        })?,
-    )?;
-    let intent_e = intent.clone();
-    let snapshot_e = snapshot.clone();
-    ui.set(
-        "EnableUI",
-        host.lua.create_function(move |_, owner: Option<String>| {
-            let mut i = intent_e.borrow_mut();
-            let s = snapshot_e.get();
-            let mut all = true;
-            for el in ALL_UI_ELEMENTS {
-                all = enable_element(&mut i, s, el, owner.clone()) && all;
-            }
-            Ok(all)
-        })?,
-    )?;
-
-    // 3. Query function
-    let hud_claims_q = lease.intent.borrow().hud_claims.clone();
-    ui.set(
-        "GetHiddenBy",
-        host.lua.create_function(move |lua, element_name: String| {
-            let owners = hud_claims_q.borrow().get_hidden_by(&element_name);
-            let tbl = lua.create_table()?;
-            for (idx, owner) in owners.into_iter().enumerate() {
-                tbl.set(idx + 1, owner)?;
-            }
-            Ok(tbl)
-        })?,
-    )?;
-
-    // 4. Disposition and Class Icon helpers
-    install_icon_helpers(host, &ui)
-}
 
 pub(crate) const CLASS_ICON_TEX_IDS: [u32; 15] = [
     0x17, // 0: Warrior
@@ -519,129 +289,9 @@ pub(crate) fn disposition_tex_id(d: i64) -> u32 {
     }
 }
 
-fn parse_lua_int(val: Option<Value>) -> Option<i64> {
-    match val {
-        Some(Value::Integer(i)) => Some(i),
-        Some(Value::Number(n)) if n.is_finite() => Some(n as i64),
-        Some(Value::String(s)) => s.to_str().ok().and_then(|v| v.parse::<i64>().ok()),
-        _ => None,
-    }
-}
 
-fn fetch_ui_texture(lua: &mlua::Lua, tex_id: Option<u32>) -> mlua::Result<(Value, Value, Value)> {
-    let Some(id) = tex_id else {
-        return Ok((Value::Nil, Value::Nil, Value::Nil));
-    };
-    let icon_mod: mlua::Table = if let Ok(m) = lua.named_registry_value::<mlua::Table>("__forge_icon_mod") {
-        m
-    } else {
-        lua.globals()
-            .get::<mlua::Table>("package")?
-            .get::<mlua::Table>("loaded")?
-            .get("frontiers_forge.icon")?
-    };
-    let get_ui: mlua::Function = icon_mod.get("GetUITexture")?;
-    get_ui.call(id)
-}
 
-fn draw_ui_icon(
-    lua: &mlua::Lua,
-    tex_id: Option<u32>,
-    scale_arg: Option<Value>,
-) -> mlua::Result<bool> {
-    let scale = match scale_arg {
-        None | Some(Value::Nil) => 1.0_f64,
-        Some(Value::Integer(n)) => n as f64,
-        Some(Value::Number(n)) if n.is_finite() => n,
-        _ => return Ok(false),
-    };
-    let (tex, w, h) = fetch_ui_texture(lua, tex_id)?;
-    let (Some(w), Some(h)) = (
-        match w {
-            Value::Integer(n) => Some(n as f64),
-            Value::Number(n) => Some(n),
-            _ => None,
-        },
-        match h {
-            Value::Integer(n) => Some(n as f64),
-            Value::Number(n) => Some(n),
-            _ => None,
-        },
-    ) else {
-        return Ok(false);
-    };
-    if !matches!(tex, Value::UserData(_)) {
-        return Ok(false);
-    }
-    let imgui: mlua::Table = lua.globals().get("ImGui")?;
-    let image: mlua::Function = imgui.get("Image")?;
-    image.call::<()>((tex, w * scale, h * scale))?;
-    Ok(true)
-}
 
-fn install_icon_helpers(host: &Host, ui: &mlua::Table) -> mlua::Result<()> {
-    super::native::bind_compat(
-        &host.lua,
-        ui,
-        "frontiers_forge.ui.GetDispositionFaceTexId",
-        6,
-        host.lua.create_function(|_, val: Option<Value>| {
-            Ok(parse_lua_int(val).map(disposition_tex_id))
-        })?,
-    )?;
-
-    super::native::bind_compat(
-        &host.lua,
-        ui,
-        "frontiers_forge.ui.GetClassIconTexId",
-        6,
-        host.lua.create_function(|_, val: Option<Value>| {
-            Ok(parse_lua_int(val)
-                .filter(|&c| c >= 0)
-                .and_then(|c| CLASS_ICON_TEX_IDS.get(c as usize).copied()))
-        })?,
-    )?;
-
-    super::native::bind_compat(
-        &host.lua,
-        ui,
-        "frontiers_forge.ui.GetClassIconTexture",
-        6,
-        host.lua.create_function(|lua, val: Option<Value>| {
-            let tex_id = parse_lua_int(val)
-                .filter(|&c| c >= 0)
-                .and_then(|c| CLASS_ICON_TEX_IDS.get(c as usize).copied());
-            fetch_ui_texture(lua, tex_id)
-        })?,
-    )?;
-
-    super::native::bind_compat(
-        &host.lua,
-        ui,
-        "frontiers_forge.ui.DrawDispositionIcon",
-        6,
-        host.lua
-            .create_function(|lua, (val, scale): (Option<Value>, Option<Value>)| {
-                draw_ui_icon(lua, parse_lua_int(val).map(disposition_tex_id), scale)
-            })?,
-    )?;
-
-    super::native::bind_compat(
-        &host.lua,
-        ui,
-        "frontiers_forge.ui.DrawClassIcon",
-        6,
-        host.lua
-            .create_function(|lua, (val, scale): (Option<Value>, Option<Value>)| {
-                let tex_id = parse_lua_int(val)
-                    .filter(|&c| c >= 0)
-                    .and_then(|c| CLASS_ICON_TEX_IDS.get(c as usize).copied());
-                draw_ui_icon(lua, tex_id, scale)
-            })?,
-    )?;
-
-    host.register_host_module("frontiers_forge.ui", Value::Table(ui.clone()))
-}
 
 pub(crate) fn native_leaves(element: &str) -> Option<Vec<&'static str>> {
     Some(match element {
@@ -698,6 +348,19 @@ pub(crate) fn native_leaves(element: &str) -> Option<Vec<&'static str>> {
 
 pub(super) fn is_hud_disclosure(token: &str) -> bool {
     token.strip_prefix("hud.").is_some_and(|piece| native_leaves(piece).is_some())
+}
+
+/// Gives a mod's VM the `eqoa.hud` API for `lease`: the parts of the game's HUD it may hold (`eqoa.hud.hide`), each
+/// held under the lease's token and released with it.
+pub(crate) fn install_hud_api(host: &Host, lease: &VisibilityLease) -> mlua::Result<()> {
+    if host
+        .lua
+        .named_registry_value::<mlua::Table>("eqoa_modules")
+        .is_ok()
+    {
+        install_native(host, lease)?;
+    }
+    Ok(())
 }
 
 fn install_native(host: &Host, lease: &VisibilityLease) -> mlua::Result<()> {
@@ -867,12 +530,6 @@ fn install_native(host: &Host, lease: &VisibilityLease) -> mlua::Result<()> {
     Ok(())
 }
 
-pub(crate) fn install_standalone_ui_adapter(host: &Host) -> mlua::Result<()> {
-    let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
-    let lease = VisibilityLease::new(registry).map_err(|e| mlua::Error::runtime(e.to_string()))?;
-    lease.update(host.snapshot.get().health, true);
-    install_managed_health_adapter(host, &lease)
-}
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct PublishedVisibility {
