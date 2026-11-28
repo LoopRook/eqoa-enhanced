@@ -819,3 +819,80 @@ fn a_save_followed_by_the_same_mods_toggle_keeps_both_on_disk() {
     manager.shutdown();
     super::super::options::reset_in_memory();
 }
+
+/// A mod like the chat: it keeps its window's size in a `local` of its entry, hands it to the manager with `on_save` and
+/// takes it back with `on_load`, and runs its entry once (`entryMode: once`).
+fn once_mod(scripts: &Scratch, id: &str, source: &str) {
+    let root = scripts.0.join(id);
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("main.lua"), source).unwrap();
+    fs::write(
+        root.join("mod.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": id, "name": id, "entry": "main.lua",
+            "entryMode": "once", "enabled": true, "capabilities": ["eqoa.events.on"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+}
+
+const SIZED: &str = r#"
+    local state = { w = 100 }
+    eqoa.settings.on_save(function() return { w = state.w } end)
+    eqoa.settings.on_load(function(s) if type(s) == "table" and type(s.w) == "number" then state.w = s.w end end)
+    eqoa.events.on("render", function()
+        if want_w then
+            state.w = want_w
+            want_w = nil
+            assert(eqoa.settings.save({ w = state.w }))
+        end
+        seen_w = state.w
+    end)
+"#;
+
+fn seen_w(manager: &Manager, id: &str) -> i64 {
+    manager.entries.iter().find(|e| e.metadata.id == id).unwrap().instance.as_ref().unwrap().host.lua.globals().get::<Option<i64>>("seen_w").unwrap().unwrap_or(-1)
+}
+
+/// The owner's report: after a mod's Disable then Enable in the Addons window its window is back to the default size.
+/// A mod that keeps its window in a `local` of its entry must have it again after Disable and Enable, in the named
+/// profile and without one, whether the player turned that mod off or another one.
+#[test]
+fn settings_a_mod_keeps_its_window_through_disable_and_enable() {
+    let Some(mut gpu) = Gpu::new() else {
+        eprintln!("SKIP settings_a_mod_keeps_its_window: no GPU adapter");
+        return;
+    };
+    for named in [true, false] {
+        for toggled in ["sized", "other"] {
+            let scripts = Scratch::new();
+            let config = Scratch::new();
+            once_mod(&scripts, "sized", SIZED);
+            once_mod(&scripts, "other", "eqoa.events.on('render', function() end)");
+            let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
+            if named {
+                manager.enable_profiles(Some(config.0.clone()));
+            }
+            for _ in 0..3 {
+                gpu.frame(&mut manager);
+            }
+            assert_eq!(seen_w(&manager, "sized"), 100, "named={named}: the default size to begin with");
+            manager.entries.iter().find(|e| e.metadata.id == "sized").unwrap().instance.as_ref().unwrap().host.lua.globals().set("want_w", 250).unwrap();
+            for _ in 0..3 {
+                gpu.frame(&mut manager);
+            }
+            assert_eq!(seen_w(&manager, "sized"), 250, "named={named}: the player resized the window");
+            manager.queue(Command::Enable(toggled.into(), false));
+            for _ in 0..3 {
+                gpu.frame(&mut manager);
+            }
+            manager.queue(Command::Enable(toggled.into(), true));
+            for _ in 0..4 {
+                gpu.frame(&mut manager);
+            }
+            assert_eq!(seen_w(&manager, "sized"), 250, "named={named}, toggled={toggled}: the size after Disable and Enable");
+            manager.shutdown();
+        }
+    }
+}
