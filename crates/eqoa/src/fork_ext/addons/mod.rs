@@ -47,6 +47,8 @@ pub(crate) mod raid_strips;
 pub(crate) mod change_events;
 #[cfg(test)]
 mod change_events_tests;
+#[cfg(test)]
+mod sandbox_tests;
 pub(crate) mod gesture;
 mod async_json;
 pub(crate) mod bit;
@@ -206,6 +208,9 @@ mod round7c_fix_tests;
 #[cfg(test)]
 mod round7h_tests;
 mod sandbox;
+#[cfg(unix)]
+pub(crate) mod rooted;
+pub(crate) mod sound_mix;
 mod spike;
 pub(crate) mod storage;
 pub(crate) mod write_queue;

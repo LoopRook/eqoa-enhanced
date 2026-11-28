@@ -304,6 +304,10 @@ fn read(path: &Path) -> std::result::Result<Vec<u8>, String> {
 // Reject symlinks in every existing component, including dangling links. This
 // guards both reads and writes before create_dir_all/atomic_replace follows them.
 pub(super) fn no_links(path: &Path) -> std::result::Result<(), String> {
+    // Linux and macOS: no link of any owner below the root the path was registered under (`rooted.rs`).
+    #[cfg(unix)]
+    return super::rooted::links_below_root(path);
+    #[cfg(not(unix))]
     for p in path.ancestors() {
         if let Ok(meta) = fs::symlink_metadata(p) {
             if meta.file_type().is_symlink() {
@@ -318,6 +322,7 @@ pub(super) fn no_links(path: &Path) -> std::result::Result<(), String> {
             }
         }
     }
+    #[cfg(not(unix))]
     Ok(())
 }
 
@@ -372,6 +377,16 @@ pub(super) fn install(host: &Host, addon: &DiscoveredAddon, data: Option<PathBuf
         .any(|c| c == "large_data")
     {
         lua.set_memory_limit(super::async_json::JSON_HEAP)?;
+    }
+    // Linux and macOS: the roots a mod's files live under are resolved once, here, and their handles held
+    // (`rooted.rs`). The data folder is not a root of its own: it is descended from the configuration folder's
+    // `addons` folder, so a link made of it is a link below a root and is refused.
+    #[cfg(unix)]
+    {
+        super::rooted::register_addon(addon);
+        if let Some(parent) = data.as_deref().and_then(Path::parent) {
+            super::rooted::register_root(parent);
+        }
     }
     lua.set_app_data(super::sandbox::Mounts {
         addon: addon.clone(),
@@ -433,7 +448,7 @@ pub(super) fn install(host: &Host, addon: &DiscoveredAddon, data: Option<PathBuf
                     super::deferred_sync::atomic_replace_deferred(&target, &[], Some(&addon_open.id)).map_err(|e| e.to_string())?;
                     if let Some(deleted) = deleted {
                         if deleted.exists() {
-                            fs::remove_file(deleted).map_err(|e| e.to_string())?;
+                            super::sandbox::remove_file(&deleted).map_err(|e| e.to_string())?;
                         }
                     }
                     Ok(FileState {
@@ -600,6 +615,33 @@ fn list_entries(
         }
         let _guard =
             super::sandbox::lock_parents(&root.join("__list_guard"), false).map_err(denied)?;
+        // Linux and macOS: read from the folder's held handle, the glob and the cap applied entry by entry
+        // as the folder is read, in the order the Windows loop below does (`rooted.rs`).
+        #[cfg(unix)]
+        super::rooted::list_each::<(&'static str, String)>(
+            &root,
+            |name, is_link| {
+                if is_link {
+                    return Err(denied("symlink in addon file path".into()));
+                }
+                let name = name
+                    .into_string()
+                    .map_err(|_| ("io_error", "directory contains a non-UTF-8 name".into()))?;
+                if !filename_matches(glob, &name) {
+                    return Ok(());
+                }
+                names.insert(name);
+                if names.len() > 1024 {
+                    return Err((
+                        "quota",
+                        "directory enumeration exceeds 1,024 entries".into(),
+                    ));
+                }
+                Ok(())
+            },
+            |e| if e.contains("symlink") { denied(e) } else { ("io_error", e) },
+        )?;
+        #[cfg(not(unix))]
         for entry in fs::read_dir(&root).map_err(|e| ("io_error", e.to_string()))? {
             let entry = entry.map_err(|e| ("io_error", e.to_string()))?;
             no_links(&entry.path()).map_err(denied)?;
@@ -640,11 +682,20 @@ fn list_entries(
             super::sandbox::lock_resource(&source)
         }
         .map_err(denied)?;
-        let metadata = fs::metadata(&source).map_err(|e| ("io_error", e.to_string()))?;
-        if !metadata.is_file() && !metadata.is_dir() {
+        #[cfg(unix)]
+        let (is_file, is_dir, len) = {
+            let st = super::rooted::stat(&source).map_err(denied)?;
+            (st.is_file, st.is_dir, st.len)
+        };
+        #[cfg(not(unix))]
+        let (is_file, is_dir, len) = {
+            let metadata = fs::metadata(&source).map_err(|e| ("io_error", e.to_string()))?;
+            (metadata.is_file(), metadata.is_dir(), metadata.len())
+        };
+        if !is_file && !is_dir {
             return Err(denied("special files are excluded".into()));
         }
-        records.push(serde_json::json!({"path":path,"kind":if metadata.is_dir(){"directory"}else{"file"},"size":if metadata.is_file(){Some(metadata.len())}else{None}}));
+        records.push(serde_json::json!({"path":path,"kind":if is_dir{"directory"}else{"file"},"size":if is_file{Some(len)}else{None}}));
     }
     Ok(records)
 }
@@ -799,6 +850,7 @@ pub(super) fn install_native(host: &Host) -> Result<()> {
                                 "not_found"
                             } else if e.contains("reparse point")
                                 || e.contains("symlink")
+                                || e.contains("not a regular file")
                                 || e.contains("imports staging")
                             {
                                 "permission_denied"
@@ -2010,7 +2062,7 @@ mod tests {
             .unwrap();
         fs::create_dir_all(data.join("files/data")).unwrap();
         fs::write(data.join("files/data/full"), vec![b'x'; 15 * 1024 * 1024]).unwrap();
-        h.execute("finished=false;eqoa.events.on('resource.failed',function(e) assert(e.data.request==req and e.data.kind=='json_saved');finished=true end);req=assert(eqoa.files.save_json_async('journal.json',{payload=string.rep('x',2*1024*1024)}))").unwrap();
+        h.execute("finished=false;eqoa.events.on('resource.failed',function(e) assert(e.data.request==req and e.data.kind=='json_saved');finished=true end);local p='x';for i=1,21 do p=p..p end;req=assert(eqoa.files.save_json_async('journal.json',{payload=p}))").unwrap();
         drive_json(&h, "finished");
     }
     #[test]

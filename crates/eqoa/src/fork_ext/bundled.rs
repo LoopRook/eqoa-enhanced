@@ -939,30 +939,49 @@ struct Registry {
 }
 
 fn no_links(path: &Path) -> Result<(), String> {
-    for component in path.ancestors() {
-        match fs::symlink_metadata(component) {
-            Ok(meta) => {
-                let mut link = meta.file_type().is_symlink();
-                #[cfg(windows)]
-                {
-                    use std::os::windows::fs::MetadataExt;
-                    link |= meta.file_attributes() & 0x400 != 0;
+    // Linux and macOS: no link of any owner below the root the path was registered under (`addons/rooted.rs`).
+    #[cfg(unix)]
+    return super::addons::rooted::links_below_root(path);
+    #[cfg(not(unix))]
+    {
+        for component in path.ancestors() {
+            match fs::symlink_metadata(component) {
+                Ok(meta) => {
+                    let mut link = meta.file_type().is_symlink();
+                    #[cfg(windows)]
+                    {
+                        use std::os::windows::fs::MetadataExt;
+                        link |= meta.file_attributes() & 0x400 != 0;
+                    }
+                    if link {
+                        return Err(format!(
+                            "link/reparse point in bundled path: {}",
+                            component.display()
+                        ));
+                    }
                 }
-                if link {
-                    return Err(format!(
-                        "link/reparse point in bundled path: {}",
-                        component.display()
-                    ));
-                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("cannot inspect bundled path: {e}")),
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("cannot inspect bundled path: {e}")),
         }
+        Ok(())
     }
-    Ok(())
 }
 
 fn read_bounded(path: &Path, limit: usize) -> Result<Option<Vec<u8>>, String> {
+    // Linux and macOS: read from the handle opened below the held folders (`addons/rooted.rs`).
+    #[cfg(unix)]
+    return match super::addons::rooted::read_file(path, limit) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e == "file not found" => Ok(None),
+        Err(e) => Err(format!("cannot read bundle file: {e}")),
+    };
+    #[cfg(not(unix))]
+    read_bounded_by_path(path, limit)
+}
+
+#[cfg(not(unix))]
+fn read_bounded_by_path(path: &Path, limit: usize) -> Result<Option<Vec<u8>>, String> {
     no_links(path)?;
     let file = match fs::File::open(path) {
         Ok(f) => f,
@@ -983,6 +1002,8 @@ fn read_bounded(path: &Path, limit: usize) -> Result<Option<Vec<u8>>, String> {
 }
 
 fn read_registry(config_dir: &Path) -> Result<Registry, String> {
+    #[cfg(unix)]
+    super::addons::rooted::register_root(config_dir);
     let Some(bytes) = read_bounded(&bundled_registry_path(config_dir), MAX_REGISTRY_BYTES)? else {
         return Ok(Registry::default());
     };
@@ -1025,6 +1046,8 @@ pub fn load_bundled_registry(config_dir: Option<&Path>, mods_dir: &Path) -> BTre
 }
 
 fn save_bundled_registry(config_dir: &Path, registry: &Registry) -> Result<(), String> {
+    #[cfg(unix)]
+    super::addons::rooted::register_root(config_dir);
     let path = bundled_registry_path(config_dir);
     no_links(&path)?;
     let bytes = serde_json::to_vec_pretty(
@@ -1079,6 +1102,8 @@ fn bootstrap_hashes(path: &str) -> BTreeSet<String> {
 /// none extra and none missing, each byte for byte this build's; (c) the manifest discovery reads there
 /// (`manifest.json` before `mod.json`) and the entry it chose are among them. Anything else is not.
 pub fn is_shipped_package(package: &str, root: &Path, install_root: &Path, entry: &Path) -> bool {
+    #[cfg(unix)]
+    super::addons::rooted::register_root(install_root);
     if !PACKAGES.contains(&package) {
         return false;
     }
@@ -1173,6 +1198,11 @@ pub(crate) fn install_bundled_mods_saying(
         return Err("cannot install bundled mods into unavailable mods folder fallback".into());
     }
     let cfg = config_dir.ok_or("config directory unavailable")?;
+    #[cfg(unix)]
+    {
+        super::addons::rooted::register_root(mods_dir);
+        super::addons::rooted::register_root(cfg);
+    }
     no_links(mods_dir)?;
     let mut registry = read_registry(cfg)?;
     let key = mods_folder_key(mods_dir);

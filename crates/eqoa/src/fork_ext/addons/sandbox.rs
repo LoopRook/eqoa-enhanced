@@ -65,6 +65,10 @@ impl Mounts {
         for prefix in ["package_resources/", "resources/"] {
             let key = self.key(&format!("{prefix}{normalized}"))?;
             match self.read_path(&key) {
+                // Linux and macOS: a link answers "refused" before anything asks whether what it points at
+                // exists, so a link can never be used to learn that.
+                #[cfg(unix)]
+                Ok(p) if super::file_io::no_links(&p).is_err() => return Err(super::file_io::no_links(&p).unwrap_err()),
                 Ok(p) if p.is_file() => {
                     super::file_io::no_links(&p)?;
                     return Ok(p);
@@ -109,7 +113,7 @@ impl Mounts {
         check_quota(root, &target, bytes.len())?;
         super::deferred_sync::atomic_replace_deferred(&target, bytes, Some(&self.addon.id)).map_err(|e| e.to_string())?;
         if deleted.exists() {
-            fs::remove_file(&deleted).map_err(|e| e.to_string())?;
+            remove_file(&deleted).map_err(|e| e.to_string())?;
         }
         super::exchange::saved(self, &key);
         Ok(())
@@ -148,9 +152,29 @@ impl Mounts {
     }
 }
 
+/// Removes a file a mod's data folder holds: relative to the held folder on Linux and macOS.
+pub(crate) fn remove_file(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    return super::rooted::remove_file(path);
+    #[cfg(not(unix))]
+    fs::remove_file(path)
+}
+
 pub(crate) struct PathGuard {
     _parents: Vec<fs::File>,
 }
+/// Linux and macOS: the folders above `path` are held open from a resolved root down, none a link (`rooted.rs`).
+#[cfg(unix)]
+pub(crate) fn lock_parents(path: &Path, create: bool) -> Result<PathGuard, String> {
+    path.parent().ok_or("file has no parent")?;
+    Ok(PathGuard {
+        _parents: match super::rooted::descend_parent(path, create)? {
+            super::rooted::Held::Missing => Vec::new(),
+            super::rooted::Held::At(chain, _) => chain.into_files(),
+        },
+    })
+}
+#[cfg(not(unix))]
 pub(crate) fn lock_parents(path: &Path, create: bool) -> Result<PathGuard, String> {
     let parent = path.parent().ok_or("file has no parent")?;
     let mut dirs = parent.ancestors().collect::<Vec<_>>();
@@ -201,6 +225,11 @@ pub(crate) fn lock_parents(path: &Path, create: bool) -> Result<PathGuard, Strin
     }
     Ok(PathGuard { _parents: handles })
 }
+#[cfg(unix)]
+pub(crate) fn lock_resource(path: &Path) -> Result<PathGuard, String> {
+    Ok(PathGuard { _parents: super::rooted::open_regular(path)? })
+}
+#[cfg(not(unix))]
 pub(crate) fn lock_resource(path: &Path) -> Result<PathGuard, String> {
     let mut guard = lock_parents(path, false)?;
     super::file_io::no_links(path)?;
@@ -227,6 +256,12 @@ pub(crate) fn lock_resource(path: &Path) -> Result<PathGuard, String> {
     }
     Ok(guard)
 }
+/// A regular file's bytes, at most `max`, read from the handle that was opened below the held folders.
+#[cfg(unix)]
+pub(crate) fn read_bounded(path: &Path, max: usize) -> Result<Vec<u8>, String> {
+    super::rooted::read_file(path, max)
+}
+#[cfg(not(unix))]
 pub(crate) fn read_bounded(path: &Path, max: usize) -> Result<Vec<u8>, String> {
     let _guard = lock_resource(path)?;
     let mut options = fs::OpenOptions::new();
@@ -296,10 +331,11 @@ fn read_settings_file(path: &Path, max: u64) -> Result<serde_json::Value, String
     if fs::metadata(path).map_err(|e| e.to_string())?.len() > max {
         return Err("settings file exceeds quota".into());
     }
-    #[cfg(windows)]
+    // The profile files are the host's own (configuration folder): no root of a mod holds them.
+    #[cfg(unix)]
+    let bytes = super::rooted::read_file_internal(path, max as usize)?;
+    #[cfg(not(unix))]
     let bytes = read_bounded(path, max as usize)?;
-    #[cfg(not(windows))]
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
     serde_json::from_slice(&bytes).map_err(|e| e.to_string())
 }
 
