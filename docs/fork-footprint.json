@@ -555,12 +555,6 @@
       "count": 5
     },
     {
-      "path": "crates/eqoa/src/viewer.rs",
-      "name": "addon HUD preparation",
-      "pattern": "fork_report::prepare_addons\\(",
-      "count": 1
-    },
-    {
       "path": "crates/eqoa/src/play.rs",
       "name": "Enhanced Support note",
       "pattern": "crate::fork_ext::report_label::bug_note\\(",
@@ -576,12 +570,6 @@
       "path": "crates/eqoa/src/crashfile.rs",
       "name": "Enhanced crash send identity",
       "pattern": "crate::fork_ext::report_label::pending\\(",
-      "count": 1
-    },
-    {
-      "path": "crates/eqoa/src/viewer.rs",
-      "name": "addon overlay submission",
-      "pattern": "fork_report::submit_addons\\(",
       "count": 1
     },
     {
@@ -720,12 +708,6 @@
       "path": "crates/eqoa/src/play.rs",
       "name": "A12 target rings hidden",
       "pattern": "fork_hud::rings_hidden\\(",
-      "count": 1
-    },
-    {
-      "path": "crates/eqoa/src/viewer.rs",
-      "name": "A12 frame view for camera.project",
-      "pattern": "fork_report::view\\(",
       "count": 1
     },
     {

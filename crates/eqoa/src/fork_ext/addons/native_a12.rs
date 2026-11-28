@@ -3,8 +3,8 @@
 //! point of the world falls on the screen a mod draws on. The three hide switches (`name_plates`, `damage_numbers`,
 //! `target_rings`) are `eqoa.hud.hide` elements (`visibility.rs`).
 //!
-//! The view is the one the renderer used for the frame being drawn: `fork_report::view` hands it over from the
-//! viewer right after the frame's view is made, before the mods' Lua runs (`prepare_addons`), so a plate follows a
+//! The view is the one the renderer used for the frame being drawn: the mods' layer (`addons::layer`) hands it over from the
+//! viewer right after the frame's view is made, before the mods' Lua runs (`Layer::frame`), so a plate follows a
 //! head with no frame of lag. Presentation, not game logic: plain `f64` maths as the name plates' own projection
 //! (`play::labels`), no `ee::*`, because nothing here is an input to the game's state or its replies.
 use super::{

@@ -1935,8 +1935,6 @@ pub struct PendingGfx {
 }
 
 struct Gfx {
-    #[cfg(not(target_arch = "wasm32"))]
-    forge_runtime: crate::fork_ext::addons::Runtime,
     window: Arc<Window>,
     /// None under `EQOA_OFFSCREEN`: frames go to `offscreen` and are never
     /// presented.
@@ -2493,6 +2491,9 @@ struct App {
     /// The instance the window's device was made on, for a new device in
     /// place of a lost one (`recover`); none in a page (`web::remake`).
     instance: Option<wgpu::Instance>,
+    /// A layer drawn over the finished frame, offered each window event first
+    /// (`hooks::Overlay`); none unless a build attaches one.
+    overlay: Option<Box<dyn crate::hooks::Overlay>>,
     /// Where the sky's models start in `Gfx::models`.
     sky_at: Option<usize>,
     /// A world change under way: the world's file, the arrival, and its
@@ -2738,6 +2739,7 @@ fn run_app(lib: Library, source: Source, play: Option<crate::play::Play>, pendin
         body_at: 0,
         body_model: None,
         instance: None,
+        overlay: None,
         sky_at: None,
         entering: None,
         swapping: None,
@@ -4054,11 +4056,8 @@ impl App {
         }
         let depth = render::depth_view(&device, config.width, config.height);
         let offscreen = surface.is_none().then(|| offscreen_target(&device, &config));
-        #[cfg(not(target_arch = "wasm32"))]
-        let forge_runtime = crate::fork_ext::addons::Runtime::from_env();
-        self.gfx = Some(Gfx {
-            #[cfg(not(target_arch = "wasm32"))] forge_runtime,
-            window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title: "EQOA".into(), present_modes: Vec::new(), resized: false, whole: None, surface_state: crate::surface::State::Ready, surface_retry: None, instance: self.instance.clone() });
+        self.overlay = crate::fork_ext::overlay();
+        self.gfx = Some(Gfx { window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title: "EQOA".into(), present_modes: Vec::new(), resized: false, whole: None, surface_state: crate::surface::State::Ready, surface_retry: None, instance: self.instance.clone() });
         // before the world there is nothing to load: the pregame draws
         if self.host.is_some() {
             if let Some(g) = &self.gfx {
@@ -4218,7 +4217,7 @@ impl App {
         }
         let depth = render::depth_view(&device, config.width, config.height);
         let offscreen = surface.is_none().then(|| offscreen_target(&device, &config));
-        let mut g = Gfx { #[cfg(not(target_arch = "wasm32"))] forge_runtime: old.forge_runtime.for_new_device(), window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title, present_modes, resized: true, whole, surface_state: crate::surface::State::Configure, surface_retry: None, instance: self.instance.clone() };
+        let mut g = Gfx { window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title, present_modes, resized: true, whole, surface_state: crate::surface::State::Configure, surface_retry: None, instance: self.instance.clone() };
         // the character and the sky in their places (`load`'s order)
         if self.walker.is_some() {
             self.body_at = usize::MAX;
@@ -4240,6 +4239,7 @@ impl App {
         }
         g.window.request_redraw();
         self.gfx = Some(g);
+        if let Some(o) = &mut self.overlay { o.device_remade(); }
         self.textures_drawn = crate::texpack::generation();
         self.retexture();
         // said on the page with the loss's reason, before `recovered` lets it go
@@ -4402,10 +4402,8 @@ impl App {
             _ => g.renderer.draw_text(&g.device, &mut enc, &f.color, &f.depth, f.size),
         }
         g.renderer.scale.resolve(&mut enc, &target);
-        #[cfg(not(target_arch = "wasm32"))]
-        g.forge_runtime.draw(&g.window, &g.device, &g.queue, g.config.format, &mut enc, &target,
-            crate::fork_ext::addons::host::Snapshot::default(), None);
-        g.queue.submit([enc.finish()]);
+        let over = self.overlay.as_mut().and_then(|o| o.frame(crate::hooks::OverlayFrame { window: Some(&g.window), device: &g.device, queue: &g.queue, format: g.config.format, size: (g.config.width, g.config.height), target: &target, depth: &g.depth, ui: None, view_proj: None, play: None, walker: None, server: None }));
+        g.queue.submit(std::iter::once(enc.finish()).chain(over));
         #[cfg(not(target_arch = "wasm32"))]
         fork_report::shot(g, frame.as_ref());
         shoot(&mut self.shots, g, now, &host.pre.describe());
@@ -5647,6 +5645,26 @@ impl App {
     }
 }
 
+impl App {
+    /// A window event offered to the overlay's layer before the game has it:
+    /// true when the layer took it. Where the pointer is shut (`pointer_shut`)
+    /// the layer sees only a release, to let go of what it held.
+    fn overlay_event(&mut self, event: &WindowEvent) -> bool {
+        let shut = self.pointer_shut(event);
+        let release = matches!(event, WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Released)
+            || matches!(event, WindowEvent::MouseInput { state: ElementState::Released, .. });
+        if shut && !release { return true; }
+        let (Some(o), Some(g)) = (self.overlay.as_mut(), self.gfx.as_ref()) else { return shut };
+        let took = o.event(&g.window, event, self.play.as_mut());
+        if shut || !took { return shut; }
+        if let WindowEvent::CursorMoved { position, .. } = event {
+            self.cursor = (position.x, position.y);
+            self.mouse.moved(position.x, position.y);
+        }
+        true
+    }
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         // macOS: Settings… (⌘,) in the app menu winit made (`macos`), once
@@ -5836,8 +5854,7 @@ impl ApplicationHandler for App {
     /// teardown of the graphics, the sound and the controllers, so a
     /// program stuck in that holds no other window's controller.
     fn exiting(&mut self, _: &ActiveEventLoop) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(g) = &mut self.gfx { g.forge_runtime.shutdown(); }
+        self.overlay = None;
         self.winplace.flush(true);
         #[cfg(not(target_arch = "wasm32"))]
         crate::multibox::leave();
@@ -5845,10 +5862,7 @@ impl ApplicationHandler for App {
 
     /// The mouse's own motion: the look while it holds the pointer.
     fn device_event(&mut self, _: &ActiveEventLoop, _: winit::event::DeviceId, event: winit::event::DeviceEvent) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let winit::event::DeviceEvent::MouseMotion { .. } = &event {
-            if self.gfx.as_ref().is_some_and(|g| g.forge_runtime.captures_motion()) { return; }
-        }
+        if matches!(event, winit::event::DeviceEvent::MouseMotion { .. }) && self.overlay.as_ref().is_some_and(|o| o.holds_mouse()) { return; }
         self.stall.enter(Instant::now());
         let what = if let winit::event::DeviceEvent::MouseMotion { delta } = event {
             // none in an [OG] account's world (`pointer_shut`)
@@ -5873,6 +5887,7 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         #[cfg(not(target_arch = "wasm32"))]
         if fork_report::event(self, el, &event) { return; }
+        if self.overlay_event(&event) { return; }
         let what = crate::stall::event_name(&event);
         self.stall.enter(Instant::now());
         self.handle_window_event(el, id, event);
@@ -7372,8 +7387,6 @@ impl App {
                     None => self.camera.view(self.bounds, g.config.width as f32 / g.config.height as f32),
                 };
                 self.last_view = Some(view.view_proj);
-                #[cfg(not(target_arch = "wasm32"))]
-                fork_report::view(view.view_proj, (g.config.width, g.config.height));
                 if let Some(p) = self.play.as_mut() {
                     p.pointer_view = Some((view.view_proj, (g.config.width, g.config.height)));
                 }
@@ -7383,8 +7396,8 @@ impl App {
                     p.indoor_probe(w, self.frame_s);
                 }
                 crate::fork_ext::hud_stage("hud: mods");
-                #[cfg(not(target_arch = "wasm32"))]
-                let addon_overlay = fork_report::prepare_addons(g, frame.as_ref(), self.play.as_ref(), self.walker.as_ref(), self.booted.as_ref().and_then(|s| s.server.as_deref()));
+                let over_target = frame.as_ref().map(|f| &f.texture).or(g.offscreen.as_ref()).map(|t| t.create_view(&Default::default()));
+                let over = over_target.as_ref().and_then(|target| self.overlay.as_mut().and_then(|o| o.frame(crate::hooks::OverlayFrame { window: Some(&g.window), device: &g.device, queue: &g.queue, format: g.config.format, size: (g.config.width, g.config.height), target, depth: &g.depth, ui: g.renderer.ui.as_mut(), view_proj: Some(view.view_proj), play: self.play.as_ref(), walker: self.walker.as_ref(), server: self.booted.as_ref().and_then(|s| s.server.as_deref()) })));
                 if let (Some(p), Some(w)) = (&mut self.play, &self.walker) {
                     // Hide UI (`hideui`): a window up or the update's question
                     // shows it all again; the loading screen is never hidden
@@ -7553,10 +7566,7 @@ impl App {
                 }
                 g.renderer.scale.resolve(&mut enc, &target);
                 mark(&mut self.perf, 11);
-                #[cfg(not(target_arch = "wasm32"))]
-                let sent = fork_report::submit_addons(&g.queue, enc, addon_overlay);
-                #[cfg(target_arch = "wasm32")]
-                let sent = g.queue.submit([enc.finish()]);
+                let sent = g.queue.submit(std::iter::once(enc.finish()).chain(over));
                 #[cfg(not(target_arch = "wasm32"))]
                 fork_report::shot(g, frame.as_ref());
                 if !self.shots.is_empty() {
@@ -7761,3 +7771,7 @@ mod tests {
         assert_eq!(verts(&lib), 2882, "the 2002 disc's human");
     }
 }
+
+#[cfg(test)]
+#[path = "overlay_test.rs"]
+mod overlay_test;
