@@ -17,6 +17,12 @@ that was fixed (a re-enabled mod's actions were never dispatched; 8e1d09ce) and 
 the same cause: confirm at one travel NPC in the next ordinary session; if it still fails, find what their dialogue
 does differently.
 
+## H (Hide UI) should also hide mod windows (owner, 2026-11-28)
+
+H hides the game's HUD but has never hidden ImGui mod windows (our chat, the EQOA frames and other mods'
+windows): `hud_layer.rs`/`hud_layout.rs` honour `hideui::hidden()`, the mod windows do not. The owner wants
+H to hide them too. After the pull requests.
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
