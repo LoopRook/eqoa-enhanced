@@ -2,86 +2,24 @@
 // Upstream portions up to 1e23e80 remain MIT (NOTICE).
 //! HUD-number adapter; stock HUD layout remains in the parent.
 use super::{HudState, UiRaster};
-use render::ui::{Anchor, Vertical};
+use render::ui::Vertical;
+#[cfg(test)]
+use render::ui::Anchor;
+#[cfg(test)]
 use vi::ui::{Raster, Vui};
-
-pub(crate) fn health_visible(s: &HudState) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        !s.forge_health_hidden
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = s;
-        true
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn published<F: FnOnce(&crate::fork_ext::addons::visibility::PublishedVisibility) -> bool>(f: F) -> bool {
-    f(&crate::fork_ext::addons::visibility::effective_visibility())
-}
-
-#[cfg(target_arch = "wasm32")]
-mod visibility_stub {
-    pub struct PublishedVisibility {
-        pub minimap: bool,
-        pub health_bar: bool,
-        pub compass: bool,
-        pub group_compass_marks: bool,
-        pub target: bool,
-        pub group_panel: bool,
-        pub pet: bool,
-        pub power_bar: bool,
-        pub main_exp_bar: bool,
-        pub secondary_exp_bar: bool,
-        pub chat: bool,
-        pub ability_bar: bool,
-        pub active_effects: bool,
-        pub raid_list: bool,
-        pub quest_tracker: bool,
-        pub dps_meter: bool,
-        pub breath: bool,
-        pub spell_bars: bool,
-        pub utility_bars: bool,
-        pub name_plates: bool,
-        pub damage_numbers: bool,
-        pub target_rings: bool,
-        pub stat_window: bool,
-    }
-    impl PublishedVisibility {
-        pub fn player_hidden(&self) -> bool {
-            false
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn published<F: FnOnce(&visibility_stub::PublishedVisibility) -> bool>(_: F) -> bool {
-    true
-}
-
-/// Round A12: a mod holds the game's name plates, floating damage numbers or target rings (it draws its own).
-pub(crate) fn plates_hidden() -> bool {
-    !published(|v| !v.name_plates)
-}
-
-pub(crate) fn damage_hidden() -> bool {
-    !published(|v| !v.damage_numbers)
-}
-
-pub(crate) fn rings_hidden() -> bool {
-    !published(|v| !v.target_rings)
-}
 
 /// A mod holds the game's own Stat Window (F4, `/stats`): it is not drawn, takes no click, and F4 does nothing.
 /// The player's "Use the game's windows" switch gives the game's window back whatever a mod holds.
 pub(crate) fn stat_window_visible() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
-    if crate::fork_ext::addons::window_takeover::use_game_windows() {
-        return true;
+    {
+        crate::fork_ext::addons::window_takeover::use_game_windows()
+            || !crate::fork_ext::addons::visibility::effective_visibility().stat_window
     }
-    published(|v| !v.stat_window)
+    #[cfg(target_arch = "wasm32")]
+    {
+        true
+    }
 }
 
 /// What the player asked of the Stat Window with its key, `/stats` or `/stats on|off`.
@@ -127,53 +65,12 @@ fn stat_window_held(ask: StatAsk) -> bool {
     true
 }
 
-pub(crate) fn compass_visible(_s: &HudState) -> bool {
-    #[cfg(test)]
-    PATCHES_DRAWN.with(|p| *p.borrow_mut() = Some(_s.patches.iter().map(|m| (m.id, m.pos)).collect()));
-    published(|v| !v.compass)
-}
 
 /// The group's compass patches the last HUD frame was given (`Hud::draw_patch` asks `compass_visible` first), for
 /// the tests of the places they are filled from.
 #[cfg(test)]
 thread_local! {
     pub(crate) static PATCHES_DRAWN: std::cell::RefCell<Option<Vec<(u32, Option<[f32; 3]>)>>> = const { std::cell::RefCell::new(None) };
-}
-
-pub(crate) fn group_compass_marks_visible(_s: &HudState) -> bool {
-    published(|v| !v.group_compass_marks)
-}
-
-pub(crate) fn target_visible(_s: &HudState) -> bool {
-    published(|v| !v.target)
-}
-
-pub(crate) fn group_visible(_s: &HudState) -> bool {
-    published(|v| !v.group_panel)
-}
-
-pub(crate) fn pet_visible(_s: &HudState) -> bool {
-    published(|v| !v.pet)
-}
-
-pub(crate) fn power_bar_visible(_s: &HudState) -> bool {
-    published(|v| !v.power_bar)
-}
-
-pub(crate) fn main_exp_bar_visible(_s: &HudState) -> bool {
-    published(|v| !v.main_exp_bar)
-}
-
-pub(crate) fn secondary_exp_bar_visible(_s: &HudState) -> bool {
-    published(|v| !v.secondary_exp_bar)
-}
-
-pub(crate) fn exp_bar_visible(_s: &HudState) -> bool {
-    published(|v| !v.main_exp_bar && !v.secondary_exp_bar)
-}
-
-pub(crate) fn chat_window_visible() -> bool {
-    published(|v| !v.chat)
 }
 
 /// Whether chat-history mode (33) keeps the stock HUD carousel on screen.
@@ -203,179 +100,6 @@ pub(crate) fn chat_history_key(key: i32, down: bool) {
     crate::fork_ext::chat_history::key(key, down);
 }
 
-pub(crate) fn ability_bar_visible() -> bool {
-    published(|v| !v.ability_bar)
-}
-
-pub(crate) fn utility_bar_visible() -> bool {
-    published(|v| !v.ability_bar && !v.utility_bars)
-}
-
-pub(crate) fn active_effects_visible() -> bool {
-    published(|v| !v.active_effects)
-}
-
-pub(crate) fn raid_hidden() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        crate::fork_ext::addons::visibility::effective_visibility().raid_list
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
-}
-
-pub(crate) fn meter_hidden() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        crate::fork_ext::addons::visibility::effective_visibility().dps_meter
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-thread_local! {
-    static LAST_GROUP_WAS_RAID: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn take_last_group_was_raid() -> Option<bool> {
-    LAST_GROUP_WAS_RAID.with(|c| c.replace(None))
-}
-
-/// Suppresses HUD click-area registration (`Hud::note`, seam 4) when the piece is hidden by a mod.
-/// `Pick::Report` is never suppressed.
-pub(crate) fn skip_pick(_what: super::Pick) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        use super::Pick;
-        let v = crate::fork_ext::addons::visibility::effective_visibility();
-        match _what {
-            Pick::Me => v.player_hidden(),
-            Pick::Member(_) => {
-                LAST_GROUP_WAS_RAID.with(|c| c.set(Some(false)));
-                v.group_panel
-            }
-            Pick::Raid(_) | Pick::RaidGroup(_) => {
-                LAST_GROUP_WAS_RAID.with(|c| c.set(Some(true)));
-                v.raid_list
-            }
-            Pick::Pet => v.pet,
-            Pick::Minimap => v.minimap,
-            Pick::Quests => v.quest_tracker,
-            Pick::Meter(_) => v.dps_meter,
-            // upstream's PC Settings button (sync 2026-11-25): no mod hides it
-            Pick::Report | Pick::Settings => false,
-        }
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
-}
-
-/// Draws the stock active-effects bar unless an addon has claimed it.
-pub(crate) fn draw_active_effects(vui: &Vui, r: &mut dyn Raster, fx: &net::dump::Effects) {
-    if active_effects_visible() {
-        crate::influence::draw(vui, r, fx);
-    }
-}
-
-/// A raster that throws away all draw commands, used to keep WndChat's
-/// per-frame state (text.age, scroll repeat, open/close animation) advancing
-/// while the stock chat window is hidden by an addon claim.
-struct NullRaster;
-// upstream's chat draws on a `ui::Layout` since sync 2026-11-25; every Layout method has a default
-impl crate::ui::Layout for NullRaster {}
-impl Raster for NullRaster {
-    fn blit(&mut self, _id: u32, _flags: u32, _at: [i32; 2], _a: [i32; 2], _b: [i32; 2], _mode: i32, _alpha: f32) {}
-    fn stretch_blit(&mut self, _id: u32, _flags: u32, _at: [i32; 2], _size: [i32; 2], _a: [i32; 2], _b: [i32; 2], _mode: i32, _alpha: f32) {}
-    fn fill_fan(&mut self, _color: [f32; 4], _corners: [[i32; 2]; 4]) {}
-    fn blit_full(&mut self, _id: u32, _flags: u32, _at: [i32; 2], _mode: i32, _alpha: f32) {}
-    fn draw_string(&mut self, _at: [i32; 2], _color: [f32; 4], _s: &[u16]) {}
-    fn draw_centered_string(&mut self, _at: [i32; 2], _color: [f32; 4], _s: &[u16], _mode: u32) {}
-    fn string_width(&self, _s: &[u16]) -> i32 { 0 }
-    fn point_size(&self) -> i32 { 12 }
-    fn viewport(&self) -> [i32; 4] { [0, 0, 639, 447] }
-    fn set_viewport(&mut self, _v: [i32; 4]) {}
-}
-
-/// Draws the stock chat window unless an addon has claimed it. The window's
-/// state still advances every frame so that scroll repeats, open/close
-/// animation and text ageing stay in sync with the server/chat stream.
-pub(crate) fn draw_chat_window(
-    wnd: &mut crate::chat::WndChat,
-    vui: &Vui,
-    r: &mut dyn crate::ui::Layout,
-    now: u32,
-    dt: f32,
-) {
-    // Addons scrolling the same history repeat on the stock clock.
-    crate::fork_ext::chat_history::tick(dt);
-    if chat_window_visible() {
-        wnd.draw(vui, r, now, dt);
-    } else {
-        if wnd.mode != 0 {
-            wnd.mode = 0;
-        }
-        wnd.set_scroll(0);
-        let mut null = NullRaster;
-        wnd.draw(vui, &mut null, now, dt);
-    }
-}
-
-/// Whether the currently selected HUD menu is visible.
-///
-/// - `ability_bar` (`hotbar`) hides all menus (0..5) in both stacked and carousel layouts.
-/// - `spell_bars` hides the stacked spell bars when stacked, and the ability-bar menus
-///   (0, 1, 4, 5) when using the carousel layout.
-/// - `utility_bars` hides the utility bars when stacked (via `utility_bar_visible`), and
-///   the item quick-slot and weapon-set menus (2, 3) when using the carousel layout.
-///
-/// NOTE: We do NOT gate `hud_key` (pad/keyboard carousel use). The reference shows
-/// that Forge's 3 hotbars include the item bar (`scripts/ff_example.lua:788-840`;
-/// Avoids' "all THREE hotbar windows"), and Wereoxxs draws the item slots itself
-/// (`wereoxxs_ui/modules/ability_bars.lua:51-53`). Game input therefore stays unchanged
-/// and only the game's drawing and pointer clicks are hidden.
-pub(crate) fn hud_menu_visible(menus: &crate::hudmenu::HudMenus) -> bool {
-    published(|v| {
-        if v.ability_bar {
-            return false;
-        }
-        if menus.stacked {
-            !v.spell_bars
-        } else if matches!(menus.sel, 2 | 3) {
-            !v.utility_bars
-        } else {
-            !v.spell_bars
-        }
-    })
-}
-
-/// A click at `at` on the Utility Bars: nothing while an addon claims the
-/// ability bars or utility bars (the bars are not drawn, so their last cells are stale).
-pub(crate) fn utility_point(menus: &mut crate::hudmenu::HudMenus, at: [f32; 2]) -> Option<crate::hudmenu::Key> {
-    if utility_bar_visible() { menus.point_utility(at) } else { None }
-}
-
-/// Draws the HUD menu carousel, suppressing all carousel menus (indices 0 to 5,
-/// including items and weapon sets) when an addon has claimed ability bars.
-pub(crate) fn draw_hud_menus(
-    menus: &mut crate::hudmenu::HudMenus,
-    vui: &Vui,
-    r: &mut dyn Raster,
-    now: i64,
-    name: &dyn Fn(u32, i64) -> Vec<u16>,
-) {
-    if hud_menu_visible(menus) {
-        menus.draw(vui, r, now, name);
-    }
-}
-
 #[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug)]
 struct Readout {
@@ -390,7 +114,7 @@ fn readouts(s: &HudState, need: u32, flags: [bool; 3]) -> Vec<Readout> {
     let [target_hp_percent, xp_details, hud_numbers] = flags;
     let mut out = Vec::with_capacity(4);
     if hud_numbers {
-        if health_visible(s) {
+        if crate::hideui::shows(crate::hideui::Part::Health) {
             let pct = ((s.self_hp as f32 / 255.0) * 100.0).round() as i32;
             out.push(Readout {
                 text: format!("{pct}%"),
@@ -400,7 +124,7 @@ fn readouts(s: &HudState, need: u32, flags: [bool; 3]) -> Vec<Readout> {
                 vertical: Vertical::Top,
             });
         }
-        if power_bar_visible(s) && s.max_power > 0 {
+        if crate::hideui::shows(crate::hideui::Part::Power) && s.max_power > 0 {
             out.push(Readout {
                 text: format!("{}/{}", s.power, s.max_power),
                 center: [99, 45],
@@ -410,7 +134,7 @@ fn readouts(s: &HudState, need: u32, flags: [bool; 3]) -> Vec<Readout> {
             });
         }
     }
-    if xp_details && need > 0 && main_exp_bar_visible(s) {
+    if xp_details && need > 0 && crate::hideui::shows(crate::hideui::Part::Exp) {
         let pct = (s.exp as f32 / need as f32 * 100.0).clamp(0.0, 100.0);
         out.push(Readout {
             text: format!("{}/{} ({:.1}%)", s.exp, need, pct),
@@ -420,7 +144,7 @@ fn readouts(s: &HudState, need: u32, flags: [bool; 3]) -> Vec<Readout> {
             vertical: Vertical::Top,
         });
     }
-    if target_hp_percent && s.target_name.is_some() && target_visible(s) {
+    if target_hp_percent && s.target_name.is_some() && crate::hideui::shows(crate::hideui::Part::Target) {
         let pct = ((s.target_hp as f32 / 255.0) * 100.0).round() as i32;
         let color = if pct > 50 {
             [0.4, 1.0, 0.4, 1.0]
@@ -441,6 +165,9 @@ fn readouts(s: &HudState, need: u32, flags: [bool; 3]) -> Vec<Readout> {
 }
 
 pub(crate) fn draw(vui: &crate::ui::Vui, ui: &mut UiRaster<'_>, _s: &HudState, target_alpha: f32) {
+    // the group's patches this frame was given, for the tests of where they are filled from
+    #[cfg(test)]
+    PATCHES_DRAWN.with(|p| *p.borrow_mut() = Some(_s.patches.iter().map(|m| (m.id, m.pos)).collect()));
     #[cfg(not(target_arch = "wasm32"))]
     {
         crate::fork_ext::addons::hud_layer::draw_with_target_alpha(vui, ui, target_alpha);
@@ -450,6 +177,60 @@ pub(crate) fn draw(vui: &crate::ui::Vui, ui: &mut UiRaster<'_>, _s: &HudState, t
         let _ = (vui, ui, target_alpha);
     }
 }
+
+/// What the HUD asked of the fork's visibility before it asked `hideui`, for the tests that still ask it
+/// that way: each answers from the parts held back now.
+#[cfg(test)]
+mod asked {
+    use super::super::{HudState, Pick};
+    use crate::hideui::{Part, shows};
+    use vi::ui::{Raster, Vui};
+
+    macro_rules! visible {
+        ($($name:ident: $part:expr),* $(,)?) => {$(
+            #[allow(dead_code)]
+            pub(crate) fn $name(_s: &HudState) -> bool { shows($part) }
+        )*};
+    }
+    visible! {
+        health_visible: Part::Health, power_bar_visible: Part::Power, main_exp_bar_visible: Part::Exp,
+        secondary_exp_bar_visible: Part::ExpSecond, target_visible: Part::Target, group_visible: Part::Group,
+        pet_visible: Part::Pet, group_compass_marks_visible: Part::GroupMarks, compass_visible: Part::Compass,
+    }
+    macro_rules! hidden {
+        ($($name:ident: $part:expr),* $(,)?) => {$(
+            #[allow(dead_code)]
+            pub(crate) fn $name() -> bool { !shows($part) }
+        )*};
+    }
+    hidden! { plates_hidden: Part::Plates, damage_hidden: Part::Damage, rings_hidden: Part::Rings, raid_hidden: Part::Raid, meter_hidden: Part::Meter }
+    pub(crate) fn exp_bar_visible(_s: &HudState) -> bool { shows(Part::Exp) && shows(Part::ExpSecond) }
+    pub(crate) fn chat_window_visible() -> bool { shows(Part::Chat) }
+    pub(crate) fn ability_bar_visible() -> bool { shows(Part::AbilityBar) }
+    pub(crate) fn utility_bar_visible() -> bool { shows(Part::UtilityBars) }
+    pub(crate) fn active_effects_visible() -> bool { shows(Part::Effects) }
+    pub(crate) fn skip_pick(what: Pick) -> bool { !super::super::pick_shows(what) }
+    pub(crate) fn hud_menu_visible(menus: &crate::hudmenu::HudMenus) -> bool { menus.shown() }
+    pub(crate) fn utility_point(menus: &mut crate::hudmenu::HudMenus, at: [f32; 2]) -> Option<crate::hudmenu::Key> {
+        if shows(Part::UtilityBars) { menus.point_utility(at) } else { None }
+    }
+    pub(crate) fn draw_hud_menus(menus: &mut crate::hudmenu::HudMenus, vui: &Vui, r: &mut dyn Raster, now: i64, name: &dyn Fn(u32, i64) -> Vec<u16>) {
+        if menus.shown() { menus.draw(vui, r, now, name); }
+    }
+    pub(crate) fn draw_active_effects(vui: &Vui, r: &mut dyn Raster, fx: &net::dump::Effects) {
+        if shows(Part::Effects) { crate::influence::draw(vui, r, fx); }
+    }
+    pub(crate) fn draw_chat_window(wnd: &mut crate::chat::WndChat, vui: &Vui, r: &mut dyn crate::ui::Layout, now: u32, dt: f32) {
+        crate::fork_ext::chat_history::tick(dt);
+        if !shows(Part::Chat) {
+            wnd.mode = 0;
+            wnd.set_scroll(0);
+        }
+        if shows(Part::Chat) { wnd.draw(vui, r, now, dt); } else { wnd.draw(vui, &mut crate::hideui::Unseen, now, dt); }
+    }
+}
+#[cfg(test)]
+pub(crate) use asked::*;
 
 #[cfg(test)]
 mod tests {
@@ -696,7 +477,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_health_visibility_suppresses_only_health_gauge_and_percent_label() {
         clear_claims();
-        let mut state = HudState {
+        let state = HudState {
             self_hp: 128,
             power: 4,
             max_power: 10,
@@ -708,7 +489,7 @@ mod tests {
         let shown = readouts(&state, 100, [true, true, true]);
         assert!(health_visible(&state));
         assert_eq!(shown.len(), 4);
-        state.forge_health_hidden = true;
+        crate::hideui::hold(crate::hideui::Parts::NONE.with(crate::hideui::Part::Health));
         assert!(
             !health_visible(&state),
             "native health gauge uses this same predicate"
@@ -726,7 +507,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             "power, XP and target labels unchanged"
         );
-        state.forge_health_hidden = false;
+        crate::hideui::hold(crate::hideui::Parts::NONE);
         assert_eq!(readouts(&state, 100, [true, true, true]).len(), 4);
 
         set_claims(&["power_bar"]);
@@ -1196,7 +977,7 @@ mod tests {
         set_claims(crate::fork_ext::addons::visibility::ALL_UI_ELEMENTS);
         ui.begin(size);
         let mut hud = Hud::new();
-        hud.draw(&vui, &mut assets.raster(&mut ui), &HudState { forge_health_hidden: true, ..full_state.clone() });
+        hud.draw(&vui, &mut assets.raster(&mut ui), &full_state);
         assert!(ui.quads.len() < default_quads, "claiming all elements suppresses stock HUD quads");
 
         crate::fork_ext::addons::visibility::publish(false);

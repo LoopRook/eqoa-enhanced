@@ -738,10 +738,20 @@ pub fn begin(ui: &mut Ui, piece: Piece) -> Mark {
 pub fn end(ui: &mut Ui, m: Mark) {
     ui.shift = m.before;
     ui.hud_scale = m.before_scale;
-    if crate::fork_ext::piece_hidden(ui, m.piece, m.from) { return; }
+    if !crate::hideui::piece_shows(m.piece) { crate::hideui::blank(ui, m.from); return; }
     if let Some(r) = covered(&ui.quads[m.from.min(ui.quads.len())..]) {
         note(m.piece, r, m.shift);
     }
+}
+
+/// `end` for a piece that is two things, the group's bars or the raid's list
+/// (`Piece::Group`): `shown` says whether what was drawn is held back
+/// (`hideui::shows`), and then it is blanked and not noted.
+pub fn end_shown(ui: &mut Ui, m: Mark, shown: bool) {
+    if shown { return end(ui, m); }
+    ui.shift = m.before;
+    ui.hud_scale = m.before_scale;
+    crate::hideui::blank(ui, m.from);
 }
 
 /// The piece `m` drawn so far noted as `end` notes it, and the mark for what
@@ -752,7 +762,7 @@ pub fn end(ui: &mut Ui, m: Mark) {
 /// edge - Shifts when you select a spell that would show its name off the
 /// screen"). End the mark it gives with `end`.
 pub fn seal(ui: &mut Ui, m: Mark) -> Mark {
-    if crate::fork_ext::piece_hidden(ui, m.piece, m.from) { return Mark { from: m.from, ..m }; }
+    if !crate::hideui::piece_shows(m.piece) { crate::hideui::blank(ui, m.from); return Mark { from: m.from, ..m }; }
     if let Some(r) = covered(&ui.quads[m.from.min(ui.quads.len())..]) {
         note(m.piece, r, m.shift);
     }

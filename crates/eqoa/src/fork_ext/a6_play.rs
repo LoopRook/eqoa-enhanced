@@ -221,7 +221,7 @@ pub(crate) fn tick(play: &mut Play) {
 /// stock chat blanks, so the player would type into nothing. While stock chat is hidden the line falls back to the
 /// game's own edit box (drawn outside the chat piece). A mod that holds Chat Entry diverts the line in `chat_entry`.
 pub(crate) fn stock_inline_chat_hidden(play: &mut Play) {
-    if play.mode == 2 && play.edit.inline_chat && !crate::hud::fork_hud::chat_window_visible() {
+    if play.mode == 2 && play.edit.inline_chat && !crate::hideui::shows(crate::hideui::Part::Chat) {
         play.edit.inline_chat = false;
     }
 }

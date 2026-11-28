@@ -1776,6 +1776,9 @@ impl crate::hooks::Observer for HostObserver {
     fn art_changed(&self) {
         art_changed();
     }
+    fn held(&self, _play: &Play) -> crate::hideui::Parts {
+        crate::fork_ext::addons::visibility::held_parts(&crate::fork_ext::addons::visibility::effective_visibility())
+    }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
     }
@@ -1796,6 +1799,19 @@ impl Play {
     }
     pub(crate) fn forge_health_mut(&self) -> std::cell::RefMut<'_, crate::fork_ext::addons::game_health::GameHealth> {
         self.host_observer().health.borrow_mut()
+    }
+}
+
+/// A chat window whose part is held back goes on stepping: the history keys
+/// repeat on the game's clock, and the window is closed and at its end.
+pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, dt: f32) {
+    // others scrolling the same history repeat on the stock clock
+    crate::fork_ext::chat_history::tick(dt);
+    if !crate::hideui::shows(crate::hideui::Part::Chat) {
+        if wnd.mode != 0 {
+            wnd.mode = 0;
+        }
+        wnd.set_scroll(0);
     }
 }
 
@@ -4629,7 +4645,7 @@ impl Play {
                 &self.quests.titles,
             ),
             chat_history: crate::fork_ext::chat_history::snapshot(
-                in_game && self.mode == 33 && !crate::hud::fork_hud::chat_window_visible(),
+                in_game && self.mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat),
             ),
         };
         crate::fork_ext::addons::native_core::CORE.with(|c| {
@@ -5569,7 +5585,7 @@ mod tests {
         assert!(!crate::hud::fork_hud::main_exp_bar_visible(&hud_state));
         assert!(!crate::hud::fork_hud::secondary_exp_bar_visible(&hud_state));
         assert!(!crate::hud::fork_hud::exp_bar_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::chat_window_visible());
+        assert!(!crate::hideui::shows(crate::hideui::Part::Chat));
         assert!(!crate::hud::fork_hud::ability_bar_visible());
         assert!(!crate::hud::fork_hud::active_effects_visible());
 
@@ -5590,7 +5606,7 @@ mod tests {
         assert!(crate::hud::fork_hud::main_exp_bar_visible(&hud_state));
         assert!(crate::hud::fork_hud::secondary_exp_bar_visible(&hud_state));
         assert!(crate::hud::fork_hud::exp_bar_visible(&hud_state));
-        assert!(crate::hud::fork_hud::chat_window_visible());
+        assert!(crate::hideui::shows(crate::hideui::Part::Chat));
         assert!(crate::hud::fork_hud::ability_bar_visible());
         assert!(crate::hud::fork_hud::active_effects_visible());
 
@@ -5601,7 +5617,7 @@ mod tests {
         assert!(!crate::hud::fork_hud::compass_visible(&hud_state));
         assert!(!crate::hud::fork_hud::ability_bar_visible());
         assert!(!crate::hud::fork_hud::active_effects_visible());
-        assert!(!crate::hud::fork_hud::chat_window_visible());
+        assert!(!crate::hideui::shows(crate::hideui::Part::Chat));
     }
 
     #[test]
@@ -5971,7 +5987,7 @@ mod tests {
         // 2. In mode 33 (chat history / R2) without chat claimed, the minimap
         // stays up: the native history box (about y 336..444) is below it.
         p.mode = 33;
-        assert!(crate::hud::fork_hud::chat_window_visible());
+        assert!(crate::hideui::shows(crate::hideui::Part::Chat));
         assert!(crate::hud::fork_hud::chat_history_keeps_right_hud(33));
         assert!(
             p.minimap_up(),
@@ -5983,7 +5999,7 @@ mod tests {
         let token = InstanceToken::next().unwrap();
         reg.disable("chat_window", token, "wereoxxs_ui");
         publish_claims(&reg);
-        assert!(!crate::hud::fork_hud::chat_window_visible());
+        assert!(!crate::hideui::shows(crate::hideui::Part::Chat));
 
         // In mode 33 with chat claimed, the minimap stays up too.
         assert!(
@@ -6026,7 +6042,7 @@ mod tests {
         // 4. Releasing the chat claim changes nothing: mode 33 keeps the
         // minimap with the stock chat too.
         publish_claims(&HudClaimsRegistry::new());
-        assert!(crate::hud::fork_hud::chat_window_visible());
+        assert!(crate::hideui::shows(crate::hideui::Part::Chat));
         assert!(
             p.minimap_up(),
             "releasing the chat claim keeps the minimap up in mode 33"

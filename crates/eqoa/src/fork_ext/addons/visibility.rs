@@ -1040,10 +1040,56 @@ pub(crate) fn publish_claims(claims: &HudClaimsRegistry) {
         target_rings: claims.is_hidden("target_rings"),
         stat_window: claims.is_hidden("stat_window"),
     });
+    sync_held();
 }
 
 pub(crate) fn set_play_ready(ready: bool) {
     PLAY_READY.set(ready);
+    sync_held();
+}
+
+/// The HUD parts a published visibility holds back (`hideui`). The player's
+/// "Use the game's windows" switch gives the Stat Window back whatever is held.
+pub(crate) fn held_parts(v: &PublishedVisibility) -> crate::hideui::Parts {
+    use crate::hideui::Part;
+    let mut parts = crate::hideui::Parts::NONE;
+    let mut hold = |held: bool, part: Part| {
+        if held {
+            parts = parts.with(part);
+        }
+    };
+    hold(v.compass, Part::Compass);
+    hold(v.health_bar, Part::Health);
+    hold(v.power_bar, Part::Power);
+    hold(v.main_exp_bar, Part::Exp);
+    hold(v.secondary_exp_bar, Part::ExpSecond);
+    hold(v.group_panel, Part::Group);
+    hold(v.group_compass_marks, Part::GroupMarks);
+    hold(v.raid_list, Part::Raid);
+    hold(v.pet, Part::Pet);
+    hold(v.target, Part::Target);
+    hold(v.minimap, Part::Minimap);
+    hold(v.quest_tracker, Part::Quests);
+    hold(v.dps_meter, Part::Meter);
+    hold(v.active_effects, Part::Effects);
+    hold(v.chat, Part::Chat);
+    hold(v.breath, Part::Breath);
+    // the ability bars hold the spell and utility bars with them
+    hold(v.ability_bar, Part::AbilityBar);
+    hold(v.ability_bar || v.spell_bars, Part::SpellBars);
+    hold(v.ability_bar || v.utility_bars, Part::UtilityBars);
+    hold(v.stat_window && !super::window_takeover::use_game_windows(), Part::StatWindow);
+    hold(v.name_plates, Part::Plates);
+    hold(v.damage_numbers, Part::Damage);
+    hold(v.target_rings, Part::Rings);
+    parts
+}
+
+/// What the HUD holds back now, from what is published and whether a play is
+/// ready: the answer the game's observer gives each frame, and the one a
+/// change of either gives at once.
+pub(crate) fn sync_held() {
+    crate::hideui::hold(held_parts(&effective_visibility()));
 }
 
 pub(crate) fn effective_visibility() -> PublishedVisibility {

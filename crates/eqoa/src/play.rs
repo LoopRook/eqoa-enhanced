@@ -5563,7 +5563,7 @@ impl Play {
         let tris = self.rings.frame(lib, walker, aim, me, valid, self.cam_inside, self.mode == 38, view_proj, step);
         // Hide UI (`hideui`): the rings go on easing, none drawn
         let tris = if crate::hideui::hidden() { Vec::new() } else { tris };
-        let tris = if crate::hud::fork_hud::rings_hidden() { Vec::new() } else { tris };
+        let tris = if !crate::hideui::shows(crate::hideui::Part::Rings) { Vec::new() } else { tris };
         r.set_overlay(device, queue, view_proj, &tris, &render::library_textures(lib));
     }
 
@@ -5585,7 +5585,7 @@ impl Play {
         if self.loading.up() {
             return out;
         }
-        if crate::hud::fork_hud::plates_hidden() { return out; }
+        if !crate::hideui::shows(crate::hideui::Part::Plates) { return out; }
         for (slot, e) in self.entities.slots.iter().enumerate() {
             let (Some(e), Some(Some(p))) = (e, self.puppets.get(slot)) else { continue };
             let (Some(c), Some(at)) = (&e.creature, p.name_at) else { continue };
@@ -6628,11 +6628,11 @@ impl Play {
         use crate::hudlayout::{Beyond, Piece, local_point};
         let b = Beyond::of(size);
         // on a buff (`buffwnd`, petition 1809): taken off, as a right click
-        if crate::hud::fork_hud::active_effects_visible() && self.buff_hold(local_point(Piece::Effects, f, b)) {
+        if crate::hideui::shows(crate::hideui::Part::Effects) && self.buff_hold(local_point(Piece::Effects, f, b)) {
             return true;
         }
         let piece = if self.hud_menus.stacked { Piece::SpellBars } else { Piece::QuickMenus };
-        crate::hud::fork_hud::hud_menu_visible(&self.hud_menus) && self.auto_point(local_point(piece, f, b))
+        self.hud_menus.shown() && self.auto_point(local_point(piece, f, b))
     }
 
     /// Long presses are wanted in play (`hud_hold`): auto-cast on, or the
@@ -6669,7 +6669,7 @@ impl Play {
         // the buff window (`buffwnd`, petition 1809): a left click on a buff
         // selects it or lets it go, a right click takes it off (a left click
         // off it lets go and is still the world's)
-        if matches!(self.mode, 0 | 33 | 38) && !self.search.open && !crate::hideui::hidden() && crate::hud::fork_hud::active_effects_visible() && self.buff_point(local(Piece::Effects), matches!(c, Click::Right(..)), finger) {
+        if matches!(self.mode, 0 | 33 | 38) && !self.search.open && !crate::hideui::hidden() && crate::hideui::shows(crate::hideui::Part::Effects) && self.buff_point(local(Piece::Effects), matches!(c, Click::Right(..)), finger) {
             return true;
         }
         // the Stat Window (`statwnd`): a click on its X closes it, anywhere
@@ -6709,7 +6709,7 @@ impl Play {
             // compass and the quick menus up at its top, the chat box down at
             // its bottom (each answers in its own place)
             let bars_at = local(if self.hud_menus.stacked { Piece::SpellBars } else { Piece::QuickMenus });
-            if crate::binds::pc_shortcuts() && crate::hud::fork_hud::hud_menu_visible(&self.hud_menus) && let Some((menu, n)) = self.hud_menus.stacked_at(bars_at) {
+            if crate::binds::pc_shortcuts() && self.hud_menus.shown() && let Some((menu, n)) = self.hud_menus.stacked_at(bars_at) {
                 let native = crate::hudmenu::BAR_MENUS.iter().position(|&m| m == menu);
                 let bar = if menu >= crate::hudmenu::MENUS { Some(crate::hudmenu::PC_ACTION_BAR + menu - crate::hudmenu::MENUS) }
                     else { native.filter(|_| n < 5) };
@@ -6722,17 +6722,17 @@ impl Play {
             // a right click on a bar's ability: its auto turned (`autocast`);
             // anywhere else, the world's as ever
             if matches!(c, Click::Right(..)) {
-                return crate::hud::fork_hud::hud_menu_visible(&self.hud_menus) && self.auto_point(bars_at);
+                return self.hud_menus.shown() && self.auto_point(bars_at);
             }
             // the compass opens the map, with the Map on (the touch screen's
             // way to it)
-            if crate::settings::map() && crate::hud::fork_hud::compass_visible(&crate::hud::HudState::default()) && crate::map::on_compass(local(Piece::Player)) && self.hud.is_some() {
+            if crate::settings::map() && crate::hideui::shows(crate::hideui::Part::Compass) && crate::map::on_compass(local(Piece::Player)) && self.hud.is_some() {
                 self.map.show();
                 return true;
             }
             // the stacked bars (ticket 1913) where they were put, a piece of
             // their own (petition 5229)
-            if crate::hud::fork_hud::hud_menu_visible(&self.hud_menus) && let Some(k) = self.hud_menus.point(bars_at) {
+            if self.hud_menus.shown() && let Some(k) = self.hud_menus.point(bars_at) {
                 // the pad key it stands for in S2's record, let go at once
                 self.note_hud_key(k, true);
                 self.hud_key(k);
@@ -6741,20 +6741,20 @@ impl Play {
             }
             // the Utility Bars (2026-11-18) where they were put, a piece of
             // their own, at the side Utility Bar Layout draws them at
-            if crate::binds::pc_shortcuts() && crate::hud::fork_hud::utility_bar_visible() && let Some(k) = self.hud_menus.point_equipment(local(Piece::EquipmentBar)) {
+            if crate::binds::pc_shortcuts() && crate::hideui::shows(crate::hideui::Part::UtilityBars) && let Some(k) = self.hud_menus.point_equipment(local(Piece::EquipmentBar)) {
                 self.note_hud_key(k, true);
                 self.hud_key(k);
                 self.note_hud_key(k, false);
                 return true;
             }
-            if let Some(k) = crate::hud::fork_hud::utility_point(&mut self.hud_menus, local(Piece::UtilityBars)) {
+            if crate::hideui::shows(crate::hideui::Part::UtilityBars) && let Some(k) = self.hud_menus.point_utility(local(Piece::UtilityBars)) {
                 self.note_hud_key(k, true);
                 self.hud_key(k);
                 self.note_hud_key(k, false);
                 return true;
             }
             // the chat box: the chat line, as R3 opens it
-            if crate::hud::fork_hud::chat_window_visible() && self.wnd_chat.as_ref().is_some_and(|w| w.contains(local(Piece::Chat))
+            if crate::hideui::shows(crate::hideui::Part::Chat) && self.wnd_chat.as_ref().is_some_and(|w| w.contains(local(Piece::Chat))
                 || (crate::settings::pc_mode() && (1..=crate::chat::TABS).any(|t| w.pane(t).is_some_and(|p| p.contains(local(Self::chat_piece(t))))))) {
                 self.open_chat_line();
                 return true;
@@ -6782,7 +6782,7 @@ impl Play {
                 }
                 // the minimap: the map opened, as the compass opens it
                 Some(crate::hud::Pick::Minimap) => {
-                    if !crate::fork_ext::minimap_contains(&self.map, [x as f32,y as f32]) {return false;}
+                    if !(crate::hideui::shows(crate::hideui::Part::Minimap) && self.map.mini_contains([x as f32,y as f32])) {return false;}
                     self.map.show();
                     return true;
                 }
@@ -6855,7 +6855,7 @@ impl Play {
     /// its lines in play or in its history, and so none of the mouse's gesture;
     /// anywhere else any selection clears, and the press goes on as ever.
     pub fn chat_press(&mut self, at: (f64, f64), size: (u32, u32), left: bool) -> bool {
-        if !crate::hud::fork_hud::chat_window_visible() { return false; } // a mod hid the stock chat and its panes
+        if !crate::hideui::shows(crate::hideui::Part::Chat) { return false; } // held back, its panes too
         let lines = ((self.mode == 0 && !self.search.open) || self.mode == 33) && !crate::hideui::hidden();
         let scrolling = self.mode == 33;
         let frame = render::ui::frame_from_window(size, [at.0 as f32, at.1 as f32]);
@@ -7027,7 +7027,7 @@ impl Play {
         if matches!(self.mode, 0 | 33 | 38) && !self.search.open && !crate::hideui::hidden() && self.mobwnd.wheel(f, lines) {
             return true;
         }
-        if !crate::hud::fork_hud::chat_window_visible() { return false; } // a mod hid the stock chat and its panes
+        if !crate::hideui::shows(crate::hideui::Part::Chat) { return false; } // held back, its panes too
         let held = self.mode == 33;
         let now = self.session.now();
         self.wnd_chat.as_mut().is_some_and(|c| {
@@ -11457,7 +11457,9 @@ impl Play {
     /// the damage numbers under it, placed through this frame's view.
     pub fn hud(&mut self, ui: &mut render::ui::Ui, walker: &Walker, time_ms: i64, view_proj: glam::Mat4, size: (u32, u32), step: bool) {
         // the loading screen up or down since the quads kept: made again now
-        if fork_hooks::health_redraw(self, step, self.loading.kept != self.loading.up()) {
+        let stale = fork_hooks::health_redraw(self, step, self.loading.kept != self.loading.up());
+        let held = crate::hideui::hold(self.observers.iter().fold(crate::hideui::Parts::NONE, |a, o| a | o.held(self)));
+        if step || self.loading.kept != self.loading.up() || stale || held {
             self.loading.kept = self.loading.up();
             self.draw_hud(ui, walker, time_ms, view_proj, size);
             ui.keep();
@@ -11466,7 +11468,7 @@ impl Play {
         }
         if !self.loading.up() {
             let under = self.damage.place(view_proj, size, |id| self.drawn_at(id));
-            let under = if crate::hud::fork_hud::damage_hidden() { Vec::new() } else { under };
+            let under = if !crate::hideui::shows(crate::hideui::Part::Damage) { Vec::new() } else { under };
             ui.quads.splice(0..0, under);
         }
     }
@@ -11557,8 +11559,6 @@ impl Play {
         let power_bars = crate::settings::power_bars();
         let heading = camera_heading(walker);
         let state = crate::hud::HudState {
-            #[cfg(not(target_arch = "wasm32"))]
-            forge_health_hidden: fork_hooks::health_hidden(self),
             has_self: me_e.is_some(),
             self_hp: me_e.map_or(0, |e| e.p19 as i32),
             power: self.stats.stat[9],
@@ -11694,9 +11694,9 @@ impl Play {
                 // the client's own buff window where the server sends its set
                 // (`buffwnd`, petition 1761), else the game's strip
                 if self.buff_window_on() {
-                    if crate::hud::fork_hud::active_effects_visible() { self.draw_buffs(vui, &mut r); }
-                } else {
-                    crate::hud::fork_hud::draw_active_effects(vui, &mut r, &self.effects);
+                    if crate::hideui::shows(crate::hideui::Part::Effects) { self.draw_buffs(vui, &mut r); }
+                } else if crate::hideui::shows(crate::hideui::Part::Effects) {
+                    crate::influence::draw(vui, &mut r, &self.effects);
                 }
                 crate::hudlayout::end(r.ui, m);
             } else if self.buffs.focused() {
@@ -11705,7 +11705,7 @@ impl Play {
             // the Stat Window (`statwnd`, petition 2925), where the effects
             // are shown
             self.stat_panel = None;
-            if crate::settings::stat_window() && crate::hud::fork_hud::stat_window_visible() && crate::influence::shown(self.mode) {
+            if crate::settings::stat_window() && crate::hideui::shows(crate::hideui::Part::StatWindow) && crate::influence::shown(self.mode) {
                 let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::Stats);
                 let mut facts = crate::statwnd::facts(&self.stats.stat, &self.stats.base);
                 facts.figures = self.session.stat_figures;
@@ -11762,7 +11762,12 @@ impl Play {
                 let composing = self.mode == 2 && self.edit.purpose == 0x0B0F_0000;
                 let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::Chat);
                 let first = r.ui.quads.len();
-                crate::hud::fork_hud::draw_chat_window(c, vui, &mut r, now, dt);
+                fork_hooks::chat_hidden_step(c, dt);
+                if crate::hideui::shows(crate::hideui::Part::Chat) {
+                    c.draw(vui, &mut r, now, dt);
+                } else {
+                    c.draw(vui, &mut crate::hideui::Unseen, now, dt);
+                }
                 c.draw_selection(&mut r);
                 c.draw_pane_control(vui, &mut r, pc);
                 let alpha = c.fade_alpha(now, opts.chat_fade_seconds, pc, arranging || composing);
@@ -11977,7 +11982,7 @@ impl Play {
                     let pc = crate::binds::pc_shortcuts();
                     let lift = crate::hudmenu::HudMenus::utility_height(bars, utility);
                     let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::SpellBars);
-                    let shown = crate::hud::fork_hud::hud_menu_visible(&self.hud_menus);
+                    let shown = self.hud_menus.shown();
                     if !shown {} else if pc {
                         self.hud_menus.draw_pc_bars(vui, &mut r, 440, 150, bars, crate::settings::pc_action_rows() as usize);
                     } else {
@@ -12000,7 +12005,7 @@ impl Play {
                         crate::hudmenu::UtilityLayout::Below if pc => [469, 270],
                         crate::hudmenu::UtilityLayout::Below => [left, top],
                     };
-                    let shown = crate::hud::fork_hud::utility_bar_visible();
+                    let shown = crate::hideui::shows(crate::hideui::Part::UtilityBars);
                     let utility_bars = if pc { crate::hudmenu::Bars { gear: false, ..bars } } else { bars };
                     if shown { self.hud_menus.draw_utility(vui, &mut r, utility_bars, utility, at); }
                     let screen = crate::hudlayout::screen_x(r.ui, &m);
@@ -12025,7 +12030,7 @@ impl Play {
                 } else {
                     self.hud_menus.hide_utility();
                     let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::QuickMenus);
-                    crate::hud::fork_hud::draw_hud_menus(&mut self.hud_menus, vui, &mut r, now as i64, &name);
+                    if self.hud_menus.shown() { self.hud_menus.draw(vui, &mut r, now as i64, &name); }
                     crate::hudlayout::end(r.ui, m);
                 }
             } else {
@@ -12443,7 +12448,7 @@ impl Play {
         let pt = (at[0] as f64, at[1] as f64);
         // the chat box, in play or in its history, as `chat_press` has it
         let lines = ((self.mode == 0 && !self.search.open) || self.mode == 33) && !crate::hideui::hidden();
-        let lines = lines && crate::hud::fork_hud::chat_window_visible();
+        let lines = lines && crate::hideui::shows(crate::hideui::Part::Chat);
         if lines && !self.links.covers(f) {
             let now = self.session.now();
             if let Some(c) = self.wnd_chat.as_mut() {
@@ -12585,7 +12590,7 @@ impl Play {
     /// The wheel's `lines` over the DPS meter (`Hud::meter_wheel`): true when
     /// it took it.
     pub fn meter_wheel(&mut self, at: (f64, f64), size: (u32, u32), lines: f32) -> bool {
-        if crate::hud::fork_hud::meter_hidden() { return false; }
+        if !crate::hideui::shows(crate::hideui::Part::Meter) { return false; }
         let f = render::ui::frame_from_window(size, [at.0 as f32, at.1 as f32]);
         let first = self.meter.first;
         match self.hud.as_ref().filter(|_| self.mode == 0).and_then(|h| h.2.meter_wheel(f, lines, first)) {
@@ -17580,4 +17585,7 @@ mod offline_hud_test;
 #[cfg(test)]
 #[path = "hooks_test.rs"]
 mod hooks_test;
+#[cfg(test)]
+#[path = "hideui_test.rs"]
+mod hideui_test;
 #[cfg(all(test, not(target_arch = "wasm32")))] #[path = "fork_ext/number_tags_tests.rs"] mod number_tags_tests;
