@@ -85,10 +85,21 @@ fn under(path: &Path, root: &Root) -> bool {
 pub(crate) fn register_root(root: &Path) {
     let canonical = canon_prefix(root);
     let mut roots = lock_roots();
-    let probe = Root { lexical: root.to_path_buf(), canonical: canonical.clone(), fd: Mutex::new(None) };
-    if roots.iter().any(|r| r.lexical != probe.lexical && under(&probe.lexical, r) && under(&probe.canonical, r)) {
+    // The same folder again (in either spelling): resolved afresh, keeping the spelling it was registered with.
+    if let Some(at) = roots.iter().position(|r| r.lexical == root || r.canonical == root) {
+        let lexical = roots[at].lexical.clone();
+        let canonical = canon_prefix(&lexical);
+        let held = open_dir_following(&canonical).ok().flatten().map(Arc::new);
+        roots[at] = Arc::new(Root { lexical, canonical, fd: Mutex::new(held) });
         return;
     }
+    // A folder written below a root already registered is never a root of its own, whatever it resolves to: a
+    // link there (even one that exists already, and leads outside) is a link below a root and is refused when
+    // it is descended.
+    if roots.iter().any(|r| under(root, r)) {
+        return;
+    }
+    let probe = Root { lexical: root.to_path_buf(), canonical: canonical.clone(), fd: Mutex::new(None) };
     roots.retain(|r| !(under(&r.lexical, &probe) || under(&r.canonical, &probe)));
     let held = open_dir_following(&canonical).ok().flatten().map(Arc::new);
     roots.push(Arc::new(Root { lexical: probe.lexical, canonical, fd: Mutex::new(held) }));
