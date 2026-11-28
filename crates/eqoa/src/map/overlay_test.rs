@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 /// One call: the world, whether it was the minimap, the rectangle, and where
-/// `project` put the player's place and a place a thousand east and north of it.
+/// `project` put the player's place and a place a thousand east and south of it.
 #[derive(Clone, Debug, PartialEq)]
 struct Call {
     world: i32,
@@ -18,7 +18,7 @@ struct Call {
     bounds: [f32; 4],
     player: [f32; 2],
     east: [f32; 2],
-    north: [f32; 2],
+    south: [f32; 2],
 }
 
 #[derive(Default)]
@@ -31,7 +31,7 @@ struct Recorder {
 impl MapOverlay for Recorder {
     fn draw(&self, ui: &mut Ui, white: usize, world: i32, project: &dyn Fn([f32; 2]) -> [f32; 2], bounds: [f32; 4], mini: bool) {
         let [x, z] = FREEPORT;
-        self.calls.borrow_mut().push(Call { world, mini, bounds, player: project([x, z]), east: project([x + 1000.0, z]), north: project([x, z + 1000.0]) });
+        self.calls.borrow_mut().push(Call { world, mini, bounds, player: project([x, z]), east: project([x + 1000.0, z]), south: project([x, z + 1000.0]) });
         if self.draws {
             let p = project([x, z]);
             ui.push(Quad { tex: white, blend: 3, pos: [[p[0] - 1.0, p[1] - 1.0], [p[0] + 1.0, p[1] - 1.0], [p[0] + 1.0, p[1] + 1.0], [p[0] - 1.0, p[1] + 1.0]], uv: [[0.5, 0.5]; 4], color: [1.0, 0.0, 1.0, 1.0], clip: None });
@@ -88,7 +88,7 @@ fn near(a: [f32; 2], b: [f32; 2]) -> bool {
 /// The overlay is called once for each picture, with the world's index, the
 /// kind of map, a rectangle and a `project` that agrees with the map: the
 /// player's place is where the map has the player (the minimap's middle), east
-/// is to the right, north is up (the minimap's), and a thousand units are the
+/// is to the right, z grows down the north-up minimap, and a thousand units are the
 /// same length each way. With no overlay the quads are the same but for the
 /// overlay's own.
 #[test]
@@ -111,10 +111,10 @@ fn an_overlay_is_told_once_for_each_picture_with_the_maps_own_projection() {
         assert!(c.player[0] >= l && c.player[0] <= r && c.player[1] >= t && c.player[1] <= b, "the player is on the picture: {c:?}");
         if mini {
             assert!(near(c.player, [(l + r) / 2.0, (t + b) / 2.0]), "the minimap has the player in the middle: {c:?}");
-            assert!(c.north[1] < c.player[1], "north is up on the minimap: {c:?}");
+            assert!(c.south[1] > c.player[1], "z grows downward on the north-up minimap: {c:?}");
         }
         assert!(c.east[0] > c.player[0] && (c.east[1] - c.player[1]).abs() < 0.01, "east is to the right: {c:?}");
-        let (dx, dz) = (c.east[0] - c.player[0], (c.north[1] - c.player[1]).abs());
+        let (dx, dz) = (c.east[0] - c.player[0], (c.south[1] - c.player[1]).abs());
         assert!(dx > 0.0 && (dx - dz).abs() < 0.01 * dx.max(1.0), "the same length each way: {c:?}");
         // with none: what the overlay did not draw is the same
         assert_eq!(with, none, "an overlay that draws nothing leaves the quads as they were");
