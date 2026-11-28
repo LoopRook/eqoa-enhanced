@@ -90,7 +90,7 @@ impl PlayerData {
     fn read(p: &Play) -> Self {
         let id = p.self_id32();
         let health = p
-            .forge_health
+            .forge_health()
             .snapshot(p.session.self_id.is_some(), p.in_world_now());
         let known = CORE.with(|c| c.borrow().stats_received) || health.available;
         let _stats = crate::fork_ext::addons::addon_perf::section("player.stats_view");

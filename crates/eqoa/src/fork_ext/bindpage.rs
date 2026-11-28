@@ -100,7 +100,7 @@ const KEYS_TAKEN_BY_THE_GAME: &[(&str, &str, &str)] = &[
 /// Whether the client is somewhere the Mods & Addons window would not be shown or usable (the
 /// loading screen, the full map, a world change; at character select and with a game window up
 /// there is no plain play at all). The viewer tells this before each key
-/// (`report_viewer::addon_event`); the manager row then does nothing and takes no press. It
+/// (`addons::layer::Layer::event`); the manager row then does nothing and takes no press. It
 /// never changes when an ordinary mod key fires.
 static MANAGER_BLOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

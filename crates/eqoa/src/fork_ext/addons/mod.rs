@@ -6,6 +6,7 @@ pub mod modtools;
 mod capture;
 pub(crate) mod game_health;
 pub(crate) mod runtime;
+pub(crate) mod layer;
 pub(crate) mod sound;
 pub(crate) mod visibility;
 pub(crate) use runtime::Runtime;
@@ -178,6 +179,8 @@ mod a7_mod_tests;
 mod a2_mod_tests;
 #[cfg(test)]
 mod a5_mod_tests;
+#[cfg(test)]
+mod quest_journal_wrap_tests;
 pub(crate) mod window_sessions;
 pub(crate) mod dialog_sessions;
 pub(crate) mod confirm;

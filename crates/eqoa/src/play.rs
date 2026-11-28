@@ -412,8 +412,8 @@ pub struct Play {
     pub rumbles: Vec<(u8, u8, i32)>,
     /// The stat channel (0x42).
     pub stats: net::dump::Stats,
-    #[cfg(not(target_arch = "wasm32"))]
-    forge_health: crate::fork_ext::addons::game_health::GameHealth,
+    /// What is told what the game does, as it does it (`hooks::Observer`).
+    pub(crate) observers: Vec<Box<dyn crate::hooks::Observer>>,
     /// The active effects (state channel 0x43), `VIWndInfluence`'s icons.
     pub effects: net::dump::Effects,
     /// The floating damage numbers (`m_p4FD28`).
@@ -3897,7 +3897,9 @@ impl Play {
         crate::racelabel::clear();
         // Msg000D reads `m_speed` out of the dump
         let speed = dump.speed;
-        let mut p = Play { session, player, dump, entities: Entities::default(), view_sent: None, last_send: -1, stood_sent: false, last_pos: [0.0; 3], send_interval: 100, puppets: (0..MAX_SLOTS).map(|_| None).collect(), cues: vec![crate::sound::Cue::Named("respawn", 0.4)], weather: Vec::new(), regional: Default::default(), cinder_pool: None, regional_clock: web_time::Instant::now(), retail_weather: 0, weather_fog: None, abilities: Default::default(), ability_token: 0, presses: Default::default(), hud_menus: Default::default(), pc_gems: Default::default(), autocast: Default::default(), slot_asked: None, gear: Default::default(), walks: (0..MAX_SLOTS).map(|_| None).collect(), aloft_vy: vec![None; MAX_SLOTS], airs: vec![Default::default(); MAX_SLOTS], carried: vec![false; MAX_SLOTS], carry_buf: vec![Default::default(); MAX_SLOTS], actors: vec![None; MAX_SLOTS], actor_passes: vec![false; MAX_SLOTS], shortcuts: (false, false), self_actor: None, actors_in: 0, refresh_collision: false, self_model: None, self_puppet: None, self_shown: true, cam_inside: false, cam_carry: None, chat: Default::default(), typing: None, target: u32::MAX, auto_attack: false, attack: Default::default(), swung: 0, stats: Default::default(), #[cfg(not(target_arch = "wasm32"))] forge_health: Default::default(), effects: Default::default(), damage: Default::default(), rings: Default::default(), self_at: None, words: None, ui_textures: None, ui_data: None, ui_assets: None, ui_art: None, modules_taken: [false; 2], hud: None, target_info: None, target_title: String::new(), target_guild: String::new(), info_up: false, mob_info: None, talk_held: false, mob_shown_at: None, pet_id: u32::MAX, pet_name: String::new(), info_window: Default::default(), chat_pending: Vec::new(), links: Default::default(), mobwnd: Default::default(), buffs: Default::default(), link_draft: None, event_no: 0, next_links: None, shift: false, wnd_chat: None, hud_last: 0, channel: 0, reply_name: String::new(), mode: 0, dialogs: Default::default(), priv_chat: Default::default(), response: Default::default(), pending_box: None, world_change: None, arrival: Vec::new(), group: Default::default(), mbox: Default::default(), trails: Default::default(), trail_strips: Vec::new(), race_cams: None, light: Default::default(), cam_preset: Default::default(), cam_saved: Default::default(), cam_entered: false, race_framed: false, race_frame_due: Vec::new(), death: None, fade: Default::default(), dead_casters: Vec::new(), death_ms: 0, death_eye: None, start: None, quit: false, booted: false, disconnected: None, hc_fall: None, start_open: None, start_keys: Vec::new(), emote: None, edit: Default::default(), edit_keys: Vec::new(), who: Default::default(), who_wnd: Default::default(), who_open: false, search_mode: false, search: Default::default(), who_keys: Vec::new(), who_tell: None, edit_typed: 0, spells: None, projectiles: Default::default(), casts: Vec::new(), petart: Default::default(), pet_tops: Default::default(), spell_ids: vec![None; MAX_SLOTS], spell_rand: Rand(1), book: Default::default(), book_open: false, book_keys: Vec::new(), items: Default::default(), waiting: false, quests: Default::default(), quest_log: Default::default(), quest_open: false, quest_from_hud: false, quest_keys: Vec::new(), guide: Default::default(), server_quests: false, guide_from: None, guide_forced: std::env::var_os("EQOA_QUEST_GUIDE").is_some(), trainer: Default::default(), trainer_open: false, trainer_from_hud: false, trainer_refresh: false, trainer_keys: Vec::new(), cm: Default::default(), cm_wnd: Default::default(), cm_wait_since: None, cm_open: false, cm_msgs: Vec::new(), cm_keys: Vec::new(), factions: Default::default(), faction_wnd: Default::default(), faction_open: false, faction_keys: Vec::new(), faction_follow: Default::default(), faction_heard: None, npcw: Default::default(), options: crate::options::GameOptions { compact: std::env::var_os("EQOA_SOFT_KEYBOARD").is_none() as u8, ..Default::default() }, options_wnd: Default::default(), sound_ops: Vec::new(), apply_camera: false, filters_sent: None, shouts_told: false, shouts_dropped: false, chat_unsent: 0, reopened: 0, buddies: Default::default(), buddy_wnd: crate::social::BuddyList::new(0), ignore: Default::default(), ignore_wnd: crate::social::IgnoreList::new(0), panel_open: false, pc_windows: Default::default(), panel_keys: Vec::new(), controls_open: false, guild: Default::default(), guild_cmds: Default::default(), guild_wnd: Default::default(), guild_open: None, guild_keys: Vec::new(), craft: Default::default(), recipe_wnd: Default::default(), exp_wnd: Default::default(), craft_keys: Vec::new(), craft_outs: Vec::new(), mail: Default::default(), support: Default::default(), bank: Default::default(), autorun: false, following: false, follow_id: u32::MAX, cast_window: (0, 0), rooted: false, ride: None, locks: (true, true), aim_hold: false, aim_at: 0, manual_on: false, reticle_alpha: F::new(0.5), pad_mode: 0, last_group: false, keyboard: true, touched: false, rumbles: Vec::new(), glyphs: Default::default(), bars: Vec::new(), bar_follow: None, wheel: 0.0, key_queue: Default::default(), held: None, quick: Default::default(), quick_held: None, alarm: Default::default(), quick_typed: (0, 0), map: Default::default(), loading: Default::default(), speed, walk_speed: 3.0, drawn: 0, far_last: 0, fish: Default::default(), admin: Default::default(), live: Default::default(), duel: Default::default(), record: Default::default(), bestiary: Default::default(), raid: Default::default(), meter: Default::default(), merc: Default::default(), dyepick: Default::default(), stat_panel: None, focus: None, pointer: None, pointer_view: None, coach_talk: None, self_name_at: None };
+        let mut p = Play { session, player, dump, entities: Entities::default(), view_sent: None, last_send: -1, stood_sent: false, last_pos: [0.0; 3], send_interval: 100, puppets: (0..MAX_SLOTS).map(|_| None).collect(), cues: vec![crate::sound::Cue::Named("respawn", 0.4)], weather: Vec::new(), regional: Default::default(), cinder_pool: None, regional_clock: web_time::Instant::now(), retail_weather: 0, weather_fog: None, abilities: Default::default(), ability_token: 0, presses: Default::default(), hud_menus: Default::default(), pc_gems: Default::default(), autocast: Default::default(), slot_asked: None, gear: Default::default(), walks: (0..MAX_SLOTS).map(|_| None).collect(), aloft_vy: vec![None; MAX_SLOTS], airs: vec![Default::default(); MAX_SLOTS], carried: vec![false; MAX_SLOTS], carry_buf: vec![Default::default(); MAX_SLOTS], actors: vec![None; MAX_SLOTS], actor_passes: vec![false; MAX_SLOTS], shortcuts: (false, false), self_actor: None, actors_in: 0, refresh_collision: false, self_model: None, self_puppet: None, self_shown: true, cam_inside: false, cam_carry: None, chat: Default::default(), typing: None, target: u32::MAX, auto_attack: false, attack: Default::default(), swung: 0, stats: Default::default(), observers: Vec::new(), effects: Default::default(), damage: Default::default(), rings: Default::default(), self_at: None, words: None, ui_textures: None, ui_data: None, ui_assets: None, ui_art: None, modules_taken: [false; 2], hud: None, target_info: None, target_title: String::new(), target_guild: String::new(), info_up: false, mob_info: None, talk_held: false, mob_shown_at: None, pet_id: u32::MAX, pet_name: String::new(), info_window: Default::default(), chat_pending: Vec::new(), links: Default::default(), mobwnd: Default::default(), buffs: Default::default(), link_draft: None, event_no: 0, next_links: None, shift: false, wnd_chat: None, hud_last: 0, channel: 0, reply_name: String::new(), mode: 0, dialogs: Default::default(), priv_chat: Default::default(), response: Default::default(), pending_box: None, world_change: None, arrival: Vec::new(), group: Default::default(), mbox: Default::default(), trails: Default::default(), trail_strips: Vec::new(), race_cams: None, light: Default::default(), cam_preset: Default::default(), cam_saved: Default::default(), cam_entered: false, race_framed: false, race_frame_due: Vec::new(), death: None, fade: Default::default(), dead_casters: Vec::new(), death_ms: 0, death_eye: None, start: None, quit: false, booted: false, disconnected: None, hc_fall: None, start_open: None, start_keys: Vec::new(), emote: None, edit: Default::default(), edit_keys: Vec::new(), who: Default::default(), who_wnd: Default::default(), who_open: false, search_mode: false, search: Default::default(), who_keys: Vec::new(), who_tell: None, edit_typed: 0, spells: None, projectiles: Default::default(), casts: Vec::new(), petart: Default::default(), pet_tops: Default::default(), spell_ids: vec![None; MAX_SLOTS], spell_rand: Rand(1), book: Default::default(), book_open: false, book_keys: Vec::new(), items: Default::default(), waiting: false, quests: Default::default(), quest_log: Default::default(), quest_open: false, quest_from_hud: false, quest_keys: Vec::new(), guide: Default::default(), server_quests: false, guide_from: None, guide_forced: std::env::var_os("EQOA_QUEST_GUIDE").is_some(), trainer: Default::default(), trainer_open: false, trainer_from_hud: false, trainer_refresh: false, trainer_keys: Vec::new(), cm: Default::default(), cm_wnd: Default::default(), cm_wait_since: None, cm_open: false, cm_msgs: Vec::new(), cm_keys: Vec::new(), factions: Default::default(), faction_wnd: Default::default(), faction_open: false, faction_keys: Vec::new(), faction_follow: Default::default(), faction_heard: None, npcw: Default::default(), options: crate::options::GameOptions { compact: std::env::var_os("EQOA_SOFT_KEYBOARD").is_none() as u8, ..Default::default() }, options_wnd: Default::default(), sound_ops: Vec::new(), apply_camera: false, filters_sent: None, shouts_told: false, shouts_dropped: false, chat_unsent: 0, reopened: 0, buddies: Default::default(), buddy_wnd: crate::social::BuddyList::new(0), ignore: Default::default(), ignore_wnd: crate::social::IgnoreList::new(0), panel_open: false, pc_windows: Default::default(), panel_keys: Vec::new(), controls_open: false, guild: Default::default(), guild_cmds: Default::default(), guild_wnd: Default::default(), guild_open: None, guild_keys: Vec::new(), craft: Default::default(), recipe_wnd: Default::default(), exp_wnd: Default::default(), craft_keys: Vec::new(), craft_outs: Vec::new(), mail: Default::default(), support: Default::default(), bank: Default::default(), autorun: false, following: false, follow_id: u32::MAX, cast_window: (0, 0), rooted: false, ride: None, locks: (true, true), aim_hold: false, aim_at: 0, manual_on: false, reticle_alpha: F::new(0.5), pad_mode: 0, last_group: false, keyboard: true, touched: false, rumbles: Vec::new(), glyphs: Default::default(), bars: Vec::new(), bar_follow: None, wheel: 0.0, key_queue: Default::default(), held: None, quick: Default::default(), quick_held: None, alarm: Default::default(), quick_typed: (0, 0), map: Default::default(), loading: Default::default(), speed, walk_speed: 3.0, drawn: 0, far_last: 0, fish: Default::default(), admin: Default::default(), live: Default::default(), duel: Default::default(), record: Default::default(), bestiary: Default::default(), raid: Default::default(), meter: Default::default(), merc: Default::default(), dyepick: Default::default(), stat_panel: None, focus: None, pointer: None, pointer_view: None, coach_talk: None, self_name_at: None };
+        #[cfg(not(target_arch = "wasm32"))]
+        p.observers.push(fork_hooks::observer());
         p.take_abilities();
         p.npcw_world_entry();
         // world entry: LoadModels and StreamFillCache under the loading screen
@@ -4007,7 +4009,9 @@ impl Play {
         self.take_modules(sound.as_deref_mut());
         fork_hooks::begin_iteration(self, game_frame);
         fork_hooks::apply_camera(self, walker);
-        fork_hooks::frame_library(self, lib, Some(walker));
+        for o in &self.observers {
+            o.frame(self, walker, lib, game_frame);
+        }
         self.drawn = self.drawn.wrapping_add(1);
         let now = self.session.now();
         // the loading screen's gears, turning by the clock (`SetTime(now)`)
@@ -4068,7 +4072,9 @@ impl Play {
         }
         for e in events {
             self.event_no += 1;
-            let change = fork_hooks::begin_game_event(self, &e);
+            for o in &self.observers {
+                o.event(self, &e);
+            }
             match e {
                 // a chat line's links, for the line the next event carries
                 // (`add_chat`; `itemlink`)
@@ -4496,7 +4502,6 @@ impl Play {
                 }
                 Event::AbilityLockout { index, token, lockout } => {
                     // Msg00CD
-                    fork_hooks::ability_lockout(index, lockout);
                     self.ability_token = token;
                     if let Some(a) = self.abilities.values_mut().find(|a| a.display_index == index as i64) {
                         // its lockout (the game's lock badge) and its recast
@@ -4527,8 +4532,6 @@ impl Play {
                 Event::PlayerP2C(v) => self.dump.player.p2c = v as i64,
                 Event::State { channel: 0x42, data } => {
                     self.stats = net::dump::read_stats(&mut net::stream::Reader::new(&data));
-                    #[cfg(not(target_arch = "wasm32"))]
-                    self.forge_health.receive(&data);
                     // the same m_player.m_p30 the dump set (the breath gauge's)
                     self.dump.player.p30 = self.stats.p30;
                 }
@@ -4652,8 +4655,6 @@ impl Play {
                     }
                 }
                 Event::Disconnected(r) => {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    self.forge_health.reset();
                     self.cinder_pool = None;
                     let text = net::session::disconnect_word(r)
                         .and_then(|w| self.words.as_ref().map(|t| t.get(w, 0).to_string()))
@@ -4709,8 +4710,6 @@ impl Play {
                     self.regional.take(zones, now);
                 }
                 Event::WorldEntry { self_id, player, dump } => {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    self.forge_health.reset();
                     eprintln!("play: world entry again as {self_id:#x} at {:?}", player.pos);
                     // a dump puts the player where it says: off any ride
                     self.ride = None;
@@ -4778,7 +4777,9 @@ impl Play {
                 _ => {}
             }
             fork_hooks::divert_event(self);
-            fork_hooks::end_game_event(self, change);
+            for o in &self.observers {
+                o.handled(self);
+            }
         }
         self.agree_entity_view();
         self.agree_raid_roster();
@@ -5936,13 +5937,12 @@ impl Play {
         self.loading.up()
     }
 
-    /// The Controls page's "Assist Target" (F, the client's own key) and a
-    /// click on the Target of Target bar: the game's Assist Target
-    /// (`DoAction(0x0B0E0006)`, 0x00CB), the server answering whom to
-    /// target (`Msg007B`). The server's answer, not the target's channel:
-    /// an object id there is the target's own session's on a server that
-    /// counts them per session (go-eqoa-server), and the server knows a
-    /// creature's enemy, which the channel does not carry.
+    /// The Controls page's Assist Target (F, the client's own key): the
+    /// game's Assist Target (`DoAction(0x0B0E0006)`, 0x00CB), the server
+    /// answering whom to target (`Msg007B`). The server's answer, not the
+    /// target's channel: an object id there is the target's own session's on
+    /// a server that counts them per session (go-eqoa-server), and the server
+    /// knows a creature's enemy, which the channel does not carry.
     pub fn assist_target(&mut self) {
         self.do_action(0x0B0E_0006, 0);
     }
@@ -6045,11 +6045,11 @@ impl Play {
     /// `UpdateGame`'s manual camera, a frame drawn: the eye kept at the
     /// player's own as the body moves (`SetManualXyz`); and a frame of the
     /// game's, `VIWndGame::OnDrawSelf`'s hold: L1 or R1 held 300 ms on in play
-    /// begins it, and any window up (the map and the search too) gives the
-    /// hold up. The client's own: a manual camera that a window's `SetMode`
-    /// took mode 38 from (a teleport, a respawn) ends at once, where the PS2
-    /// holds the eye where it was until the next look; and one whose walker
-    /// was built again under it (a world change) leaves mode 38.
+    /// begins it, and any window up (the search too) gives the hold up. The
+    /// client's own: a manual camera that a window's `SetMode` took mode 38
+    /// from (a teleport, a respawn) ends at once, where the PS2 holds the eye
+    /// where it was until the next look; and one whose walker was built again
+    /// under it (a world change) leaves mode 38.
     fn manual_frame(&mut self, walker: &mut Walker, game_frame: bool) {
         let dir = walker.eye.direction;
         self.manual_frame_on(&mut walker.cam, dir, game_frame);
@@ -7519,7 +7519,9 @@ impl Play {
         self.spells = None;
         self.rings.art_changed();
         self.loading.art_changed();
-        fork_hooks::art_changed();
+        for o in &self.observers {
+            o.art_changed();
+        }
         self.add_chat(crate::era::line(era).to_string(), [1.0; 4]);
     }
 
@@ -7580,7 +7582,9 @@ impl Play {
     /// until the box, which measures with the font, takes it), and for the
     /// plain log shown when there is no HUD.
     fn add_chat(&mut self, text: String, color: [f32; 4]) {
-        fork_hooks::observe_text(&text, color, self.speaker_of(&text, color));
+        for o in &self.observers {
+            o.text(&text, color, self.speaker_of(&text, color));
+        }
         if std::env::var_os("EQOA_CHAT_LOG").is_some() {
             eprintln!("chat: {text}");
         }
@@ -8850,18 +8854,19 @@ impl Play {
             self.auto_hit(attacker, defender);
         }
         let me = self.self_id32();
-        let now = self.session.now();
+        // the player's or its pet's hit: the guide's kill when it dies
+        if amount > 0 && (Some(attacker) == me || (attacker == self.pet_id && self.pet_id != u32::MAX)) {
+            self.guide.hit(defender, self.session.now());
+        }
         // the player's own hit: after a swap the swing timer follows the
         // server's rounds (`attackclock`), whatever the damage numbers show
         if Some(attacker) == me {
             let delay = self.attack.kind().map_or(3500, |k| if vi::swing::swing_effect(k) == 0 { 3500 } else { vi::swing::swing_delay(k) });
-            self.attack.own_hit(now, delay as u32);
+            self.attack.own_hit(self.session.now(), delay as u32);
         }
-        // the player's or its pet's hit: the guide's kill when it dies
-        if amount > 0 && (Some(attacker) == me || (attacker == self.pet_id && self.pet_id != u32::MAX)) {
-            self.guide.hit(defender, now);
+        for o in &self.observers {
+            o.hit(self, attacker, amount, defender, rgb, net::session::number_tag(rest, tags));
         }
-        self.fork_combat_event(attacker, amount, defender, rgb, net::session::number_tag(rest, tags));
         if self.options.no_damage != 0 {
             return;
         }
@@ -10979,8 +10984,6 @@ impl Play {
         self.cues.extend(cues.into_iter().map(crate::sound::Cue::Ui));
     }
 
-    /// A temporary map query must release holds begun in play. Match the
-    /// game's release semantics, including the explicit auto-attack setting.
     /// Whether the keyboard is typing into an edit box (the edit box, the
     /// quick chat's, the bank's, the NPC windows', support's and mail's
     /// editors, the plain line before the HUD): its keys are never remapped
@@ -11154,13 +11157,14 @@ impl Play {
         let guide_on = self.guide_on(now);
         let p = &walker.cam.walk.phys;
         let me = self.self_id32();
+        let world = self.world_id();
         let group = self.group.members[..self.group.count()]
             .iter()
             .enumerate()
             .filter(|(_, m)| Some(m.id) != me)
             .filter_map(|(index, m)| {
                 // the entity's actor while it has one, else channel 0x40's place in this world
-                let pos = self.actor_pos(m.id).or_else(|| (m.active && m.x == self.player.world as i32).then_some(m.pos))?;
+                let pos = self.actor_pos(m.id).or_else(|| (m.active && m.x == world).then_some(m.pos))?;
                 Some((pos, index))
             })
             .collect();
@@ -11174,7 +11178,7 @@ impl Play {
             dt,
             // the dart the way the walk faces, or the camera looks (Map Pointer)
             player: Some(([p.position.x.0, p.position.y.0, p.position.z.0], crate::map::pointer_heading(p.angles.x.0, camera_heading(walker)))),
-            world: self.player.world as i32,
+            world,
             origin,
             group,
             in_group: self.group.in_group && self.group.count() > 0,
@@ -11304,7 +11308,7 @@ impl Play {
             class: self.dump.player.class,
             race: self.dump.player.race,
             level: self.dump.player.level,
-            world: self.player.world as i32,
+            world: self.world_id(),
             at: [p.x.0, p.z.0],
             items: &self.dump.inventory.items,
             tunar: self.dump.player.p34,
@@ -11327,7 +11331,7 @@ impl Play {
             class: self.dump.player.class,
             race: self.dump.player.race,
             level: self.dump.player.level,
-            world: self.player.world as i32,
+            world: self.world_id(),
             at: [at[0], at[2]],
             items: &self.dump.inventory.items,
             tunar: self.dump.player.p34,
@@ -17573,4 +17577,7 @@ mod stacked_pad_tests {
 #[cfg(test)]
 #[path = "offline_hud_test.rs"]
 mod offline_hud_test;
+#[cfg(test)]
+#[path = "hooks_test.rs"]
+mod hooks_test;
 #[cfg(all(test, not(target_arch = "wasm32")))] #[path = "fork_ext/number_tags_tests.rs"] mod number_tags_tests;

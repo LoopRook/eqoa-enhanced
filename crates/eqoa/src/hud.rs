@@ -921,7 +921,6 @@ impl Hud {
         }
     }
 
-
     /// `DrawGroup`: a bar for each other active member, 48 apart: its name,
     /// its health when known and two status icons; the target's glows.
     fn draw_group(&mut self, vui: &Vui, ui: &mut UiRaster, at: [i32; 2], s: &HudState) {
