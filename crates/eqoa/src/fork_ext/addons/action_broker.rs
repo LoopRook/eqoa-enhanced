@@ -732,9 +732,13 @@ impl Default for BrokerState {
 impl BrokerState {
     fn ensure_vm(&mut self, vm: u64, addon_id: &str) -> &mut VmBroker {
         if !self.vms.contains_key(&vm) {
-            self.vm_order.push_back(vm);
             self.vms
                 .insert(vm, VmBroker::new(addon_id.to_string(), self.tick));
+        }
+        // `clear_vm` (a Disable) takes the vm out of the dispatch order and keeps its state; the manager keeps the
+        // mod's Lua state and its vm id through Disable and Enable, so the vm must come back into the order here
+        if !self.vm_order.contains(&vm) {
+            self.vm_order.push_back(vm);
         }
         let entry = self.vms.get_mut(&vm).expect("vm broker exists");
         if entry.addon_id != addon_id {

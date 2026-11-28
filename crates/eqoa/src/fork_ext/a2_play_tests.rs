@@ -653,3 +653,34 @@ fn a2_a_mod_that_fails_loses_its_claims_and_the_next_dialog_shows_at_once() {
     dialog(&mut p, 2, "Second", &OPTIONS[..2]);
     assert_eq!(p.mode, 7, "the next dialog shows at once, not hidden for 120 s");
 }
+
+/// Disable then Enable of a mod in a running session: the new run's answers must reach the server as they did before.
+#[test]
+fn a2_a_mod_turned_off_and_on_again_still_answers_its_dialogs() {
+    let (mut p, host) = rig_with(true);
+    hold(vm_of(&host), &[TakeoverKind::ResponseDialog]);
+    dialog(&mut p, 5, "Choose", &OPTIONS[..3]);
+    ask(&mut p, &host, "local s = eqoa.windows.session('response_dialog'); return eqoa.actions.dialog_answer(s.ref, 2)");
+    assert_eq!(sent(&mut p), vec![answer_msg(5, 1)], "control: before the toggle the answer is sent");
+    // Disable (the manager clears the mod's state and drops its Lua), then Enable (a new host)
+    // (an ordinary Disable keeps the Lua state and its vm: the manager's `disable` retains the environment)
+    native_events::clear(&host);
+    native_events::prime(&host);
+    // Enable runs the mod's entry again: it subscribes and binds again (`clear` dropped them)
+    host.execute(
+        r#"
+        results, closed, ev = {}, {}, {}
+        eqoa.events.on("action.result", function(e) results[#results + 1] = e.data end)
+        eqoa.input.bind({ id = "go", label = "Go", default_key = "9" }, function() last_req, last_err = next_fn() end)
+        "#,
+    )
+    .unwrap();
+    hold(vm_of(&host), &[TakeoverKind::ResponseDialog]);
+    dialog(&mut p, 6, "Choose again", &OPTIONS[..3]);
+    ask(&mut p, &host, "local s = eqoa.windows.session('response_dialog'); return eqoa.actions.dialog_answer(s.ref, 3)");
+    assert_eq!(sent(&mut p), vec![answer_msg(6, 2)], "after Disable and Enable the answer is sent too");
+    // and Esc (close_window) on the next one
+    dialog(&mut p, 7, "Once more", &OPTIONS[..3]);
+    ask(&mut p, &host, "local s = eqoa.windows.session('response_dialog'); return eqoa.actions.close_window(s.ref)");
+    assert_eq!(sent(&mut p), vec![answer_msg(7, 255)], "Escape sends the game's no-choice");
+}
