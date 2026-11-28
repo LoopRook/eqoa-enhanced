@@ -1,9 +1,12 @@
--- Bag viewer: merchants and bankers in the Bags window (an option, off by default).
+-- Bag viewer: merchants, bankers and corpses in the Bags window (two options, off by default).
 -- With "Merchants in Bag Viewer" on, the mod holds the game's merchant and bank windows whole
 -- (`eqoa.windows.takeover(kind, {scope = "all"})`): a merchant or banker the player talks to opens this window instead,
 -- on the Merchant tab (wares and prices on the left, the pack on the right) or the Bank tab (the bank on the left, the
 -- pack on the right). A click buys, sells or moves; a stack asks how many first. Leaving the tab, closing the window,
 -- Esc, walking away and zoning end the visit, and the game's session with it. Option off: nothing here runs.
+-- With "Corpses in Bag Viewer" on, the mod holds the game's loot window the same way: a corpse the player opens by hand
+-- opens this window on the Corpse tab, already filled (the game's own corpse window stays hidden). The mod's own opens
+-- (Look at corpse, Take all, Auto-loot) are not visits.
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 local B = require("bags")
 local X = require("multi")
@@ -11,7 +14,7 @@ local X = require("multi")
 local T = {
     TAB = 8, TAB_LABEL = "Merchant",
     PANEL_W = 270, -- the left panel's width, in HUD frame pixels (the window is this much wider while it is up)
-    on = false, held = {}, told = {}, polled = 0,
+    on = false, corpse_on = false, corpse_auto = false, held = {}, told = {}, polled = 0,
     prompt = nil, enter = nil, scroll = 0, hits = {}, prompt_rect = nil, rect = nil,
     pad_list = false, pad_row = 1, page = 9, -- (`page`: the rows the list shows at once, set by the draw)
     auto_opened = false, was_bank = false, cache = nil,
@@ -22,15 +25,26 @@ local T = {
 B.trade = T
 
 local OPTION = "open_npc"
-local KINDS = {"merchant", "bank"}
+local CORPSE_OPTION = "open_corpse"
+local KINDS = {"merchant", "bank", "loot"}
 local HEAD, ROW, FOOT = 16, 17, 17 -- the panel's header, a row, and the foot (Sell (N))
 
 eqoa.options.toggle({id = OPTION, label = "Merchants in Bag Viewer", default = false})
+eqoa.options.toggle({id = CORPSE_OPTION, label = "Corpses in Bag Viewer", default = false})
 
 local function inside(x, y, r) return r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
 
-function T.refresh() T.on = eqoa.options.get(OPTION) == true end
+function T.refresh()
+    T.on = eqoa.options.get(OPTION) == true
+    T.corpse_on = eqoa.options.get(CORPSE_OPTION) == true
+end
 T.refresh()
+
+-- Whether the option for this kind of window is on: the merchant's for the merchant and the bank, the corpse's for the loot.
+local function wanted(kind)
+    if kind == "loot" then return T.corpse_on end
+    return T.on
+end
 
 local function note(text) eqoa.log.write("info", "Bag Viewer merchants and bankers: " .. text) end
 
@@ -65,7 +79,7 @@ function T.poll(force)
     T.polled = now
     T.refresh()
     for _, kind in ipairs(KINDS) do
-        if T.on then
+        if wanted(kind) then
             claim(kind)
         elseif T.held[kind] and not T.passing[kind] then
             eqoa.windows.release(kind)
@@ -78,7 +92,7 @@ end
 -- A helper (or the window closing) let the kind go: the claim is taken again at once while the option is on.
 function T.after_release(kind)
     T.held[kind] = nil
-    if T.on then claim(kind) end
+    if wanted(kind) then claim(kind) end
 end
 
 -- The merchant the player is shopping at, which no helper may let go.
@@ -173,6 +187,30 @@ local function opened(kind)
     begin_visit(kind)
 end
 
+-- loot.changed (the mod's always-on listener, before the window's own and before the mod's pending open is finished): a
+-- corpse the player opened by hand, with the claim on the loot window held, opens the window on the Corpse tab, filled.
+-- A corpse the mod asked for itself (a pending open, a Take-all batch) is not a visit. A corpse closed again ends the
+-- visit the window was opened for.
+function T.on_loot(d)
+    if not d then return end
+    if d.after == nil then
+        if T.corpse_auto and d.before ~= nil and not B.batch_id and not B.pending_open and not B.corpse_tab_kept then
+            T.corpse_auto = false
+            if B.open then B.step_aside = true end -- the visit opened the window: it goes with it
+        end
+        return
+    end
+    if d.before ~= nil then return end
+    T.refresh()
+    if not (T.corpse_on and T.held.loot) then return end
+    if B.pending_open or B.batch_id then return end
+    local was_open = B.open
+    if not was_open then T.open_viewer() end
+    if not B.open then T.hand_over("loot"); return end -- the window would not open: the game's own is shown
+    B.select(7)
+    T.corpse_auto = not was_open -- (after the select: leaving a tab clears it)
+end
+
 -- merchant.changed / bank.changed (the mod's always-on listeners): an NPC the player talked to opens the window.
 function T.on_merchant(d)
     if not d then return end
@@ -191,6 +229,7 @@ end
 function T.leaving(old)
     T.cancel_prompt()
     T.auto_opened = false
+    if old == 7 then T.corpse_auto = false end
     T.top()
     if old == T.TAB and eqoa.merchant.get() ~= nil then end_visit("merchant") end
 end
@@ -198,6 +237,7 @@ end
 function T.after_close()
     T.cancel_prompt()
     T.auto_opened, T.was_bank, T.hits, T.cache = false, false, {}, nil
+    T.corpse_auto = false
     T.top()
     for _, kind in ipairs(KINDS) do T.after_release(kind) end
 end
@@ -206,6 +246,7 @@ end
 function T.reset()
     T.cancel_prompt()
     T.auto_opened, T.was_bank, T.held, T.told, T.cache, T.want_pass = false, false, {}, {}, nil, {}
+    T.corpse_auto = false
     T.top()
     T.poll(true)
 end
@@ -214,7 +255,7 @@ end
 function T.tick()
     T.refresh()
     -- the option went off while a visit (or just the claim) was up: the windows go back to the game now
-    if not T.on and (T.held.merchant or T.held.bank) then T.poll(true) end
+    if (not T.on and (T.held.merchant or T.held.bank)) or (not T.corpse_on and T.held.loot) then T.poll(true) end
     local mode = T.mode()
     local ended_merchant = B.tab == T.TAB and mode == nil
     local ended_bank = B.tab == 6 and T.was_bank and mode == nil
@@ -731,7 +772,7 @@ local function guarded(name, fallback)
     end
 end
 for _, name in ipairs({"poll", "after_release", "leaving", "after_close", "reset", "tick", "on_merchant", "on_bank",
-    "on_session", "cancel_prompt", "confirm_prompt", "on_key", "on_wheel", "on_pointer", "pad_key", "draw", "leave",
+    "on_loot", "on_session", "cancel_prompt", "confirm_prompt", "on_key", "on_wheel", "on_pointer", "pad_key", "draw", "leave",
     "click_ware", "click_move", "sell_item"}) do
     guarded(name, false)
 end

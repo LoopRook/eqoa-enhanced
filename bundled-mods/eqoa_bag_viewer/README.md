@@ -169,6 +169,17 @@ the next waits until the server has answered the last. A line at the end says ho
 **Asks you first: put an item up at the auction**. The **Auction** button on the title row opens the EQOA Auction
 window when that mod is on.
 
+## Corpses in this window (option, off by default)
+
+In Mods & Addons the mod's second switch is **Corpses in Bag Viewer**. It is **off**: a corpse you open by hand shows the
+game's own corpse window, as always. Turned **on**, the mod holds the game's loot window whole
+(`eqoa.windows.takeover("loot", {scope = "all"})`; `loot` is in `replaces`, and **Use the game's windows** still overrides it)
+and a corpse you open the game's way (click it, or the game's loot key) opens this window on the **Corpse** tab, already filled
+with what the server listed; the game's own corpse window stays shut. If the window was shut it opens by itself and goes
+again when the corpse is closed; if it was open it stays. Take, Take all and closing the corpse work as on the tab always
+did. The tab's own **Look at corpse**, Take all and Auto-loot ask for corpses as before and are not "opened by hand".
+A corpse's list exists only once the server answers an open, so the tab cannot list the loot of corpses nobody has opened.
+
 ## Merchants and bankers in this window (option, off by default)
 
 In Mods & Addons, the game's options list the mod's switch **Merchants in Bag Viewer**. It is **off**: the
