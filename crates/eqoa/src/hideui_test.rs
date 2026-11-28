@@ -248,3 +248,34 @@ fn every_guard_stands_where_the_game_asks() {
         }
     }
 }
+
+/// The group's piece is the group's bars or the raid's list, and the HUD says
+/// which it drew: with a raid present, holding the raid blanks the list where
+/// it stands (the quads stay, emptied) and holding the group leaves it; with
+/// no raid, holding the group takes its bars. The control: the list is drawn
+/// with nothing held.
+#[test]
+fn the_raid_list_goes_with_the_raid_and_not_with_the_group() {
+    let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(mut rig) = Rig::new() else { return };
+    let mut raid = full();
+    raid.raid = vec![crate::raidlist::Row { id: 2, name: "Ally".into(), hp: 200, seen: true, ..Default::default() }];
+    hold(Parts::NONE);
+    let (base, _) = rig.draw(&raid);
+    assert!(base.len() > 20, "the HUD with a raid drew: {}", base.len());
+    hold(Parts::NONE.with(Part::Group));
+    let (group_held, _) = rig.draw(&raid);
+    assert_eq!(group_held, base, "holding the group leaves the raid's list");
+    hold(Parts::NONE.with(Part::Raid));
+    let (raid_held, _) = rig.draw(&raid);
+    assert_eq!(raid_held.len(), base.len(), "its quads stay where they are, emptied");
+    assert_ne!(raid_held, base, "holding the raid blanks its list");
+    // with no raid the same hold takes nothing: it is the group's bars that are drawn
+    let (no_raid_base, _) = {
+        hold(Parts::NONE);
+        rig.draw(&full())
+    };
+    hold(Parts::NONE.with(Part::Raid));
+    assert_eq!(rig.draw(&full()).0, no_raid_base, "holding the raid leaves the group's bars");
+    hold(Parts::NONE);
+}
