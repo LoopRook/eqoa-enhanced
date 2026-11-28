@@ -30,6 +30,11 @@ pub trait Observer {
     fn hit(&self, _play: &Play, _attacker: u32, _amount: i32, _defender: u32, _rgb: Option<[u8; 3]>, _tag: Option<net::session::NumberTag>) {}
     /// The art turned (F9, `Play::art_changed`).
     fn art_changed(&self) {}
+    /// This observer as itself, for code that put it in the list and wants it
+    /// back from a `Play` it was handed.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
 }
 
 /// A layer drawn over the finished frame, offered each window event first.

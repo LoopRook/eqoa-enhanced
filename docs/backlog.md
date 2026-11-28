@@ -656,3 +656,14 @@ control: the second result of an `eqoa.imgui.*` call is typed as `eqoa.Error` (i
 function name defined once in a mod is tied to any `x.name(...)` or `x:name(...)` call in another file; call
 arguments are typed before `and`, `or` and comparisons are looked at (`f(c == nil)` passes `c`'s record);
 `pairs(x)` and `x[k]` keep the record type of a single record; `producer() or {}` keeps the record type.
+
+## After the FrontiersForge layer's retirement (owner, 2026-11-28)
+
+The FrontiersForge compatibility layer and the three bundled UIs made for it are retired (archive: branch `archive/forge-layer` and tag `archive-forge-layer-2026-11`). The owner does not want to maintain the layer or those packs; a restore is very unlikely. Parked, for later rounds:
+
+- **A modern HUD on `eqoa/1`**: ability bars (with the weapon-set bar), party frames, a tape compass, class art. None of our mods does these today; the game's own HUD covers the first three. Take inspiration from mature mod scenes (World of Warcraft's addons), not from the retired packs. Would graduate `eqoa.hotbar`.
+- **A conversion guide** for authors of FrontiersForge addons: how each `frontiers_forge.*` / `UiForge.*` idea maps to `eqoa/1` (owner: preferred over ever restoring the layer, and only worth writing if such addons appear).
+
+## Mod sound: MP3 and OGG on Linux and macOS (owner, 2026-11-28: backlog)
+
+On Linux and macOS `eqoa.sound` plays WAV only (a small mixer into the game's own audio stream, no new dependency); MP3 and OGG answer `unsupported` there, while Windows plays what its system player plays. Adding them is small work (a decoder library such as `symphonia`, about half a day with tests) but it is a new dependency in a client offered upstream, so it waits until a mod needs it or DabDavis has a view. The cleaner end state is one decoder path on all three systems.

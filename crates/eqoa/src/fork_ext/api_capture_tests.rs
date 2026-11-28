@@ -445,7 +445,7 @@ impl Play {
         let mut hp = vec![0; 233];
         hp[28..32].copy_from_slice(&2500_i32.to_le_bytes());
         hp[32..36].copy_from_slice(&3000_i32.to_le_bytes());
-        p.forge_health.receive(&hp);
+        p.forge_health_mut().receive(&hp);
         p.self_at = Some(([100., 50., 200.], None));
         p.target = 2002;
         p.target_info = Some(1);
