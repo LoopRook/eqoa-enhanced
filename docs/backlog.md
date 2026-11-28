@@ -9,26 +9,22 @@ mod's Lua only (claim the loot window the way the Merchant tab claims the mercha
 list changes); to confirm in play: the game's own corpse window stays hidden and the items still arrive. After
 the mod API pull requests.
 
-## HIGH: chat loses its window size, position and tabs after Disable then Enable (owner, 2026-11-28)
+## Confirm: dialogue options at harbormasters and gatekeepers (owner, 2026-11-28)
 
-Steps: Addons window, profile "Melee" (shared with 4 characters, this character's), "Save profile", then the chat
-mod's Disable and Enable buttons. The chat window comes back without its size, position and tabs (font size not
-tried). Not caused by the observer and overlay hooks: the save and load files are unchanged since before them.
-Cause not found by reading; the guess is the host writing an older copy of the profile over a newer one.
-Reproduce in a host test with these steps first, then fix. After the mod API pull requests.
+At Harbormaster Thand, Harbormaster Jerah, Gatekeeper Kuggin and Gatekeeper Wavar our dialogue window's options
+said "option sent" and did nothing. The same day every NPC did it, after a mod's Disable then Enable, until relog:
+that was fixed (a re-enabled mod's actions were never dispatched; 8e1d09ce) and the owner passed the retest. Likely
+the same cause: confirm at one travel NPC in the next ordinary session; if it still fails, find what their dialogue
+does differently.
 
-## HIGH: dialogue options do nothing at harbormasters and gatekeepers (owner, 2026-11-28)
+## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
-At Harbormaster Thand, Harbormaster Jerah, Gatekeeper Kuggin and Gatekeeper Wavar a click on an option in our
-dialogue window says "option sent" and nothing happens; the game's own window works. All four are travel NPCs
-(boats and gates). Find what their dialogue does differently from an ordinary one before fixing; the owner doubts
-it is an API matter.
+Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
 
-## The world map forgets its size and place too (owner, 2026-11-28)
+## Dialogue window: about 2 s after Enable, a dialogue opens in the game's window (2026-11-28)
 
-"The same issue" as the chat window above: its size and the rest are lost. Taken to mean after Disable then Enable
-(he did not give separate steps): confirm when reproducing the chat case. Two windows losing their layout points at
-the host's layout saving, not at one mod.
+After the dialogs mod is Disabled then Enabled, it takes back its dialogue holds only at its next 120-frame tick,
+so a dialogue that arrives in that gap shows in the game's own window. Seen by the builder, not by the owner. Low.
 
 ## Item tooltips: no weapon damage, and none at a merchant (owner, 2026-11-28)
 
