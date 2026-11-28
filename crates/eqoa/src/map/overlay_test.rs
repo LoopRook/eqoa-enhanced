@@ -88,8 +88,8 @@ fn near(a: [f32; 2], b: [f32; 2]) -> bool {
 /// The overlay is called once for each picture, with the world's index, the
 /// kind of map, a rectangle and a `project` that agrees with the map: the
 /// player's place is where the map has the player (the minimap's middle), east
-/// is to the right, z grows down the north-up minimap, and a thousand units are the
-/// same length each way. With no overlay the quads are the same but for the
+/// is to the right, z grows down the north-up minimap and a step south is straight down
+/// (the frame's units are not square, so lengths are not compared). With no overlay the quads are the same but for the
 /// overlay's own.
 #[test]
 fn an_overlay_is_told_once_for_each_picture_with_the_maps_own_projection() {
@@ -114,8 +114,7 @@ fn an_overlay_is_told_once_for_each_picture_with_the_maps_own_projection() {
             assert!(c.south[1] > c.player[1], "z grows downward on the north-up minimap: {c:?}");
         }
         assert!(c.east[0] > c.player[0] && (c.east[1] - c.player[1]).abs() < 0.01, "east is to the right: {c:?}");
-        let (dx, dz) = (c.east[0] - c.player[0], (c.south[1] - c.player[1]).abs());
-        assert!(dx > 0.0 && (dx - dz).abs() < 0.01 * dx.max(1.0), "the same length each way: {c:?}");
+        assert!((c.south[0] - c.player[0]).abs() < 0.01 && (c.south[1] - c.player[1]).abs() > 1.0, "south is straight down: {c:?}");
         // with none: what the overlay did not draw is the same
         assert_eq!(with, none, "an overlay that draws nothing leaves the quads as they were");
     }
