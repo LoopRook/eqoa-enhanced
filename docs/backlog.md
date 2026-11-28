@@ -1,5 +1,32 @@
 # Backlog
 
+## HIGH: Bag Viewer's Corpse tab should work like the Merchant tab (owner, 2026-11-28)
+
+Today the tab appears when a lootable corpse is in reach but stays empty until "Look at corpse" is clicked. The
+owner wants it to appear, filled, when he opens a corpse the game's own way. Showing all corpse loot around the
+player is not possible: the server sends a corpse's list only when that corpse is opened. Read as a change in the
+mod's Lua only (claim the loot window the way the Merchant tab claims the merchant's, select the tab when the loot
+list changes); to confirm in play: the game's own corpse window stays hidden and the items still arrive. After
+the mod API pull requests.
+
+## HIGH: chat loses its window size, position and tabs after Disable then Enable (owner, 2026-11-28)
+
+Steps: Addons window, profile "Melee" (shared with 4 characters, this character's), "Save profile", then the chat
+mod's Disable and Enable buttons. The chat window comes back without its size, position and tabs (font size not
+tried). Not caused by the observer and overlay hooks: the save and load files are unchanged since before them.
+Cause not found by reading; the guess is the host writing an older copy of the profile over a newer one.
+Reproduce in a host test with these steps first, then fix. After the mod API pull requests.
+
+## "Save profile" gives no feedback (owner, 2026-11-28)
+
+The button in the Addons window saves but says nothing. A short line or a changed label is enough. Fix before the
+mod host is offered upstream.
+
+## Addon manager revamp (owner, 2026-11-28)
+
+The owner wants the Addons window reworked at some point. After the mod host pull requests; a layout he approves
+comes first. The window is host code, not a mod, and goes upstream with the host as it is.
+
 ## Make automatic updates visible to players
 
 - **Status:** Deferred; keep Forge compatibility as the current priority.
