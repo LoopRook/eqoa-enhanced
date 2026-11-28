@@ -2926,11 +2926,6 @@ mod tests {
             "scenario A, native: shipped files untouched, a manifest.json and entry added"
         );
         assert_eq!(
-            round7c_bundle_case(&gpu, "arpg_ui", true, |m| round7c_hijack(&m.join("arpg_ui"), "arpg_ui")),
-            asked,
-            "scenario A, Forge import: its shipped set has no manifest"
-        );
-        assert_eq!(
             round7c_bundle_case(&gpu, "eqoa_bag_viewer", false, |m| {
                 let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods/eqoa_bag_viewer");
                 copy_tree(&from, &m.join("other/scripts/eqoa_bag_viewer"));

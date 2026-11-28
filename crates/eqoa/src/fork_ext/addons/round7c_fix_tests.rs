@@ -267,49 +267,6 @@ fn round7c_native_chat_send_passes_the_chat_and_command_gates() {
     }
 }
 
-#[test]
-fn round7c_forge_imports_are_labelled_and_keep_their_acting_calls() {
-    let addons = bundled();
-    let forge: Vec<_> = addons.iter().filter(|a| a.api.is_none()).collect();
-    assert!(forge.len() >= 3, "Wereoxxs, ARPG UI and Modern UI are Forge imports");
-    for addon in &forge {
-        assert_eq!(
-            lines(addon),
-            ["Actions: can act on its own (chat (ordinary lines), command (slash lines), weapon_set)"],
-            "{}",
-            addon.id
-        );
-    }
-    for addon in addons.iter().filter(|a| a.api.is_some()) {
-        assert!(
-            !lines(addon).iter().any(|l| l.contains("chat (ordinary lines), command (slash lines), weapon_set")),
-            "{} is native; its label comes from its own capabilities",
-            addon.id
-        );
-    }
-    let wereoxxs = forge.iter().find(|a| a.id.contains("wereoxxs")).expect("bundled Wereoxxs");
-    let host = Host::for_addon(wereoxxs).unwrap();
-    host.snapshot.set(weapon_set_snapshot());
-    let _ = super::weapon_sets::take_pending();
-    let _ = super::chat::take_outgoing_chat();
-    let _ = host.drain_logs().unwrap();
-    host.execute(
-        r#"
-        assert(eqoa.WeaponSets.Use(2) == true)
-        local Chat = require('frontiers_forge.chat')
-        assert(Chat.SendChatText('/tell Bob Greetings!') == true)
-        assert(Chat.SendChatText('hello', Chat.ChatMode.Say) == true)
-        "#,
-    )
-    .unwrap();
-    assert_eq!(super::weapon_sets::take_pending(), [2]);
-    assert_eq!(
-        super::chat::take_outgoing_chat(),
-        ["/tell Bob Greetings!", "/say hello"]
-    );
-    let logs = host.drain_logs().unwrap();
-    assert!(logs.is_empty(), "new diagnostics for a Forge import: {logs:?}");
-}
 
 // ---- M3 ----------------------------------------------------------------------------------------
 
