@@ -142,7 +142,7 @@ impl Play {
             let c = c.borrow();
             (c.stats_received, c.effects_received, c.view.player.clone())
         });
-        let health = self.forge_health.snapshot(connected, ready);
+        let health = self.forge_health().snapshot(connected, ready);
         let stats_known = stats_known || health.available;
         let id = self.self_id32();
         let class = self.dump.player.class;

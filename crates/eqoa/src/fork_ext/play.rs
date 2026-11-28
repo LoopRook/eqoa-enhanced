@@ -1729,6 +1729,72 @@ pub(crate) fn frame_library(
     }
 }
 
+/// The host's part of the observer list: what it does at each of the game's
+/// moments (`hooks::Observer`), and the state that belongs to one `Play`'s
+/// lifetime: the health receipt, and the change one event began.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub(crate) struct HostObserver {
+    health: std::cell::RefCell<crate::fork_ext::addons::game_health::GameHealth>,
+    capture: std::cell::RefCell<Option<GameEventCapture>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn observer() -> Box<dyn crate::hooks::Observer> {
+    Box::new(HostObserver::default())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl crate::hooks::Observer for HostObserver {
+    fn frame(&self, play: &Play, walker: &crate::walker::Walker, lib: &esf::Library, _game_frame: bool) {
+        frame_library(play, lib, Some(walker));
+    }
+    fn event(&self, play: &Play, event: &net::session::Event) {
+        use net::session::Event;
+        // the change this event makes, from the state before it
+        *self.capture.borrow_mut() = Some(begin_game_event(play, event));
+        match event {
+            Event::State { channel: 0x42, data } => self.health.borrow_mut().receive(data),
+            Event::Disconnected(_) | Event::WorldEntry { .. } => self.health.borrow_mut().reset(),
+            Event::AbilityLockout { index, lockout, .. } => ability_lockout(*index, *lockout),
+            _ => {}
+        }
+    }
+    fn handled(&self, play: &Play) {
+        // taken before it is used: its end may tell events of its own
+        let capture = self.capture.borrow_mut().take();
+        if let Some(capture) = capture {
+            end_game_event(play, capture);
+        }
+    }
+    fn text(&self, text: &str, color: [f32; 4], speaker: Option<(u16, u16)>) {
+        observe_text(text, color, speaker);
+    }
+    fn hit(&self, play: &Play, attacker: u32, amount: i32, defender: u32, rgb: Option<[u8; 3]>, tag: Option<net::session::NumberTag>) {
+        play.fork_combat_event(attacker, amount, defender, rgb, tag);
+    }
+    fn art_changed(&self) {
+        art_changed();
+    }
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Play {
+    /// The health this play was told of (channel 0x42): the host's observer
+    /// holds it, so it ends with the `Play`.
+    pub(crate) fn forge_health(&self) -> std::cell::RefMut<'_, crate::fork_ext::addons::game_health::GameHealth> {
+        let host = self
+            .observers
+            .iter()
+            .find_map(|o| o.as_any()?.downcast_ref::<HostObserver>())
+            .expect("the host's observer is in every play's list");
+        host.health.borrow_mut()
+    }
+}
+
 pub(crate) fn art_changed() {
     #[cfg(not(target_arch = "wasm32"))]
     crate::fork_ext::addons::native_core::CORE.with(|c| c.borrow_mut().words = None);
@@ -3893,7 +3959,7 @@ impl Play {
                 start_menu,
                 ui_mode,
                 ui_busy,
-                health: self.forge_health.snapshot(connected, ready),
+                health: self.forge_health().snapshot(connected, ready),
                 ..Default::default()
             };
         }
@@ -4072,12 +4138,12 @@ impl Play {
                 exp: self.dump.player.exp.max(0) as u32,
                 exp_debt: self.dump.player.p2c.max(0) as u32,
                 current_hp: self
-                    .forge_health
+                    .forge_health()
                     .snapshot(connected, hud_ready)
                     .current_hp
                     .max(0) as u32,
                 max_hp: self
-                    .forge_health
+                    .forge_health()
                     .snapshot(connected, hud_ready)
                     .max_hp
                     .max(0) as u32,
@@ -4531,7 +4597,7 @@ impl Play {
             start_menu,
             ui_mode,
             ui_busy,
-            health: self.forge_health.snapshot(connected, hud_ready),
+            health: self.forge_health().snapshot(connected, hud_ready),
             player,
             group,
             entities,
@@ -4614,7 +4680,7 @@ fn is_menu_mode(mode: i32) -> bool {
 pub(super) fn health_hidden(play: &Play) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        play.forge_health
+        play.forge_health()
             .snapshot(
                 play.session.self_id.is_some() && play.disconnected.is_none() && !play.quit,
                 play.in_world_now(),
@@ -4653,7 +4719,7 @@ pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) 
                 false
             };
         let ready = play
-            .forge_health
+            .forge_health()
             .snapshot(
                 play.session.self_id.is_some() && play.disconnected.is_none() && !play.quit,
                 play.in_world_now(),
@@ -4666,8 +4732,8 @@ pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) 
         } else {
             Default::default()
         };
-        let hud_changed = play.forge_health.hud_changed(hidden);
-        let vis_changed = play.forge_health.vis_changed(vis);
+        let hud_changed = play.forge_health().hud_changed(hidden);
+        let vis_changed = play.forge_health().vis_changed(vis);
         let layer_dirty = crate::fork_ext::addons::hud_layer::take_dirty();
         hud_changed || vis_changed || layer_dirty || options_closed || step || loading_changed
     }
@@ -5139,7 +5205,7 @@ mod tests {
         bytes[28..32].copy_from_slice(&0_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
         assert!(!p.forge_snapshot(None).managed().in_game);
-        p.forge_health.receive(&bytes);
+        p.forge_health().receive(&bytes);
         assert!(
             p.forge_snapshot(None).managed().in_game,
             "zero HP remains an in-game death"
@@ -5163,12 +5229,12 @@ mod tests {
             "connect gap restores health despite previously published claim"
         );
         p.session.self_id = Some(0x100);
-        p.forge_health.reset();
+        p.forge_health().reset();
         assert!(
             !p.forge_snapshot(None).managed().in_game,
             "same id with reset has no fresh receipt"
         );
-        p.forge_health.receive(&bytes);
+        p.forge_health().receive(&bytes);
         assert!(health_redraw(&mut p, false, false));
         publish(false);
         assert!(health_redraw(&mut p, false, false));
@@ -5428,7 +5494,7 @@ mod tests {
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health.receive(&bytes);
+        p.forge_health().receive(&bytes);
         assert!(!health_redraw(&mut p, false, false));
 
         // Simulate opening Start Menu -> Options -> Extended -> Enhanced (Play.mode == 34),
@@ -5526,7 +5592,7 @@ mod tests {
 
         // Reconnect restores readiness and reapplies active claims:
         p.session.self_id = Some(0x100);
-        p.forge_health.receive(&bytes);
+        p.forge_health().receive(&bytes);
         assert!(health_redraw(&mut p, false, false));
         assert!(!crate::hud::fork_hud::compass_visible(&hud_state));
         assert!(!crate::hud::fork_hud::ability_bar_visible());
@@ -5627,7 +5693,7 @@ mod tests {
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health.receive(&bytes);
+        p.forge_health().receive(&bytes);
         let creature = |id: u32, name: &str| net::entity::Entity {
             id,
             creature: Some(net::entity::Creature {
@@ -5683,7 +5749,7 @@ mod tests {
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health.receive(&bytes);
+        p.forge_health().receive(&bytes);
         assert!(p.forge_snapshot(None).in_game);
 
         // 1. Mode 0: Normal gameplay (nothing open)
