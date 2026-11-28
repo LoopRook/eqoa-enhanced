@@ -1611,6 +1611,13 @@ pub(crate) fn observe_text(_text: &str, _color: [f32; 4], _speaker: Option<(u16,
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "report_state.rs"]
 mod report_state;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "fork_observer.rs"]
+mod fork_observer;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn fork_observer() -> Box<dyn crate::hooks::Observer> {
+    fork_observer::observer()
+}
 
 /// Capture every received 0x00CD before addon frames can coalesce its transitions.
 pub(crate) fn ability_lockout(_index: u8, _lockout: i32) {
@@ -1651,7 +1658,6 @@ pub(crate) fn frame_library(
 ) {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        crate::report::note_state(|| report_state::describe(_play, _walker));
         crate::fork_ext::addons::native_core::CORE.with(|c| {
             let mut c = c.borrow_mut();
             if crate::fork_ext::addons::native_core::capture_requested() && c.words.is_none() {
@@ -4842,16 +4848,6 @@ impl Play {
             _color,
             _tag.filter(|_| !crate::s2::get().damage_rgb),
         );
-        // Unit tests never emit to a real companion. The browser has no native socket
-        // or SystemTime clock; neither is touched by this hook there.
-        #[cfg(all(not(target_arch = "wasm32"), not(test)))]
-        {
-            let event = snapshot(self, _attacker, _amount, _defender);
-            let ts = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0.0, |d| d.as_secs_f64());
-            crate::fork_ext::telemetry::combat_event(&event.event(ts));
-        }
     }
 }
 #[cfg(test)]
