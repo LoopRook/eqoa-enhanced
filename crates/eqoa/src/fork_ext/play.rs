@@ -4857,6 +4857,27 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The host's observer answers each frame with the parts a mod holds, and the Stat Window is given
+    /// back by the "Use the game's windows" switch. Control: with nothing held it holds nothing.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn the_hosts_observer_holds_what_is_published() {
+        use crate::hideui::Part;
+        use crate::hooks::Observer;
+        use crate::fork_ext::addons::visibility::{HudClaimsRegistry, publish_claims};
+        let p = play();
+        let host = HostObserver::default();
+        publish_claims(&HudClaimsRegistry::new());
+        assert_eq!(host.held(&p), crate::hideui::Parts::NONE, "the control: nothing held");
+        let mut reg = HudClaimsRegistry::new();
+        let token = crate::fork_ext::addons::health::InstanceToken::next().unwrap();
+        reg.disable("chat_window", token, "test");
+        reg.disable("hotbar_draw_compact", token, "test");
+        publish_claims(&reg);
+        let held = host.held(&p);
+        assert!(held.has(Part::Chat) && held.has(Part::AbilityBar) && !held.has(Part::Pet), "{held:?}");
+        publish_claims(&HudClaimsRegistry::new());
+    }
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn weapon_sets_use_matches_native_carousel_and_preserves_input() {
