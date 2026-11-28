@@ -1365,6 +1365,8 @@ mod tests {
             })
         }
         fn manager(&self, root: &Path, config: Option<PathBuf>) -> Manager {
+            // the tests' host is this build's: it ships these mods
+            crate::fork_ext::host_slots::slots();
             Manager::new(
                 root.to_owned(),
                 config,

@@ -771,7 +771,7 @@ mod tests {
                     None
                 } else {
                     Some(format!(
-                        "{line} (listed in eqoa-1-corrections.json, but the build's update notes do not name `{name}`)"
+                        "{line} (listed in eqoa-1-corrections.json, but the build's update notes file does not name `{name}`)"
                     ))
                 }
             })
