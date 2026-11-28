@@ -12,18 +12,6 @@ pub(crate) fn anchor() -> Option<[f32; 4]> {
     ANCHOR.with(Cell::get)
 }
 
-pub(crate) fn overlay(
-    ui: &mut render::ui::Ui,
-    white: usize,
-    world: i32,
-    project: impl Fn([f32; 2]) -> [f32; 2],
-    bounds: [f32; 4],
-    chrome: (&[[f32; 4]], [[f32; 2]; 2], (u32, u32)),
-) {
-    note(chrome.0, chrome.1, chrome.2);
-    crate::fork_ext::map::overlay(ui, white, world, project, bounds);
-}
-
 #[cfg(test)]
 mod tests {
     use crate::map::chrome::{self, Chrome};

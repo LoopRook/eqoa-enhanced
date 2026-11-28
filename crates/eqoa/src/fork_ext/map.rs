@@ -12,12 +12,21 @@ pub(crate) fn draw_minimap(map: &crate::map::Map, device: &wgpu::Device, enc: &m
     map.draw_mini(device,enc,target,depth,window,size);
 }
 
-/// One neutral map overlay seam, called with each native map's own transform.
-pub(crate) fn overlay(ui:&mut render::ui::Ui,white:usize,world:i32,project:impl Fn([f32;2])->[f32;2],bounds:[f32;4]) {
-    #[cfg(not(target_arch="wasm32"))]
-    crate::fork_ext::addons::guides::draw(ui,white,world,project,bounds);
-    #[cfg(target_arch="wasm32")]
-    let _=(ui,white,world,project,bounds);
+/// The host's layer over each map picture (`hooks::MapOverlay`): the guides a mod draws, over the
+/// minimap's and the world map's picture, with each map's own transform.
+pub(crate) struct HostMapOverlay;
+
+pub(crate) fn map_overlay() -> Box<dyn crate::hooks::MapOverlay> {
+    Box::new(HostMapOverlay)
+}
+
+impl crate::hooks::MapOverlay for HostMapOverlay {
+    fn draw(&self, ui: &mut render::ui::Ui, white: usize, world: i32, project: &dyn Fn([f32; 2]) -> [f32; 2], bounds: [f32; 4], _mini: bool) {
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::fork_ext::addons::guides::draw(ui, white, world, project, bounds);
+        #[cfg(target_arch = "wasm32")]
+        let _ = (ui, white, world, project, bounds);
+    }
 }
 
 /// The minimap's frame art, taken back out of the layer's quads while a mod's view holds the
