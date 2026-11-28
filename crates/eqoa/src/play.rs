@@ -5936,13 +5936,12 @@ impl Play {
         self.loading.up()
     }
 
-    /// The Controls page's "Assist Target" (F, the client's own key) and a
-    /// click on the Target of Target bar: the game's Assist Target
-    /// (`DoAction(0x0B0E0006)`, 0x00CB), the server answering whom to
-    /// target (`Msg007B`). The server's answer, not the target's channel:
-    /// an object id there is the target's own session's on a server that
-    /// counts them per session (go-eqoa-server), and the server knows a
-    /// creature's enemy, which the channel does not carry.
+    /// The Controls page's Assist Target (F, the client's own key): the
+    /// game's Assist Target (`DoAction(0x0B0E0006)`, 0x00CB), the server
+    /// answering whom to target (`Msg007B`). The server's answer, not the
+    /// target's channel: an object id there is the target's own session's on
+    /// a server that counts them per session (go-eqoa-server), and the server
+    /// knows a creature's enemy, which the channel does not carry.
     pub fn assist_target(&mut self) {
         self.do_action(0x0B0E_0006, 0);
     }
@@ -6045,11 +6044,11 @@ impl Play {
     /// `UpdateGame`'s manual camera, a frame drawn: the eye kept at the
     /// player's own as the body moves (`SetManualXyz`); and a frame of the
     /// game's, `VIWndGame::OnDrawSelf`'s hold: L1 or R1 held 300 ms on in play
-    /// begins it, and any window up (the map and the search too) gives the
-    /// hold up. The client's own: a manual camera that a window's `SetMode`
-    /// took mode 38 from (a teleport, a respawn) ends at once, where the PS2
-    /// holds the eye where it was until the next look; and one whose walker
-    /// was built again under it (a world change) leaves mode 38.
+    /// begins it, and any window up (the search too) gives the hold up. The
+    /// client's own: a manual camera that a window's `SetMode` took mode 38
+    /// from (a teleport, a respawn) ends at once, where the PS2 holds the eye
+    /// where it was until the next look; and one whose walker was built again
+    /// under it (a world change) leaves mode 38.
     fn manual_frame(&mut self, walker: &mut Walker, game_frame: bool) {
         let dir = walker.eye.direction;
         self.manual_frame_on(&mut walker.cam, dir, game_frame);
@@ -8850,16 +8849,15 @@ impl Play {
             self.auto_hit(attacker, defender);
         }
         let me = self.self_id32();
-        let now = self.session.now();
+        // the player's or its pet's hit: the guide's kill when it dies
+        if amount > 0 && (Some(attacker) == me || (attacker == self.pet_id && self.pet_id != u32::MAX)) {
+            self.guide.hit(defender, self.session.now());
+        }
         // the player's own hit: after a swap the swing timer follows the
         // server's rounds (`attackclock`), whatever the damage numbers show
         if Some(attacker) == me {
             let delay = self.attack.kind().map_or(3500, |k| if vi::swing::swing_effect(k) == 0 { 3500 } else { vi::swing::swing_delay(k) });
-            self.attack.own_hit(now, delay as u32);
-        }
-        // the player's or its pet's hit: the guide's kill when it dies
-        if amount > 0 && (Some(attacker) == me || (attacker == self.pet_id && self.pet_id != u32::MAX)) {
-            self.guide.hit(defender, now);
+            self.attack.own_hit(self.session.now(), delay as u32);
         }
         self.fork_combat_event(attacker, amount, defender, rgb, net::session::number_tag(rest, tags));
         if self.options.no_damage != 0 {
@@ -10979,8 +10977,6 @@ impl Play {
         self.cues.extend(cues.into_iter().map(crate::sound::Cue::Ui));
     }
 
-    /// A temporary map query must release holds begun in play. Match the
-    /// game's release semantics, including the explicit auto-attack setting.
     /// Whether the keyboard is typing into an edit box (the edit box, the
     /// quick chat's, the bank's, the NPC windows', support's and mail's
     /// editors, the plain line before the HUD): its keys are never remapped
@@ -11154,13 +11150,14 @@ impl Play {
         let guide_on = self.guide_on(now);
         let p = &walker.cam.walk.phys;
         let me = self.self_id32();
+        let world = self.world_id();
         let group = self.group.members[..self.group.count()]
             .iter()
             .enumerate()
             .filter(|(_, m)| Some(m.id) != me)
             .filter_map(|(index, m)| {
                 // the entity's actor while it has one, else channel 0x40's place in this world
-                let pos = self.actor_pos(m.id).or_else(|| (m.active && m.x == self.player.world as i32).then_some(m.pos))?;
+                let pos = self.actor_pos(m.id).or_else(|| (m.active && m.x == world).then_some(m.pos))?;
                 Some((pos, index))
             })
             .collect();
@@ -11174,7 +11171,7 @@ impl Play {
             dt,
             // the dart the way the walk faces, or the camera looks (Map Pointer)
             player: Some(([p.position.x.0, p.position.y.0, p.position.z.0], crate::map::pointer_heading(p.angles.x.0, camera_heading(walker)))),
-            world: self.player.world as i32,
+            world,
             origin,
             group,
             in_group: self.group.in_group && self.group.count() > 0,
@@ -11304,7 +11301,7 @@ impl Play {
             class: self.dump.player.class,
             race: self.dump.player.race,
             level: self.dump.player.level,
-            world: self.player.world as i32,
+            world: self.world_id(),
             at: [p.x.0, p.z.0],
             items: &self.dump.inventory.items,
             tunar: self.dump.player.p34,
@@ -11327,7 +11324,7 @@ impl Play {
             class: self.dump.player.class,
             race: self.dump.player.race,
             level: self.dump.player.level,
-            world: self.player.world as i32,
+            world: self.world_id(),
             at: [at[0], at[2]],
             items: &self.dump.inventory.items,
             tunar: self.dump.player.p34,

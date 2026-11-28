@@ -3909,8 +3909,10 @@ impl Session {
                     self.armor_look = self.live_look && m.data.len() >= r.pos + 4 && r.u32() & LIVE_LOOK_ARMOR != 0;
                 }
             }
+            // the quest marks and tracker offered (again at every world
+            // entry): told afresh what the client wants (`agree_quest_marks`,
+            // `agree_quest_progress`), the server's player being a new one
             OP_QUEST_MARKERS => {
-                // an offer (again at every world entry): told afresh
                 r.u32();
                 if !r.error {
                     self.quest_marks_offer = true;
@@ -3923,7 +3925,6 @@ impl Session {
                 }
             }
             OP_QUEST_PROGRESS => {
-                // an offer (again at every world entry): told afresh
                 r.u32();
                 if !r.error {
                     self.quest_progress_offer = true;

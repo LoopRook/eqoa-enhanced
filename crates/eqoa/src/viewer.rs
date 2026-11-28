@@ -5360,8 +5360,8 @@ impl App {
                     return;
                 }
                 // N: Extended's Minimap turned, kept (the client's own,
-                // `map::mini`; free in the game's keyboard table), in play
-                // and the manual camera
+                // `map::mini`; free in the game's keyboard table), in play and
+                // the manual camera, with the Map on (off, N is nothing)
                 (None, Key::Character(c)) if (p.mode == 0 || p.mode == 38) && c.eq_ignore_ascii_case("n") && !event.repeat && crate::settings::map() => {
                     crate::map::mini::toggle();
                     return;

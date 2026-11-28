@@ -175,7 +175,6 @@ mod multibox;
 mod quantity;
 mod questguide;
 mod questlog;
-mod statbox;
 mod questtrack;
 mod tracker;
 mod quickchat;
