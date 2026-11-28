@@ -21,6 +21,7 @@
     "crates/eqoa/resources/map-ui/**",
     "crates/eqoa/src/questguide/**",
     "crates/eqoa/src/hooks.rs",
+    "crates/eqoa/src/overlay_test.rs",
     "crates/eqoa/src/fork_ext/**",
     "crates/eqoa/src/fork_ext/report_core.rs",
     "crates/eqoa/src/report_policy.rs",
@@ -146,9 +147,9 @@
       "reason": "Map controls and focus/input behavior."
     },
     "crates/eqoa/src/main.rs": {
-      "added": 6,
+      "added": 7,
       "deleted": 0,
-      "reason": "Fork module alias for moved report core and CLI-login redaction hook; upstream logfile lifecycle remains unchanged. Round 7 Part B: owner-approved single mod-api dispatch hook into fork_ext::modtools (question 6, round-7-plan)."
+      "reason": "mod hooks; (the declaration the overlay and observer lines need). Fork module alias for moved report core and CLI-login redaction hook; upstream logfile lifecycle remains unchanged. Round 7 Part B: owner-approved single mod-api dispatch hook into fork_ext::modtools (question 6, round-7-plan)."
     },
     "crates/eqoa/src/options.rs": {
       "added": 20,
@@ -176,9 +177,9 @@
       "reason": "UiAssets::surfaces opened to the crate for one fork test (bag_viewer_tests); restored to private when that test asks another way."
     },
     "crates/eqoa/src/viewer.rs": {
-      "added": 59,
+      "added": 73,
       "deleted": 9,
-      "reason": "Existing fork integration plus native report adapter registration and one-line input, draw, screenshot/surface hooks; preserve upstream resize and Android code. Round 3 Stage C removes hardcoded B key for stats box, lowering added lines from 123 to 102 and deletions from 13 to 11. Fix audit moves Lua preparation before native HUD drawing and submits its separately recorded overlay after the scene; the two named hooks reduce added lines to 101. Round 4 adds three caller replacements (+3/-3): native minimap wheel hit checks (scripted and live) honor the minimap hide lease, and the draw call redirects stock versus held offscreen view without editing the native minimap drawing. Round 4 Part B: tightened to measured divergence after replacing native search/journal with bundled mods. Sync 2026-11-26: the fork's `p.keyboard = true` on every map key event removed (upstream's key_input sets it on presses); tightened to measured (+61/-11)."
+      "reason": "Neutral seams WP3 (2026-11-28): the overlay slot and its call lines replace the Gfx runtime field, the mod preparation/submission and the three fork_report calls (+14 measured: his-file lines the pull request will carry; the fork-only terms are gone). Sources: Existing fork integration plus native report adapter registration and one-line input, draw, screenshot/surface hooks; preserve upstream resize and Android code. Round 3 Stage C removes hardcoded B key for stats box, lowering added lines from 123 to 102 and deletions from 13 to 11. Fix audit moves Lua preparation before native HUD drawing and submits its separately recorded overlay after the scene; the two named hooks reduce added lines to 101. Round 4 adds three caller replacements (+3/-3): native minimap wheel hit checks (scripted and live) honor the minimap hide lease, and the draw call redirects stock versus held offscreen view without editing the native minimap drawing. Round 4 Part B: tightened to measured divergence after replacing native search/journal with bundled mods. Sync 2026-11-26: the fork's `p.keyboard = true` on every map key event removed (upstream's key_input sets it on presses); tightened to measured (+61/-11)."
     },
     "crates/net/src/lib.rs": {
       "added": 1,
