@@ -171,7 +171,7 @@ fn a_click_on_a_held_part_is_not_taken() {
 
 #[test]
 fn the_call_lines_stand_where_the_game_is() {
-    let source = include_str!("play.rs");
+    let source = include_str!("play.rs").replace("\r\n", "\n");
     let start = source.find("pub fn hud(&mut self, ui: &mut render::ui::Ui, walker: &Walker").expect("Play::hud");
     let body = &source[start..start + source[start..].find("\n    }\n").unwrap()];
     let at = |line: &str| body.find(line).unwrap_or_else(|| panic!("`{line}` is not in Play::hud"));
@@ -224,23 +224,23 @@ fn the_ability_bars_hold_the_bars_for_draw_and_click_alike() {
 /// need a world and a window to run, so they are counted in place.)
 #[test]
 fn every_guard_stands_where_the_game_asks() {
-    let play = include_str!("play.rs");
-    let hud = include_str!("hud.rs");
-    let viewer = include_str!("viewer.rs");
-    let layout = include_str!("hudlayout.rs");
+    let play = include_str!("play.rs").replace("\r\n", "\n");
+    let hud = include_str!("hud.rs").replace("\r\n", "\n");
+    let viewer = include_str!("viewer.rs").replace("\r\n", "\n");
+    let layout = include_str!("hudlayout.rs").replace("\r\n", "\n");
     let table: &[(&str, &str, &[(&str, usize)])] = &[
-        ("play.rs", play, &[
+        ("play.rs", &play, &[
             ("Part::Rings)", 1), ("Part::Plates)", 1), ("Part::Damage)", 1), ("Part::Meter)", 1), ("Part::Effects)", 4),
             ("Part::Chat)", 5), ("Part::UtilityBars)", 3), ("Part::Compass)", 1), ("Part::Minimap)", 1),
             ("Part::StatWindow)", 1), ("self.hud_menus.shown()", 6), ("crate::chat::Unseen", 1),
         ]),
-        ("hud.rs", hud, &[
+        ("hud.rs", &hud, &[
             ("Part::Raid)", 2), ("Part::Compass)", 2), ("Part::Health)", 2), ("Part::Power)", 1), ("Part::ExpSecond)", 1),
             ("Part::Exp)", 1), ("Part::Chat)", 1), ("Part::Group)", 2), ("Part::Pet)", 2), ("Part::Target)", 1),
             ("Part::GroupMarks)", 1), ("!pick_shows(what)", 1), ("end_shown(", 1),
         ]),
-        ("viewer.rs", viewer, &[("Part::Minimap)", 2), (".shown()", 1)]),
-        ("hudlayout.rs", layout, &[("!piece_shows(m.piece)", 2)]),
+        ("viewer.rs", &viewer, &[("Part::Minimap)", 2), (".shown()", 1)]),
+        ("hudlayout.rs", &layout, &[("!piece_shows(m.piece)", 2)]),
     ];
     for (name, source, guards) in table {
         for (guard, times) in *guards {
