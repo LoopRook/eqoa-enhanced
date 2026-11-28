@@ -57,7 +57,7 @@ fn a_mod_that_no_longer_exists_holds_no_part_of_the_game_hud() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, file.data).unwrap();
     }
-    let snapshot = Snapshot::default();
+    let snapshot = super::super::wereoxxs_test::rich_in_game_snapshot();
     let frames = |gpu: &mut Gpu, manager: &mut Manager, n: usize| {
         for _ in 0..n {
             gpu.begin();
