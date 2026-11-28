@@ -40,7 +40,7 @@ fn step(back: bool) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let active = crate::fork_ext::addons::native_core::CORE.with(|c| c.borrow().view.in_world)
-            && !crate::hud::fork_hud::chat_window_visible();
+            && !crate::hideui::shows(crate::hideui::Part::Chat);
         crate::fork_ext::addons::native_core::defer(256, move |c| {
             c.emit(
                 "chat.history_scroll",

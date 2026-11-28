@@ -425,6 +425,7 @@ pub(crate) fn forget_switch_for_test() {
 pub(crate) fn set_use_game_windows(on: bool) {
     USE_GAME_WINDOWS.with(|value| value.set(Some(on)));
     save_switch(on);
+    super::visibility::sync_held();
     if on {
         // round A1: every window a mod has open closes at once (told to its mod), a question it asked is
         // answered No, and the held corpse, merchant and bank sessions end with the claims released below
