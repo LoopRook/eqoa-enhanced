@@ -17,6 +17,22 @@ tried). Not caused by the observer and overlay hooks: the save and load files ar
 Cause not found by reading; the guess is the host writing an older copy of the profile over a newer one.
 Reproduce in a host test with these steps first, then fix. After the mod API pull requests.
 
+## The world map forgets its size and place too (owner, 2026-11-28)
+
+"The same issue" as the chat window above: its size and the rest are lost. Taken to mean after Disable then Enable
+(he did not give separate steps): confirm when reproducing the chat case. Two windows losing their layout points at
+the host's layout saving, not at one mod.
+
+## Item tooltips: no weapon damage, and none at a merchant (owner, 2026-11-28)
+
+A weapon's tooltip in our mods does not show its damage. An item in a merchant's list has no tooltip saying what
+it is. Read as mod work (the Bag Viewer and the tooltip it draws); check first that `eqoa/1` gives a mod the
+weapon's damage and a merchant item's details, and add the names if it does not.
+
+## World map icon colours do not match upstream's (owner, 2026-11-28)
+
+Our world map's icons use other colours than upstream's map. The owner thinks it is a mod matter. Low priority.
+
 ## "Save profile" gives no feedback (owner, 2026-11-28)
 
 The button in the Addons window saves but says nothing. A short line or a changed label is enough. Fix before the
