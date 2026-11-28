@@ -399,11 +399,11 @@ fn resume_merc(play: &mut Play) {
             continue;
         }
         opened = true;
-        play.merc.keys.clear();
+        play.merc_keys_clear();
         if mode == items {
-            play.merc.items_open = true;
+            play.merc_items_open(true);
         } else {
-            play.merc.book_open = true;
+            play.merc_book_open(true);
         }
         play.mode = mode;
         window_takeover::log("takeover: the mercenary window that waited opens now".into());
@@ -528,16 +528,16 @@ pub(crate) fn post_event(play: &mut Play) {
         if opened || waiting {
             if opened {
                 play.mode = pre;
-                play.merc.items_open = false;
-                play.merc.book_open = false;
-                play.merc.keys.clear();
+                play.merc_items_open(false);
+                play.merc_book_open(false);
+                play.merc_keys_clear();
             }
             LOCAL.with(|l| l.borrow_mut().merc_waits.retain(|(m, _)| *m != mode));
             hold_window(play, kind);
         }
     }
     if dye_open && window_takeover::is_taken(TakeoverKind::DyePicker) {
-        if let Some(o) = play.dyepick.pending.take() {
+        if let Some(o) = play.dye_pending_take() {
             // the game cancels the picker it replaces
             if let Some(old) = LOCAL.with(|l| l.borrow_mut().dye.replace(o.clone())).filter(|old| old.token != o.token) {
                 play.session.send(&net::dyepick::cancelled(old.token));
@@ -590,7 +590,7 @@ pub(crate) fn give_window(play: &mut Play, kind: TakeoverKind) {
         }
         TakeoverKind::DyePicker => {
             if let Some(o) = LOCAL.with(|l| l.borrow_mut().dye.take()) {
-                play.dyepick.pending = Some(o);
+                play.dye_pending_set(Some(o));
             }
         }
         _ => {
@@ -712,7 +712,7 @@ pub(crate) fn hidden_fishing_step(play: &mut Play, place: (vi::vect::Vect3<vi::f
         }
         play.emote = Some(65);
         let actor = play.self_actor.map_or(-1, |a| a.actor as i32);
-        play.fish.water = Some((actor, place.0, place.1));
+        play.fish_water_set(Some((actor, place.0, place.1)));
     }
     if !play.fish.wnd.casting {
         let say = |play: &mut Play, id: i32| {

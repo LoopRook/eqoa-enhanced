@@ -769,7 +769,7 @@ fn close_hidden_session(
         }
         TakeoverKind::Merchant => {
             tlog!("takeover: merchant hidden session closed ({})", owed.reason);
-            play.npcw.merchant.visible = false;
+            crate::play::npcw::fork_pass::merchant_mut(&mut play.npcw).visible = false;
             play.npcw.shop = Default::default();
         }
         TakeoverKind::Bank => {

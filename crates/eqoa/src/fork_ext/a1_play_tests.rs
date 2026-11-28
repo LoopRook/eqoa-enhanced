@@ -653,7 +653,7 @@ fn rig_sell() -> (Play, Host) {
         greeting: Vec::new(),
         pending: false,
     };
-    p.npcw.merchant.visible = true;
+    crate::play::npcw::fork_pass::merchant_mut(&mut p.npcw).visible = true;
     p.mode = 10;
     p.forge_snapshot(None);
     r6a::refresh(&p, None);

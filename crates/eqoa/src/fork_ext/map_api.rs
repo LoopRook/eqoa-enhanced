@@ -279,6 +279,8 @@ impl Map {
     ) -> Self {
         let mut map = crate::map::testing::up(size);
         map.open = !mini;
+        // as `Play::new` attaches it: the host's guides over the picture
+        map.overlay = Some(crate::fork_ext::map::map_overlay());
         let real = real_ui();
         let blank = esf::Library::new();
         let vui_blank = crate::pointer::testing::vui();

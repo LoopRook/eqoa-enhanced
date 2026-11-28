@@ -3901,6 +3901,8 @@ impl Play {
         #[cfg(not(target_arch = "wasm32"))]
         p.observers.push(fork_hooks::observer());
         crate::hideui::hold(p.observers.iter().fold(crate::hideui::Parts::NONE, |a, o| a | o.held(&p)));
+        #[cfg(not(target_arch = "wasm32"))]
+        { p.map.overlay = Some(crate::fork_ext::map::map_overlay()); }
         p.take_abilities();
         p.npcw_world_entry();
         // world entry: LoadModels and StreamFillCache under the loading screen

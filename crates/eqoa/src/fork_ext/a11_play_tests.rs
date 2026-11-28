@@ -563,7 +563,7 @@ fn a11_a_held_mercenary_inventory_is_a_session_and_follows_the_servers_state() {
     post_event(&mut p);
     assert_eq!(p.mode, crate::play::mercplay::ITEMS_MODE, "control: unclaimed, the game's own window");
     p.mode = 0;
-    p.merc.items_open = false;
+    p.merc_items_open(false);
     hold(&host, TakeoverKind::MercItems);
     host.execute("ev = {}; eqoa.events.on('windows.session', function(e) ev[#ev + 1] = e.data.phase .. ':' .. tostring(e.data.kind) .. ':' .. tostring(e.data.reason) end)").unwrap();
     p.merc_win_opcode(net::mercwin::OP_MERC_WINDOW_STATE, &window_body(OPEN, 1, "Kel", &merc_items()));
@@ -710,7 +710,7 @@ fn a11_a_held_fishing_window_keeps_the_meter_and_sends_the_games_cast() {
     assert!(matches!(dispatch(&mut p, &A11Action::FishRelease), DispatchOutcome::Completed { .. }));
     let zero = (vi::vect::Vect3::default(), vi::vect::Vect3::default());
     hidden_fishing_step(&mut p, zero);
-    assert!(p.fish.water.is_some(), "the splash asks for water, as the window's does");
+    assert!(p.fish_water_owed(), "the splash asks for water, as the window's does");
     assert_eq!(sent_op(&mut p, 0x47, 0x00), vec![vec![0x47, 0x00, 65]], "PlayAction(65)");
     // the water was found and the splash is over: the window's cast request, with the quality the meter gave
     p.fish.wnd.splash_time -= 3000;

@@ -143,7 +143,7 @@ pub(super) fn windows_fingerprint(play: &Play, generation: u64) -> WindowsFinger
             play.priv_chat.read_text().hash(&mut dh);
         }
         10 => {
-            let (m_mode, m_opt, m_sel) = play.npcw.merchant.read_state();
+            let (m_mode, m_opt, m_sel) = play.npcw.merchant_state();
             (m_mode, m_opt, m_sel).hash(&mut dh);
             match m_mode {
                 1 => hash_window_items(&play.dump.inventory.items, &mut dh),
@@ -194,8 +194,8 @@ pub(super) fn windows_fingerprint(play: &Play, generation: u64) -> WindowsFinger
         mbox_hash: mh.finish(),
         detail_hash: dh.finish(),
         words_present: play.words.is_some(),
-        merchant_mode: play.npcw.merchant.mode,
-        merchant_visible: play.npcw.merchant.visible,
+        merchant_mode: crate::play::npcw::fork_pass::merchant(&play.npcw).mode,
+        merchant_visible: crate::play::npcw::fork_pass::merchant(&play.npcw).visible,
     }
 }
 
@@ -222,7 +222,7 @@ fn mode_hints(play: &Play, mode: i32) -> Vec<Json> {
             }
             out
         }
-        10 if play.npcw.merchant.visible => word(161)
+        10 if crate::play::npcw::fork_pass::merchant(&play.npcw).visible => word(161)
             .map(|e| vec![hint_entry("triangle", e)])
             .unwrap_or_default(),
         _ => Vec::new(),
@@ -460,7 +460,7 @@ fn mode_window_data(play: &Play, edit_title: &str) -> WindowData {
             ..Default::default()
         },
         10 => {
-            let (m_mode, m_opt, m_sel) = play.npcw.merchant.read_state();
+            let (m_mode, m_opt, m_sel) = play.npcw.merchant_state();
             let (rows, selected_row) = match m_mode {
                 1 => {
                     let rows = item_list_rows(&play.dump.inventory.items, "inventory");

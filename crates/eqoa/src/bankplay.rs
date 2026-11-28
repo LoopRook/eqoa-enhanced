@@ -25,6 +25,7 @@ pub struct BankPlay {
 }
 
 impl BankPlay {
+    /// The player's inventory list and the bank's list.
     pub fn read_lists(&self) -> (&crate::wndlist::WndList, &crate::wndlist::WndList) { self.wnd.read_lists() }
 }
 
