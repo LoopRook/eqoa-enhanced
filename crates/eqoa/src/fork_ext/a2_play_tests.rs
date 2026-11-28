@@ -684,3 +684,78 @@ fn a2_a_mod_turned_off_and_on_again_still_answers_its_dialogs() {
     ask(&mut p, &host, "local s = eqoa.windows.session('response_dialog'); return eqoa.actions.close_window(s.ref)");
     assert_eq!(sent(&mut p), vec![answer_msg(7, 255)], "Escape sends the game's no-choice");
 }
+
+/// The real `eqoa_dialogs` mod, through the game's own per-step work and the mod's own event delivery and drawing,
+/// turned off and on again the way the manager does (`Manager::disable`: "disabling", `native_events::clear`; enable:
+/// `Host::frame_entry` and `finish_frame(true)`). The player's key on the first answer sends 0x0035 before and after.
+#[test]
+fn a2_the_real_dialog_mod_answers_and_leaves_after_disable_and_enable() {
+    use crate::fork_ext::addons::{bridge::Bridge, discovery, options};
+    use dear_imgui_rs::Context;
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").canonicalize().unwrap();
+    let addon = discovery::discover(&root).addons.into_iter().find(|a| a.id == "eqoa_dialogs").expect("bundled");
+    let mut p = ready(true);
+    options::reset_in_memory();
+    crate::fork_ext::bindpage::reset_in_memory();
+    window_takeover::forget_switch_for_test();
+    p.forge_snapshot(None);
+    r6a::refresh(&p, None);
+    CORE.with(|c| c.borrow_mut().view.in_world = true);
+    let mut context = Context::create();
+    context.set_ini_filename::<std::path::PathBuf>(None).unwrap();
+    context.io_mut().set_display_size([1024.0, 768.0]);
+    context.io_mut().set_delta_time(1.0 / 60.0);
+    context.font_atlas().try_claim_legacy_renderer().unwrap().build();
+    let host = Host::for_addon(&addon).unwrap();
+    let bridge = Bridge::install(&host).unwrap();
+    host.run_addon(&addon).unwrap();
+    let frames = |context: &mut Context, p: &mut Play, host: &Host, n: usize| {
+        for _ in 0..n {
+            pump(p);
+            context.frame();
+            bridge.invoke(|| {
+                native_events::dispatch(host)?;
+                native_events::render(host)
+            }).unwrap();
+            context.render_legacy();
+        }
+    };
+    let press = |k: &str| {
+        CORE.with(|c| c.borrow_mut().emit("input.key", serde_json::json!({"key": k, "combo": k, "down": true, "repeat": false, "synthetic": false, "text": ""})));
+    };
+    frames(&mut context, &mut p, &host, 2);
+    assert!(window_takeover::is_taken(TakeoverKind::ResponseDialog), "the mod holds dialogs");
+    // before: option 2 by the key
+    dialog(&mut p, 5, "Choose", &OPTIONS[..3]);
+    frames(&mut context, &mut p, &host, 3);
+    assert!(session_of("response_dialog").is_some(), "the mod shows it");
+    press("2");
+    frames(&mut context, &mut p, &host, 2);
+    assert_eq!(sent(&mut p), vec![answer_msg(5, 1)], "control: before the toggle the key answers");
+    // Disable, as the manager does it
+    native_events::lifecycle(&host, "disabling").unwrap();
+    native_events::clear(&host);
+    assert!(!window_takeover::is_taken(TakeoverKind::ResponseDialog), "a disabled mod holds nothing");
+    // Enable, as the manager does it
+    let function = host.compile_addon_entry(&addon).unwrap();
+    context.frame();
+    bridge.invoke(|| host.frame_entry(&function)).unwrap();
+    bridge.invoke(|| host.finish_frame(true)).unwrap();
+    context.render_legacy();
+    // the mod takes its holds again within its own reclaim period (120 frames)
+    frames(&mut context, &mut p, &host, 130);
+    assert!(window_takeover::is_taken(TakeoverKind::ResponseDialog), "the mod holds dialogs again");
+    dialog(&mut p, 6, "Choose again", &OPTIONS[..3]);
+    frames(&mut context, &mut p, &host, 3);
+    assert!(session_of("response_dialog").is_some(), "the mod shows it again");
+    press("3");
+    frames(&mut context, &mut p, &host, 2);
+    assert_eq!(sent(&mut p), vec![answer_msg(6, 2)], "after Disable and Enable the key answers too");
+    // Escape leaves (the game's no-choice)
+    dialog(&mut p, 7, "Once more", &OPTIONS[..3]);
+    frames(&mut context, &mut p, &host, 3);
+    press("escape");
+    frames(&mut context, &mut p, &host, 2);
+    assert_eq!(sent(&mut p), vec![answer_msg(7, 255)], "Escape leaves, sending the no-choice");
+    assert!(session_of("response_dialog").is_none());
+}
