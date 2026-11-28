@@ -35,7 +35,7 @@ fn package_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-const NEUTRAL: Slots = Slots {
+pub(crate) const NEUTRAL: Slots = Slots {
     shipped: none_shipped,
     bundled: none_bundled,
     search_anchor: no_anchor,
