@@ -17,6 +17,13 @@ tried). Not caused by the observer and overlay hooks: the save and load files ar
 Cause not found by reading; the guess is the host writing an older copy of the profile over a newer one.
 Reproduce in a host test with these steps first, then fix. After the mod API pull requests.
 
+## HIGH: dialogue options do nothing at harbormasters and gatekeepers (owner, 2026-11-28)
+
+At Harbormaster Thand, Harbormaster Jerah, Gatekeeper Kuggin and Gatekeeper Wavar a click on an option in our
+dialogue window says "option sent" and nothing happens; the game's own window works. All four are travel NPCs
+(boats and gates). Find what their dialogue does differently from an ordinary one before fixing; the owner doubts
+it is an API matter.
+
 ## The world map forgets its size and place too (owner, 2026-11-28)
 
 "The same issue" as the chat window above: its size and the rest are lost. Taken to mean after Disable then Enable
