@@ -219,10 +219,10 @@ mod links {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A data or package folder that is a link, below a registered root, is a link below a root: refused.
-    #[test]
-    fn a_linked_folder_below_the_registered_root_is_refused() {
-        let base = scratch("linked-data");
+    /// A data or package folder that is a link, below a registered root, is a link below a root: refused, whether the
+    /// folder is registered before the link is made or after (a link that already exists when it is registered).
+    fn linked_folder_below_a_root(name: &str, register_before_link: bool) {
+        let base = scratch(name);
         rooted::isolate_for_test(&base);
         let outside = base.join("outside");
         fs::create_dir_all(&outside).unwrap();
@@ -230,13 +230,33 @@ mod links {
         let mods = base.join("mods");
         fs::create_dir_all(&mods).unwrap();
         rooted::register_root(&mods);
-        // registered afterwards, it is not a root of its own: it lies below `mods`
-        rooted::register_root(&mods.join("pack-files"));
-        symlink(&outside, mods.join("pack-files")).unwrap();
-        assert!(rooted::read_file(&mods.join("pack-files/f.txt"), 100).is_err());
+        // registered below `mods`, it is not a root of its own, whatever it resolves to
+        if register_before_link {
+            rooted::register_root(&mods.join("pack-files"));
+            symlink(&outside, mods.join("pack-files")).unwrap();
+        } else {
+            symlink(&outside, mods.join("pack-files")).unwrap();
+            rooted::register_root(&mods.join("pack-files"));
+        }
+        assert!(rooted::read_file(&mods.join("pack-files/f.txt"), 100).is_err(), "read through the link");
         assert!(rooted::write_replace(&mods.join("pack-files/new.txt"), b"x", false, None).is_err());
-        assert!(!outside.join("new.txt").exists());
+        assert!(!outside.join("new.txt").exists(), "a file was planted outside");
+        // control: a plain folder registered the same way works
+        fs::create_dir_all(mods.join("plain")).unwrap();
+        fs::write(mods.join("plain/f.txt"), b"inside").unwrap();
+        rooted::register_root(&mods.join("plain"));
+        assert_eq!(rooted::read_file(&mods.join("plain/f.txt"), 100).unwrap(), b"inside");
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_linked_folder_registered_before_the_link_is_made_is_refused() {
+        linked_folder_below_a_root("linked-before", true);
+    }
+
+    #[test]
+    fn a_linked_folder_that_is_already_a_link_when_it_is_registered_is_refused() {
+        linked_folder_below_a_root("linked-after", false);
     }
 
     /// `Mounts::media` answers a link the same whether or not what it points at exists.
