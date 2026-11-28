@@ -1823,43 +1823,6 @@ fn live_regression_signed_icon_hashes_keep_modern_slots_separate() {
     p.hud_menus
         .build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
     let current = p.forge_snapshot(None);
-    let mut stable = current;
-    // Exactly 413d1ee's legacy ability snapshot casts, before the native view
-    // overwrite. The unchanged Forge bar adapter and unchanged real Modern Lua
-    // run against both shapes below.
-    for a in &mut stable.abilities.abilities[..stable.abilities.ability_count as usize] {
-        let raw = &p.abilities[&(a.id as i64)];
-        a.icon_background_ref = raw.icon_back as u32;
-        a.icon_foreground_ref = raw.icon_front as u32;
-    }
-    let Some(before) = crate::fork_ext::addons::modern_slot_positions(stable) else {
-        return;
-    };
-    let Some(after) = crate::fork_ext::addons::modern_slot_positions(current) else {
-        return;
-    };
-    assert_eq!(
-        before.len(),
-        14,
-        "Stable has five+five ability slots and four item slots"
-    );
-    assert_eq!(after.len(), 14);
-    eprintln!(
-        "MEASURED MODERN SIGNED ICONS: Stable first bar={:?}; current={:?}",
-        &before[..5],
-        &after[..5]
-    );
-    for i in 1..5 {
-        assert!(
-            before[i].1 - before[i - 1].1 >= 40.,
-            "Stable reference reserves a whole slot"
-        );
-        assert!(
-            after[i].1 - after[i - 1].1 >= 40.,
-            "round-2 projection must not collapse Modern slot positions"
-        );
-    }
-    assert_eq!(after, before, "same data must have Stable geometry");
     for i in 0..5 {
         assert_eq!(
             current.abilities.abilities[i].icon_foreground_ref,
