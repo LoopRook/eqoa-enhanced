@@ -407,7 +407,11 @@ impl Manager {
                 match called {
                     Ok(()) => {
                         entry.status = Status::Enabled;
-                        if first {
+                        // A once-mode mod's entry has run again on Enable after a Disable (its locals are new; the Disable
+                        // kept the VM), so its saved settings are handed to its Load callback again, as at its first start.
+                        // A frame-mode script runs its entry every frame and keeps its state: its Load is not called again.
+                        let once = super::native_events::bus(&instance.host.lua).borrow().once_mode;
+                        if first || (enabling && once) {
                             let id = entry.metadata.id.clone();
                             let _probe = super::stall_probe::scope_of("mod load of its saved settings", &id);
                             self.load(entry, true);
