@@ -5321,3 +5321,76 @@ fn owner1125b_bank_money_sends_the_games_own_direction_deposit_0_and_withdraw_1(
     action_broker::reset_all_for_test();
     crate::fork_ext::bindpage::reset_in_memory();
 }
+
+/// The Bag Viewer's "Corpses in Bag Viewer" option holds the loot window whole (scope "all"): a corpse the player opens by hand
+/// is hidden, its list is still in `eqoa.loot.get()` (what the Corpse tab shows), Take and Take all still go to the server and
+/// are answered, and the corpse closing ends the session. Negative control: with no claim the game's own window is the one up.
+#[test]
+fn corpse_tab_scope_all_loot_claim_lists_the_hand_opened_corpse_and_take_and_take_all_work() {
+    use crate::fork_ext::addons::{action_broker, window_takeover};
+    action_broker::reset_all_for_test();
+    window_takeover::reset_all_for_test();
+    let host = Host::with_test_capabilities(&["eqoa.windows.takeover", "eqoa.actions.*", "eqoa.events.on", "eqoa.input.bind", "eqoa.loot.get"]).unwrap();
+    crate::fork_ext::addons::native::session(&host.lua).borrow_mut().replaces = vec!["loot".into()];
+    host.execute(
+        r#"
+        results = {}
+        eqoa.events.on("action.result", function(e) results[#results + 1] = e.data end)
+        eqoa.input.bind({ id = "go", label = "Go", default_key = "9" }, function() last_req, last_err = next_fn() end)
+    "#,
+    )
+    .unwrap();
+    let mut one = gem();
+    one.key = 55;
+    one.quantity = 1;
+    let mut p = ready();
+    p.session.conn = Some(usize::MAX);
+    p.dump.inventory = list(&[]);
+    // control: nobody holds the loot window, and the player's corpse is the game's own window
+    apply(&mut p, opcode(0x0018, list_bytes(&[one.clone()])));
+    assert_eq!(p.mode, 1, "control: with no claim the game's corpse window is up");
+    apply(&mut p, opcode(0x0016, vec![]));
+    p.mode = 0;
+
+    host.execute("assert(eqoa.windows.takeover('loot', {scope = 'all'}))").unwrap();
+    apply(&mut p, opcode(0x0018, list_bytes(&[one.clone()])));
+    assert_eq!(p.mode, 0, "held whole: the game's corpse window stays shut");
+    assert!(super::super::loot_session_open(&p));
+    p.forge_snapshot(None);
+    host.execute("local l = assert(eqoa.loot.get()); local n = 0; for k, v in pairs(l) do n = n + 1; end; assert(l.items and #l.items == 1, 'items=' .. tostring(l.items and #l.items) .. ' keys=' .. n .. ' open=' .. tostring(l.open)); assert(l.open); h_loot = l.items[1].ref").unwrap();
+
+    let run = |p: &mut Play, code: &str| {
+        host.execute(&format!("results = {{}}; last_err = nil; last_req = nil; next_fn = function() {code} end")).unwrap();
+        CORE.with(|c| {
+            c.borrow_mut().emit("input.key", serde_json::json!({"key":"9","down":true,"repeat":false,"synthetic":false,"text":""}))
+        });
+        native_events::dispatch(&host).unwrap();
+        super::super::begin_iteration(p, true);
+        let (vui, mut r) = (crate::pointer::testing::vui(), crate::pointer::testing::NullRaster);
+        p.run_npcw(&vui, &mut r);
+        native_events::dispatch(&host).unwrap();
+    };
+    // Take: sent, and the server's answer completes it
+    run(&mut p, "return eqoa.actions.loot(h_loot, 1)");
+    host.execute("assert(last_req ~= nil, tostring(last_err and last_err.code))").unwrap();
+    let mut took = Writer::default();
+    took.u8(0).signed(0);
+    apply(&mut p, opcode(0x0019, took.data));
+    native_events::dispatch(&host).unwrap();
+    host.execute("local t = {} for i, r in ipairs(results) do t[#t + 1] = tostring(r.kind) .. ':' .. tostring(r.phase) .. ':' .. tostring(r.state) .. ':' .. tostring(r.code) end; assert(#results > 0 and results[#results].state == 'completed' and results[#results].ok == true, 'results: ' .. table.concat(t, ' | '))").unwrap();
+    // the corpse closes (the server's close): the session ends
+    apply(&mut p, opcode(0x0016, vec![]));
+    assert!(!super::super::loot_session_open(&p), "the corpse closing ends the session");
+    // Take all on the next corpse the player opens by hand
+    apply(&mut p, opcode(0x0018, list_bytes(&[one.clone()])));
+    assert!(super::super::loot_session_open(&p));
+    p.forge_snapshot(None);
+    run(&mut p, "return eqoa.actions.loot_all()");
+    host.execute("assert(last_req ~= nil, tostring(last_err and last_err.code))").unwrap();
+    // releasing the claim closes the held corpse
+    host.execute("assert(eqoa.windows.release('loot'))").unwrap();
+    super::super::begin_iteration(&mut p, true);
+    assert!(!super::super::loot_session_open(&p), "release() closes the hidden corpse session");
+    window_takeover::reset_all_for_test();
+    action_broker::reset_all_for_test();
+}

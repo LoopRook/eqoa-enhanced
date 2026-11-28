@@ -34,8 +34,10 @@ eqoa.options.toggle({id = CORPSE_OPTION, label = "Corpses in Bag Viewer", defaul
 
 local function inside(x, y, r) return r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
 
+function T.refresh() T.on = eqoa.options.get(OPTION) == true end
+local refresh_npcs = T.refresh
 function T.refresh()
-    T.on = eqoa.options.get(OPTION) == true
+    refresh_npcs()
     T.corpse_on = eqoa.options.get(CORPSE_OPTION) == true
 end
 T.refresh()
