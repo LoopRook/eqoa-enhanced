@@ -465,7 +465,13 @@ fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
             // Simulate draw_name emitted after seal().
             ui.push(quad_of([20.0, 62.0, 100.0, 76.0]));
         }
-        crate::hudlayout::end(&mut ui, m);
+        // the group's piece is the group's bars or the raid's list, and the one that drew it says which part holds it
+        if piece == Piece::Group {
+            let part = if in_raid { crate::hideui::Part::Raid } else { crate::hideui::Part::Group };
+            crate::hudlayout::end_shown(&mut ui, m, crate::hideui::shows(part));
+        } else {
+            crate::hudlayout::end(&mut ui, m);
+        }
         ui.end();
         crate::hudlayout::frame_end();
         assert_eq!(
@@ -500,7 +506,13 @@ fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
             m = crate::hudlayout::seal(&mut ui, m);
             ui.push(quad_of([20.0, 62.0, 100.0, 76.0]));
         }
-        crate::hudlayout::end(&mut ui, m);
+        // the group's piece is the group's bars or the raid's list, and the one that drew it says which part holds it
+        if piece == Piece::Group {
+            let part = if in_raid { crate::hideui::Part::Raid } else { crate::hideui::Part::Group };
+            crate::hudlayout::end_shown(&mut ui, m, crate::hideui::shows(part));
+        } else {
+            crate::hudlayout::end(&mut ui, m);
+        }
         ui.end();
         crate::hudlayout::frame_end();
         assert_eq!(
@@ -519,7 +531,13 @@ fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
             ui.begin((640, 448));
             let m = crate::hudlayout::begin(&mut ui, Piece::Group);
             ui.push(quad_of([20.0, 20.0, 120.0, 60.0]));
-            crate::hudlayout::end(&mut ui, m);
+            // the group's piece is the group's bars or the raid's list, and the one that drew it says which part holds it
+            if piece == Piece::Group {
+                let part = if !in_raid { crate::hideui::Part::Raid } else { crate::hideui::Part::Group };
+                crate::hudlayout::end_shown(&mut ui, m, crate::hideui::shows(part));
+            } else {
+                crate::hudlayout::end(&mut ui, m);
+            }
             ui.end();
             assert_eq!(
                 visible_quads(&ui),
@@ -1759,7 +1777,13 @@ fn a4_hidden_pieces_preserve_ui_indices_on_widescreen_and_tall_windows() {
                 m = crate::hudlayout::seal(&mut ui, m);
                 ui.push(quad_of([500.0, 92.0, 600.0, 106.0], 3));
             }
-            crate::hudlayout::end(&mut ui, m);
+            // the group's piece is the group's bars or the raid's list, and the one that drew it says which part holds it
+            if piece == Piece::Group {
+                let part = if in_raid { crate::hideui::Part::Raid } else { crate::hideui::Part::Group };
+                crate::hudlayout::end_shown(&mut ui, m, crate::hideui::shows(part));
+            } else {
+                crate::hudlayout::end(&mut ui, m);
+            }
             ui.end(); // must NOT panic
             for q in &ui.quads {
                 assert_eq!(q.color[3], 0.0, "{label} {piece:?} last: hidden quad alpha must be 0");
