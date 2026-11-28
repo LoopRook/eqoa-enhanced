@@ -1314,7 +1314,7 @@ fn every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics_body() {
     packages.sort();
     packages.dedup();
     packages.retain(|p| *p != "resources");
-    assert_eq!(packages.len(), 27, "the bundled set (twenty-three eqoa_* mods and the three Forge UIs) and the Stats Box example: {packages:?}");
+    assert_eq!(packages.len(), 24, "the bundled set (twenty-three eqoa_* mods) and the Stats Box example: {packages:?}");
     assert!(packages.contains(&"eqoa_stats_box") && !crate::fork_ext::bundled::PACKAGES.contains(&"eqoa_stats_box"));
     let mut failed = Vec::new();
     let mut ran = 0;

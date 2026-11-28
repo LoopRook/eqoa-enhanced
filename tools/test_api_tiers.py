@@ -174,7 +174,26 @@ class FunctionsAndAliases(unittest.TestCase):
         _, tier = tiers_for({"m": {"main.lua": src}})
         self.assertEqual(tier["eqoa.imgui.Begin"], "proven")
         self.assertEqual(tier["ImGui.Text"], "proven")
-        self.assertEqual(tier["ImGui.Begin"], "provisional")
+        # `ImGui` and `eqoa.imgui` are one table under two names: the use through one proves the other
+        self.assertEqual(tier["ImGui.Begin"], "proven")
+
+    def test_same_object_rule_negative_controls(self):
+        frozen = FROZEN + ["ImGui.Dummy", "eqoa.imgui.OnlyHere", "ImGuiWindowFlags.NoMove", "ImGui.Unused"]
+        src = "eqoa.imgui.OnlyHere()" + chr(10) + "local f = ImGuiWindowFlags.NoMove" + chr(10) + "-- ImGui.Unused()" + chr(10) + "local s = 'ImGui.Dummy'" + chr(10)
+        _, tier = tiers_for({"m": {"main.lua": src}}, frozen)
+        # a name used under neither spelling (only in a comment or a string) stays provisional
+        self.assertEqual(tier["ImGui.Unused"], "provisional")
+        self.assertEqual(tier["ImGui.Dummy"], "provisional")
+        # a name with no twin in the record is not helped: eqoa.imgui.OnlyHere is proven, nothing else appears
+        self.assertEqual(tier["eqoa.imgui.OnlyHere"], "proven")
+        self.assertNotIn("ImGui.OnlyHere", tier)
+        # an enum global is not the imgui table: it is proven only by its own use
+        self.assertEqual(tier["ImGuiWindowFlags.NoMove"], "proven")
+        _, tier = tiers_for({"m": {"main.lua": "eqoa.imgui.Begin('x')" + chr(10)}}, frozen)
+        self.assertEqual(tier["ImGuiWindowFlags.NoMove"], "provisional")
+        # the rule works the other way too: a use of the global proves the module spelling
+        _, tier = tiers_for({"m": {"main.lua": "ImGui.Text('y')" + chr(10)}}, FROZEN + ["eqoa.imgui.Text"])
+        self.assertEqual(tier["eqoa.imgui.Text"], "proven")
 
 
 class Events(unittest.TestCase):

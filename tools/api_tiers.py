@@ -50,6 +50,7 @@ def retired_ids(bundled_rs=BUNDLED_RS):
 RULE = (
     "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding/examples, uses it (a call or "
     "reference, a subscribed event, a field it reads); "
+    "a name that is the same object under two spellings (`ImGui.X` and `eqoa.imgui.X`) is proven by a use of either; "
     "every other frozen name is provisional; the FrontiersForge layer is compat; names not listed are proven."
 )
 
@@ -58,6 +59,11 @@ GLOBAL_ROOTS = ("ImGui", "ImDrawList", "ImGuiCond", "ImGuiWindowFlags")
 EVENT_FUNCTIONS = {"on", "off", "after"}
 # Capitalised names that are functions, not record types.
 FUNCTION_MODULES = {"eqoa.imgui", "eqoa.WeaponSets"}
+# One table registered under two names (docs/modding/EQOA-API-SPEC.md, "the global `ImGui` (also reachable as
+# `eqoa.imgui`; the two are the same object)"; crates/eqoa/src/fork_ext/addons/bridge.rs sets the global and
+# native_media.rs `imgui()` registers that same table as `eqoa.imgui`): a call through either spelling runs the same
+# function, so a mod's use of one proves the other. Only names with a twin in the frozen record are helped.
+SAME_OBJECT = (("eqoa.imgui", "ImGui"),)
 DRAWLIST_SOURCES = ("GetWindowDrawList", "GetBackgroundDrawList", "GetForegroundDrawList")
 
 # ---------------------------------------------------------------------------------------------------------
@@ -517,6 +523,9 @@ class Tiers:
         direct = set()
         for m in self.mods:
             direct |= set(m.paths)
+        for a, b in SAME_OBJECT:
+            for x, y in ((a, b), (b, a)):
+                direct |= {y + p[len(x):] for p in direct if p.startswith(x + ".")}
         proven = set()
         # 1 functions, constants, values: referenced by path
         for n in names:
@@ -622,6 +631,8 @@ def render_md(doc, t):
         "name may still be corrected, and every correction is listed in the release notes. When a mod "
         "uses a provisional name in real play it becomes proven and gets the full promise of "
         "[VERSIONING.md](VERSIONING.md); a name never goes back from proven to provisional.",
+        "",
+        "`ImGui.X` and `eqoa.imgui.X` are the same object under two names, so a mod's use of one proves the other.",
         "",
     ]
     groups = {}

@@ -1270,6 +1270,7 @@ mod tests {
     include!("bag_viewer_tests.rs");
     include!("bag_multi_window_tests.rs");
     include!("perf_round_tests.rs");
+    include!("retired_mod_hud_tests.rs");
     include!("window_conflict_manager_tests.rs");
 
     use super::super::big_stack;
@@ -2923,11 +2924,6 @@ mod tests {
             round7c_bundle_case(&gpu, "eqoa_bag_viewer", true, |m| round7c_hijack(&m.join("eqoa_bag_viewer"), "eqoa_bag_viewer")),
             asked,
             "scenario A, native: shipped files untouched, a manifest.json and entry added"
-        );
-        assert_eq!(
-            round7c_bundle_case(&gpu, "arpg_ui", true, |m| round7c_hijack(&m.join("arpg_ui"), "arpg_ui")),
-            asked,
-            "scenario A, Forge import: its shipped set has no manifest"
         );
         assert_eq!(
             round7c_bundle_case(&gpu, "eqoa_bag_viewer", false, |m| {

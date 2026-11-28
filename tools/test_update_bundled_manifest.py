@@ -60,7 +60,7 @@ class TestUpdateBundledManifest(unittest.TestCase):
         self.assertEqual((self.root / "tools" / "test_player_release.py").read_bytes(), test_before)
 
     def test_new_file_added_to_all_three_and_unrelated_text_preserved(self):
-        new_file = self.root / "bundled-mods" / "arpg_ui" / "new_asset.png"
+        new_file = self.root / "bundled-mods" / "eqoa_chat" / "new_asset.png"
         new_content = b"fake-png-content-12345"
         new_file.write_bytes(new_content)
         new_hash = hashlib.sha256(new_content).hexdigest()
@@ -78,23 +78,23 @@ class TestUpdateBundledManifest(unittest.TestCase):
         self.assertEqual(exit_code, 0)
 
         source_text = (self.root / "bundled-mods" / "SOURCE.txt").read_text(encoding="utf-8")
-        self.assertIn(f"{new_hash}  arpg_ui/new_asset.png", source_text)
+        self.assertIn(f"{new_hash}  eqoa_chat/new_asset.png", source_text)
         new_source_header = source_text.split("SHA-256 checksums:\n")[0]
         self.assertEqual(orig_source_header, new_source_header)
 
         build_text = (self.root / "tools" / "build_player_release.py").read_text(encoding="utf-8")
-        self.assertIn('"arpg_ui/new_asset.png",', build_text)
+        self.assertIn('"eqoa_chat/new_asset.png",', build_text)
         new_build_prefix = build_text.split("BUNDLED_MOD_FILES = (")[0]
         new_build_suffix = build_text.split("BUNDLED_MOD_FILES = (")[1].split("\n)\n")[1]
         self.assertEqual(orig_build_prefix, new_build_prefix)
         self.assertEqual(orig_build_suffix, new_build_suffix)
 
         test_text = (self.root / "tools" / "test_player_release.py").read_text(encoding="utf-8")
-        self.assertIn('"arpg_ui/new_asset.png",', test_text)
+        self.assertIn('"eqoa_chat/new_asset.png",', test_text)
 
     def test_changed_file_gets_new_hash(self):
-        target_file = self.root / "bundled-mods" / "arpg_ui" / "README.md"
-        new_content = b"Brand new README content for arpg_ui!"
+        target_file = self.root / "bundled-mods" / "eqoa_chat" / "README.md"
+        new_content = b"Brand new README content for eqoa_chat!"
         target_file.write_bytes(new_content)
         new_hash = hashlib.sha256(new_content).hexdigest()
 
@@ -102,10 +102,10 @@ class TestUpdateBundledManifest(unittest.TestCase):
         self.assertEqual(exit_code, 0)
 
         source_text = (self.root / "bundled-mods" / "SOURCE.txt").read_text(encoding="utf-8")
-        self.assertIn(f"{new_hash}  arpg_ui/README.md", source_text)
+        self.assertIn(f"{new_hash}  eqoa_chat/README.md", source_text)
 
     def test_removed_file_disappears_from_all_three(self):
-        target_file = self.root / "bundled-mods" / "arpg_ui" / "resources" / "BlankSlot.png"
+        target_file = self.root / "bundled-mods" / "eqoa_map_search" / "resources" / "SpaceMono-Regular.ttf"
         self.assertTrue(target_file.is_file())
         target_file.unlink()
 
@@ -116,14 +116,14 @@ class TestUpdateBundledManifest(unittest.TestCase):
         build_text = (self.root / "tools" / "build_player_release.py").read_text(encoding="utf-8")
         test_text = (self.root / "tools" / "test_player_release.py").read_text(encoding="utf-8")
 
-        self.assertNotIn("arpg_ui/resources/BlankSlot.png", source_text)
-        self.assertNotIn("arpg_ui/resources/BlankSlot.png", build_text)
-        self.assertNotIn("arpg_ui/resources/BlankSlot.png", test_text)
+        self.assertNotIn("eqoa_map_search/resources/SpaceMono-Regular.ttf", source_text)
+        self.assertNotIn("eqoa_map_search/resources/SpaceMono-Regular.ttf", build_text)
+        self.assertNotIn("eqoa_map_search/resources/SpaceMono-Regular.ttf", test_text)
 
     def test_stray_tmp_and_backup_files_are_ignored(self):
         # Create stray files that should NOT be added
-        (self.root / "bundled-mods" / "arpg_ui" / "notes.tmp").write_text("temporary note\n")
-        (self.root / "bundled-mods" / "arpg_ui" / "editor.lua~").write_text("backup\n")
+        (self.root / "bundled-mods" / "eqoa_chat" / "notes.tmp").write_text("temporary note\n")
+        (self.root / "bundled-mods" / "eqoa_chat" / "editor.lua~").write_text("backup\n")
         (self.root / "bundled-mods" / "root_stray.txt").write_bytes(b"stray in root\n")
 
         exit_code = update_bundled_manifest.update_bundled_manifests(root=self.root, check=True)
@@ -144,13 +144,13 @@ class TestUpdateBundledManifest(unittest.TestCase):
         source_path.write_text(orig_text + trailer, encoding="utf-8")
 
         # Add a new file to trigger rewrite
-        (self.root / "bundled-mods" / "arpg_ui" / "another_mod.lua").write_text("print('test')\n")
+        (self.root / "bundled-mods" / "eqoa_chat" / "another_mod.lua").write_text("print('test')\n")
 
         exit_code = update_bundled_manifest.update_bundled_manifests(root=self.root, check=False)
         self.assertEqual(exit_code, 0)
 
         updated_text = source_path.read_text(encoding="utf-8")
-        self.assertIn("arpg_ui/another_mod.lua", updated_text)
+        self.assertIn("eqoa_chat/another_mod.lua", updated_text)
         self.assertTrue(updated_text.endswith(trailer), "Trailer after checksum block must be preserved")
 
     def test_byte_preservation_for_crlf_and_lf(self):
@@ -170,7 +170,7 @@ class TestUpdateBundledManifest(unittest.TestCase):
 
     def test_check_fails_and_names_a_text_file_saved_with_cr_bytes(self):
         readme = self.root / "bundled-mods" / "eqoa_frames" / "README.md"
-        vendor = self.root / "bundled-mods" / "arpg_ui" / "README.md"
+        vendor = self.root / "bundled-mods" / "eqoa_map_search" / "resources" / "README.txt"
         lf_bytes = readme.read_bytes().replace(b"\r\n", b"\n")
         crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
         # the manifests are refreshed for the CRLF bytes, so only the CR itself is wrong
@@ -183,10 +183,10 @@ class TestUpdateBundledManifest(unittest.TestCase):
         self.assertEqual(exit_code, 1, "a CR byte in a shipped text file fails --check")
         self.assertIn("bundled-mods/eqoa_frames/README.md", out.getvalue(), "the check names the file")
 
-        # control: the same file saved LF passes; a PNG's CR bytes are not text; a vendored mod stays CRLF as shipped
+        # control: the same file saved LF passes; a PNG's CR bytes are not text; a file under a `resources` folder stays CRLF as shipped
         readme.write_bytes(lf_bytes)
         vendor.write_bytes(vendor.read_bytes().replace(CRLF, LF).replace(LF, CRLF))
-        (self.root / "bundled-mods" / "arpg_ui" / "resources" / "BlankSlot.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        (self.root / "bundled-mods" / "eqoa_map_search" / "resources" / "SpaceMono-Regular.ttf").write_bytes(b"\x89PNG\r\n\x1a\n")
         update_bundled_manifest.update_bundled_manifests(root=self.root, check=False)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
