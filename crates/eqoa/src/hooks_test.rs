@@ -124,6 +124,7 @@ fn chat(p: &mut Play, text: &str) {
 
 /// A state channel's update (the channel is the message's type).
 fn state_channel(p: &mut Play, channel: u8, body: &[u8]) {
+    p.session.state = net::session::State::World;
     let ep = p.session.drdp.system_endpoint;
     let dst = p.session.drdp.eps[ep].id;
     p.session.drdp.endpoint_send(ep, dst, body, channel);

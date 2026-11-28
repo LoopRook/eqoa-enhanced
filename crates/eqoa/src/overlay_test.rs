@@ -168,8 +168,7 @@ fn the_call_lines_stand_where_the_game_is() {
     // in the world: recorded before the HUD is made, submitted after the final resolve
     let redraw = &source[source.rfind("self.last_view = Some(view.view_proj);").unwrap()..];
     let record = redraw.find("let over = ").expect("the frame records the layer");
-    let statement = &redraw[record..record + redraw[record..].find(";
-").unwrap()];
+    let statement = &redraw[record..record + redraw[record..].find(';').unwrap()];
     assert!(statement.contains("o.frame("), "`let over` records the layer through `o.frame(`");
     let hud = redraw.find("p.hud(").expect("the frame makes the HUD");
     let resolve = redraw.find("g.renderer.scale.resolve(").expect("the frame resolves the scene");

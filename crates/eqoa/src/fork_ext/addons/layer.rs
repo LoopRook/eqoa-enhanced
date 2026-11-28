@@ -246,8 +246,7 @@ mod tests {
             .rfind("self.last_view = Some(view.view_proj);")
             .unwrap()..];
         let prepare = redraw.find("let over = ").unwrap();
-        let statement = &redraw[prepare..prepare + redraw[prepare..].find(";
-").unwrap()];
+        let statement = &redraw[prepare..prepare + redraw[prepare..].find(';').unwrap()];
         assert!(statement.contains("o.frame("), "`let over` must record the layer through `o.frame(`");
         let hud = redraw.find("p.hud(").unwrap();
         let resolve = redraw.find("g.renderer.scale.resolve(").unwrap();
