@@ -3,7 +3,8 @@
 //! draw the HUD (`Hud::draw`) on a graphics adapter (a software one counts) and
 //! SKIP, loudly, without one.
 
-use crate::hideui::{Part, Parts, hold};
+use crate::hideui::{Part, Parts, hold, shows};
+use crate::hudlayout::{Piece, piece_shows};
 use crate::hud::{Hud, HudState, MemberState, PatchMember, PetState, Pick};
 
 struct Rig {
@@ -22,11 +23,24 @@ impl Rig {
         let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).ok()?;
         let mut ui = render::ui::Ui::new(&device, render::TARGET_FORMAT, render::DEPTH_FORMAT);
         let mut assets = crate::ui::UiAssets::default();
-        // a texel for every picture the HUD asks for
+        // a one-texel picture for each the HUD asks for, in a file of its own made here
+        let mut file = esf::Container::parse_records(Vec::new());
+        file.data = vec![255, 255, 255, 255, 0];
         for name in ["(null)", "", "sheet1", "Patch_Art"] {
-            let tex = ui.add_texture(&device, &queue, 1, 1, &[255; 4]);
-            assets.surfaces.insert(vi::ui::icon_id(name), tex);
+            file.surfaces.push(esf::Surface {
+                dict_id: vi::ui::icon_id(name) as i32,
+                width: 1,
+                height: 1,
+                depth: 8,
+                mips: 1,
+                pal_off: 0,
+                pal_entries: 1,
+                row_bytes: 1,
+                pix_off: 4,
+                bpp: 8,
+            });
         }
+        assets.add_surfaces(&mut ui, &device, &queue, &file, esf::Era::default());
         let atlas = (0..252).map(|_| vi::ui::UiTexEntry { uv1: [16, 16], ..Default::default() }).collect();
         let vui = crate::ui::Vui::new(Default::default(), Default::default(), atlas);
         Some(Rig { ui, assets, vui })
@@ -168,4 +182,69 @@ fn the_call_lines_stand_where_the_game_is() {
     assert!(body[ask..].lines().next().unwrap().contains("|| held"), "a change of the set makes the HUD again");
     // its own line: nothing else on it
     assert!(body[..held].ends_with("        "), "the line stands alone");
+}
+
+/// The player's piece goes only when all its gauges are held; a piece with no
+/// part of its own is never held. The control: with none held every piece is
+/// drawn.
+#[test]
+fn a_piece_goes_with_its_parts() {
+    hold(Parts::NONE);
+    assert!(crate::hudlayout::PIECES.iter().all(|&p| piece_shows(p)), "the control: none held");
+    hold(Parts::NONE.with(Part::Health));
+    assert!(piece_shows(Piece::Player), "one gauge held, the piece stays");
+    hold(Parts::NONE.with(Part::Compass).with(Part::Health).with(Part::Power).with(Part::Exp).with(Part::ExpSecond));
+    assert!(!piece_shows(Piece::Player));
+    hold(Parts::NONE.with(Part::Chat));
+    assert!(!piece_shows(Piece::Chat3) && piece_shows(Piece::Pet));
+    hold(Parts::NONE);
+}
+
+/// Whoever holds only the ability bars gets the spell and utility bars held
+/// with them, so what is drawn and what takes a click agree: the pieces are
+/// blank, the menus are not shown, and every part a click asks for is held.
+/// The control: the spell bars alone leave the utility bars.
+#[test]
+fn the_ability_bars_hold_the_bars_for_draw_and_click_alike() {
+    hold(Parts::NONE.with(Part::SpellBars));
+    assert!(!piece_shows(Piece::SpellBars) && piece_shows(Piece::UtilityBars) && shows(Part::UtilityBars));
+    hold(Parts::NONE.with(Part::AbilityBar));
+    for piece in [Piece::QuickMenus, Piece::SpellBars, Piece::UtilityBars, Piece::EquipmentBar] {
+        assert!(!piece_shows(piece), "{piece:?} is drawn");
+    }
+    assert!(!shows(Part::UtilityBars) && !shows(Part::SpellBars), "a click is taken on a bar that is not drawn");
+    assert!(!crate::hudmenu::HudMenus::default().shown());
+    hold(Parts::NONE);
+}
+
+/// Each place the game asks Hide UI's parts, by how many times its guard is
+/// written there: a guard lost in a merge, or one added without being listed,
+/// is a different count. (The pictures and clicks above run the HUD's own
+/// draw; the rest of the guards are in `Play`'s and the window's draws, which
+/// need a world and a window to run, so they are counted in place.)
+#[test]
+fn every_guard_stands_where_the_game_asks() {
+    let play = include_str!("play.rs");
+    let hud = include_str!("hud.rs");
+    let viewer = include_str!("viewer.rs");
+    let layout = include_str!("hudlayout.rs");
+    let table: &[(&str, &str, &[(&str, usize)])] = &[
+        ("play.rs", play, &[
+            ("Part::Rings)", 1), ("Part::Plates)", 1), ("Part::Damage)", 1), ("Part::Meter)", 1), ("Part::Effects)", 4),
+            ("Part::Chat)", 5), ("Part::UtilityBars)", 3), ("Part::Compass)", 1), ("Part::Minimap)", 1),
+            ("Part::StatWindow)", 1), ("self.hud_menus.shown()", 6), ("crate::chat::Unseen", 1),
+        ]),
+        ("hud.rs", hud, &[
+            ("Part::Raid)", 2), ("Part::Compass)", 2), ("Part::Health)", 2), ("Part::Power)", 1), ("Part::ExpSecond)", 1),
+            ("Part::Exp)", 1), ("Part::Chat)", 1), ("Part::Group)", 2), ("Part::Pet)", 2), ("Part::Target)", 1),
+            ("Part::GroupMarks)", 1), ("!pick_shows(what)", 1), ("end_shown(", 1),
+        ]),
+        ("viewer.rs", viewer, &[("Part::Minimap)", 2), (".shown()", 1)]),
+        ("hudlayout.rs", layout, &[("!piece_shows(m.piece)", 2)]),
+    ];
+    for (name, source, guards) in table {
+        for (guard, times) in *guards {
+            assert_eq!(source.matches(guard).count(), *times, "{name}: `{guard}`");
+        }
+    }
 }

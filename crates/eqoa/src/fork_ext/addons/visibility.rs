@@ -1002,6 +1002,7 @@ pub(crate) fn publish(hidden: bool) {
         health_bar: hidden,
         ..PublishedVisibility::default()
     });
+    sync_held();
 }
 
 pub(crate) fn publish_claims(claims: &HudClaimsRegistry) {
@@ -1074,10 +1075,9 @@ pub(crate) fn held_parts(v: &PublishedVisibility) -> crate::hideui::Parts {
     hold(v.active_effects, Part::Effects);
     hold(v.chat, Part::Chat);
     hold(v.breath, Part::Breath);
-    // the ability bars hold the spell and utility bars with them
     hold(v.ability_bar, Part::AbilityBar);
-    hold(v.ability_bar || v.spell_bars, Part::SpellBars);
-    hold(v.ability_bar || v.utility_bars, Part::UtilityBars);
+    hold(v.spell_bars, Part::SpellBars);
+    hold(v.utility_bars, Part::UtilityBars);
     hold(v.stat_window && !super::window_takeover::use_game_windows(), Part::StatWindow);
     hold(v.name_plates, Part::Plates);
     hold(v.damage_numbers, Part::Damage);

@@ -226,7 +226,7 @@ mod asked {
             wnd.mode = 0;
             wnd.set_scroll(0);
         }
-        if shows(Part::Chat) { wnd.draw(vui, r, now, dt); } else { wnd.draw(vui, &mut crate::hideui::Unseen, now, dt); }
+        if shows(Part::Chat) { wnd.draw(vui, r, now, dt); } else { wnd.draw(vui, &mut crate::chat::Unseen, now, dt); }
     }
 }
 #[cfg(test)]

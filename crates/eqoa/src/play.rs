@@ -3891,6 +3891,7 @@ impl Play {
         crate::s2::begin_session();
         // a world entry shows what Hide UI hid (`hideui`)
         crate::hideui::show();
+        crate::hideui::hold(crate::hideui::Parts::NONE);
         // no server's feature word yet (`live`): the disc's until a 0x07F5
         crate::live::set_features(Default::default());
         // no race words from this server yet (`racelabel`): the game's
@@ -11457,9 +11458,10 @@ impl Play {
     /// the damage numbers under it, placed through this frame's view.
     pub fn hud(&mut self, ui: &mut render::ui::Ui, walker: &Walker, time_ms: i64, view_proj: glam::Mat4, size: (u32, u32), step: bool) {
         // the loading screen up or down since the quads kept: made again now
-        let stale = fork_hooks::health_redraw(self, step, self.loading.kept != self.loading.up());
         let held = crate::hideui::hold(self.observers.iter().fold(crate::hideui::Parts::NONE, |a, o| a | o.held(self)));
-        if step || self.loading.kept != self.loading.up() || stale || held {
+        let stale = fork_hooks::health_redraw(self, step, self.loading.kept != self.loading.up());
+        let held = held | stale;
+        if step || self.loading.kept != self.loading.up() || held {
             self.loading.kept = self.loading.up();
             self.draw_hud(ui, walker, time_ms, view_proj, size);
             ui.keep();
@@ -11766,7 +11768,7 @@ impl Play {
                 if crate::hideui::shows(crate::hideui::Part::Chat) {
                     c.draw(vui, &mut r, now, dt);
                 } else {
-                    c.draw(vui, &mut crate::hideui::Unseen, now, dt);
+                    c.draw(vui, &mut crate::chat::Unseen, now, dt);
                 }
                 c.draw_selection(&mut r);
                 c.draw_pane_control(vui, &mut r, pc);

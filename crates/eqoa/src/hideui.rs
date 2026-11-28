@@ -16,10 +16,7 @@
 //! loading screen is never hidden. Kept for the window's session only: a
 //! new world entry (`Play::new`) and a fresh start show them.
 
-use crate::hudlayout::Piece;
-use render::ui::Ui;
 use std::cell::Cell;
-use vi::ui::Raster;
 
 thread_local! {
     /// Whether the player hid them (one window's: a later window of a
@@ -96,6 +93,7 @@ impl Parts {
     pub const NONE: Parts = Parts(0);
 
     /// This set and `part`.
+    #[allow(dead_code)]
     pub fn with(self, part: Part) -> Parts {
         Parts(self.0 | part.bit())
     }
@@ -119,8 +117,11 @@ thread_local! {
 }
 
 /// The parts held back from now on: true when that is not the set it was,
-/// for the frame that has to be made again.
+/// for the frame that has to be made again. The ability bars hold the spell
+/// bars and the utility bars with them, here, so that what is drawn and what
+/// takes a click agree for whoever holds them.
 pub fn hold(parts: Parts) -> bool {
+    let parts = if parts.has(Part::AbilityBar) { parts.with(Part::SpellBars).with(Part::UtilityBars) } else { parts };
     HELD.with(|h| h.replace(parts) != parts)
 }
 
@@ -128,64 +129,6 @@ pub fn hold(parts: Parts) -> bool {
 /// is `hidden`.
 pub fn shows(part: Part) -> bool {
     !HELD.with(|h| h.get()).has(part)
-}
-
-/// Whether the HUD's `piece` is drawn: not when every part in it is held
-/// back. A piece with no part of its own is always drawn. The group's piece
-/// is the group's bars or the raid's list: the one that drew it asks
-/// (`hudlayout::end_shown`), so it answers true here.
-pub fn piece_shows(piece: Piece) -> bool {
-    let held = HELD.with(|h| h.get());
-    let all = |parts: &[Part]| parts.iter().all(|&p| held.has(p));
-    !match piece {
-        Piece::Player => all(&[Part::Compass, Part::Health, Part::Power, Part::Exp, Part::ExpSecond]),
-        Piece::Group | Piece::Faction | Piece::Settings | Piece::TargetInfo | Piece::RaidPrompts | Piece::Stats | Piece::Focus => false,
-        Piece::Pet => held.has(Part::Pet),
-        // the target's bar draws with the one for its target
-        Piece::Target | Piece::TargetOfTarget => held.has(Part::Target),
-        Piece::Minimap => held.has(Part::Minimap),
-        Piece::Quests => held.has(Part::Quests),
-        Piece::Meter => held.has(Part::Meter),
-        Piece::Effects => held.has(Part::Effects),
-        Piece::Chat | Piece::Chat1 | Piece::Chat2 | Piece::Chat3 => held.has(Part::Chat),
-        Piece::Breath => held.has(Part::Breath),
-        Piece::QuickMenus => held.has(Part::AbilityBar) || (held.has(Part::SpellBars) && held.has(Part::UtilityBars)),
-        Piece::SpellBars => held.has(Part::AbilityBar) || held.has(Part::SpellBars),
-        Piece::UtilityBars | Piece::EquipmentBar => held.has(Part::AbilityBar) || held.has(Part::UtilityBars),
-    }
-}
-
-/// The quads of a held piece, from index `from`, emptied where they stand.
-/// The list keeps its length: `Ui::end`'s indices for the wide and tall
-/// windows are into it.
-pub fn blank(ui: &mut Ui, from: usize) {
-    let from = from.min(ui.quads.len());
-    for q in &mut ui.quads[from..] {
-        q.pos = [[0.0; 2]; 4];
-        q.color = [0.0; 4];
-        q.blend = 3;
-        q.clip = Some([0, 0, 0, 0]);
-    }
-}
-
-/// A raster that draws nothing, for a window that goes on stepping while its
-/// part is held back (its text ages, its scroll repeats, it opens and
-/// closes).
-pub struct Unseen;
-
-impl crate::ui::Layout for Unseen {}
-
-impl Raster for Unseen {
-    fn blit(&mut self, _id: u32, _flags: u32, _at: [i32; 2], _a: [i32; 2], _b: [i32; 2], _mode: i32, _alpha: f32) {}
-    fn stretch_blit(&mut self, _id: u32, _flags: u32, _at: [i32; 2], _size: [i32; 2], _a: [i32; 2], _b: [i32; 2], _mode: i32, _alpha: f32) {}
-    fn fill_fan(&mut self, _color: [f32; 4], _corners: [[i32; 2]; 4]) {}
-    fn blit_full(&mut self, _id: u32, _flags: u32, _at: [i32; 2], _mode: i32, _alpha: f32) {}
-    fn draw_string(&mut self, _at: [i32; 2], _color: [f32; 4], _s: &[u16]) {}
-    fn draw_centered_string(&mut self, _at: [i32; 2], _color: [f32; 4], _s: &[u16], _mode: u32) {}
-    fn string_width(&self, _s: &[u16]) -> i32 { 0 }
-    fn point_size(&self) -> i32 { 12 }
-    fn viewport(&self) -> [i32; 4] { [0, 0, 639, 447] }
-    fn set_viewport(&mut self, _v: [i32; 4]) {}
 }
 
 #[cfg(test)]
@@ -227,7 +170,9 @@ mod tests {
         for held in ALL {
             hold(Parts::NONE.with(held));
             for p in ALL {
-                assert_eq!(shows(p), p != held, "{held:?} held, asked {p:?}");
+                // the ability bars hold the spell and utility bars with them
+                let with = held == Part::AbilityBar && matches!(p, Part::SpellBars | Part::UtilityBars);
+                assert_eq!(shows(p), p != held && !with, "{held:?} held, asked {p:?}");
             }
         }
         hold(Parts::NONE);
@@ -242,22 +187,5 @@ mod tests {
         assert!(!hold(Parts::NONE.with(Part::Chat)), "the same set again");
         assert!(hold(Parts::NONE.with(Part::Chat).with(Part::Pet)));
         assert!(hold(Parts::NONE));
-    }
-
-    /// The player's piece goes only when all its gauges are held; a part with
-    /// no piece of its own leaves them all.
-    #[test]
-    fn a_piece_goes_with_its_parts() {
-        hold(Parts::NONE);
-        assert!(crate::hudlayout::PIECES.iter().all(|&p| piece_shows(p)), "the control: none held");
-        hold(Parts::NONE.with(Part::Health));
-        assert!(piece_shows(Piece::Player), "one gauge held, the piece stays");
-        hold(Parts::NONE.with(Part::Compass).with(Part::Health).with(Part::Power).with(Part::Exp).with(Part::ExpSecond));
-        assert!(!piece_shows(Piece::Player));
-        hold(Parts::NONE.with(Part::Chat));
-        assert!(!piece_shows(Piece::Chat3) && piece_shows(Piece::Pet));
-        hold(Parts::NONE.with(Part::SpellBars));
-        assert!(piece_shows(Piece::QuickMenus) && !piece_shows(Piece::SpellBars) && piece_shows(Piece::UtilityBars));
-        hold(Parts::NONE);
     }
 }

@@ -1678,7 +1678,13 @@ fn a4_hidden_pieces_preserve_ui_indices_on_widescreen_and_tall_windows() {
                 m = crate::hudlayout::seal(&mut ui, m);
                 ui.push(quad_of([20.0, 122.0, 120.0, 136.0], 3));
             }
-            crate::hudlayout::end(&mut ui, m);
+            // the group's piece is the group's bars or the raid's list, and the one that drew it says which part holds it
+            if piece == Piece::Group {
+                let part = if in_raid { crate::hideui::Part::Raid } else { crate::hideui::Part::Group };
+                crate::hudlayout::end_shown(&mut ui, m, crate::hideui::shows(part));
+            } else {
+                crate::hudlayout::end(&mut ui, m);
+            }
             let mid_end = ui.quads.len();
             ui.anchor = render::ui::Anchor::Right;
             ui.vertical = render::ui::Vertical::Bottom;
@@ -1708,7 +1714,13 @@ fn a4_hidden_pieces_preserve_ui_indices_on_widescreen_and_tall_windows() {
                 m = crate::hudlayout::seal(&mut ui, m);
                 ui.push(quad_of([20.0, 122.0, 120.0, 136.0], 3));
             }
-            crate::hudlayout::end(&mut ui, m);
+            // the group's piece is the group's bars or the raid's list, and the one that drew it says which part holds it
+            if piece == Piece::Group {
+                let part = if in_raid { crate::hideui::Part::Raid } else { crate::hideui::Part::Group };
+                crate::hudlayout::end_shown(&mut ui, m, crate::hideui::shows(part));
+            } else {
+                crate::hudlayout::end(&mut ui, m);
+            }
             ui.anchor = render::ui::Anchor::Right;
             ui.vertical = render::ui::Vertical::Bottom;
             ui.push(quad_of([520.0, 380.0, 620.0, 420.0], 3)); // after

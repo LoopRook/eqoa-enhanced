@@ -671,7 +671,8 @@ pub(crate) fn draw_target_of_target(vui: &Vui, ui: &mut UiRaster, health: Option
 /// Whether what a pointer finds is drawn: not when its part is held back
 /// (`hideui`).
 fn pick_shows(what: Pick) -> bool {
-    use crate::hideui::{Part, piece_shows, shows};
+    use crate::hideui::{Part, shows};
+    use crate::hudlayout::piece_shows;
     match what {
         Pick::Me => piece_shows(Piece::Player),
         Pick::Member(_) => shows(Part::Group),
@@ -680,7 +681,8 @@ fn pick_shows(what: Pick) -> bool {
         Pick::Minimap => shows(Part::Minimap),
         Pick::Quests => shows(Part::Quests),
         Pick::Meter(_) => shows(Part::Meter),
-        Pick::Report | Pick::Settings => true,
+        Pick::Settings => true,
+        Pick::Report => true,
     }
 }
 

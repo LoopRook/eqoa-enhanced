@@ -281,13 +281,13 @@ fn a12_the_guard_lines_sit_in_the_games_own_draws() {
         src[a..b].to_string()
     };
     let plates = section("pub fn plates(&self) -> Vec<Plate> {", "        out\n    }");
-    let guard = plates.find("fork_hud::plates_hidden()").expect("plates guard");
+    let guard = plates.find("!crate::hideui::shows(crate::hideui::Part::Plates)").expect("plates guard");
     assert!(guard < plates.find("for (slot, e)").unwrap(), "the guard comes before any plate is made");
     let rings = section("pub fn draw_rings(", "r.set_overlay(device, queue, view_proj, &tris");
-    let (hide_ui, mine) = (rings.find("crate::hideui::hidden()").unwrap(), rings.find("fork_hud::rings_hidden()").unwrap());
+    let (hide_ui, mine) = (rings.find("crate::hideui::hidden()").unwrap(), rings.find("!crate::hideui::shows(crate::hideui::Part::Rings)").unwrap());
     assert!(hide_ui < mine, "after Hide UI's own line, before the rings are handed to the renderer");
     let damage = section("let under = self.damage.place(", "ui.quads.splice(0..0, under)");
-    assert!(damage.contains("fork_hud::damage_hidden()"));
+    assert!(damage.contains("!crate::hideui::shows(crate::hideui::Part::Damage)"));
 }
 
 // ---- the game's own plate point -----------------------------------------------------------------------------------
@@ -457,7 +457,7 @@ fn a12_the_guard_placement_check_fails_without_the_guards() {
     // guard lines taken out must fail
     let src = include_str!("../../play.rs").replace("\r\n", "\n");
     assert!(guards_ok(&src));
-    for guard in ["fork_hud::plates_hidden()", "fork_hud::rings_hidden()", "fork_hud::damage_hidden()"] {
+    for guard in ["!crate::hideui::shows(crate::hideui::Part::Plates)", "!crate::hideui::shows(crate::hideui::Part::Rings)", "!crate::hideui::shows(crate::hideui::Part::Damage)"] {
         assert!(!guards_ok(&src.replace(guard, "true")), "without {guard} the check must fail");
     }
 }
@@ -473,9 +473,9 @@ fn guards_ok(src: &str) -> bool {
         let rings = section("pub fn draw_rings(", "r.set_overlay(device, queue, view_proj, &tris")?;
         let damage = section("let under = self.damage.place(", "ui.quads.splice(0..0, under)")?;
         Some(
-            plates.find("fork_hud::plates_hidden()")? < plates.find("for (slot, e)")?
-                && rings.find("crate::hideui::hidden()")? < rings.find("fork_hud::rings_hidden()")?
-                && damage.contains("fork_hud::damage_hidden()"),
+            plates.find("!crate::hideui::shows(crate::hideui::Part::Plates)")? < plates.find("for (slot, e)")?
+                && rings.find("crate::hideui::hidden()")? < rings.find("!crate::hideui::shows(crate::hideui::Part::Rings)")?
+                && damage.contains("!crate::hideui::shows(crate::hideui::Part::Damage)"),
         )
     };
     ok().unwrap_or(false)
@@ -630,7 +630,7 @@ fn stat_window_the_guard_lines_sit_in_the_games_own_code() {
     let play = include_str!("../../play.rs").replace("\r\n", "\n");
     let at = play.find("self.stat_panel = None;\n            if crate::settings::stat_window()").expect("the Stat Window draw");
     let line = play[at..].lines().nth(1).unwrap();
-    assert!(line.contains("fork_hud::stat_window_visible()"), "{line}");
+    assert!(line.contains("crate::hideui::shows(crate::hideui::Part::StatWindow)"), "{line}");
     let statplay = include_str!("../../statplay.rs").replace("\r\n", "\n");
     let a = statplay.find("fn set_stat_window(").expect("set_stat_window");
     let body = &statplay[a..a + statplay[a..].find("/// `/stats`").unwrap()];
