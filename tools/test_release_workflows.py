@@ -10,7 +10,7 @@ UPSTREAM = "github.repository == 'DabDavis/eqoa-rust-client-vanilla'"
 
 class PublicWorkflowTests(unittest.TestCase):
     def test_optimized_zero_addon_gate_is_mandatory_before_builds(self):
-        gate = "play::fork_hooks::native_tests::performance_busy_world_zero_addons_frame_and_packet_allocation_bound"
+        gate = "play::modplay::native_tests::performance_busy_world_zero_addons_frame_and_packet_allocation_bound"
 
         def check(workflow):
             section = workflow.split("- name: Require optimized zero-addon allocation gate\n", 1)[1]
