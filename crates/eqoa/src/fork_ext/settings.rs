@@ -100,28 +100,19 @@ pub(super) fn reset_test_client() {
 }
 pub(super) fn write(_c: &ClientOptions, _text: &mut String) {}
 
+/// The legacy keys the Enhanced HUD toggles were saved under: each is now one of the bundled mods' toggles.
+#[cfg(not(target_arch = "wasm32"))]
+const TOGGLE_KEYS: &[(&str, &str, &str)] = &[
+    ("target_of_target", "eqoa_target_of_target", "target_of_target"),
+    ("mana_bars", "eqoa_mana_bars", "mana_bars"),
+    ("target_hp_percent", "eqoa_hud_numbers", "target_hp_percent"),
+    ("xp_details", "eqoa_hud_numbers", "xp_details"),
+    ("hud_numbers", "eqoa_hud_numbers", "hud_numbers"),
+];
+
 pub(super) fn parse(_c: &mut ClientOptions, key: &str, value: &str) {
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        let on = match value {
-            "on" => true,
-            "off" => false,
-            _ => return,
-        };
-        let target = match key {
-            "target_of_target" => Some(("eqoa_target_of_target", "target_of_target")),
-            "mana_bars" => Some(("eqoa_mana_bars", "mana_bars")),
-            "target_hp_percent" => Some(("eqoa_hud_numbers", "target_hp_percent")),
-            "xp_details" => Some(("eqoa_hud_numbers", "xp_details")),
-            "hud_numbers" => Some(("eqoa_hud_numbers", "hud_numbers")),
-            _ => None,
-        };
-        if let Some((addon, id)) = target {
-            if crate::fork_ext::addons::options::load_persisted_toggle(addon, id).is_none() {
-                crate::fork_ext::addons::options::set_toggle(addon, id, on);
-            }
-        }
-    }
+    crate::fork_ext::saved::toggle_key(TOGGLE_KEYS, key, value);
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (key, value);

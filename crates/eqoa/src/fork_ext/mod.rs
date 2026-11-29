@@ -27,6 +27,9 @@ pub(crate) mod loot_by_id;
 pub mod chat_history;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod host_slots;
+pub(crate) mod option_rows;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod saved;
 pub mod mods;
 pub mod player_stats;
 pub mod release;
