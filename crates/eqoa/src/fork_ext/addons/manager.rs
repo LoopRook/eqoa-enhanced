@@ -1498,17 +1498,15 @@ mod tests {
         table.insert(events,'entry:'..count)
         if not registered then
             registered=true
-            UiForge.RegisterCallback(UiForge.CallbackType.Load,function(saved) table.insert(events,'load:'..saved[3]) end)
-            UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {[3]=count} end)
-            UiForge.RegisterCallback(UiForge.CallbackType.DisableScript,function() table.insert(events,'wrong-disable') end)
-            UiForge.RegisterCallback(UiForge.CallbackType.DisableScript,function() table.insert(events,'disable') end)
-            UiForge.RegisterCallback(UiForge.CallbackType.OnEject,function() table.insert(events,'eject') end)
+            SERVICES.register_callback(SERVICES.callback_type.Load,function(saved) table.insert(events,'load:'..saved[3]) end)
+            SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[3]=count} end)
+            SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() table.insert(events,'wrong-disable') end)
+            SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() table.insert(events,'disable') end)
+            SERVICES.register_callback(SERVICES.callback_type.OnEject,function() table.insert(events,'eject') end)
         end
     "#;
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_manager_callbacks_retain_disabled_resources_and_retire_eject_resources() {
         let Some(mut gpu) = Gpu::new() else {
             return;
@@ -1518,12 +1516,11 @@ mod tests {
         scripts.package("a",true,r#"
             if not registered then
                 registered=true
-                local util=require('frontiers_forge.util')
-                local function texture() return UiForge.CreateTextureFromMemory(string.char(255,0,0,255),1,1) end
-                UiForge.RegisterCallback(UiForge.CallbackType.Settings,function() settings_seen=util.IsStartMenuOpen();settings_texture=texture();ImGui.Text('settings') end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Save,function() save_seen=util.IsStartMenuOpen();save_texture=texture();return {[3]=7} end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Load,function(saved) loaded=saved[3];load_seen=util.IsStartMenuOpen();load_texture=texture() end)
-                UiForge.RegisterCallback(UiForge.CallbackType.OnEject,function() eject_count=(eject_count or 0)+1;eject_texture=texture();ImGui.Text('not allowed outside frame') end)
+                local function texture() return SERVICES.create_texture_from_memory(string.char(255,0,0,255),1,1) end
+                SERVICES.register_callback(SERVICES.callback_type.Settings,function() settings_seen=SERVICES.test_start_menu_open();settings_texture=texture();ImGui.Text('settings') end)
+                SERVICES.register_callback(SERVICES.callback_type.Save,function() save_seen=SERVICES.test_start_menu_open();save_texture=texture();return {[3]=7} end)
+                SERVICES.register_callback(SERVICES.callback_type.Load,function(saved) loaded=saved[3];load_seen=SERVICES.test_start_menu_open();load_texture=texture() end)
+                SERVICES.register_callback(SERVICES.callback_type.OnEject,function() eject_count=(eject_count or 0)+1;eject_texture=texture();ImGui.Text('not allowed outside frame') end)
             end
         "#);
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -1569,7 +1566,7 @@ mod tests {
             .get::<AnyUserData>("save_texture")
             .unwrap();
         retained
-            .load("UiForge.ReleaseTexture(save_texture)")
+            .load("SERVICES.release_texture(save_texture)")
             .exec()
             .unwrap();
         gpu.frame(&mut manager);
@@ -1685,9 +1682,9 @@ mod tests {
         let config = Scratch::new();
         scripts.package("a",true,r#"
             count=(count or 0)+1
-            if not texture then texture=UiForge.CreateTextureFromMemory(string.char(255,0,255,255),1,1) end
+            if not texture then texture=SERVICES.create_texture_from_memory(string.char(255,0,255,255),1,1) end
             if count==1 then
-                UiForge.RegisterCallback(UiForge.CallbackType.DisableScript,function() error('cleanup-controlled') end)
+                SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() error('cleanup-controlled') end)
             end
             ImGui.Begin('victim')
             ImGui.Image(texture,64,64)
@@ -1696,7 +1693,7 @@ mod tests {
         "#);
         scripts.package("b",true,r#"
             count=(count or 0)+1
-            if not texture then texture=UiForge.CreateTextureFromMemory(string.char(0,255,0,255),1,1) end
+            if not texture then texture=SERVICES.create_texture_from_memory(string.char(0,255,0,255),1,1) end
             if count>=4 then
                 ImGui.Begin('cached healthy texture')
                 ImGui.Image(texture,64,64)
@@ -1810,8 +1807,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot() {
         big_stack(forge_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot_body)
     }
@@ -1820,17 +1815,16 @@ mod tests {
         let scripts = Scratch::new();
         let config = Scratch::new();
         let source = r#"
-            ui=require('frontiers_forge.ui');player=require('frontiers_forge.player');util=require('frontiers_forge.util')
-            assert(util.IsInGame()==0 or player.GetMaxHp()>0)
+            assert(SERVICES.test_in_game()==0 or SERVICES.test_max_hp()>0)
             if not initialized then
-                initialized=true;ui.DisableHealthBar('owner')
-                UiForge.RegisterCallback(UiForge.CallbackType.DisableScript,function() ui.DisableHealthBar('cleanup');ui.EnableHealthBar('owner');if cleanup_throw then error('health cleanup fault') end end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Load,function() ui.DisableHealthBar('owner') end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Settings,function() ui.DisableHealthBar('inactive') end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {[1]=true} end)
-                UiForge.RegisterCallback(UiForge.CallbackType.OnEject,function() ui.DisableHealthBar('eject');error('eject fault') end)
+                initialized=true;SERVICES.test_hold_health('owner')
+                SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() SERVICES.test_hold_health('cleanup');SERVICES.test_release_health('owner');if cleanup_throw then error('health cleanup fault') end end)
+                SERVICES.register_callback(SERVICES.callback_type.Load,function() SERVICES.test_hold_health('owner') end)
+                SERVICES.register_callback(SERVICES.callback_type.Settings,function() SERVICES.test_hold_health('inactive') end)
+                SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=true} end)
+                SERVICES.register_callback(SERVICES.callback_type.OnEject,function() SERVICES.test_hold_health('eject');error('eject fault') end)
             end
-            if throw then ui.DisableHealthBar('fault');error('health controlled') end
+            if throw then SERVICES.test_hold_health('fault');error('health controlled') end
         "#;
         scripts.package("a", true, source);
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -1955,16 +1949,16 @@ mod tests {
             let config = Scratch::new();
             scripts.package("a", true, r#"
                 count=(count or 0)+1
-                local function texture() return UiForge.CreateTextureFromMemory(string.char(255,0,0,255),1,1) end
+                local function texture() return SERVICES.create_texture_from_memory(string.char(255,0,0,255),1,1) end
                 local function maybe_fail(phase)
                     if fail_phase==phase then bad_texture=texture();error('controlled-'..phase) end
                 end
                 if not texture_cache then
                     texture_cache=texture()
-                    UiForge.RegisterCallback(UiForge.CallbackType.Save,function() maybe_fail('save');return {[1]=true} end)
-                    UiForge.RegisterCallback(UiForge.CallbackType.Load,function() maybe_fail('load') end)
-                    UiForge.RegisterCallback(UiForge.CallbackType.Settings,function() maybe_fail('settings') end)
-                    UiForge.RegisterCallback(UiForge.CallbackType.DisableScript,function() maybe_fail('cleanup') end)
+                    SERVICES.register_callback(SERVICES.callback_type.Save,function() maybe_fail('save');return {[1]=true} end)
+                    SERVICES.register_callback(SERVICES.callback_type.Load,function() maybe_fail('load') end)
+                    SERVICES.register_callback(SERVICES.callback_type.Settings,function() maybe_fail('settings') end)
+                    SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() maybe_fail('cleanup') end)
                 end
             "#);
             let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -2035,7 +2029,7 @@ mod tests {
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
         gpu.frame(&mut manager);
         lua(&manager, "a")
-            .load("cached=UiForge.CreateTextureFromMemory(string.char(255,0,0,255),1,1)")
+            .load("cached=SERVICES.create_texture_from_memory(string.char(255,0,0,255),1,1)")
             .exec()
             .unwrap();
         // mlua userdata references are weak with respect to their Lua owner.
@@ -2076,7 +2070,7 @@ mod tests {
         gpu.frame(&mut manager);
         let disabled_lua = lua(&manager, "a");
         disabled_lua
-            .load("cached=UiForge.CreateTextureFromMemory(string.char(255,0,0,255),1,1)")
+            .load("cached=SERVICES.create_texture_from_memory(string.char(255,0,0,255),1,1)")
             .exec()
             .unwrap();
         let disabled_handle = disabled_lua.globals().get::<AnyUserData>("cached").unwrap();
@@ -2315,8 +2309,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_manager_disabled_defaults_missing_root_and_vm_cap() {
         let Some(mut gpu) = Gpu::new() else {
             return;
@@ -2325,11 +2317,7 @@ mod tests {
         let config = Scratch::new();
         let missing = gpu.manager(&scripts.0.join("absent"), Some(config.0.clone()));
         assert!(missing.entries().is_empty());
-        fs::write(
-            scripts.0.join("legacy.lua"),
-            "error('must remain disabled')",
-        )
-        .unwrap();
+        scripts.package("legacy", false, "error('must remain disabled')");
         for n in 0..=MAX_INSTANCES {
             scripts.package(&format!("n{n:02}"), true, "count=(count or 0)+1");
         }
@@ -2403,10 +2391,10 @@ mod tests {
             true,
             r#"
             if not snd then
-                snd = UiForge.LoadSound("sound.wav")
+                snd = SERVICES.load_sound("sound.wav")
                 assert(snd, "sound must load")
             end
-            UiForge.PlaySound(snd)
+            SERVICES.play_sound(snd)
         "#,
         );
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -2455,11 +2443,11 @@ mod tests {
             true,
             r#"
             if not snd then
-                snd = UiForge.LoadSound("sound.wav")
+                snd = SERVICES.load_sound("sound.wav")
                 assert(snd)
             end
-            UiForge.RegisterCallback(UiForge.CallbackType.DisableScript, function()
-                played_while_disabled = UiForge.PlaySound(snd)
+            SERVICES.register_callback(SERVICES.callback_type.DisableScript, function()
+                played_while_disabled = SERVICES.play_sound(snd)
             end)
         "#,
         );
@@ -2495,7 +2483,7 @@ mod tests {
             true,
             r#"
             if not snd then
-                snd = UiForge.LoadSound("sound.wav")
+                snd = SERVICES.load_sound("sound.wav")
                 assert(snd)
             end
         "#,
@@ -2542,40 +2530,6 @@ mod tests {
     }
 
 
-    #[test]
-
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
-    fn round7c_enabled_native_package_cannot_gain_forge_grants() {
-        let Some(mut gpu) = Gpu::new() else { return };
-        let scripts = Scratch::new();
-        let config = Scratch::new();
-        scripts.package("changing", false, "loaded = true");
-        let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
-        manager.queue(Command::Enable("changing".into(), true));
-        gpu.frame(&mut manager);
-        assert_eq!(manager.entries()[0].status, Status::Enabled);
-
-        fs::remove_file(scripts.0.join("changing/mod.json")).unwrap();
-        manager.queue(Command::Rescan);
-        gpu.frame(&mut manager);
-        let entry = &manager.entries()[0];
-        assert!(entry.metadata.api.is_none());
-        assert!(!entry.enabled_intent, "native enable must not authorize a Forge import");
-        assert!(!entry.initialized);
-        assert!(manager.diagnostics().iter().any(|d| {
-            d.id.as_deref() == Some("changing")
-                && d.message.contains("its permissions changed; enable it again to accept")
-        }));
-
-        drop(manager);
-        let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
-        gpu.frame(&mut manager);
-        assert!(!manager.entries()[0].enabled_intent, "the refusal survives restart");
-        manager.queue(Command::Enable("changing".into(), true));
-        gpu.frame(&mut manager);
-        assert_eq!(manager.entries()[0].status, Status::Enabled);
-    }
 
     #[test]
     fn round7c_legacy_enable_adopts_once_then_refuses_new_grants_on_restart() {
@@ -3171,8 +3125,8 @@ mod tests {
                 seen.render = e
                 frames = frames + 1
                 if frames == 2 then
-                    try('texture', pcall(UiForge.CreateTextureFromMemory, string.char(255, 0, 0, 255), 1, 1))
-                    if pcall(UiForge.CreateTextureFromMemory, 'xx', 2, 2) then
+                    try('texture', pcall(SERVICES.create_texture_from_memory, string.char(255, 0, 0, 255), 1, 1))
+                    if pcall(SERVICES.create_texture_from_memory, 'xx', 2, 2) then
                         problems[#problems + 1] = 'a 2x2 texture from 2 bytes was accepted'
                     end
                     try('write', pcall(function() assert(eqoa.files.write('journal.json', '{}')) end))

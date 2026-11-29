@@ -352,6 +352,8 @@ pub(super) fn is_hud_disclosure(token: &str) -> bool {
 /// Gives a mod's VM the `eqoa.hud` API for `lease`: the parts of the game's HUD it may hold (`eqoa.hud.hide`), each
 /// held under the lease's token and released with it.
 pub(crate) fn install_hud_api(host: &Host, lease: &VisibilityLease) -> mlua::Result<()> {
+    #[cfg(test)]
+    install_test_probes(host, lease)?;
     if host
         .lua
         .named_registry_value::<mlua::Table>("eqoa_modules")
@@ -359,6 +361,41 @@ pub(crate) fn install_hud_api(host: &Host, lease: &VisibilityLease) -> mlua::Res
     {
         install_native(host, lease)?;
     }
+    Ok(())
+}
+
+/// Test states only: hold and release the game's health bar under an owner label through the same `disable_element`
+/// and `enable_element` the `eqoa.hud` API holds its claims with (the tests of the lease and the manager's health
+/// lifecycle drive them with labels, where `eqoa.hud.hide` hands out tokens).
+#[cfg(test)]
+fn install_test_probes(host: &Host, lease: &VisibilityLease) -> mlua::Result<()> {
+    let services = super::services::get(&host.lua)?;
+    let (intent, snapshot) = (lease.intent.clone(), lease.snapshot.clone());
+    services.set(
+        "test_hold_health",
+        host.lua.create_function(move |_, owner: Option<String>| {
+            disable_element(&mut intent.borrow_mut(), snapshot.get(), "health_bar", owner)
+        })?,
+    )?;
+    let (intent, snapshot) = (lease.intent.clone(), lease.snapshot.clone());
+    services.set(
+        "test_release_health",
+        host.lua.create_function(move |_, owner: Option<String>| {
+            Ok(enable_element(&mut intent.borrow_mut(), snapshot.get(), "health_bar", owner))
+        })?,
+    )?;
+    let (intent, snapshot) = (lease.intent.clone(), lease.snapshot.clone());
+    services.set(
+        "test_hold_hud",
+        host.lua.create_function(move |_, (element, owner): (String, Option<String>)| {
+            let leaves = native_leaves(&element).ok_or_else(|| mlua::Error::runtime("unknown HUD element"))?;
+            let mut all = true;
+            for leaf in leaves {
+                all &= disable_element(&mut intent.borrow_mut(), snapshot.get(), leaf, owner.clone())?;
+            }
+            Ok(all)
+        })?,
+    )?;
     Ok(())
 }
 
@@ -810,7 +847,6 @@ mod tests {
 
 
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture (it holds the bar through the removed frontiers_forge.ui adapter)"]
     fn forge_visibility_pending_labels_bounded_and_drop_clears_effective_claims() {
         let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
         let lease = VisibilityLease::new(registry.clone()).unwrap();
@@ -818,14 +854,14 @@ mod tests {
         install_hud_api(&host, &lease).unwrap();
         lease.update(HealthSnapshot::unavailable(), true);
         assert!(
-            host.execute("require('frontiers_forge.ui').DisableHealthBar(string.rep('x',129))")
+            host.execute("SERVICES.test_hold_health(string.rep('x',129))")
                 .is_err()
         );
         host.execute(
-            "ui=require('frontiers_forge.ui');for i=1,32 do ui.DisableHealthBar(tostring(i)) end",
+            "for i=1,32 do SERVICES.test_hold_health(tostring(i)) end",
         )
         .unwrap();
-        assert!(host.execute("ui.DisableHealthBar('overflow')").is_err());
+        assert!(host.execute("SERVICES.test_hold_health('overflow')").is_err());
         lease.update(HealthSnapshot::new(true, 1, 100), true);
         assert_eq!(registry.borrow().total_claims_count(), 32);
         drop(lease);
@@ -836,7 +872,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture (it holds the bar through the removed frontiers_forge.ui adapter)"]
     fn forge_visibility_pending_ready_two_owners_suspend_disable_and_explicit_enable() {
         let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
         let a = VisibilityLease::new(registry.clone()).unwrap();
@@ -848,7 +883,7 @@ mod tests {
         a.update(HealthSnapshot::unavailable(), true);
         host_a
             .execute(
-                "ui=require('frontiers_forge.ui');assert(ui.DisableHealthBar('hearts')==false)",
+                "assert(SERVICES.test_hold_health('hearts')==false)",
             )
             .unwrap();
         assert!(!registry.borrow().is_hidden());
@@ -860,7 +895,7 @@ mod tests {
         );
         b.update(ready, true);
         host_b
-            .execute("ui=require('frontiers_forge.ui');assert(ui.DisableHealthBar('hearts'))")
+            .execute("assert(SERVICES.test_hold_health('hearts'))")
             .unwrap();
         a.clear();
         assert!(registry.borrow().is_hidden(), "neighbor keeps its claim");
@@ -876,7 +911,7 @@ mod tests {
         );
         a.update(HealthSnapshot::unavailable(), true);
         host_a
-            .execute("ui.DisableHealthBar('hearts');ui.EnableHealthBar('hearts')")
+            .execute("SERVICES.test_hold_health('hearts');SERVICES.test_release_health('hearts')")
             .unwrap();
         a.update(ready, true);
         assert!(
@@ -885,7 +920,7 @@ mod tests {
         );
         a.clear();
         host_a
-            .execute("assert(ui.DisableHealthBar('inactive')==false)")
+            .execute("assert(SERVICES.test_hold_health('inactive')==false)")
             .unwrap();
         a.update(ready, true);
         assert!(

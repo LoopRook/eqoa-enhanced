@@ -965,12 +965,12 @@ mod tests {
         assert_eq!(store.resolve(&c).unwrap(), (DEFAULT.into(), true));
     }
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn mod_profiles_migrate_default_once_without_removing_legacy_files() {
         let scratch = Scratch::new();
         let mods = scratch.0.join("mods");
         fs::create_dir_all(&mods).unwrap();
         fs::write(mods.join("example.lua"), "").unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&mods);
         let addon = super::super::discovery::discover(&mods).addons.remove(0);
         let legacy = Storage::new(Some(scratch.0.clone()));
         let key = Storage::key(&addon).unwrap();

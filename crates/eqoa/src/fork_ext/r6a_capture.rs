@@ -1158,6 +1158,18 @@ pub(super) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
             });
             super::updates::dirty();
         }
+    } else if LAST_CAMERA.with(|lc| lc.replace(None)).is_some() {
+        // no camera: both calls answer `unavailable` again, as populate_view leaves them
+        CORE.with(|c| {
+            let mut c = c.borrow_mut();
+            c.view.camera_compass = None;
+            c.view.camera_orbit_x = None;
+            let before = std::mem::replace(&mut c.view.camera, Json::Null);
+            if before != c.view.camera {
+                c.camera_changed(before);
+            }
+        });
+        super::updates::dirty();
     }
 
     // 4. Windows

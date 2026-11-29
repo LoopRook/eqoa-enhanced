@@ -235,39 +235,6 @@ fn round7c_native_weapon_set_alias_passes_the_weapon_set_gate() {
 
 #[test]
 
-#[ignore = "D4: needs an eqoa/1 fixture"]
-fn round7c_native_chat_send_passes_the_chat_and_command_gates() {
-    let temp = TempDir::new("chat_gate");
-    for (caps, line, expected) in [
-        (json!([]), "/sit", false),
-        (json!(["eqoa.actions.chat"]), "/sit", false),
-        (json!(["eqoa.actions.command"]), "/sit", true),
-        (json!(["eqoa.actions.command"]), "hello", false),
-        (json!(["eqoa.actions.chat"]), "hello", true),
-        (json!(["eqoa.actions.*"]), "/sit", true),
-    ] {
-        let _ = std::fs::remove_dir_all(temp.0.join("chatter"));
-        package(&temp.0, "chatter", json!({"capabilities": caps}));
-        let addon = one(&temp.0);
-        let host = Host::for_addon(&addon).unwrap();
-        host.snapshot.set(Snapshot {
-            in_game: true,
-            ..Default::default()
-        });
-        let _ = super::chat::take_outgoing_chat();
-        host.lua.globals().set("line", line).unwrap();
-        host.execute("sent, why = require('frontiers_forge.chat').SendChatText(line)")
-            .unwrap();
-        let sent: bool = host.lua.globals().get("sent").unwrap();
-        assert_eq!(sent, expected, "{caps} {line}");
-        let outgoing = super::chat::take_outgoing_chat();
-        assert_eq!(outgoing.is_empty(), !expected, "{caps} {line}: {outgoing:?}");
-        if !expected {
-            let why: String = host.lua.globals().get("why").unwrap();
-            assert!(why.starts_with("permission_denied"), "{why}");
-        }
-    }
-}
 
 
 // ---- M3 ----------------------------------------------------------------------------------------

@@ -992,7 +992,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_hud_claims_draw_again_after_pause_reload_and_shutdown() {
         use crate::fork_ext::addons::{
@@ -1062,10 +1061,9 @@ mod tests {
         fs::write(
             addon_dir.join("main.lua"),
             r#"
-                local UI = require("frontiers_forge.ui")
-                UI.DisableCompass("test")
-                UI.DisableChatWindow("test")
-                UI.DisableAbilityBar("test")
+                SERVICES.test_hold_hud("compass", "test")
+                SERVICES.test_hold_hud("chat", "test")
+                SERVICES.test_hold_hud("hotbar", "test")
             "#,
         )
         .unwrap();

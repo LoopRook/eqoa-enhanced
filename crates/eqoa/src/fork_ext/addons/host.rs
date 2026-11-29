@@ -186,7 +186,18 @@ fn create_base_host() -> Result<BaseHost> {
     lua.globals().set("pcall", pcall_fn)?;
 
     #[cfg(test)]
-    super::services::legacy_test_global(&lua)?;
+    {
+        // test-only readers of the host's snapshot, for the tests that check what a callback sees
+        let services = super::services::get(&lua)?;
+        let state = snapshot.clone();
+        services.set("test_in_game", lua.create_function(move |_, ()| Ok(i32::from(state.get().in_game)))?)?;
+        let state = snapshot.clone();
+        services.set("test_start_menu_open", lua.create_function(move |_, ()| Ok(i32::from(state.get().start_menu)))?)?;
+        let state = snapshot.clone();
+        services.set("test_max_hp", lua.create_function(move |_, ()| Ok(state.get().health.max_hp()))?)?;
+    }
+    #[cfg(test)]
+    super::services::test_global(&lua)?;
 
     Ok(BaseHost {
         lua,
@@ -350,11 +361,6 @@ impl Host {
 
     pub fn register_host_module(&self, name: impl Into<String>, value: Value) -> Result<()> {
         let name = name.into();
-        if let Value::Table(table) = &value
-            && name.starts_with("frontiers_forge.")
-        {
-            super::addon_perf::wrap_module(&self.lua, table, &name)?;
-        }
         self.host_registry.borrow_mut().insert(name, value);
         Ok(())
     }
@@ -548,7 +554,7 @@ mod tests {
     #[test]
     fn forge_host_keeps_globals_and_replaces_callbacks() {
         let host = Host::new().unwrap();
-        host.execute("count = (count or 0) + 1; UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return 'old' end); UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return count end)").unwrap();
+        host.execute("count = (count or 0) + 1; SERVICES.register_callback(SERVICES.callback_type.Save, function() return 'old' end); SERVICES.register_callback(SERVICES.callback_type.Save, function() return count end)").unwrap();
         host.execute("count = count + 1").unwrap();
         assert_eq!(host.callback(2, Value::Nil).unwrap().as_integer(), Some(2));
         assert!(host.callback(99, Value::Nil).is_err());
@@ -744,7 +750,7 @@ mod tests {
         // Register a callback that trips the instruction budget
         host.execute(
             r#"
-            UiForge.RegisterCallback(UiForge.CallbackType.Save, function()
+            SERVICES.register_callback(SERVICES.callback_type.Save, function()
                 for i = 1, 10000000 do end
                 return "finished"
             end)
@@ -761,7 +767,7 @@ mod tests {
         // Next callback or run call resets fatal flag and budget at fresh top-level boundary
         host.execute(
             r#"
-            UiForge.RegisterCallback(UiForge.CallbackType.Save, function()
+            SERVICES.register_callback(SERVICES.callback_type.Save, function()
                 return "recovered"
             end)
         "#,

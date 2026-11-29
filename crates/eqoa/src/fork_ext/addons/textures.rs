@@ -376,7 +376,7 @@ impl Textures {
 
         let forge = super::services::get(lua)?;
 
-        // Shared UiForge.resources_path: <script_root>/resources
+        // Shared SERVICES.resources_path: <script_root>/resources
         let shared_res_path = addon
             .script_root
             .join("resources")
@@ -778,8 +778,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_private_and_shared_png_distinct_colors() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -801,6 +799,7 @@ mod tests {
         fs::write(pkg.join("resources").join("icon.png"), green_png).unwrap();
         fs::write(pkg.join("color_pack.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = disc.addons.iter().find(|a| a.id == "color_pack").unwrap();
         let host = Host::for_addon(addon).unwrap();
@@ -810,7 +809,7 @@ mod tests {
         // Relative lookup must prefer private resource
         let res: Value = host
             .lua
-            .load("return UiForge.LoadTexture('icon.png')")
+            .load("return SERVICES.load_texture('icon.png')")
             .eval()
             .unwrap();
         assert!(matches!(res, Value::UserData(_)));
@@ -819,8 +818,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_explicit_shared_absolute_path_alias() {
         let Some(mut gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -848,16 +845,17 @@ mod tests {
         fs::write(priv_dir.join("heart.png"), yellow_png).unwrap();
         fs::write(pkg.join("hearts_mod.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = disc.addons.iter().find(|a| a.id == "hearts_mod").unwrap();
         let host = Host::for_addon(addon).unwrap();
         let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
         Textures::install_for_addon(&textures, &host.lua, addon).unwrap();
 
-        // Absolute path from UiForge.resources_path must resolve to shared heart.png, not private!
+        // Absolute path from SERVICES.resources_path must resolve to shared heart.png, not private!
         let script = r#"
-            local p = UiForge.resources_path .. "\\retro_health_hearts\\heart.png"
-            shared_tex = UiForge.IGraphicsApi.CreateTextureFromFile(p)
+            local p = SERVICES.resources_path .. "\\retro_health_hearts\\heart.png"
+            shared_tex = SERVICES.graphics.create_texture_from_file(p)
             return shared_tex
         "#;
         let res: Value = host.lua.load(script).eval().unwrap();
@@ -982,8 +980,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_nil_and_diagnostics_on_missing_corrupt_unsupported_and_traversal() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1005,6 +1001,7 @@ mod tests {
         .unwrap();
         fs::write(root.join("mod.lua"), "-- mod").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1014,7 +1011,7 @@ mod tests {
         // 1. Missing file -> nil
         let missing: Value = host
             .lua
-            .load("return UiForge.LoadTexture('nonexistent.png')")
+            .load("return SERVICES.load_texture('nonexistent.png')")
             .eval()
             .unwrap();
         assert_eq!(missing, Value::Nil);
@@ -1022,7 +1019,7 @@ mod tests {
         // 2. Corrupt PNG -> nil
         let corrupt: Value = host
             .lua
-            .load("return UiForge.LoadTexture('corrupt.png')")
+            .load("return SERVICES.load_texture('corrupt.png')")
             .eval()
             .unwrap();
         assert_eq!(corrupt, Value::Nil);
@@ -1030,7 +1027,7 @@ mod tests {
         // 3. Unsupported JPEG -> nil
         let jpg: Value = host
             .lua
-            .load("return UiForge.LoadTexture('fake.jpg')")
+            .load("return SERVICES.load_texture('fake.jpg')")
             .eval()
             .unwrap();
         assert_eq!(jpg, Value::Nil);
@@ -1038,7 +1035,7 @@ mod tests {
         // 4. Relative parent traversal -> nil
         let trav: Value = host
             .lua
-            .load("return UiForge.LoadTexture('../outside.png')")
+            .load("return SERVICES.load_texture('../outside.png')")
             .eval()
             .unwrap();
         assert_eq!(trav, Value::Nil);
@@ -1046,7 +1043,7 @@ mod tests {
         // 5. Absolute parent traversal -> nil
         let abs_trav: Value = host
             .lua
-            .load("return UiForge.LoadTexture(UiForge.resources_path .. '/../../escape.png')")
+            .load("return SERVICES.load_texture(SERVICES.resources_path .. '/../../escape.png')")
             .eval()
             .unwrap();
         assert_eq!(abs_trav, Value::Nil);
@@ -1054,7 +1051,7 @@ mod tests {
         // 6. Outside root -> nil
         let outside: Value = host
             .lua
-            .load("return UiForge.LoadTexture('C:\\Windows\\System32\\bad.png')")
+            .load("return SERVICES.load_texture('C:\\Windows\\System32\\bad.png')")
             .eval()
             .unwrap();
         assert_eq!(outside, Value::Nil);
@@ -1074,7 +1071,7 @@ mod tests {
                 .any(|d| d.contains("failed to decode PNG") || d.contains("invalid PNG header"))
         );
         assert!(diagnostics.iter().any(|d| d.contains("parent traversal")));
-        let log_content = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_content = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         assert!(
             log_content.contains("nonexistent.png"),
             "missing optional texture logged to addons_error.log: {log_content}"
@@ -1087,11 +1084,11 @@ mod tests {
         // Repeating probe must not write another line
         let missing_again: Value = host
             .lua
-            .load("return UiForge.LoadTexture('nonexistent.png')")
+            .load("return SERVICES.load_texture('nonexistent.png')")
             .eval()
             .unwrap();
         assert_eq!(missing_again, Value::Nil);
-        let log_content2 = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_content2 = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         let lines_after = log_content2
             .lines()
             .filter(|l| l.contains("nonexistent.png"))
@@ -1100,8 +1097,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_missing_optional_returns_nil_without_visible_diagnostic_corrupt_png_stays_visible()
      {
         let Some(gpu) = TestGpu::try_new() else {
@@ -1115,6 +1110,7 @@ mod tests {
         fs::write(root.join("mod.lua"), "-- mod").unwrap();
         fs::write(res.join("corrupt.png"), b"not a png at all").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1124,7 +1120,7 @@ mod tests {
         // 1. Missing optional texture (e.g. class_icons/bard.png)
         let missing: Value = host
             .lua
-            .load("return UiForge.LoadTexture('class_icons/bard.png')")
+            .load("return SERVICES.load_texture('class_icons/bard.png')")
             .eval()
             .unwrap();
         assert_eq!(
@@ -1138,7 +1134,7 @@ mod tests {
             "missing optional texture must raise no visible diagnostic, got: {diags:?}"
         );
 
-        let log_content = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_content = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         assert!(
             log_content.contains("class_icons/bard.png"),
             "missing optional texture logged to addons_error.log: {log_content}"
@@ -1148,7 +1144,7 @@ mod tests {
         for _ in 0..5 {
             let m: Value = host
                 .lua
-                .load("return UiForge.LoadTexture('class_icons/bard.png')")
+                .load("return SERVICES.load_texture('class_icons/bard.png')")
                 .eval()
                 .unwrap();
             assert_eq!(m, Value::Nil);
@@ -1158,7 +1154,7 @@ mod tests {
             diags_repeat.is_empty(),
             "repeated misses still raise no visible diagnostics"
         );
-        let log_repeat = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_repeat = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         assert_eq!(
             log_repeat
                 .lines()
@@ -1171,7 +1167,7 @@ mod tests {
         // 2. Corrupt PNG: must return nil AND raise a visible diagnostic
         let corrupt: Value = host
             .lua
-            .load("return UiForge.LoadTexture('corrupt.png')")
+            .load("return SERVICES.load_texture('corrupt.png')")
             .eval()
             .unwrap();
         assert_eq!(corrupt, Value::Nil, "corrupt PNG returns nil");
@@ -1185,8 +1181,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_cumulative_budget_and_release_cleanup() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1203,6 +1197,7 @@ mod tests {
         fs::write(root.join("resources").join("t3.png"), &png_bytes).unwrap();
         fs::write(root.join("mod.lua"), "-- mod").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1217,18 +1212,18 @@ mod tests {
 
         // Alloc 1 & 2
         host.lua
-            .load("t1 = UiForge.LoadTexture('t1.png'); assert(t1 ~= nil)")
+            .load("t1 = SERVICES.load_texture('t1.png'); assert(t1 ~= nil)")
             .exec()
             .unwrap();
         host.lua
-            .load("t2 = UiForge.LoadTexture('t2.png'); assert(t2 ~= nil)")
+            .load("t2 = SERVICES.load_texture('t2.png'); assert(t2 ~= nil)")
             .exec()
             .unwrap();
 
         // Alloc 3 fails due to count budget
         let t3: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t3.png')")
+            .load("return SERVICES.load_texture('t3.png')")
             .eval()
             .unwrap();
         assert_eq!(t3, Value::Nil);
@@ -1236,7 +1231,7 @@ mod tests {
         assert!(diags.iter().any(|d| d.contains("budget exceeded")));
 
         // Release t1 in Lua
-        host.lua.load("UiForge.ReleaseTexture(t1)").exec().unwrap();
+        host.lua.load("SERVICES.release_texture(t1)").exec().unwrap();
         // Still 2 entries in bank (released but pending collect)
         assert_eq!(textures.borrow().entries.len(), 2);
 
@@ -1247,7 +1242,7 @@ mod tests {
         // Alloc 3 now succeeds!
         let t3_new: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t3.png')")
+            .load("return SERVICES.load_texture('t3.png')")
             .eval()
             .unwrap();
         assert!(matches!(t3_new, Value::UserData(_)));
@@ -1259,8 +1254,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_wgpu_headless_render_and_pixel_readback() {
         let Some(mut gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1277,6 +1270,7 @@ mod tests {
         fs::write(root.join("resources").join("purple.png"), purple_png).unwrap();
         fs::write(root.join("mod.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1288,7 +1282,7 @@ mod tests {
             .compile(
                 r#"
                 if not tex then
-                    tex = UiForge.LoadTexture("purple.png")
+                    tex = SERVICES.load_texture("purple.png")
                     assert(tex ~= nil)
                 end
                 if ImGui.Begin("Texture Test", true, ImGuiWindowFlags.AlwaysAutoResize) then
@@ -1444,8 +1438,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_early_memory_limit_rejects_before_upload() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1460,6 +1452,7 @@ mod tests {
         fs::write(root.join("resources").join("t.png"), &png_bytes).unwrap();
         fs::write(root.join("mod.lua"), "-- mod").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1476,7 +1469,7 @@ mod tests {
 
         let res: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t.png')")
+            .load("return SERVICES.load_texture('t.png')")
             .eval()
             .unwrap_or(Value::Nil);
         assert_eq!(res, Value::Nil);
@@ -1520,7 +1513,7 @@ mod tests {
 
         let res: std::result::Result<Value, mlua::Error> = host
             .lua
-            .load("return UiForge.CreateTextureFromMemory(raw_pixels, 2, 2)")
+            .load("return SERVICES.create_texture_from_memory(raw_pixels, 2, 2)")
             .eval();
         assert!(res.is_err(), "expected memory error on userdata creation");
 
@@ -1539,8 +1532,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_byte_memory_budget_exhaustion_separate_from_count() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1556,6 +1547,7 @@ mod tests {
         fs::write(root.join("resources").join("t3.png"), &png_bytes).unwrap();
         fs::write(root.join("mod.lua"), "-- mod").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1571,13 +1563,13 @@ mod tests {
 
         let t1: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t1.png')")
+            .load("return SERVICES.load_texture('t1.png')")
             .eval()
             .unwrap();
         assert!(matches!(t1, Value::UserData(_)));
         let t2: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t2.png')")
+            .load("return SERVICES.load_texture('t2.png')")
             .eval()
             .unwrap();
         assert!(matches!(t2, Value::UserData(_)));
@@ -1587,7 +1579,7 @@ mod tests {
         // 3rd allocation fails on byte budget, NOT count budget
         let t3: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t3.png')")
+            .load("return SERVICES.load_texture('t3.png')")
             .eval()
             .unwrap();
         assert_eq!(t3, Value::Nil);
@@ -1611,7 +1603,7 @@ mod tests {
             _ => unreachable!(),
         };
         host.lua.globals().set("t1", h1).unwrap();
-        host.lua.load("UiForge.ReleaseTexture(t1)").exec().unwrap();
+        host.lua.load("SERVICES.release_texture(t1)").exec().unwrap();
         textures.borrow_mut().collect(false);
 
         assert_eq!(textures.borrow().allocated_bytes, 16);
@@ -1619,7 +1611,7 @@ mod tests {
 
         let t3_new: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t3.png')")
+            .load("return SERVICES.load_texture('t3.png')")
             .eval()
             .unwrap();
         assert!(matches!(t3_new, Value::UserData(_)));
@@ -1630,8 +1622,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_id_counter_exhaustion_rejects_without_leak() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1645,6 +1635,7 @@ mod tests {
         fs::write(root.join("resources").join("t.png"), &png_bytes).unwrap();
         fs::write(root.join("mod.lua"), "-- mod").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1656,7 +1647,7 @@ mod tests {
 
         let res: Value = host
             .lua
-            .load("return UiForge.LoadTexture('t.png')")
+            .load("return SERVICES.load_texture('t.png')")
             .eval()
             .unwrap();
         assert_eq!(res, Value::Nil);

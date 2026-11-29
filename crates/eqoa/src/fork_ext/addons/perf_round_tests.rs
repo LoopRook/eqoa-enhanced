@@ -276,7 +276,7 @@ fn round4_seven_mods_in_a_real_shaped_scene_body() {
     crate::map::extension::use_real_ui(false);
 }
 
-/// What one Forge adapter call pays to read the snapshot: the cell hands out a copy of the whole struct.
+/// What one read of the host's snapshot costs: the cell hands out a copy of the whole struct.
 #[test]
 fn round4_snapshot_read_cost_micro() {
     big_stack(round4_snapshot_read_cost_micro_body)
@@ -291,4 +291,56 @@ fn round4_snapshot_read_cost_micro_body() {
         acc += snap.ui_mode as u64;
     }
     eprintln!("R4P Snapshot is {} bytes; Cell::get + one field: {:.2} us ({acc})", std::mem::size_of::<Snapshot>(), t.elapsed().as_secs_f64() * 1e6 / n as f64);
+}
+
+/// The replacement for the Wereoxxs recorded-session budgets: native HUD mods in the busy 200-creature zone add only a
+/// small, bounded cost to a drawn frame. Four of the bundled HUD mods against no mod, the same scene, the same frames;
+/// the mean frame time over no mods stays under a generous bound for a debug build (it is the regression the Forge
+/// budgets caught, a mod that costs a frame each, not a measurement: `round4_seven_mods_in_a_real_shaped_scene` prints those).
+/// Control: the bound is checked against the measured no-mod frames of the same run, so a slow machine moves both.
+#[test]
+fn native_hud_mods_busy_zone_frame_cost_stays_in_budget() {
+    big_stack(native_hud_mods_busy_zone_frame_cost_stays_in_budget_body)
+}
+fn native_hud_mods_busy_zone_frame_cost_stays_in_budget_body() {
+    const MODS: [&str; 4] = ["eqoa_chat", "eqoa_frames", "eqoa_hud_numbers", "eqoa_mana_bars"];
+    const SAMPLES: usize = 120;
+    const COMMANDS_PER_FRAME_BOUND: f64 = 60.0;
+    let mut means = Vec::new();
+    let mut command_rates = Vec::new();
+    for mods in [&[][..], &MODS[..]] {
+        let Some(rm) = Rm::with(|p| mods.contains(&p), 200) else {
+            eprintln!("SKIP native_hud_mods_busy_zone_frame_cost_stays_in_budget: no GPU available");
+            return;
+        };
+        let mut rm = rm.with_hud();
+        for m in mods {
+            rm.manager.queue(Command::Enable(m.to_string(), true));
+        }
+        rm.frames(40);
+        if !mods.is_empty() {
+            let enabled = rm.manager.entries.iter().filter(|e| e.status == Status::Enabled).count();
+            assert_eq!(enabled, rm.manager.entries.len(), "every mod runs: {:?}", rm.manager.diagnostics());
+            assert_eq!(enabled, mods.len(), "the four mods are the ones loaded");
+        }
+        super::super::addon_perf::force_for_test(true);
+        let before: Vec<usize> = MODS.iter().map(|m| super::super::hud_layer::drawn_commands(m)).collect();
+        let (mean, p95, cpu) = rm.timed_frames(SAMPLES);
+        let commands: usize = MODS.iter().zip(&before).map(|(m, b)| super::super::hud_layer::drawn_commands(m) - b).sum();
+        super::super::addon_perf::force_for_test(false);
+        let per_frame = commands as f64 / SAMPLES as f64;
+        eprintln!("R4P native HUD mods {:?}: mean={mean:.3} ms (CPU {cpu:.3}) p95={p95:.3}; HUD commands/frame {per_frame:.1}", mods.len());
+        command_rates.push(per_frame);
+        means.push(cpu);
+        rm.manager.shutdown();
+    }
+    // The CPU time to submit a frame is what the mods cost (the whole frame also waits for the GPU, which on a software
+    // renderer is several times slower and noisy: 36 ms against 108 ms on a runner with 2.0 against 8.1 ms of CPU), and
+    // the bound is wide: it catches a mod that costs a frame each, not a few milliseconds. The draw commands the mods
+    // issue per frame are the exact part of the budget.
+    let over = means[1] - means[0];
+    assert!(over < 30.0, "four native HUD mods add {over:.3} ms of CPU to a drawn frame in the busy zone (bound 30 ms)");
+    assert!(command_rates[0] == 0.0, "control: with the four mods off, their HUD layers draw no commands ({})", command_rates[0]);
+    assert!(command_rates[1] > 0.0, "control: the four enabled mods do draw HUD commands ({})", command_rates[1]);
+    assert!(command_rates[1] < COMMANDS_PER_FRAME_BOUND, "the four mods issue {} HUD commands a frame (bound {COMMANDS_PER_FRAME_BOUND})", command_rates[1]);
 }

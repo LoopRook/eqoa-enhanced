@@ -389,20 +389,6 @@ pub(crate) fn annotate_host(host: &Host) -> Result<()> {
             }
         }
     }
-    for (name, value) in host.registered_modules() {
-        if name.starts_with("frontiers_forge.") {
-            describe_module(lua, &name, Some(2), "native Forge compatibility adapter");
-            if let Value::Table(table) = value {
-                for pair in table.pairs::<String, Value>() {
-                    let (key, _) = pair?;
-                    let path = format!("{name}.{key}");
-                    if status(lua, &path).is_none() {
-                        describe(lua, &path, "supported", Some(2), "");
-                    }
-                }
-            }
-        }
-    }
     Ok(())
 }
 

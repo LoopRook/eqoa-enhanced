@@ -1,7 +1,7 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
 //! Safe TrueType font loading, atlas lifecycle management, and ImFont userdata.
 //!
-//! Implements `UiForge.LoadFont`, `ImGui.PushFont`, `ImGui.PopFont`, and
+//! Implements the `load_font` service (`services.rs`), `ImGui.PushFont`, `ImGui.PopFont`, and
 //! `ImGui.SetWindowFontScale` matching FrontiersForge reference semantics:
 //! - Context requirement: returns `nil` before ImGui context initialization.
 //! - Graceful fallback: missing/corrupt font files return a fallback handle resolving to default font.
@@ -398,7 +398,7 @@ impl FontBank {
                             ))
                         }
                         Err(e) => {
-                            super::native::diagnose(lua, "UiForge.LoadFont", "io_error", &e);
+                            super::native::diagnose(lua, "services.load_font", "io_error", &e);
                             Ok(bank.load_font(
                                 "__missing_font__.ttf",
                                 size_px,
@@ -885,8 +885,8 @@ mod tests {
         let script0 = host
             .compile(
                 r#"
-            times20 = UiForge.LoadFont("times.ttf", 20.0)
-            times36 = UiForge.LoadFont("times.ttf", 36.0)
+            times20 = SERVICES.load_font("times.ttf", 20.0)
+            times36 = SERVICES.load_font("times.ttf", 36.0)
             assert(times20 ~= nil and times36 ~= nil)
             ImGui.PushFont(times20)
             local w0, h0 = ImGui.CalcTextSize("Hello EQOA")
@@ -968,7 +968,7 @@ mod tests {
         let bad_script = host
             .compile(
                 r#"
-            local font = UiForge.LoadFont("missing.ttf", 20.0)
+            local font = SERVICES.load_font("missing.ttf", 20.0)
             ImGui.PushFont(font)
             error("controlled error mid-font")
         "#,
@@ -981,7 +981,7 @@ mod tests {
         let good_script = host
             .compile(
                 r#"
-            local font = UiForge.LoadFont("missing.ttf", 20.0)
+            local font = SERVICES.load_font("missing.ttf", 20.0)
             ImGui.PushFont(font)
             ImGui.PopFont()
             _G.good = true
@@ -1017,7 +1017,7 @@ mod tests {
         let script = host
             .compile(
                 r#"
-            font = UiForge.LoadFont("missing.ttf", 20.0)
+            font = SERVICES.load_font("missing.ttf", 20.0)
             return font
         "#,
             )

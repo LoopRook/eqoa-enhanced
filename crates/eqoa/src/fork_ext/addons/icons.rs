@@ -1,7 +1,7 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
 //! Decodes game icon textures into ImGui textures for Lua addons.
 //! Authoritative contracts:
-//! - Upstream pinned reference: `scripts/modules/frontiers_forge/icon.lua`
+//! - Icon cache behind `eqoa.icons` (ability, effect and UI icons)
 //! - Consumer: `scripts/wereoxxs_ui/wereoxxs_ui.lua`, `modules/ability_bars.lua`,
 //!   `modules/casting_bar.lua`, `modules/party_frames.lua`, `modules/paint.lua`.
 
@@ -451,7 +451,7 @@ impl IconCache {
                 if !self.budget_diag_logged {
                     self.budget_diag_logged = true;
                     eprintln!(
-                        "frontiers_forge.icon: icon texture budget exceeded ({}/{} live handles held)",
+                        "eqoa.icons: icon texture budget exceeded ({}/{} live handles held)",
                         current_count, MAX_CACHED_ICONS
                     );
                 }
@@ -532,7 +532,7 @@ impl IconCache {
                 if !self.ui_tex_diag_logged {
                     self.ui_tex_diag_logged = true;
                     eprintln!(
-                        "frontiers_forge.icon: GetUITexture: HUD atlas or UI surface is unavailable"
+                        "eqoa.icons.ui: HUD atlas or UI surface is unavailable"
                     );
                 }
                 return None;
@@ -560,7 +560,7 @@ impl IconCache {
                 if !self.ui_tex_budget_diag_logged {
                     self.ui_tex_budget_diag_logged = true;
                     eprintln!(
-                        "frontiers_forge.icon: UI texture budget exceeded (64/64 live handles held)"
+                        "eqoa.icons: UI texture budget exceeded (64/64 live handles held)"
                     );
                 }
                 return None;
@@ -1117,102 +1117,6 @@ pub fn with_active_provider<R, F: FnOnce(&dyn IconProvider) -> R>(f: F) -> R {
     })
 }
 
-pub fn install_base_icon_adapter(lua: &Lua, host: &super::host::Host) -> LuaResult<()> {
-    let icon_mod = match lua.named_registry_value::<Table>("__forge_icon_mod") {
-        Ok(t) => t,
-        Err(_) => {
-            let t = lua.create_table()?;
-            lua.set_named_registry_value("__forge_icon_mod", t.clone())?;
-            t
-        }
-    };
-    let icon_claims = Rc::new(RefCell::new(HashSet::<String>::new()));
-
-    {
-        let claims = icon_claims.clone();
-        icon_mod.set(
-            "Acquire",
-            lua.create_function(move |_, owner: String| {
-                claims.borrow_mut().insert(owner);
-                Ok(true)
-            })?,
-        )?;
-    }
-
-    {
-        let claims = icon_claims.clone();
-        icon_mod.set(
-            "Release",
-            lua.create_function(move |_, owner: String| {
-                claims.borrow_mut().remove(&owner);
-                Ok(())
-            })?,
-        )?;
-    }
-
-    {
-        let claims = icon_claims.clone();
-        icon_mod.set(
-            "GetOwnerCount",
-            lua.create_function(move |_, ()| Ok(claims.borrow().len()))?,
-        )?;
-    }
-
-    {
-        let claims = icon_claims.clone();
-        icon_mod.set(
-            "HasClaim",
-            lua.create_function(move |_, owner: String| Ok(claims.borrow().contains(&owner)))?,
-        )?;
-    }
-
-    // The pinned adapters return a nil when their texture service is absent.
-    for name in ["GetTexture", "GetUITexture"] {
-        super::native::refuse_member(
-            lua,
-            &icon_mod,
-            &format!("frontiers_forge.icon.{name}"),
-            "unavailable",
-            Some(2),
-            "addon texture service is not installed on this host",
-            super::native::RefusalShape::ForgeNil,
-        )?;
-    }
-
-    icon_mod.set(
-        "GetSurfaceInfo",
-        lua.create_function(|lua, hash: Value| {
-            let hash_u32 = match hash {
-                Value::Integer(i) if i > 0 => i as u32,
-                Value::Integer(i) if i < -1 => i as i32 as u32,
-                Value::Number(n) if n > 0.0 => n as u32,
-                _ => return Ok(Value::Nil),
-            };
-            with_active_provider(|provider| {
-                if let Some(icon) = provider.decode_icon(hash_u32) {
-                    let info = lua.create_table()?;
-                    info.set("width", icon.width)?;
-                    info.set("height", icon.height)?;
-                    info.set("format", 2)?; // RGBA32
-                    info.set("palette_count", 0)?;
-                    info.set("palette_format", 0)?;
-                    Ok(Value::Table(info))
-                } else {
-                    Ok(Value::Nil)
-                }
-            })
-        })?,
-    )?;
-
-    host.register_host_module("frontiers_forge.icon", Value::Table(icon_mod.clone()))?;
-    if let Ok(pkg) = lua.globals().get::<Table>("package") {
-        if let Ok(loaded) = pkg.get::<Table>("loaded") {
-            let _ = loaded.set("frontiers_forge.icon", icon_mod);
-        }
-    }
-    Ok(())
-}
-
 pub fn attach_icon_cache(
     lua: &Lua,
     textures: Rc<RefCell<Textures>>,
@@ -1232,182 +1136,6 @@ pub fn attach_icon_cache(
     let cache = Rc::new(RefCell::new(IconCache::new(textures.clone())));
     ACTIVE_CACHES.with(|caches| caches.borrow_mut().push(Rc::downgrade(&cache)));
 
-    let icon_mod: Table = match lua.named_registry_value::<Table>("__forge_icon_mod") {
-        Ok(t) => t,
-        Err(_) => {
-            let t = lua.create_table()?;
-            lua.set_named_registry_value("__forge_icon_mod", t.clone())?;
-            t
-        }
-    };
-    if let Ok(pkg) = lua.globals().get::<Table>("package") {
-        if let Ok(loaded) = pkg.get::<Table>("loaded") {
-            let _ = loaded.set("frontiers_forge.icon", icon_mod.clone());
-        }
-    }
-
-    // Acquire
-    {
-        let cache_ref = cache.clone();
-        icon_mod.set(
-            "Acquire",
-            lua.create_function(move |_, owner: String| {
-                Ok(cache_ref.borrow_mut().acquire(&owner))
-            })?,
-        )?;
-    }
-
-    // Release
-    {
-        let cache_ref = cache.clone();
-        icon_mod.set(
-            "Release",
-            lua.create_function(move |_, owner: String| {
-                cache_ref.borrow_mut().release(&owner);
-                Ok(())
-            })?,
-        )?;
-    }
-
-    // GetOwnerCount
-    {
-        let cache_ref = cache.clone();
-        icon_mod.set(
-            "GetOwnerCount",
-            lua.create_function(move |_, ()| Ok(cache_ref.borrow().owner_count()))?,
-        )?;
-    }
-
-    // HasClaim
-    {
-        let cache_ref = cache.clone();
-        icon_mod.set(
-            "HasClaim",
-            lua.create_function(move |_, owner: String| Ok(cache_ref.borrow().has_claim(&owner)))?,
-        )?;
-    }
-
-    // GetSurfaceInfo
-    icon_mod.set(
-        "GetSurfaceInfo",
-        lua.create_function(|lua, hash: Value| {
-            let hash_u32 = match hash {
-                Value::Integer(i) if i > 0 => i as u32,
-                Value::Integer(i) if i < -1 => i as i32 as u32,
-                Value::Number(n) if n > 0.0 => n as u32,
-                _ => return Ok(Value::Nil),
-            };
-            with_active_provider(|provider| {
-                if let Some(icon) = provider.decode_icon(hash_u32) {
-                    let info = lua.create_table()?;
-                    info.set("width", icon.width)?;
-                    info.set("height", icon.height)?;
-                    let mt = lua.create_table()?;
-                    mt.set(
-                        "__index",
-                        lua.create_function(|lua, (_, field): (Table, String)| {
-                            super::native::diagnose(
-                                lua,
-                                &format!("frontiers_forge.icon.SurfaceInfo.{field}"),
-                                "unsupported",
-                                "the native decoder does not retain this metadata",
-                            );
-                            Ok(Value::Nil)
-                        })?,
-                    )?;
-                    info.set_metatable(Some(mt))?;
-                    Ok(Value::Table(info))
-                } else {
-                    Ok(Value::Nil)
-                }
-            })
-        })?,
-    )?;
-
-    // GetTexture
-    {
-        let cache_ref = cache.clone();
-        let textures_ref = textures.clone();
-        icon_mod.set(
-            "GetTexture",
-            lua.create_function(move |lua, (hash, opts): (Value, Option<Table>)| {
-                let hash_u32 = match hash {
-                    Value::Integer(i) if i > 0 => i as u32,
-                    Value::Integer(i) if i < -1 => (i as i32) as u32,
-                    Value::Number(n) if n > 0.0 => n as u32,
-                    _ => return Ok((Value::Nil, Value::Nil, Value::Nil)),
-                };
-                let trim = TrimOptions::from_lua_table(opts.as_ref());
-                let result = with_active_provider(|provider| {
-                    cache_ref.borrow_mut().get_or_load(hash_u32, trim, provider)
-                });
-
-                if let Some((handle_id, tw, th, token)) = result {
-                    let handle = Handle {
-                        owner: textures_ref.clone(),
-                        id: handle_id,
-                        token: Some(token),
-                    };
-                    let ud = lua.create_userdata(handle)?;
-                    Ok((
-                        Value::UserData(ud),
-                        Value::Integer(tw as i64),
-                        Value::Integer(th as i64),
-                    ))
-                } else {
-                    Ok((Value::Nil, Value::Nil, Value::Nil))
-                }
-            })?,
-        )?;
-    }
-
-    // GetUITexture
-    {
-        let cache_ref = cache.clone();
-        let textures_ref = textures.clone();
-        icon_mod.set(
-            "GetUITexture",
-            lua.create_function(move |lua, tex_id: Value| {
-                let tex_id_u32 = match tex_id {
-                    Value::Integer(i) if i >= 0 && i < UI_TEX_COUNT as i64 => i as u32,
-                    Value::Number(n) if n >= 0.0 && n < UI_TEX_COUNT as f64 => n as u32,
-                    _ => return Ok((Value::Nil, Value::Nil, Value::Nil)),
-                };
-
-                let result = with_active_provider(|provider| {
-                    cache_ref
-                        .borrow_mut()
-                        .get_or_load_ui_texture(tex_id_u32, provider)
-                });
-
-                if let Some((handle_id, tw, th, token)) = result {
-                    let handle = Handle {
-                        owner: textures_ref.clone(),
-                        id: handle_id,
-                        token: Some(token),
-                    };
-                    let ud = lua.create_userdata(handle)?;
-                    Ok((
-                        Value::UserData(ud),
-                        Value::Integer(tw as i64),
-                        Value::Integer(th as i64),
-                    ))
-                } else {
-                    Ok((Value::Nil, Value::Nil, Value::Nil))
-                }
-            })?,
-        )?;
-    }
-
-    for name in ["GetTexture", "GetUITexture"] {
-        super::native::describe(
-            lua,
-            &format!("frontiers_forge.icon.{name}"),
-            "supported",
-            Some(2),
-            "",
-        );
-    }
     if lua.named_registry_value::<Table>("eqoa_modules").is_ok() {
         install_native(lua, &cache, &textures)?;
     }
@@ -1698,12 +1426,12 @@ pub(crate) fn install_test_gpu_for_host(
 mod round7a_tests {
     use super::*;
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
-    fn round7a_real_addon_texture_install_replaces_placeholders() {
+    fn round7a_real_addon_texture_install_serves_icon_textures() {
         let root =
             std::env::temp_dir().join(format!("eqoa_round7a_texture_{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let addon = super::super::discovery::discover(&root).addons.remove(0);
         let host = super::super::host::Host::for_addon(&addon).unwrap();
         let instance = render::wgpu::Instance::default();
@@ -1729,18 +1457,7 @@ mod round7a_tests {
             .unwrap(),
         ));
         let textures = Textures::new(&device, &queue, renderer);
-        let icon: Table = host.lua.named_registry_value("__forge_icon_mod").unwrap();
-        let before: mlua::Function = icon.get("GetTexture").unwrap();
-        let before_ui: mlua::Function = icon.get("GetUITexture").unwrap();
         Textures::install_for_addon(&textures, &host.lua, &addon).unwrap();
-        let after: mlua::Function = icon.get("GetTexture").unwrap();
-        let after_ui: mlua::Function = icon.get("GetUITexture").unwrap();
-        assert_ne!(before_ui.to_pointer(), after_ui.to_pointer());
-        assert_ne!(
-            before.to_pointer(),
-            after.to_pointer(),
-            "production installer must replace base binding"
-        );
         struct Provider;
         impl IconProvider for Provider {
             fn decode_icon(&self, _: u32) -> Option<DecodedIcon> {
@@ -1753,10 +1470,10 @@ mod round7a_tests {
         }
         super::super::native_tests::install_field_check(&host).unwrap();
         set_custom_icon_provider(Some(Box::new(Provider)));
+        super::super::native_core::CORE.with(|c| c.borrow_mut().view.in_world = true);
         let result = host.execute(r#"
-            local i = require('frontiers_forge.icon')
-            local t, w, h = i.GetTexture(1)
-            assert(t ~= nil and w == 1 and h == 1)
+            local r = eqoa.icons.resource(1)
+            assert(r ~= nil and r.texture ~= nil and r.width == 1 and r.height == 1)
             fields('icons.SurfaceInfo', eqoa.icons.info(1))
         "#);
         set_custom_icon_provider(None);

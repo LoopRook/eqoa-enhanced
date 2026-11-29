@@ -1006,7 +1006,6 @@ fn load_hud_mod(tree: &TestDir, id: &str) -> Host {
 
 #[test]
 
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
     use winit::keyboard::{Key, NamedKey};
     options::reset_in_memory();
@@ -1062,12 +1061,6 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
     stats
         .execute("assert(eqoa.options.get('stats_box') == false)")
         .unwrap();
-    stats
-        .execute("local i=require('frontiers_forge.input');assert(i.AcquireKey('chat',i.Key.Enter));assert(i.SetTextCaptureActive('chat',true))")
-        .unwrap();
-    input::route_mod_key(&f8, true, false, false, true, false);
-    native_events::dispatch(&stats).unwrap();
-    stats.execute("assert(eqoa.options.get('stats_box')==false);require('frontiers_forge.input').SetTextCaptureActive('chat',false)").unwrap();
     // Search's native editor still receives its own F2/F4-style controls; a key
     // another VM has bound must not trigger that VM's ordinary bound action. The two
     // VMs have different keys (a key two mods share does one thing, round 7), and

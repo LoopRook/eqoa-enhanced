@@ -1403,10 +1403,10 @@ mod tests {
                 eqoa.events.on('disabling',function()
                     assert(eqoa.files.save_json_async('journal.json',{stage=42,payload=string.rep('x',14*1024*1024-128)}))
                 end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Load,function(t)
+                SERVICES.register_callback(SERVICES.callback_type.Load,function(t)
                     if t and t.option then option=t.option end
                 end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Save,function()
+                SERVICES.register_callback(SERVICES.callback_type.Save,function()
                     saves=saves+1
                     return {option=option,saves=saves}
                 end)
@@ -1539,8 +1539,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_runtime_lazy_missing_empty_disabled_and_diagnostic_roots_need_an_open_request() {
         let root = Scratch::new();
         for path in [root.0.join("missing"), root.0.clone()] {
@@ -1559,19 +1557,23 @@ mod tests {
                 "empty/diagnostic manager must still open"
             );
         }
+        fs::create_dir_all(root.0.join("legacy")).unwrap();
         fs::write(
-            root.0.join("legacy.lua"),
+            root.0.join("legacy").join("legacy.lua"),
             "error('must not execute during discovery')",
         )
         .unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root.0);
         let runtime = Runtime::new(Paths::select(root.0.clone(), None, None));
         assert_eq!(runtime.discovery().addons.len(), 1);
         assert_eq!(runtime.launch(false), Launch::Dormant);
+        fs::create_dir_all(root.0.join("added")).unwrap();
         fs::write(
-            root.0.join("added.lua"),
+            root.0.join("added").join("added.lua"),
             "error('no automatic rediscovery')",
         )
         .unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root.0);
         assert_eq!(
             runtime.discovery().addons.len(),
             1,
@@ -1936,22 +1938,16 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_runtime_reopens_same_context_after_prepare_render_failure() {
         assert_failure_reopen(RenderFault::PrepareRender);
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_runtime_reopens_same_context_after_renderer_consumer_failure() {
         assert_failure_reopen(RenderFault::RendererConsumer);
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_runtime_post_render_failure_cleanup_is_idempotent() {
         assert_failure_reopen(RenderFault::AfterRender);
     }
@@ -1961,11 +1957,11 @@ mod tests {
         let config = Scratch::new();
         root.native(r#"
             frames=(frames or 0)+1
-            require('frontiers_forge.ui').DisableHealthBar('runtime recovery')
+            SERVICES.test_hold_health('runtime recovery')
             if frames>=2 then
                 ImGui.GetBackgroundDrawList():AddLine(ImVec2.new(128,0),ImVec2.new(128,192),ImGui.GetColorU32(0,1,0,1),4)
             end
-            UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {[1]=frames} end)
+            SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=frames} end)
         "#);
         let instance = wgpu::Instance::default();
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
@@ -2131,8 +2127,8 @@ mod tests {
             ImGui.GetBackgroundDrawList():AddLine(ImVec2.new(w/2,0),ImVec2.new(w/2,h),ImGui.GetColorU32(0,1,0,1),4)
             if not registered then
                 registered=true
-                UiForge.RegisterCallback(UiForge.CallbackType.Settings,function() settings=(settings or 0)+1;ImGui.Text('settings body') end)
-                UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {[1]=settings or 0} end)
+                SERVICES.register_callback(SERVICES.callback_type.Settings,function() settings=(settings or 0)+1;ImGui.Text('settings body') end)
+                SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=settings or 0} end)
             end
         "#);
         let instance = wgpu::Instance::default();
@@ -2267,7 +2263,7 @@ mod tests {
             r#"
             if not registered then
                 registered = true
-                UiForge.RegisterCallback(UiForge.CallbackType.Settings, function()
+                SERVICES.register_callback(SERVICES.callback_type.Settings, function()
                     ImGui.Text("settings body")
                 end)
             end

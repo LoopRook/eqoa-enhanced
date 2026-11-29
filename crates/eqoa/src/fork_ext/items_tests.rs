@@ -1145,8 +1145,6 @@ fn tabbed_pack() -> Vec<Spec> {
 }
 
 #[test]
-
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round5b_the_item_pages_tab_and_lit_row_are_the_pack_containers_view_and_each_change_is_one_event() {
     let (mut p, h) = world();
     p.dump.inventory = list(&tabbed_pack());
@@ -1193,62 +1191,10 @@ fn round5b_the_item_pages_tab_and_lit_row_are_the_pack_containers_view_and_each_
     p.bags_close_item_page();
     frame(&p, &h);
     h.execute("assert(eqoa.inventory.get().view == nil and #log == 5 and log[5].cause == 'frame')").unwrap();
-    // Forge's calls over the same state, as the reference answers them (inventory.lua:178-285)
-    let mods = h.registered_modules();
-    h.lua.globals().set("inventory", mods.get("frontiers_forge.inventory").unwrap().clone()).unwrap();
-    // the start menu was never built: the page's window is not allocated, so nothing is read from it
-    h.execute("assert(inventory.IsWindowOpen() == false and inventory.GetOpenTab() == nil and inventory.GetTabList() == nil and inventory.GetTabList(1) == nil and #inventory.GetTabs() == 0 and inventory.GetSelectedSlot() == nil)").unwrap();
+    // the same steps again over the start menu built (what Forge's window objects read over them left with the layer)
     p.bags_start_built();
     p.bags_item_page(1, 1);
     frame(&p, &h);
-    h.execute(
-        r#"
-        assert(inventory.IsWindowOpen() == true and inventory.GetOpenTab() == inventory.Tab.equipment)
-        local tabs = inventory.GetTabs()
-        assert(#tabs == 4 and tabs[1].tab == 0 and tabs[4].tab == 3)
-        local lit = 0
-        for _, t in ipairs(tabs) do if t.selected then lit = lit + 1; assert(t.tab == inventory.Tab.equipment) end end
-        assert(lit == 1, 'exactly the open tab is selected')
-        -- the list child is a window object: its menu descriptor, its lit row
-        local list = inventory.GetTabList(); assert(list ~= nil and list:IsVisible() == true and list:GetClassName() == 'VIWndMenu')
-        local menu = list:GetMenu()
-        assert(#menu.rows == 40 and menu.rows[1].parameter == 0 and menu.rows[1].name_handle ~= nil and menu.rows[1].quantity == 1)
-        assert(menu.rows[2].parameter == 2, 'the ring is pack record 2, counted from zero')
-        assert(menu.rows[3].name_handle == nil and menu.rows[3].quantity == nil, 'a row with no item behind it is a filler')
-        assert(list:GetSelectedRow() == 2)
-        assert(inventory.GetTabList(2):GetSelectedRow() == 1 and inventory.GetTabList(2):IsVisible() == false and #inventory.GetTabList(2):GetMenu().rows == 40)
-        assert(inventory.GetTabList(2):GetMenu().rows[1].parameter == 4, 'the wand')
-        assert(inventory.GetTabList(9) == nil)
-        assert(inventory.GetSelectedSlot() == 3, 'the pack position of the lit stack, not its row in the tab')
-        assert(inventory.GetSelectedItem().name == 'Iron Ring')
-        "#,
-    )
-    .unwrap();
-    // every method of the reference's WindowObject (window.lua:207-345, 412-430, 507) is on the list: the five
-    // a native list can back answer, the rest return nothing and say so; none is a missing-method error
-    let _ = h.drain_logs();
-    h.execute(
-        r#"
-        local list = inventory.GetTabList()
-        local backed = { 'IsVisible', 'GetClassName', 'GetMenu', 'GetSelectedRow', 'GetScrollTop' }
-        local memory = { 'Read', 'ReadText', 'ReadTextPointer', 'Child', 'Parent', 'GetDrawAddress', 'GetDrawSlotAddress', 'GetChildWindows', 'IsActive' }
-        for _, name in ipairs(backed) do
-            local ok, v = pcall(function() return list[name](list) end)
-            assert(ok and v ~= nil, name)
-        end
-        for _, name in ipairs(memory) do
-            local ok, v = pcall(function() return list[name](list, 0x24) end)
-            assert(ok and v == nil, name .. ' returns nothing and does not fail')
-        end
-        assert(list.base == nil)
-        "#,
-    )
-    .unwrap();
-    let logs = h.drain_logs().unwrap();
-    for name in ["Read", "ReadText", "ReadTextPointer", "Child", "Parent", "GetDrawAddress", "GetDrawSlotAddress", "GetChildWindows", "IsActive"] {
-        assert!(logs.iter().any(|s| s.contains(&format!("WindowObject:{name}"))), "{name} is diagnosed: {logs:?}");
-    }
-    assert!(!logs.iter().any(|s| s.contains("WindowObject:GetMenu") || s.contains("WindowObject:IsVisible")), "the backed ones are not: {logs:?}");
     // an empty tab (nothing charged in the pack): its first row is lit, and it is a filler: no slot
     p.dump.inventory = list(&[sword()]);
     capture_all(&p);
@@ -1257,31 +1203,17 @@ fn round5b_the_item_pages_tab_and_lit_row_are_the_pack_containers_view_and_each_
     h.execute(
         r#"
         local c = eqoa.inventory.get()
-        assert(inventory.GetOpenTab() == inventory.Tab.tradeskill)
-        assert(inventory.GetTabList():GetSelectedRow() == 1, 'row ' .. tostring(inventory.GetTabList():GetSelectedRow()))
-        assert(inventory.GetTabList():GetMenu().rows[1].name_handle == nil)
-        assert(inventory.GetSelectedSlot() == nil and inventory.GetSelectedItem() == nil, 'slot')
         assert(c.view.selected == nil and c.view.selected_row == nil and #c.view.rows == 0, 'view')
         "#,
     )
     .unwrap();
-    // the page put away, the window still allocated: the tab is still read, the page is not showing
+    // the page put away: the page is not showing
     p.bags_close_item_page();
     frame(&p, &h);
-    h.execute(
-        r#"
-        assert(inventory.IsWindowOpen() == false and #inventory.GetTabs() == 0, 'no tabs while the page is not showing')
-        assert(inventory.GetOpenTab() == inventory.Tab.tradeskill, 'the window is still allocated and holds the tab it was left on')
-        local list = inventory.GetTabList(); assert(list ~= nil and list:IsVisible() == false)
-        assert(eqoa.inventory.get().view == nil)
-        "#,
-    )
-    .unwrap();
+    h.execute("assert(eqoa.inventory.get().view == nil)").unwrap();
 }
 
 #[test]
-
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round5b_the_merchant_windows_mode_option_and_row_are_the_containers_state_and_each_change_is_one_event() {
     use crate::pointer::key;
     let (mut p, h) = world();
@@ -1326,17 +1258,9 @@ fn round5b_the_merchant_windows_mode_option_and_row_are_the_containers_state_and
     p.bags_merchant_keys(&[key::DOWN]);
     frame(&p, &h);
     h.execute("local m = eqoa.merchant.get(); local inv = eqoa.inventory.get(); assert(m.view.selected_row == 2 and m.view.selected == inv.items[2].ref and #log == 3)").unwrap();
-    // Forge's calls, as the reference answers them (merchant.lua:97-237)
-    let mods = h.registered_modules();
-    h.lua.globals().set("merchant", mods.get("frontiers_forge.merchant").unwrap().clone()).unwrap();
     h.execute(
         r#"
-        assert(merchant.GetMode() == merchant.Mode.sell)
         -- the menu's option is retained behind the list (Buy, which Cross in the menu reset it to), and listed
-        assert(merchant.GetSelectedOption() == merchant.Option.buy and #merchant.GetOptions() == 3 and merchant.GetOptions()[1].selected == true)
-        assert(merchant.GetSelectedItemIndex() == 2, 'the lit row + 1 in sell mode')
-        assert(merchant.GetSelectedItem() == nil, 'sell mode lights a pack slot, not a ware')
-        local v, e = merchant.GetButtonHint(); assert(v == nil)
         "#,
     )
     .unwrap();
@@ -1347,7 +1271,6 @@ fn round5b_the_merchant_windows_mode_option_and_row_are_the_containers_state_and
         r#"
         local m = eqoa.merchant.get()
         assert(m.merchant.mode == 'buy' and #m.view.rows == 2 and m.view.rows[1] == m.items[1].ref and m.view.selected == m.items[1].ref and m.view.selected_row == 1)
-        assert(merchant.GetMode() == merchant.Mode.buy and merchant.GetSelectedItem().name == 'Bronze Axe' and merchant.GetSelectedItemIndex() == 1)
         "#,
     )
     .unwrap();
@@ -1362,9 +1285,6 @@ fn round5b_the_merchant_windows_mode_option_and_row_are_the_containers_state_and
     h.execute(
         r#"
         local m = eqoa.merchant.get()
-        assert(merchant.GetMode() == merchant.Mode.buy and #m.items == 0)
-        assert(merchant.GetSelectedItemIndex() == 1, 'index ' .. tostring(merchant.GetSelectedItemIndex()))
-        assert(merchant.GetSelectedItem() == nil, 'no ware behind the row')
         assert(m.view.selected == nil and m.view.selected_row == nil and #m.view.rows == 0, 'view')
         "#,
     )
@@ -1375,51 +1295,11 @@ fn round5b_the_merchant_windows_mode_option_and_row_are_the_containers_state_and
     h.execute(
         r#"
         local v, e = eqoa.merchant.get(); assert(v == nil and e == nil, 'closed')
-        assert(merchant.GetMode() == nil, 'mode')
-        assert(merchant.GetSelectedItem() == nil, 'item')
-        assert(merchant.GetSelectedOption() == nil, 'option')
-        assert(merchant.GetSelectedItemIndex() == nil, 'index')
-        assert(type(merchant.GetOptions()) == 'table' and #merchant.GetOptions() == 0, 'no options, an empty table')
         "#,
     )
     .unwrap();
 }
 
-#[test]
-
-#[ignore = "D4: needs an eqoa/1 fixture"]
-fn round5b_the_merchants_selected_index_stops_at_forty_rows_as_the_reference_does() {
-    use crate::pointer::key;
-    let (mut p, h) = world();
-    // 45 wares: buying lists them; the reference reports a row under 40 (merchant.lua:208-221)
-    let wares: Vec<Spec> = (0..45).map(|i| Spec::new(4000 + i, "Ware", 60 + i as u32)).collect();
-    apply(&mut p, opcode(0x00B7, shop_bytes(7003, 90, 110, &wares, "A big shop")));
-    native_events::dispatch(&h).unwrap();
-    p.bags_merchant_open();
-    p.bags_merchant_keys(&[key::CROSS]);
-    let mods = h.registered_modules();
-    h.lua.globals().set("merchant", mods.get("frontiers_forge.merchant").unwrap().clone()).unwrap();
-    frame(&p, &h);
-    h.execute("assert(merchant.GetMode() == merchant.Mode.buy and merchant.GetSelectedItemIndex() == 1)").unwrap();
-    p.bags_merchant_keys(&[key::DOWN; 38]);
-    frame(&p, &h);
-    h.execute("assert(merchant.GetSelectedItemIndex() == 39 and merchant.GetSelectedItem() ~= nil, tostring(merchant.GetSelectedItemIndex()))").unwrap();
-    p.bags_merchant_keys(&[key::DOWN]);
-    frame(&p, &h);
-    h.execute("assert(merchant.GetSelectedItemIndex() == 40 and merchant.GetSelectedItem() ~= nil, 'row 40, the last index the reference gives: ' .. tostring(merchant.GetSelectedItemIndex()))").unwrap();
-    // the client's list holds 40 rows and wraps: one more Down is the first row again
-    p.bags_merchant_keys(&[key::DOWN]);
-    frame(&p, &h);
-    h.execute("assert(merchant.GetSelectedItemIndex() == 1, tostring(merchant.GetSelectedItemIndex()))").unwrap();
-    // the layer's own limit, for a row the client could not light: raw row 40 is past the reference's range
-    for (row, want) in [(39, "40"), (40, "nil"), (63, "nil")] {
-        crate::fork_ext::addons::native_items::set_windows_raw(serde_json::json!({
-            "page": {"allocated": false, "open": false, "tab": 0, "lit": 0, "rows": [40, 40, 40, 40]},
-            "merchant": {"mode": 2, "option": 0, "lit": row},
-        }));
-        h.execute(&format!("assert(tostring(merchant.GetSelectedItemIndex()) == '{want}', 'raw row {row}: ' .. tostring(merchant.GetSelectedItemIndex()))")).unwrap();
-    }
-}
 
 // ---- Round 5 Part B: the bag viewer's fixtures. The manager's tests (`addons::manager`) cannot name this
 // module, so they drive the same native paths through these methods and plain JSON.

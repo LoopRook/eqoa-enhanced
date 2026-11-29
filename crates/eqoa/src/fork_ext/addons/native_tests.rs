@@ -523,7 +523,7 @@ fn native_settings_reject_nonplain_data_and_wait_for_a_real_writer() {
 #[test]
 fn native_iteration_shares_instruction_budget_across_entry_and_callbacks() {
     let h = Host::new().unwrap();
-    h.execute("UiForge.RegisterCallback(UiForge.CallbackType.Save,function() for i=1,2500000 do end;return 1 end)").unwrap();
+    h.execute("SERVICES.register_callback(SERVICES.callback_type.Save,function() for i=1,2500000 do end;return 1 end)").unwrap();
     let entry = h.compile("for i=1,2500000 do end").unwrap();
     h.frame_entry(&entry).unwrap();
     assert!(
