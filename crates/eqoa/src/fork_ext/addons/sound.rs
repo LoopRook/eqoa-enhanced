@@ -1,7 +1,7 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
-//! Windows MCI-backed sound bank for UiForge compatibility.
+//! Windows MCI-backed sound bank behind the `eqoa.sound` module.
 //!
-//! Implements `UiForge.LoadSound`, `PlaySound`, `StopSound`, `IsSoundPlaying`,
+//! Implements the services `load_sound`, `play_sound`, `stop_sound`, `is_sound_playing`,
 //! `SetSoundVolume`, and `ReleaseSound` matching the pinned FrontiersForge C++
 //! reference (`audio_manager.cpp` / `core.cpp`). Sound playback is routed through
 //! the Windows Media Control Interface (`winmm.dll`) independently of the shared
@@ -77,7 +77,7 @@ impl fmt::Display for SoundId {
     }
 }
 
-/// Playback options accepted by `UiForge.PlaySound`.
+/// Playback options accepted by the `play_sound` service.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayOptions {
     pub volume: f32,
@@ -982,7 +982,7 @@ impl SoundBank {
                             Err(e) => {
                                 super::native::diagnose(
                                     lua,
-                                    "UiForge.LoadSound",
+                                    "services.load_sound",
                                     "permission_denied",
                                     &e,
                                 );
@@ -993,7 +993,7 @@ impl SoundBank {
                         bank.load_sound(&p.to_string_lossy(), parent, &[parent.to_path_buf()])
                     }
                     Some(Err(e)) => {
-                        super::native::diagnose(lua, "UiForge.LoadSound", "io_error", &e);
+                        super::native::diagnose(lua, "services.load_sound", "io_error", &e);
                         None
                     }
                     None => bank.load_sound(&path, &script_root, &resource_dirs),
@@ -1497,7 +1497,7 @@ mod tests {
         bank.borrow_mut().set_active(true);
         let script_root = std::env::temp_dir();
         lua.set_named_registry_value("eqoa_services", uiforge_table.clone()).unwrap();
-        super::super::services::legacy_test_global(&lua).unwrap();
+        super::super::services::test_global(&lua).unwrap();
         SoundBank::install_for_addon(
             &bank,
             &lua,
@@ -1520,23 +1520,23 @@ mod tests {
         )
         .unwrap();
         lua.set_named_registry_value("eqoa_services", uiforge_table).unwrap();
-        super::super::services::legacy_test_global(&lua).unwrap();
+        super::super::services::test_global(&lua).unwrap();
 
         let script = r#"
-            assert(UiForge.PlaySound(nil) == false)
-            assert(UiForge.StopSound(nil) == false)
-            assert(UiForge.IsSoundPlaying(nil) == false)
-            assert(UiForge.SetSoundVolume(nil, 0.5) == false)
-            UiForge.ReleaseSound(nil)
+            assert(SERVICES.play_sound(nil) == false)
+            assert(SERVICES.stop_sound(nil) == false)
+            assert(SERVICES.is_sound_playing(nil) == false)
+            assert(SERVICES.set_sound_volume(nil, 0.5) == false)
+            SERVICES.release_sound(nil)
 
-            assert(UiForge.PlaySound(1, { volume = 0/0 }) == false)
-            assert(UiForge.PlaySound(nil, { volume = -0.5 }) == false)
-            assert(UiForge.PlaySound(nil, { volume = 1.5 }) == false)
+            assert(SERVICES.play_sound(1, { volume = 0/0 }) == false)
+            assert(SERVICES.play_sound(nil, { volume = -0.5 }) == false)
+            assert(SERVICES.play_sound(nil, { volume = 1.5 }) == false)
 
-            local missing = UiForge.LoadSound("does_not_exist_xyz.wav")
+            local missing = SERVICES.load_sound("does_not_exist_xyz.wav")
             assert(missing == nil)
 
-            local evil = UiForge.LoadSound('sound.wav" injected')
+            local evil = SERVICES.load_sound('sound.wav" injected')
             assert(evil == nil)
         "#;
         lua.load(script).exec().expect("lua script must succeed");
@@ -1870,7 +1870,7 @@ mod tests {
         bank.borrow_mut().set_active(true);
         let script_root = std::env::temp_dir();
         lua.set_named_registry_value("eqoa_services", uiforge_table.clone()).unwrap();
-        super::super::services::legacy_test_global(&lua).unwrap();
+        super::super::services::test_global(&lua).unwrap();
         SoundBank::install_for_addon(
             &bank,
             &lua,
@@ -1894,13 +1894,13 @@ mod tests {
         .unwrap();
 
         let script = r#"
-            assert(UiForge.PlaySound(-1) == false)
-            assert(UiForge.PlaySound(0) == false)
-            assert(UiForge.PlaySound(2147483648) == false)
-            assert(UiForge.StopSound(-1) == false)
-            assert(UiForge.IsSoundPlaying(-1) == false)
-            assert(UiForge.SetSoundVolume(-1, 0.5) == false)
-            UiForge.ReleaseSound(-1)
+            assert(SERVICES.play_sound(-1) == false)
+            assert(SERVICES.play_sound(0) == false)
+            assert(SERVICES.play_sound(2147483648) == false)
+            assert(SERVICES.stop_sound(-1) == false)
+            assert(SERVICES.is_sound_playing(-1) == false)
+            assert(SERVICES.set_sound_volume(-1, 0.5) == false)
+            SERVICES.release_sound(-1)
         "#;
         lua.load(script)
             .exec()

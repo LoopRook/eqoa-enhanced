@@ -186,7 +186,7 @@ fn create_base_host() -> Result<BaseHost> {
     lua.globals().set("pcall", pcall_fn)?;
 
     #[cfg(test)]
-    super::services::legacy_test_global(&lua)?;
+    super::services::test_global(&lua)?;
 
     Ok(BaseHost {
         lua,
@@ -548,7 +548,7 @@ mod tests {
     #[test]
     fn forge_host_keeps_globals_and_replaces_callbacks() {
         let host = Host::new().unwrap();
-        host.execute("count = (count or 0) + 1; UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return 'old' end); UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return count end)").unwrap();
+        host.execute("count = (count or 0) + 1; SERVICES.register_callback(SERVICES.callback_type.Save, function() return 'old' end); SERVICES.register_callback(SERVICES.callback_type.Save, function() return count end)").unwrap();
         host.execute("count = count + 1").unwrap();
         assert_eq!(host.callback(2, Value::Nil).unwrap().as_integer(), Some(2));
         assert!(host.callback(99, Value::Nil).is_err());
@@ -744,7 +744,7 @@ mod tests {
         // Register a callback that trips the instruction budget
         host.execute(
             r#"
-            UiForge.RegisterCallback(UiForge.CallbackType.Save, function()
+            SERVICES.register_callback(SERVICES.callback_type.Save, function()
                 for i = 1, 10000000 do end
                 return "finished"
             end)
@@ -761,7 +761,7 @@ mod tests {
         // Next callback or run call resets fatal flag and budget at fresh top-level boundary
         host.execute(
             r#"
-            UiForge.RegisterCallback(UiForge.CallbackType.Save, function()
+            SERVICES.register_callback(SERVICES.callback_type.Save, function()
                 return "recovered"
             end)
         "#,

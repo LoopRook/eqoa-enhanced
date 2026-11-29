@@ -40,34 +40,36 @@ pub(crate) fn get(lua: &Lua) -> Result<Table> {
 
 #[cfg(test)]
 thread_local! {
-    /// Whether a test state also gets the old global name `UiForge` (a forwarding view of the table under the old
-    /// key names), so the host tests written in terms of it keep running. `no_global_services_table...` turns it off.
-    pub(crate) static TEST_GLOBAL: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// Whether a test state also gets the test-only global `SERVICES` (the services table itself), so the host tests
+    /// written in Lua can reach the functions the host installs. A mod's Lua never has it: `TestGlobal::off` turns it off
+    /// for a test (and puts it back when dropped).
+    static TEST_GLOBAL: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
-/// Test states only: the old global `UiForge`, forwarding to the services table.
+/// Turns the test-only global off for the thread until dropped.
 #[cfg(test)]
-pub(crate) fn legacy_test_global(lua: &Lua) -> Result<()> {
-    if !TEST_GLOBAL.with(std::cell::Cell::get) {
-        return Ok(());
+pub(crate) struct TestGlobalOff;
+#[cfg(test)]
+impl TestGlobalOff {
+    pub(crate) fn new() -> Self {
+        TEST_GLOBAL.with(|c| c.set(false));
+        Self
     }
-    let chunk = r#"
-        local s = ...
-        local names = {Log='log', CallbackType='callback_type', RegisterCallback='register_callback',
-            LoadFont='load_font', LoadTexture='load_texture', ReleaseTexture='release_texture',
-            CreateTextureFromMemory='create_texture_from_memory', LoadSound='load_sound', PlaySound='play_sound',
-            StopSound='stop_sound', IsSoundPlaying='is_sound_playing', SetSoundVolume='set_sound_volume',
-            ReleaseSound='release_sound'}
-        UiForge = setmetatable({}, {__index = function(_, k)
-            if k == 'IGraphicsApi' then
-                return setmetatable({}, {__index = function(_, j)
-                    if j == 'CreateTextureFromFile' then return s.graphics.create_texture_from_file end
-                end})
-            end
-            return s[names[k] or k]
-        end})
-    "#;
-    lua.load(chunk).call::<()>(get(lua)?)
+}
+#[cfg(test)]
+impl Drop for TestGlobalOff {
+    fn drop(&mut self) {
+        TEST_GLOBAL.with(|c| c.set(true));
+    }
+}
+
+/// Test states only: the global `SERVICES`, the services table.
+#[cfg(test)]
+pub(crate) fn test_global(lua: &Lua) -> Result<()> {
+    if TEST_GLOBAL.with(std::cell::Cell::get) {
+        lua.globals().set("SERVICES", get(lua)?)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -88,31 +90,35 @@ mod tests {
         Host::for_addon(&discover(&root).addons[0]).unwrap()
     }
 
-    /// A mod's Lua state has no global `UiForge` (nor any global that carries the services' functions): the table is
-    /// a registry table the host reads back from. Control: the test-only forwarding global, when asked for, is found by
-    /// the same probe, and the services table is there in the registry either way, with its neutral keys.
+    /// A mod's Lua state has no global `UiForge` and no global at all that holds the services (the probe looks for any
+    /// global table that has `register_callback` or `load_texture`): the table is a registry table the host reads
+    /// back from. Control: with the test-only global on, the same probe finds it (so the probe can see a global).
     #[test]
     fn no_global_services_table_in_a_mods_lua_state() {
         const PROBE: &str = r#"
             local found = {}
             for k, v in pairs(_G) do
                 if k == 'UiForge' then found[#found + 1] = k end
-                if type(v) == 'table' and rawget(v, 'load_texture') ~= nil then found[#found + 1] = tostring(k) end
+                if type(v) == 'table' and (rawget(v, 'register_callback') ~= nil or rawget(v, 'load_texture') ~= nil) then
+                    found[#found + 1] = tostring(k)
+                end
             end
+            table.sort(found)
             return table.concat(found, ',')
         "#;
-        TEST_GLOBAL.with(|c| c.set(false));
-        let host = mod_host("none");
-        let found: String = host.lua.load(PROBE).eval().unwrap();
-        assert_eq!(found, "", "no global UiForge, and no global holding the services");
-        let services = get(&host.lua).unwrap();
-        for key in [LOG, CALLBACK_TYPE, REGISTER_CALLBACK, SCRIPTS_PATH, RESOURCES_PATH] {
-            assert!(!services.get::<mlua::Value>(key).unwrap().is_nil(), "{key} is in the registry table");
+        {
+            let _off = TestGlobalOff::new();
+            let host = mod_host("none");
+            let found: String = host.lua.load(PROBE).eval().unwrap();
+            assert_eq!(found, "", "no global UiForge, and no global holding the services");
+            let services = get(&host.lua).unwrap();
+            for key in [LOG, CALLBACK_TYPE, REGISTER_CALLBACK, SCRIPTS_PATH, RESOURCES_PATH] {
+                assert!(!services.get::<mlua::Value>(key).unwrap().is_nil(), "{key} is in the registry table");
+            }
+            assert!(services.get::<mlua::Value>("RegisterCallback").unwrap().is_nil(), "no Forge-style key");
         }
-        assert!(services.get::<mlua::Value>("RegisterCallback").unwrap().is_nil(), "no Forge-style key");
-        TEST_GLOBAL.with(|c| c.set(true));
         let host = mod_host("control");
         let found: String = host.lua.load(PROBE).eval().unwrap();
-        assert!(found.contains("UiForge"), "control: the probe finds the test-only global: {found:?}");
+        assert_eq!(found, "SERVICES", "control: the probe finds the test-only global");
     }
 }

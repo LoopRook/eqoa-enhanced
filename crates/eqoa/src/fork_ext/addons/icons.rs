@@ -1698,12 +1698,12 @@ pub(crate) fn install_test_gpu_for_host(
 mod round7a_tests {
     use super::*;
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn round7a_real_addon_texture_install_replaces_placeholders() {
         let root =
             std::env::temp_dir().join(format!("eqoa_round7a_texture_{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let addon = super::super::discovery::discover(&root).addons.remove(0);
         let host = super::super::host::Host::for_addon(&addon).unwrap();
         let instance = render::wgpu::Instance::default();

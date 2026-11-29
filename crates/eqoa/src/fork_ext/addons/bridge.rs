@@ -1279,7 +1279,7 @@ mod tests {
             .set("raw_tex_bytes", host.lua.create_string(&raw).unwrap())
             .unwrap();
         let create_script = host
-            .compile("tex = UiForge.CreateTextureFromMemory(raw_tex_bytes, 4, 4); assert(tex)")
+            .compile("tex = SERVICES.create_texture_from_memory(raw_tex_bytes, 4, 4); assert(tex)")
             .unwrap();
         host.run(&create_script).unwrap();
 
@@ -1496,7 +1496,7 @@ mod tests {
         bridge.invoke(|| host.run(&draw_before_release)).unwrap();
 
         // Now release handle
-        host.run(&host.compile("UiForge.ReleaseTexture(tex)").unwrap())
+        host.run(&host.compile("SERVICES.release_texture(tex)").unwrap())
             .unwrap();
 
         // Next call with released handle must fail with 'expired'
@@ -1511,7 +1511,7 @@ mod tests {
         let bank2 = Textures::new(&device, &queue, renderer.clone());
         let t2_handle = host
             .lua
-            .load("return UiForge.CreateTextureFromMemory(raw_tex_bytes, 4, 4)")
+            .load("return SERVICES.create_texture_from_memory(raw_tex_bytes, 4, 4)")
             .eval::<mlua::AnyUserData>()
             .unwrap();
         // Reinstall bank2 onto UiForge
@@ -1519,7 +1519,7 @@ mod tests {
         host.lua.globals().set("t2_handle", t2_handle).unwrap();
         // Attempting to release a handle belonging to bank 1 using bank 2's ReleaseTexture must fail with 'foreign'
         let err = host
-            .run(&host.compile("UiForge.ReleaseTexture(t2_handle)").unwrap())
+            .run(&host.compile("SERVICES.release_texture(t2_handle)").unwrap())
             .unwrap_err();
         assert!(err.to_string().contains("foreign"));
 

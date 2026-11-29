@@ -139,7 +139,7 @@ fn disable_waits_for_the_disable_scripts_writes_and_the_files_it_left_open() {
         r#"
         if not hooked then
             hooked = true
-            UiForge.RegisterCallback(UiForge.CallbackType.DisableScript, function() assert(eqoa.files.write('d.txt', 'from disable')) end)
+            SERVICES.register_callback(SERVICES.callback_type.DisableScript, function() assert(eqoa.files.write('d.txt', 'from disable')) end)
         end
         "#,
     );

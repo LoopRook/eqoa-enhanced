@@ -203,6 +203,8 @@ mod sandbox;
 #[cfg(test)]
 mod gpu_test;
 pub(crate) mod services;
+#[cfg(test)]
+pub(crate) mod fixture;
 #[cfg(unix)]
 pub(crate) mod rooted;
 pub(crate) mod sound_mix;

@@ -14,8 +14,8 @@ fn mod_profiles_two_characters_restore_save_state_and_layout_on_fresh_vms() {
         r#"
         value=value or 0
         frames=(frames or 0)+1
-        UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=value} end)
-        UiForge.RegisterCallback(UiForge.CallbackType.Load,function(s) value=s.value end)
+        SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
+        SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)
         ImGui.Begin('Orb');ImGui.End()
     "#,
     );
@@ -109,7 +109,7 @@ fn mod_profiles_two_characters_restore_save_state_and_layout_on_fresh_vms() {
                     .unwrap(),
             )
             .unwrap();
-        host.execute("UiForge.RegisterCallback(UiForge.CallbackType.DisableScript,record_cleanup);UiForge.RegisterCallback(UiForge.CallbackType.OnEject,record_cleanup)").unwrap();
+        host.execute("SERVICES.register_callback(SERVICES.callback_type.DisableScript,record_cleanup);SERVICES.register_callback(SERVICES.callback_type.OnEject,record_cleanup)").unwrap();
     }
     assert_eq!(
         cleaned.get(),
@@ -186,8 +186,8 @@ fn mod_profiles_two_clients_save_only_their_own_active_bundle() {
         "a",
         true,
         r#"value=value or 0
-        UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=value} end)
-        UiForge.RegisterCallback(UiForge.CallbackType.Load,function(s) value=s.value end)"#,
+        SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
+        SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)"#,
     );
     let addon = super::super::discovery::discover(&root.0).addons.remove(0);
     let key = Storage::key(&addon).unwrap();
@@ -451,9 +451,9 @@ fn mod_profiles_failed_save_keeps_previous_bundle_on_later_autosave() {
     root.package(
         "a",
         true,
-        "UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=77} end)",
+        "SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=77} end)",
     );
-    root.package("b",true,"UiForge.RegisterCallback(UiForge.CallbackType.Save,function() error('synthetic Save failure') end)");
+    root.package("b",true,"SERVICES.register_callback(SERVICES.callback_type.Save,function() error('synthetic Save failure') end)");
     root.package("c", false, "");
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
     manager.enable_profiles(Some(config.0.clone()));
@@ -497,8 +497,8 @@ fn mod_profiles_shutdown_save_failure_preserves_the_entire_previous_file() {
     };
     let root = Scratch::new();
     let config = Scratch::new();
-    root.package("a", true, "UiForge.RegisterCallback(UiForge.CallbackType.Save,function() saves=(saves or 0)+1;return {value=77} end)");
-    root.package("b", true, "UiForge.RegisterCallback(UiForge.CallbackType.Save,function() saves=(saves or 0)+1;error('synthetic shutdown Save failure') end)");
+    root.package("a", true, "SERVICES.register_callback(SERVICES.callback_type.Save,function() saves=(saves or 0)+1;return {value=77} end)");
+    root.package("b", true, "SERVICES.register_callback(SERVICES.callback_type.Save,function() saves=(saves or 0)+1;error('synthetic shutdown Save failure') end)");
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
     manager.enable_profiles(Some(config.0.clone()));
     manager.queue_profile(ProfileAction::Load("Default".into()));
@@ -553,7 +553,7 @@ fn mod_profiles_active_load_preserves_unsaved_session_until_explicit_revert() {
         "[Window][Orb]\nPos=11,22\nSize=80,80\nCollapsed=0\n\n",
     )
     .unwrap();
-    root.package("a", true, "value=value or 0; frames=(frames or 0)+1; UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=value} end); ImGui.Begin('Orb');ImGui.End()");
+    root.package("a", true, "value=value or 0; frames=(frames or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); ImGui.Begin('Orb');ImGui.End()");
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
     manager.enable_profiles(Some(config.0.clone()));
     manager.profile_boundary(&mut gpu.context, None, "server.example");
@@ -712,8 +712,8 @@ fn mod_profiles_logout_then_unassigned_character_previews_saved_role() {
         true,
         r#"
         value=value or 0; frames=(frames or 0)+1
-        UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=value} end)
-        UiForge.RegisterCallback(UiForge.CallbackType.Load,function(s) value=s.value end)
+        SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
+        SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)
         ImGui.Begin('Orb'); ImGui.End()
     "#,
     );
@@ -860,8 +860,8 @@ fn mod_profiles_shared_profile_after_logout_starts_a_fresh_character_vm() {
         true,
         r#"
         transient=(transient or 0)+1; value=value or 11
-        UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=value} end)
-        UiForge.RegisterCallback(UiForge.CallbackType.Load,function(s) value=s.value end)
+        SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
+        SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)
     "#,
     );
     let addon = super::super::discovery::discover(&root.0).addons.remove(0);
@@ -931,7 +931,7 @@ fn mod_profiles_explicit_character_copies_isolate_enabled_state() {
     root.package(
         "wereoxxs_ui",
         true,
-        "UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {size=42} end)",
+        "SERVICES.register_callback(SERVICES.callback_type.Save,function() return {size=42} end)",
     );
     let addon = super::super::discovery::discover(&root.0).addons.remove(0);
     let key = Storage::key(&addon).unwrap();
@@ -1438,7 +1438,7 @@ fn mod_profiles_role_setup_share_propagates_to_another_character() {
     let root = Scratch::new();
     let config = Scratch::new();
     let store = Store::new(Some(config.0.clone()));
-    root.package("a",true,"value=0; UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=value} end); UiForge.RegisterCallback(UiForge.CallbackType.Load,function(s) value=s.value end)");
+    root.package("a",true,"value=0; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)");
     let addon = super::super::discovery::discover(&root.0).addons.remove(0);
     let key = Storage::key(&addon).unwrap();
     let mut doc = Document::empty();
@@ -1515,7 +1515,7 @@ fn mod_profiles_role_setup_new_character_never_inherits_previous_live_state() {
     let root = Scratch::new();
     let config = Scratch::new();
     let store = Store::new(Some(config.0.clone()));
-    root.package("a",true,"value=0; transient=(transient or 0)+1; UiForge.RegisterCallback(UiForge.CallbackType.Save,function() return {value=value} end); UiForge.RegisterCallback(UiForge.CallbackType.Load,function(s) value=s.value end); ImGui.Begin('Orb');ImGui.End()");
+    root.package("a",true,"value=0; transient=(transient or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end); ImGui.Begin('Orb');ImGui.End()");
     root.package("extra", false, "");
     let addons = super::super::discovery::discover(&root.0).addons;
     let key = Storage::key(addons.iter().find(|a| a.id == "a").unwrap()).unwrap();

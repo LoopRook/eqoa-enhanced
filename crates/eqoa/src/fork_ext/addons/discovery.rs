@@ -851,8 +851,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn round7c_manifest_declares_full_takeover_for_the_named_window_only() {
         let temp = TempDir::new("r7c_replaces");
         let pkg = temp.path().join("replacement");
@@ -865,6 +863,7 @@ mod tests {
             "replaces": ["bank", "bank", "hud.target"]
         });
         fs::write(pkg.join("mod.json"), manifest.to_string()).unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&temp.path());
         let discovered = discover(temp.path());
         assert!(discovered.diagnostics.is_empty());
         let addon = &discovered.addons[0];
@@ -884,6 +883,7 @@ mod tests {
             let mut bad = manifest.clone();
             bad["replaces"] = invalid;
             fs::write(pkg.join("mod.json"), bad.to_string()).unwrap();
+            crate::fork_ext::addons::fixture::eqoa1(&temp.path());
             let discovered = discover(temp.path());
             assert!(discovered.addons.is_empty());
             assert!(discovered.diagnostics[0].message.contains("replaces"));
@@ -987,8 +987,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn addon_discovery_manifest_diagnostics_and_path_traversal() {
         let temp = TempDir::new("manifest_errors");
         let root = temp.path();
@@ -1019,6 +1017,7 @@ mod tests {
         // 4. Valid neighbor
         fs::write(root.join("good_neighbor.lua"), "-- good").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         assert_eq!(disc.addons.len(), 1);
         assert_eq!(disc.addons[0].id, "good_neighbor");
@@ -1026,8 +1025,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn addon_discovery_duplicate_ids_excluded() {
         let temp = TempDir::new("duplicates");
         let root = temp.path();
@@ -1041,6 +1038,7 @@ mod tests {
         // Valid neighbor
         fs::write(root.join("unique_mod.lua"), "-- unique").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         assert_eq!(disc.addons.len(), 1);
         assert_eq!(disc.addons[0].id, "unique_mod");
@@ -1076,8 +1074,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn addon_discovery_dangling_and_escaping_support_dirs_emit_diagnostics() {
         let temp = TempDir::new("dangling_support");
         let root = temp.path();
@@ -1113,6 +1109,7 @@ mod tests {
         // 3. Valid neighbor
         fs::write(root.join("valid_neighbor.lua"), "-- valid").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         assert_eq!(disc.addons.len(), 2); // Both addons discovered, but escaping/dangling dirs omitted from dirs list
         let escaping_addon = disc.addons.iter().find(|a| a.id == "escaping_pkg").unwrap();
@@ -1151,8 +1148,6 @@ mod tests {
 
     #[test]
 
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn addon_discovery_manifest_schema_type_and_absolute_path_failures() {
         let temp = TempDir::new("schema_type_failures");
         let root = temp.path();
@@ -1202,6 +1197,7 @@ mod tests {
         // Valid neighbor survives
         fs::write(root.join("survivor.lua"), "-- survivor").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         assert_eq!(disc.addons.len(), 1);
         assert_eq!(disc.addons[0].id, "survivor");
@@ -1240,7 +1236,6 @@ mod tests {
         assert!(disc.diagnostics.is_empty());
     }
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn review_fix_m2_discovery_rejects_invalid_entry_modes_and_records_once() {
         let temp = TempDir::new("entry_mode");
         let pkg = temp.path().join("example");
@@ -1255,6 +1250,7 @@ mod tests {
             let mut manifest = base.clone();
             manifest["entryMode"] = bad;
             fs::write(pkg.join("mod.json"), manifest.to_string()).unwrap();
+            crate::fork_ext::addons::fixture::eqoa1(&temp.path());
             let found = discover(temp.path());
             assert!(
                 found.addons.is_empty(),
@@ -1270,6 +1266,7 @@ mod tests {
         let mut manifest = base.clone();
         manifest["entryMode"] = serde_json::json!("once");
         fs::write(pkg.join("mod.json"), manifest.to_string()).unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&temp.path());
         let found = discover(temp.path());
         assert_eq!(found.addons.len(), 1);
         fs::write(pkg.join("mod.json"), base.to_string()).unwrap();
@@ -1278,6 +1275,7 @@ mod tests {
             host.once_mode(),
             "execution uses validated discovery metadata, not a second disk read"
         );
+        crate::fork_ext::addons::fixture::eqoa1(&temp.path());
         let found = discover(temp.path());
         assert!(
             !super::super::host::Host::for_addon(&found.addons[0])
@@ -1286,6 +1284,7 @@ mod tests {
         );
         fs::write(temp.path().join("loose.lua"), "-- loose").unwrap();
         fs::write(temp.path().join("mod.json"), manifest.to_string()).unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&temp.path());
         let found = discover(temp.path());
         let loose = found.addons.iter().find(|a| a.id == "loose").unwrap();
         assert!(

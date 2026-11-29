@@ -414,8 +414,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_two_addons_requiring_same_config_independently() {
         let temp = TempDir::new("two_addons_isolated");
         let root = temp.path();
@@ -456,6 +454,7 @@ mod tests {
         )
         .unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         assert_eq!(disc.addons.len(), 2);
         let a1 = disc.addons.iter().find(|a| a.id == "addon_one").unwrap();
@@ -476,8 +475,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_private_shared_precedence_and_init_fallback() {
         let temp = TempDir::new("precedence_and_init");
         let root = temp.path();
@@ -512,6 +509,7 @@ mod tests {
         )
         .unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = disc.addons.iter().find(|a| a.id == "my_pack").unwrap();
         let host = Host::for_addon(addon).unwrap();
@@ -530,8 +528,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_cached_mutable_module_survives_frames() {
         let temp = TempDir::new("cached_mutable");
         let root = temp.path();
@@ -551,6 +547,7 @@ mod tests {
         )
         .unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -569,8 +566,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_nil_and_false_reload_standard_behavior() {
         let temp = TempDir::new("nil_false_reload");
         let root = temp.path();
@@ -583,6 +578,7 @@ mod tests {
         .unwrap();
         fs::write(root.join("main.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -617,8 +613,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_cycles_and_error_retry() {
         let temp = TempDir::new("cycles_and_retry");
         let root = temp.path();
@@ -640,6 +634,7 @@ mod tests {
 
         fs::write(root.join("main.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -674,8 +669,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_reserved_host_precedence_unsupported_reserved_ffi_bytecode_and_path_rejection()
     {
         let temp = TempDir::new("reserved_and_rejections");
@@ -705,6 +698,7 @@ mod tests {
 
         fs::write(root.join("main.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -794,8 +788,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_nested_module_runaway_stops_original_budget() {
         let temp = TempDir::new("runaway_budget");
         let root = temp.path();
@@ -809,6 +801,7 @@ mod tests {
 
         fs::write(root.join("main.lua"), "require('runaway')").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -825,8 +818,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_resource_precedence_and_containment() {
         let temp = TempDir::new("resource_resolution");
         let root = temp.path();
@@ -846,6 +837,7 @@ mod tests {
         fs::write(pkg.join("resources").join("icon.png"), "private_icon_bytes").unwrap();
         fs::write(pkg.join("res_pack.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = disc.addons.iter().find(|a| a.id == "res_pack").unwrap();
         let host = Host::for_addon(addon).unwrap();
@@ -900,8 +892,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_registered_host_submodules_precedence_and_ffi_lockdown() {
         let temp = TempDir::new("host_submodules");
         let root = temp.path();
@@ -916,6 +906,7 @@ mod tests {
         .unwrap();
         fs::write(root.join("main.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -963,8 +954,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_return_overwrites_package_loaded_and_explicit_nil_preserves_nil() {
         let temp = TempDir::new("return_overwrites");
         let root = temp.path();
@@ -994,6 +983,7 @@ mod tests {
 
         fs::write(root.join("main.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1049,8 +1039,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_hostile_metatable_does_not_poison_loading_stack() {
         let temp = TempDir::new("stack_poison");
         let root = temp.path();
@@ -1060,6 +1048,7 @@ mod tests {
         fs::write(root.join("modules").join("fail_store.lua"), "return 'fail'").unwrap();
         fs::write(root.join("main.lua"), "-- main").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
@@ -1097,7 +1086,6 @@ mod tests {
         assert_eq!(valid_res, "valid");
     }
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_require_shared_budget_fixture_cannot_exceed_limit() {
         let temp = TempDir::new("shared_budget");
         let root = temp.path();
@@ -1125,6 +1113,7 @@ mod tests {
         )
         .unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = disc.addons.iter().find(|a| a.id == "heavy_addon").unwrap();
         let host = Host::for_addon(addon).unwrap();
@@ -1137,8 +1126,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_require_bit_and_os_cannot_be_shadowed_by_disk() {
         let temp = TempDir::new("anti_shadow_test");
         let root = temp.path();
@@ -1165,6 +1152,7 @@ mod tests {
         )
         .unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = disc.addons.iter().find(|a| a.id == "shadow_addon").unwrap();
         let host = Host::for_addon(addon).unwrap();
@@ -1187,8 +1175,6 @@ mod tests {
     }
 
     #[test]
-
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_package_table_identity_and_per_host_isolation() {
         let temp = TempDir::new("identity_isolation");
         let root = temp.path();
@@ -1196,6 +1182,7 @@ mod tests {
         fs::create_dir_all(&pkg).unwrap();
         fs::write(pkg.join("mod_pkg.lua"), "-- empty").unwrap();
 
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         let addon = disc.addons.iter().find(|a| a.id == "mod_pkg").unwrap();
 
@@ -1318,7 +1305,6 @@ mod round7a_tests {
 mod round7a_more_tests {
     use super::super::*;
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn round7a_files_list_overlay_and_bounds() {
         let root = std::env::temp_dir().join(format!(
             "eqoa_round7a_files_{}_{:?}",
@@ -1336,6 +1322,7 @@ mod round7a_more_tests {
         std::fs::write(root.join("resources/nested/deep.txt"), "not immediate").unwrap();
         std::fs::create_dir_all(root.join("sibling/resources")).unwrap();
         std::fs::write(root.join("sibling/resources/secret.txt"), "other mod").unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let addon = discovery::discover(&root).addons.remove(0);
         let host = host::Host::for_addon(&addon).unwrap();
         super::super::native_tests::install_field_check(&host).unwrap();
@@ -1381,11 +1368,11 @@ mod round7a_more_tests {
             .unwrap();
     }
     #[test]
-    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn round7a_chat_native_hook_has_no_emulator_suspension() {
         let root = std::env::temp_dir().join(format!("eqoa_round7a_chat_{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root);
         let addon = discovery::discover(&root).addons.remove(0);
         let host = host::Host::for_addon(&addon).unwrap();
         host.lua.load("local c=require('frontiers_forge.chat'); assert(c.IsSendHookSuspended()==false); c.InstallSendHook(); assert(c.IsSendHookSuspended()==false)").exec().unwrap();
