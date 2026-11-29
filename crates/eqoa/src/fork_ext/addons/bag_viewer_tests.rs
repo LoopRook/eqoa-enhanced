@@ -137,10 +137,11 @@ impl Bv {
         // Auto-loot looks at the world every frame in the tests (a quarter second apart in play; the crowd tests in
         // `bv_busy_scene` keep the real interval)
         self.lua().load("require('bags').AUTO_POLL_SECS = 0").exec().unwrap();
-        // "Corpses in Bag Viewer" is on by default (the owner, 2026-11-28): it holds the loot window whole and opens the
-        // window for a corpse the player opens. These sessions are about the window with the game's own corpse window and
-        // an idle viewer holding nothing; the option on has its own tests (`bag_trade_tests`, `items_tests`).
-        self.lua().load("eqoa.options.set('open_corpse', false); require('trade').poll(true)").exec().unwrap();
+        // "Corpses in Bag Viewer" and "Merchants in Bag Viewer" are on by default (the owner, 2026-11-28): they hold the
+        // loot, merchant and bank windows whole and open the window for what the player opens. These sessions are about the
+        // window with the game's own windows and an idle viewer holding nothing; a test of the options on turns them on
+        // (`trade_option`), and `bag_trade_tests` and `items_tests` cover them.
+        self.lua().load("eqoa.options.set('open_corpse', false); eqoa.options.set('open_npc', false); require('trade').poll(true)").exec().unwrap();
     }
     /// Every bundled-mod test session asserts zero Addon Manager diagnostics.
     fn clean(&self) {

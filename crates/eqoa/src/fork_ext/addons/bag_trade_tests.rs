@@ -144,7 +144,8 @@ fn viewer_closed(lua: &Lua) {
 #[test]
 fn trade_option_off_holds_nothing_opens_nothing_and_the_game_keeps_its_windows() {
     let scenario = r#"
-        T.poll(true)                                        -- the option was never turned on
+        OPTIONS.open_npc = false                            -- the player turned the option off
+        T.poll(true)
         local out = {}
         out[#out + 1] = #TAKEOVERS                          -- nothing is held
         talk_merchant({ware_(1, "Bread")})
@@ -160,12 +161,12 @@ fn trade_option_off_holds_nothing_opens_nothing_and_the_game_keeps_its_windows()
         return table.concat(out, ";")
     "#;
     let got = string(&world(), &format!("(function() {scenario} end)()"));
-    assert_eq!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;2:open_npc:false:open_corpse:true", "off by default: the game's windows");
+    assert_eq!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;2:open_npc:true:open_corpse:true", "off: the game's windows");
 
     // negative control: with the option ignored, the merchant opens the window and the tab appears
     let bad = mutated(&[("T.on = eqoa.options.get(OPTION) == true", "T.on = true")]);
     let got = string(&bad, &format!("(function() {scenario} end)()"));
-    assert_ne!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;2:open_npc:false:open_corpse:true", "negative control: {got}");
+    assert_ne!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;2:open_npc:true:open_corpse:true", "negative control: {got}");
     assert!(got.starts_with("2;"), "negative control: it holds both windows ({got})");
 }
 
@@ -835,7 +836,7 @@ fn corpse_option_the_claim_goes_with_the_option_comes_back_with_the_window_and_l
 }
 
 #[test]
-fn corpse_option_is_on_by_default_so_the_loot_window_is_held_with_nothing_set() {
+fn corpse_and_merchant_options_are_on_by_default_so_their_windows_are_held_with_nothing_set() {
     // the option as the host answers an option nobody has set: its declared default
     let scenario = r#"
         local rows = {}
@@ -845,8 +846,10 @@ fn corpse_option_is_on_by_default_so_the_loot_window_is_held_with_nothing_set() 
         T.poll(true)
         return tostring(T.corpse_on) .. ":" .. tostring(T.on) .. ":" .. tostring(taken_scope("loot")) .. ":" .. tostring(taken_scope("merchant"))
     "#;
-    assert_eq!(string(&corpse_world(&[]), &format!("(function() {scenario} end)()")), "true:false:all:nil", "corpses on, merchants off, the loot window held whole");
+    assert_eq!(string(&corpse_world(&[]), &format!("(function() {scenario} end)()")), "true:true:all:all", "corpses and merchants on, the loot and merchant windows held whole");
     // negative control: the default declared off holds nothing
     let bad = corpse_world(&[("label = \"Corpses in Bag Viewer\", default = true", "label = \"Corpses in Bag Viewer\", default = false")]);
-    assert_eq!(string(&bad, &format!("(function() {scenario} end)()")), "false:false:nil:nil", "negative control: default off, nothing held");
+    assert_eq!(string(&bad, &format!("(function() {scenario} end)()")), "false:true:nil:all", "negative control: corpse default off, the loot window is not held");
+    let bad = corpse_world(&[("label = \"Merchants in Bag Viewer\", default = true", "label = \"Merchants in Bag Viewer\", default = false")]);
+    assert_eq!(string(&bad, &format!("(function() {scenario} end)()")), "true:false:all:nil", "negative control: merchant default off, the merchant window is not held");
 }

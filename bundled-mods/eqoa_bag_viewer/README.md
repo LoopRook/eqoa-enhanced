@@ -180,10 +180,10 @@ again when the corpse is closed; if it was open it stays. Take, Take all and clo
 did. The tab's own **Look at corpse**, Take all and Auto-loot ask for corpses as before and are not "opened by hand".
 A corpse's list exists only once the server answers an open, so the tab cannot list the loot of corpses nobody has opened.
 
-## Merchants and bankers in this window (option, off by default)
+## Merchants and bankers in this window (option, on by default)
 
-In Mods & Addons, the game's options list the mod's switch **Merchants in Bag Viewer**. It is **off**: the
-game's own merchant and bank windows open as always, and nothing here changes. Turned **on**, the mod holds those two
+In Mods & Addons, the game's options list the mod's switch **Merchants in Bag Viewer**. It is **on** by default.
+Turned **off**, the game's own merchant and bank windows open as always, and nothing here changes. While it is on, the mod holds those two
 windows whole (`eqoa.windows.takeover(kind, {scope = "all"})`; the manifest lists `merchant` and `bank` in `replaces`, and the
 player's **Use the game's windows** switch still overrides it) and a merchant or banker you talk to opens this window instead.
 If the window was shut it opens by itself; if the window cannot open the game's own window is shown (`eqoa.windows.pass`).
