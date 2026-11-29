@@ -1,7 +1,7 @@
 //! The mod host's page on the Extended options menu: "Mods & Addons", the active mods' toggle rows and the
-//! Addon Manager row. It has the eight functions the options menu calls on its outside child (`extra`):
-//! `pages`, `items`, `change`, `activate`, `value_text` and, in the saved settings' child, `write`, `parse`,
-//! `migrate_defaults` and `reset_test_client` (`saved.rs`).
+//! Addon Manager row. It has the five functions the options menu calls on its outside child (`extra`): `pages`, `items`,
+//! `change`, `activate` and `value_text`. The saved settings' child has the other four (`saved.rs`: `write`, `parse`,
+//! `migrate_defaults` and `reset_test_client`).
 //!
 //! The file is attached as a child of `options` (it names the options' own items by `crate::options::` paths,
 //! which a descendant may use whatever its depth). A build with rows of its own attaches this file one level
