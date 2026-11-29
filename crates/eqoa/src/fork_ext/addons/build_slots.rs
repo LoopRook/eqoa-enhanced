@@ -52,29 +52,60 @@ pub(crate) fn set(slots: Slots) {
     *SLOTS.write().unwrap_or_else(|e| e.into_inner()) = slots;
 }
 
-/// The neutral slots again (a test of a host that has been given none).
+/// A test's host as this build makes it: the slots the build sets (the one place a host test names the build).
 #[cfg(test)]
-pub(crate) fn clear() {
-    set(NEUTRAL);
+pub(crate) fn use_test_build() {
+    crate::fork_ext::host_slots::slots();
+}
+
+/// For one test's thread, the slots are `slots` until the guard drops: no other thread sees them.
+#[cfg(test)]
+pub(crate) struct Scoped(());
+
+#[cfg(test)]
+thread_local! { static OVERRIDE: std::cell::RefCell<Option<Slots>> = const { std::cell::RefCell::new(None) }; }
+
+#[cfg(test)]
+impl Scoped {
+    pub(crate) fn new(slots: Slots) -> Self {
+        OVERRIDE.with(|o| *o.borrow_mut() = Some(slots));
+        Scoped(())
+    }
+}
+
+#[cfg(test)]
+impl Drop for Scoped {
+    fn drop(&mut self) {
+        OVERRIDE.with(|o| *o.borrow_mut() = None);
+    }
+}
+
+/// The slot `pick` reads: this thread's scoped one in a test, else the build's.
+fn read<T>(pick: impl Fn(&Slots) -> T) -> T {
+    #[cfg(test)]
+    if let Some(v) = OVERRIDE.with(|o| o.borrow().as_ref().map(&pick)) {
+        return v;
+    }
+    pick(&SLOTS.read().unwrap_or_else(|e| e.into_inner()))
 }
 
 pub(crate) fn is_shipped(id: &str, root: &Path, install_root: &Path, entry: &Path) -> bool {
-    (SLOTS.read().unwrap_or_else(|e| e.into_inner()).shipped)(id, root, install_root, entry)
+    read(|s| (s.shipped)(id, root, install_root, entry))
 }
 
 pub(crate) fn is_bundled(addon: &DiscoveredAddon) -> bool {
-    (SLOTS.read().unwrap_or_else(|e| e.into_inner()).bundled)(addon)
+    read(|s| (s.bundled)(addon))
 }
 
 pub(crate) fn search_anchor() -> Option<[f32; 4]> {
-    (SLOTS.read().unwrap_or_else(|e| e.into_inner()).search_anchor)()
+    read(|s| (s.search_anchor)())
 }
 
 pub(crate) fn client_version() -> String {
-    (SLOTS.read().unwrap_or_else(|e| e.into_inner()).client_version)()
+    read(|s| (s.client_version)())
 }
 
 #[cfg(test)]
 pub(crate) fn update_notes() -> &'static str {
-    SLOTS.read().unwrap_or_else(|e| e.into_inner()).update_notes
+    read(|s| s.update_notes)
 }

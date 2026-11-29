@@ -158,6 +158,21 @@ fn with_reference_host<T>(
     inspect(&host)
 }
 
+#[cfg(test)]
+pub(crate) fn metadata_for_test(date: &str) -> Json {
+    metadata(date)
+}
+
+/// Who generated the table: the build's version and commit, the platform and the day.
+fn metadata(date: &str) -> Json {
+    json!({
+        "client_version":super::build_slots::client_version(),
+        "commit":crate::update::COMMIT.unwrap_or("unstamped local build"),
+        "platform":format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
+        "generated_utc":date,
+    })
+}
+
 fn collect_reference(host: &super::host::Host) -> crate::Result<Json> {
     // Read the public Lua API, rather than the private seed/descriptor storage.
     let list: Table = host
@@ -181,12 +196,7 @@ fn collect_reference(host: &super::host::Host) -> crate::Result<Json> {
     let date: String = host.lua.load("return os.date('!%Y-%m-%d')").eval()?;
     Ok(json!({
         "schema_version":1,"api":"eqoa/1",
-        "metadata":{
-            "client_version":super::build_slots::client_version(),
-            "commit":crate::update::COMMIT.unwrap_or("unstamped local build"),
-            "platform":format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
-            "generated_utc":date,
-        },
+        "metadata":metadata(&date),
         "capabilities":rows,
     }))
 }
@@ -785,7 +795,7 @@ mod tests {
     }
 
     fn update_notes() -> String {
-        crate::fork_ext::host_slots::slots();
+        crate::fork_ext::addons::build_slots::use_test_build();
         let name = crate::fork_ext::addons::build_slots::update_notes();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(name);
         std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{name}: {e}"))

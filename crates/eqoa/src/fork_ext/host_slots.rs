@@ -30,11 +30,12 @@ pub(crate) fn install() {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::super::addons::build_slots::NEUTRAL;
+    use super::super::addons::build_slots::{self, NEUTRAL, Scoped};
     use std::fs;
 
-    /// A host given no slots starts with no shipped mod: not one the build installs is its own, and no
-    /// package is adopted as shipped. The control: this build's slots say each is.
+    /// A host given no slots starts with no shipped mod, asked the way the manager and the profiles ask
+    /// (`build_slots::is_shipped` / `is_bundled`), on a thread whose slots are the neutral ones. The control:
+    /// the same packages, asked with this build's slots, are shipped and adopted.
     #[test]
     fn a_host_with_empty_slots_has_no_shipped_mod() {
         let temp = std::env::temp_dir().join(format!("eqoa-empty-slots-{}", std::process::id()));
@@ -43,18 +44,41 @@ mod tests {
         super::super::bundled::install_bundled_mods(&mods, Some(&config)).unwrap();
         let found = super::super::addons::discovery::discover(&mods);
         assert!(!found.addons.is_empty(), "the control has packages to ask about");
-        let neutral = |a: &super::super::addons::discovery::DiscoveredAddon| (NEUTRAL.bundled)(a);
-        assert!(found.addons.iter().all(|a| !neutral(a)), "empty slots: none is a shipped mod");
-        assert!(found.addons.iter().all(|a| !(NEUTRAL.shipped)(&a.id, &a.package_root, &mods, &a.entry)), "empty slots: none is adopted");
-        assert_eq!((NEUTRAL.search_anchor)(), None);
-        assert_eq!(NEUTRAL.update_notes, "UPDATE-NOTES.md");
+        {
+            let _empty = Scoped::new(NEUTRAL);
+            assert!(found.addons.iter().all(|a| !build_slots::is_bundled(a)), "empty slots: none is a shipped mod");
+            assert!(
+                found.addons.iter().all(|a| !build_slots::is_shipped(&a.id, &a.package_root, &mods, &a.entry)),
+                "empty slots: none is adopted"
+            );
+            assert_eq!(build_slots::search_anchor(), None);
+            assert_eq!(build_slots::update_notes(), "UPDATE-NOTES.md");
+        }
         // negative control: this build's slots call the same packages shipped
         super::slots();
-        assert!(found.addons.iter().all(super::super::addons::build_slots::is_bundled), "this build's slots: all shipped");
+        assert!(found.addons.iter().all(build_slots::is_bundled), "this build's slots: all shipped");
         assert!(
-            found.addons.iter().all(|a| super::super::addons::build_slots::is_shipped(&a.id, &a.package_root, &mods, &a.entry)),
+            found.addons.iter().all(|a| build_slots::is_shipped(&a.id, &a.package_root, &mods, &a.entry)),
             "this build's slots: each adopted as installed"
         );
         let _ = fs::remove_dir_all(&temp);
+    }
+
+    /// `eqoa mod-api` stamps the build's version (the VERSION file) in the table, not the crate's: the entry
+    /// installs the build's slots before anything reads them. The control: the host's own entry, with the
+    /// slots empty, stamps the crate's version instead.
+    #[test]
+    fn the_mod_api_command_stamps_the_builds_version() {
+        let want = include_str!("../../../../VERSION").trim().to_string();
+        {
+            let _empty = Scoped::new(NEUTRAL);
+            let _ = super::super::addons::modtools::run(&["mod-api".into(), "--bad".into()]);
+            assert_eq!(build_slots::client_version(), env!("CARGO_PKG_VERSION"), "control: no slots, the crate's version");
+        }
+        build_slots::set(build_slots::Slots { client_version: || "stale".into(), ..NEUTRAL });
+        let out = super::super::modtools::run(&["mod-api".into(), "--bad".into()]);
+        assert!(matches!(out, Some(Err(_))), "the usage error, from the host's command");
+        assert_eq!(build_slots::client_version(), want);
+        assert_eq!(super::super::addons::modtools::metadata_for_test("2000-01-01")["client_version"], want);
     }
 }

@@ -8,8 +8,14 @@ pub(crate) use addons::sound_mix::mix_into_stream as mix_mod_sound;
 /// Windows plays mod sound through its own path (MCI), the web has none: nothing to mix there.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn mix_mod_sound(_: &mut [i16]) {}
+/// The mod-author commands (`eqoa mod-api`): the host's, run as this build's (its slots set first).
 #[cfg(not(target_arch = "wasm32"))]
-pub use addons::modtools;
+pub mod modtools {
+    pub fn run(args: &[String]) -> Option<crate::Result<()>> {
+        super::host_slots::slots();
+        super::addons::modtools::run(args)
+    }
+}
 #[cfg(target_arch = "wasm32")]
 pub mod modtools {
     pub fn run(_: &[String]) -> Option<crate::Result<()>> {
