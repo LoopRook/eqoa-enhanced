@@ -66,6 +66,11 @@ would have to test sight against the zone's geometry the way the server does (go
 `seesCreatureLocked`: the creature's body, as big as it is). Size it first: the client may not hold the server's
 collision data. After the host pull requests.
 
+## Bag Viewer: show an item's max stack (owner, 2026-11-29)
+
+Bag Viewer does not show how many of an item a stack can hold. `Item.max_stack` is already in `eqoa/1`, so this
+is the mod's Lua only (for example "12 / 20" on a stack, or in its tooltip; ask the owner where). Low.
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
