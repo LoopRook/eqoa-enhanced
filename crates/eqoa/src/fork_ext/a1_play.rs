@@ -409,6 +409,11 @@ pub(crate) fn play_dropped(leaving: bool) {
     window_sessions::mods_stopped("left_world");
 }
 
+thread_local! {
+    /// How long the game has not been plain play with its mode at 0 or 38 (`plain_blockers`).
+    static WATCH: std::cell::RefCell<super::plain_blockers::Watch> = const { std::cell::RefCell::new(super::plain_blockers::Watch::new()) };
+}
+
 /// Each game step's work for the modern UI's contract.
 pub(crate) fn tick(play: &mut Play) {
     // what play is doing is told every step, even when nothing is open: a window a mod opens a moment later must
@@ -422,6 +427,12 @@ pub(crate) fn tick(play: &mut Play) {
     // the game's own window opens from plain play with the game's camera only (`pass` below)
     let passable = plain && play.mode == 0;
     window_sessions::set_env(Env { plain, dead, away, passable });
+    // what keeps it from being plain, for the controller's refusal, and said in the log once it has lasted
+    window_sessions::set_not_plain_why(if plain { String::new() } else { play.plain_blockers().join(", ") });
+    if let Some(line) = WATCH.with(|w| w.borrow_mut().step(plain, play)) {
+        tlog!("{line}");
+        crate::say(&line);
+    }
     // a Yes to a Class Mastery step that waited for the server's last answer (`a5_capture::hold`)
     for p in super::api_capture::a5::take_released(play) {
         finish_answer(play, &p);

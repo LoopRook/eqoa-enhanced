@@ -1037,3 +1037,68 @@ fn a1_h1_a_quiet_sell_many_has_the_guards_of_an_asked_one() {
     assert_eq!(p.session.sends_lost, sent + 1, "the stack the game would now ask about is not sold");
     host.execute("assert(closed[1].answer == 'not_asked' and closed[1].detail.skipped[1] == 'Bone Chip')").unwrap();
 }
+
+/// Round 2 of the stuck-input report: a game flag that is not a window (the target-info key still counted as held)
+/// keeps play from being plain, mods lose their controller and their keys, and the refusal says which flag.
+#[test]
+fn a_flag_that_is_not_a_window_keeps_play_from_plain_and_the_refusal_names_it() {
+    let (mut p, host) = rig();
+    host.execute("s = assert(eqoa.windows.open_session('spellbook'))").unwrap();
+    step(&mut p, &host);
+    assert!(ws::env().plain, "control: nothing in the way");
+    host.execute("assert(eqoa.windows.focus(s.ref))").unwrap();
+    host.execute("assert(eqoa.windows.release_focus(s.ref))").unwrap();
+    p.info_up = true;
+    step(&mut p, &host);
+    assert!(!ws::env().plain, "a held target-info key is not plain play");
+    assert!(p.plain_blockers().iter().any(|w| w.contains("target info")), "{:?}", p.plain_blockers());
+    host.execute(
+        "local ok, e = eqoa.windows.focus(s.ref); assert(ok == nil and e.code == 'not_ready' and e.message:find('target info', 1, true), e and e.message)",
+    )
+    .unwrap();
+    // the same refusal with nothing named, as before this change, once the flag is let go
+    p.info_let_go();
+    step(&mut p, &host);
+    assert!(ws::env().plain);
+    host.execute("assert(eqoa.windows.focus(s.ref))").unwrap();
+}
+
+/// Each term `addon_input_available` reads has a name, and a plain play has none of them.
+#[test]
+fn each_term_that_keeps_play_from_plain_has_its_own_name() {
+    let (mut p, _host) = rig();
+    assert!(p.addon_input_available(), "control: plain");
+    assert!(p.plain_blockers().is_empty(), "control: nothing is named: {:?}", p.plain_blockers());
+    p.mode = 2;
+    assert!(p.plain_blockers().iter().any(|w| w == "mode 2"), "{:?}", p.plain_blockers());
+    p.mode = 0;
+    p.search.open = true;
+    assert!(p.plain_blockers().iter().any(|w| w == "player search"), "{:?}", p.plain_blockers());
+    p.search.open = false;
+    p.typing = Some(String::new());
+    assert!(p.plain_blockers().iter().any(|w| w == "typing line"), "{:?}", p.plain_blockers());
+    p.typing = None;
+    p.info_up = true;
+    assert!(!p.addon_input_available());
+    assert!(p.plain_blockers().iter().any(|w| w.contains("target info")), "{:?}", p.plain_blockers());
+}
+
+/// A game that has not been plain for five seconds while it reads mode 0 says so, once, with the reasons; a visible
+/// game window (mode not 0) is not reported, and nor is plain play.
+#[test]
+fn a_game_not_plain_for_five_seconds_with_no_window_is_said_in_the_log() {
+    use super::super::plain_blockers::Watch;
+    let (mut p, _host) = rig();
+    p.info_up = true;
+    let mut w = Watch::new();
+    let said: Vec<String> = (0..150).filter_map(|_| w.step(false, &mut p)).collect();
+    assert_eq!(said.len(), 1, "once in 150 steps: {said:?}");
+    assert!(said[0].contains("target info") && said[0].contains("5 s"), "{}", said[0]);
+    // controls: a game window up, or plain play, says nothing
+    p.mode = 13;
+    let mut w = Watch::new();
+    assert!((0..300).all(|_| w.step(false, &mut p).is_none()), "a visible window is the game's, not a stuck flag");
+    p.mode = 0;
+    let mut w = Watch::new();
+    assert!((0..300).all(|_| w.step(true, &mut p).is_none()), "plain play says nothing");
+}

@@ -22,6 +22,9 @@ mod a1_play;
 #[path = "a6_play.rs"]
 mod a6_play;
 #[cfg(not(target_arch = "wasm32"))]
+#[path = "plain_blockers.rs"]
+mod plain_blockers;
+#[cfg(not(target_arch = "wasm32"))]
 #[path = "a13_play.rs"]
 mod a13_play;
 
