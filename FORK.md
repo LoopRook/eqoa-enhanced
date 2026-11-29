@@ -125,6 +125,14 @@ worktree's binary. Run gates through `python tools/run_gates.py` (it forces a re
 worktree and fails on a stale binary; see docs/DEV-TOOLS.md). Never trust a `cargo test` that says
 `Finished` in under a second.
 
+## Archive: the FrontiersForge layer
+
+The FrontiersForge compatibility layer and the three UI packs made for it (Wereoxxs UI, ARPG UI, Avoids' Modern UI)
+were retired on 2026-11-28 (owner). Their last copy is the tag `archive-forge-layer-2026-11` (branch
+`archive/forge-layer`): the layer's Rust, the packs with our five noted changes, `bundled-mods/resources` and the
+release-tool entries. Nobody commits to the archive. The reports `eqoa-r8-forge-delete-design-2026-11-28.md` and the
+D1-D5 reports describe how it was wired and removed.
+
 ## Handoff references
 
 - docs/FORK-HYGIENE-STATUS.md: execution record, validation and remaining decisions.
