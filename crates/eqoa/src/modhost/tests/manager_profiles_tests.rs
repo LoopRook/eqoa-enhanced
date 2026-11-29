@@ -1757,3 +1757,52 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
     assert!(!intent(&manager, "eqoa_example_hearts"));
     manager.shutdown();
 }
+
+/// The Save profile button answers: "Saved to <profile>" beside the buttons for three seconds, then nothing.
+#[test]
+fn mod_profiles_save_says_where_it_saved_for_three_seconds() {
+    let Some(mut gpu) = Gpu::new() else {
+        return;
+    };
+    let root = Scratch::new();
+    let config = Scratch::new();
+    root.package("a", true, "");
+    let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
+    manager.enable_profiles(Some(config.0.clone()));
+    manager.queue_profile(ProfileAction::Load("Default".into()));
+    manager.profile_boundary(&mut gpu.context, None, "server.example");
+    let now = std::time::Instant::now();
+    assert_eq!(manager.profile_feedback_for_test(now), None, "control: nothing is said before a save");
+    manager.queue_profile(ProfileAction::Save);
+    manager.profile_boundary(&mut gpu.context, None, "server.example");
+    let at = std::time::Instant::now();
+    assert_eq!(manager.profile_feedback_for_test(at), Some(("Saved to Default".to_string(), false)));
+    let later = at + std::time::Duration::from_millis(2900);
+    assert!(manager.profile_feedback_for_test(later).is_some(), "still shown just under its time");
+    let gone = at + std::time::Duration::from_millis(3100);
+    assert_eq!(manager.profile_feedback_for_test(gone), None, "and gone after it");
+}
+
+/// A save that failed says so, as an error, in the same place: here a mod's Save callback raises.
+#[test]
+fn mod_profiles_a_failed_save_shows_its_error() {
+    let Some(mut gpu) = Gpu::new() else {
+        return;
+    };
+    let root = Scratch::new();
+    let config = Scratch::new();
+    root.package("b", true, "SERVICES.register_callback(SERVICES.callback_type.Save,function() error('synthetic Save failure') end)");
+    let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
+    manager.enable_profiles(Some(config.0.clone()));
+    manager.queue_profile(ProfileAction::Load("Default".into()));
+    manager.profile_boundary(&mut gpu.context, None, "server.example");
+    gpu.begin();
+    manager.frame(Snapshot::default());
+    gpu.render();
+    manager.after_render();
+    manager.queue_profile(ProfileAction::Save);
+    manager.profile_boundary(&mut gpu.context, None, "server.example");
+    let (text, error) = manager.profile_feedback_for_test(std::time::Instant::now()).expect("the failed save said something");
+    assert!(error, "it is an error: {text}");
+    assert!(text.starts_with("Not saved: ") && text.contains("Save callback failed"), "{text}");
+}

@@ -43,12 +43,28 @@ pub(super) struct NamedSession {
     name_input: String,
     selected: Option<String>,
     setup: Option<Setup>,
+    /// What the last Save said, shown beside the buttons for `FEEDBACK_SECS`.
+    feedback: Option<Feedback>,
+}
+/// How long a Save's answer stays beside the buttons.
+const FEEDBACK_SECS: u64 = 3;
+struct Feedback {
+    text: String,
+    error: bool,
+    at: Instant,
 }
 struct Setup {
     preselected: String,
     selected: String,
 }
 impl NamedSession {
+    /// The answer to the last Save while it is still shown at `now`: its text, and whether it is an error.
+    pub(super) fn feedback_at(&self, now: Instant) -> Option<(&str, bool)> {
+        self.feedback
+            .as_ref()
+            .filter(|f| now.saturating_duration_since(f.at).as_secs_f32() < FEEDBACK_SECS as f32)
+            .map(|f| (f.text.as_str(), f.error))
+    }
     pub(super) fn bump_generation(&mut self) {
         self.generation = self.generation.wrapping_add(1);
     }
@@ -133,7 +149,12 @@ impl Manager {
             name_input: String::new(),
             selected: None,
             setup: None,
+            feedback: None,
         });
+    }
+    #[cfg(test)]
+    pub(super) fn profile_feedback_for_test(&self, now: Instant) -> Option<(String, bool)> {
+        self.named.as_ref()?.feedback_at(now).map(|(t, e)| (t.to_string(), e))
     }
     #[cfg(test)]
     pub(super) fn set_waiting_world_for_test(&mut self, waiting: bool) {
@@ -533,6 +554,7 @@ impl Manager {
             self.flush_writes();
         }
         while let Some(action) = s.actions.pop_front() {
+            let saving = matches!(action, ProfileAction::Save | ProfileAction::SaveAs(_));
             let result = match action {
                 ProfileAction::Load(name) => self
                     .load_named(&mut s, name, context, false, true)
@@ -622,6 +644,12 @@ impl Manager {
                 }
                 ProfileAction::Delete(name) => s.store.delete(&name, &s.active),
             };
+            if saving {
+                s.feedback = Some(match &result {
+                    Ok(()) => Feedback { text: format!("Saved to {}", s.active), error: false, at: Instant::now() },
+                    Err(e) => Feedback { text: format!("Not saved: {e}"), error: true, at: Instant::now() },
+                });
+            }
             if let Err(e) = result {
                 self.diagnostic(None, "profiles", format!("Profile action failed: {e}"));
             }
@@ -839,6 +867,11 @@ impl Manager {
         ui.same_line();
         if ui.button("Revert to saved") {
             s.actions.push_back(ProfileAction::Revert);
+        }
+        // what the last Save said, for a few seconds
+        if let Some((text, error)) = s.feedback_at(Instant::now()) {
+            ui.same_line();
+            ui.text_colored(if error { [1.0, 0.35, 0.3, 1.0] } else { [0.5, 0.9, 0.5, 1.0] }, text);
         }
         if s.retry.is_some() {
             ui.text_wrapped(
