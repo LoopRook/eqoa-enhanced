@@ -76,8 +76,10 @@ is the mod's Lua only (for example "12 / 20" on a stack, or in its tooltip; ask 
 Like the junk mark, but for items to get rid of rather than sell: junk you never want to sell, or a Lore item you
 already have, that must still be looted so the corpse goes away. Auto-loot takes them and they are destroyed. The catch:
 `eqoa.actions.destroy` always asks the player first (the game's own "Destroy ...?" question, spec §8), so a hands-off
-version needs the owner's ruling on a standing "yes" for marked items (an API change, or a confirm the mark itself
-gives). Also check how a Lore duplicate behaves: the server may refuse to loot it at all.
+version needs a standing "yes" for marked items. OWNER'S RULING (2026-11-29): marking an item for destruction waives
+the per-item question; at most one confirmation when the mark (or the rule) is first set, never one per item. This is
+an `eqoa/1` addition (the destroy action taking a player-confirmed standing mark), designed with the usual safeguards
+(the mark is the player's own act, listed and removable). Also check how a Lore duplicate behaves: the server may refuse to loot it at all.
 
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
