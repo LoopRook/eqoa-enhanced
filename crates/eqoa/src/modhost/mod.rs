@@ -4,8 +4,7 @@ pub(crate) mod build_slots;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod desktop_dir;
 #[cfg(not(target_arch = "wasm32"))]
-#[path = "tools.rs"]
-pub mod commands;
+pub mod tools;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod overlay;
 #[cfg(not(target_arch = "wasm32"))]
@@ -227,8 +226,13 @@ mod seam_names_tests;
 #[cfg(test)]
 mod touch_tests;
 // The two the fork's build supplies (what it installs before the host starts), under the host's names.
-pub use crate::fork_ext::overlay;
-pub(crate) use crate::fork_ext::modtools as tools;
+/// The layer the host puts over the game's frame (`App::overlay`): the mods'.
+pub fn overlay() -> Option<Box<dyn crate::hooks::Overlay>> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return Some(Box::new(ui::layer::Layer::from_env()));
+    #[cfg(target_arch = "wasm32")]
+    None
+}
 /// The frame's HUD phase in stages, for the stall probe (`probe`): ends the stage before and starts
 /// `label`'s; a stage that takes long is said in the log. Nothing on a page.
 pub(crate) fn hud_stage(_label: &'static str) {

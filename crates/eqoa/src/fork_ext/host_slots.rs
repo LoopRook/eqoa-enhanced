@@ -64,21 +64,22 @@ mod tests {
         let _ = fs::remove_dir_all(&temp);
     }
 
-    /// `eqoa mod-api` stamps the build's version (the VERSION file) in the table, not the crate's: the entry
-    /// installs the build's slots before anything reads them. The control: the host's own entry, with the
-    /// slots empty, stamps the crate's version instead.
+    /// `eqoa mod-api` stamps the build's version (the VERSION file) in the table, not the crate's: the build
+    /// sets its slots (`slots`, which `main` calls before the tool dispatch) before anything reads them. The
+    /// control: the host's own entry, with the slots empty, stamps the crate's version instead.
     #[test]
     fn the_mod_api_command_stamps_the_builds_version() {
         let want = include_str!("../../../../VERSION").trim().to_string();
         {
             let _empty = Scoped::new(NEUTRAL);
-            let _ = crate::modhost::commands::run(&["mod-api".into(), "--bad".into()]);
+            let _ = crate::modhost::tools::run(&["mod-api".into(), "--bad".into()]);
             assert_eq!(build_slots::client_version(), env!("CARGO_PKG_VERSION"), "control: no slots, the crate's version");
         }
         build_slots::set(build_slots::Slots { client_version: || "stale".into(), ..NEUTRAL });
-        let out = super::super::modtools::run(&["mod-api".into(), "--bad".into()]);
+        super::slots();
+        let out = crate::modhost::tools::run(&["mod-api".into(), "--bad".into()]);
         assert!(matches!(out, Some(Err(_))), "the usage error, from the host's command");
         assert_eq!(build_slots::client_version(), want);
-        assert_eq!(crate::modhost::commands::metadata_for_test("2000-01-01")["client_version"], want);
+        assert_eq!(crate::modhost::tools::metadata_for_test("2000-01-01")["client_version"], want);
     }
 }

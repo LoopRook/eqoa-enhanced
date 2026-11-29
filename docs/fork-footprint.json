@@ -165,9 +165,9 @@
       "reason": "Map controls and focus/input behavior."
     },
     "crates/eqoa/src/main.rs": {
-      "added": 8,
+      "added": 12,
       "deleted": 0,
-      "reason": "mod hooks; (the declaration the overlay and observer lines need). Fork module alias for moved report core and CLI-login redaction hook; upstream logfile lifecycle remains unchanged. Round 7 Part B: owner-approved single mod-api dispatch hook into fork_ext::modtools (question 6, round-7-plan). WP 6 (2026-11-29): `pub(crate) use fork_ext as modhost;`, the neutral name the host's lines in the game's own files use (+1/-0); the modtools dispatch line is renamed in place."
+      "reason": "mod hooks; (the declaration the overlay and observer lines need). Fork module alias for moved report core and CLI-login redaction hook; upstream logfile lifecycle remains unchanged. Round 7 Part B: owner-approved single mod-api dispatch hook into fork_ext::modtools (question 6, round-7-plan). WP 6 (2026-11-29): `pub(crate) use fork_ext as modhost;`, the neutral name the host's lines in the game's own files use (+1/-0); the modtools dispatch line is renamed in place. 4a prep item 1 (2026-11-29): the fork's slots are set by two cfg-gated lines in run() around the tool dispatch (host_slots::slots() before it, host_slots::install() after it), so the host's modhost::overlay() and modhost::tools::run are its own and the fork no longer wraps them."
     },
     "crates/eqoa/src/options.rs": {
       "added": 29,
