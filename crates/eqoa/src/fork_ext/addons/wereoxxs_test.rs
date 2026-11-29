@@ -4,9 +4,7 @@
 //! callbacks (Settings, Save, Load, DisableScript, OnEject), multi-frame rendering, and GPU pipeline.
 
 use super::{
-    ability::AbilityBarSlotSnapshot,
     bridge::Bridge,
-    chat::{ChatMessageSnapshot, MSG_TYPE_SAY},
     discovery,
     host::{Host, Snapshot},
     manager::{Command, Manager, Status},

@@ -31,7 +31,7 @@ fn keys_setup() -> Context {
 }
 
 fn keys_runtime() -> KeysRuntime {
-    KeysRuntime::new(KeysPaths::select(PathBuf::new(), None, None, None))
+    KeysRuntime::new(KeysPaths::select(PathBuf::new(), None, None))
 }
 
 /// One key down and up through the runtime, as the window gives it; `true` when the press was kept from the game.
@@ -455,12 +455,12 @@ fn keys_hud_mod(
     keys_core::fixture_demand(true);
     host.snapshot.set(snapshot);
     let lease = super::visibility::VisibilityLease::with_hud_claims(
-        Rc::new(RefCell::new(super::health::HealthBarClaimsRegistry::new())),
+        Rc::new(RefCell::new(super::claims::HealthBarClaimsRegistry::new())),
         claims.clone(),
     )
     .unwrap();
     lease.update(snapshot.health, true);
-    super::visibility::install_managed_health_adapter(&host, &lease).unwrap();
+    super::visibility::install_hud_api(&host, &lease).unwrap();
     let bridge = Bridge::install(&host).unwrap();
     host.run_addon(&addon).unwrap();
     let vm = native_events::bus(&host.lua).borrow().vm;

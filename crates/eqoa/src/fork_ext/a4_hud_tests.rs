@@ -7,7 +7,7 @@ use super::*;
 use crate::fork_ext::addons::{
     action_broker,
     discovery::{DiscoveredAddon, discover},
-    health::InstanceToken,
+    claims::InstanceToken,
     host::Host,
     hud_layer,
     hud_layout,
@@ -210,17 +210,17 @@ fn step_actions(p: &mut Play) {
 
 fn attach_hud_visibility(
     host: &Host,
-    health_snap: crate::fork_ext::addons::health::HealthSnapshot,
+    health_snap: crate::fork_ext::addons::claims::HealthSnapshot,
 ) -> (
     std::rc::Rc<std::cell::RefCell<HudClaimsRegistry>>,
     visibility::VisibilityLease,
 ) {
     let health = std::rc::Rc::new(std::cell::RefCell::new(
-        crate::fork_ext::addons::health::HealthBarClaimsRegistry::new(),
+        crate::fork_ext::addons::claims::HealthBarClaimsRegistry::new(),
     ));
     let hud_claims = std::rc::Rc::new(std::cell::RefCell::new(HudClaimsRegistry::new()));
     let lease = visibility::VisibilityLease::with_hud_claims(health, hud_claims.clone()).unwrap();
-    visibility::install_managed_health_adapter(host, &lease).unwrap();
+    visibility::install_hud_api(host, &lease).unwrap();
     lease.update(health_snap, true);
     publish_claims(&hud_claims.borrow());
     (hud_claims, lease)

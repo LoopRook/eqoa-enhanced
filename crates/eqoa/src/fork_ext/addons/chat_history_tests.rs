@@ -242,7 +242,7 @@ fn test_vui() -> vi::ui::Vui {
 }
 
 fn set_claims(elements: &[&str]) {
-    use crate::fork_ext::addons::health::InstanceToken;
+    use crate::fork_ext::addons::claims::InstanceToken;
     use crate::fork_ext::addons::visibility::{HudClaimsRegistry, publish_claims};
     let mut reg = HudClaimsRegistry::new();
     let token = InstanceToken::next().unwrap();

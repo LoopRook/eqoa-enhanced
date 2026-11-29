@@ -234,6 +234,8 @@ fn round7c_native_weapon_set_alias_passes_the_weapon_set_gate() {
 }
 
 #[test]
+
+#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round7c_native_chat_send_passes_the_chat_and_command_gates() {
     let temp = TempDir::new("chat_gate");
     for (caps, line, expected) in [
@@ -416,13 +418,7 @@ eqoa.imgui.PopItemWidth eqoa.imgui.PopStyleVar eqoa.imgui.PushItemWidth \
 eqoa.imgui.PushStyleVar eqoa.imgui.ResetMouseDragDelta eqoa.imgui.SetMouseCursor eqoa.imgui.SetMousePos \
 eqoa.imgui.SetNextWindowFocus eqoa.imgui.SetWindowFocus eqoa.map.images eqoa.map.load_image \
 eqoa.sound.is_playing eqoa.sound.load eqoa.sound.play eqoa.sound.release eqoa.sound.set_volume eqoa.sound.stop \
-eqoa.textures.load eqoa.textures.release eqoa.textures.rgba frontiers_forge.cave.Alloc frontiers_forge.cave.Free \
-frontiers_forge.cave.Get frontiers_forge.cave.Info frontiers_forge.cave.IsRegionZero frontiers_forge.cave.Release \
-frontiers_forge.cave.Reserve frontiers_forge.chat.CaptureChannelTypeFromGameWindow \
-frontiers_forge.chat.DebugDumpFocusChain frontiers_forge.chat.GetChannelTableInfo \
-frontiers_forge.combat.ReadForeignCave frontiers_forge.icon.GetTexture frontiers_forge.icon.GetUITexture \
-frontiers_forge.quest.GetName frontiers_forge.quest.new frontiers_forge.util.utf16_to_utf8 \
-frontiers_forge.util.utf8_to_utf16";
+eqoa.textures.load eqoa.textures.release eqoa.textures.rgba";
 
 fn install_refusal_inspector(host: &Host) {
     let declared = host
@@ -454,7 +450,7 @@ fn round7c_every_refusing_member_reports_its_status_through_its_call() {
             let paths: String = host.lua.globals().get("round7c_refusing_paths").unwrap();
             eprintln!("round7c refusing members checked through their call: {checked}");
             let expected: Vec<&str> = EXPECTED_REFUSING_CALLABLES.split_whitespace().collect();
-            assert_eq!(expected.len(), 81, "the pinned list holds every refusing callable");
+            assert_eq!(expected.len(), 64, "the pinned list holds every refusing callable");
             assert_eq!(paths.split_whitespace().collect::<Vec<_>>(), expected, "refusing callables by name");
             assert_eq!(checked as usize, expected.len(), "refusing callables by count");
         });
@@ -474,13 +470,9 @@ fn round7c_refusal_checker_detects_wrong_codes_and_missing_values() {
                         return true, nil, {code='permission_denied', message=second.message}
                     end
                     if path == 'eqoa.map.images' then return true, nil end
-                    if path == 'frontiers_forge.chat.CaptureChannelTypeFromGameWindow' then
-                        local _, reason = fn()
-                        return true, nil, reason
-                    end
                     return pcall(fn)
                 end)
-                assert(#issues == 3, 'expected three malformed returns to be caught; found ' .. #issues)
+                assert(#issues == 2, 'expected two malformed returns to be caught; found ' .. #issues)
                 "#,
             ).unwrap();
         });

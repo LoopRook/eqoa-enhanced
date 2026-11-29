@@ -1125,9 +1125,7 @@ pub fn install_bundled_mods_if_needed() {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let mods_dir = std::env::var_os("EQOA_FORGE_MODS")
-            .map(PathBuf::from)
-            .unwrap_or_else(crate::fork_ext::mods::mods_dir);
+        let mods_dir = crate::fork_ext::mods::mods_dir();
         let config_dir = std::env::var_os("EQOA_CONFIG")
             .map(PathBuf::from)
             .or_else(crate::settings::config_dir);

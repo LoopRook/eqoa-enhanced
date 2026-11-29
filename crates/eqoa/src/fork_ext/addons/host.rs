@@ -19,32 +19,14 @@ pub(crate) struct Snapshot {
     pub start_menu: bool,
     pub ui_mode: u32,
     pub ui_busy: bool,
-    pub health: super::health::HealthSnapshot,
-    pub player: super::player::PlayerSnapshot,
-    pub group: super::group::GroupSnapshot,
-    pub entities: super::entity::EntitiesSnapshot,
-    pub abilities: super::ability::AbilitiesSnapshot,
-    pub chat: super::chat::ChatSnapshot,
-    pub combat: super::combat::CombatSnapshot,
-    pub input: super::input::InputSnapshot,
-    pub effects: super::effects::EffectsSnapshot,
-    pub journal: super::quest_log::JournalSnapshot,
+    pub health: super::claims::HealthSnapshot,
     pub weapon_sets: super::weapon_sets::WeaponSetsSnapshot,
     pub chat_history: crate::fork_ext::chat_history::ChatHistorySnapshot,
 }
 impl Snapshot {
     pub fn managed(mut self) -> Self {
         if !self.in_game {
-            self.health = super::health::HealthSnapshot::unavailable();
-            self.player = super::player::PlayerSnapshot::default();
-            self.group = super::group::GroupSnapshot::default();
-            self.entities = super::entity::EntitiesSnapshot::default();
-            self.abilities = super::ability::AbilitiesSnapshot::default();
-            self.chat = super::chat::ChatSnapshot::default();
-            self.combat = super::combat::CombatSnapshot::default();
-            self.input = super::input::InputSnapshot::default();
-            self.effects = super::effects::EffectsSnapshot::default();
-            self.journal = super::quest_log::JournalSnapshot::default();
+            self.health = super::claims::HealthSnapshot::unavailable();
             self.weapon_sets = super::weapon_sets::WeaponSetsSnapshot::default();
             self.chat_history = crate::fork_ext::chat_history::snapshot(false);
         }
@@ -75,9 +57,6 @@ impl Drop for Host {
 struct BaseHost {
     lua: Lua,
     snapshot: Rc<Cell<Snapshot>>,
-    util: Table,
-    window: Table,
-    camera: Table,
     bit: Table,
     clean_os: Table,
     remaining: Rc<Cell<u32>>,
@@ -128,294 +107,16 @@ fn create_base_host() -> Result<BaseHost> {
     package_loaded.set("bit", bit_table.clone())?;
 
     let snapshot = Rc::new(Cell::new(Snapshot::default()));
-    let util = lua.create_table()?;
-    let state = snapshot.clone();
-    util.set(
-        "IsInGame",
-        lua.create_function(move |_, ()| Ok(i32::from(state.get().in_game)))?,
-    )?;
-    let state = snapshot.clone();
-    // Deliberate divergence: Util.IsStartMenuOpen and Window.IsStartMenuOpen return
-    // true for ANY game window (shops, bank, trade, loot, mail, spellbook, etc.),
-    // not only the pause menu's pages, because shipped packages use it to hide over game windows.
-    util.set(
-        "IsStartMenuOpen",
-        lua.create_function(move |_, ()| Ok(i32::from(state.get().start_menu)))?,
-    )?;
-    let state = snapshot.clone();
-    util.set(
-        "IsUiBusy",
-        lua.create_function(move |_, ()| Ok(state.get().ui_busy))?,
-    )?;
-    let state = snapshot.clone();
-    util.set(
-        "GetUiMode",
-        lua.create_function(move |_, ()| Ok(state.get().ui_mode))?,
-    )?;
-
-    let ui_mode = lua.create_table()?;
-    ui_mode.set("normal", 0x00)?;
-    ui_mode.set("loot", 0x01)?;
-    ui_mode.set("input", 0x02)?;
-    ui_mode.set("text_dialog", 0x09)?;
-    ui_mode.set("merchant", 0x0A)?;
-    ui_mode.set("trainer", 0x0C)?;
-    ui_mode.set("start_menu", 0x0D)?;
-    ui_mode.set("confirm", 0x0E)?;
-    ui_mode.set("context_menu", 0x1E)?;
-    ui_mode.set("r2_chat_window", 0x21)?;
-    util.set("UiMode", ui_mode.clone())?;
-
-    let window_mod = lua.create_table()?;
-    let state = snapshot.clone();
-    window_mod.set(
-        "IsStartMenuOpen",
-        lua.create_function(move |_, ()| Ok(state.get().start_menu))?,
-    )?;
-    let state = snapshot.clone();
-    window_mod.set(
-        "GetMode",
-        lua.create_function(move |_, ()| Ok(state.get().ui_mode))?,
-    )?;
-    let state = snapshot.clone();
-    window_mod.set(
-        "IsBusy",
-        lua.create_function(move |_, ()| Ok(state.get().ui_busy))?,
-    )?;
-    window_mod.set("Mode", ui_mode)?;
-    let state = snapshot.clone();
-    super::native::bind_compat(
-        &lua,
-        &window_mod,
-        "frontiers_forge.window.IsTextDialogOpen",
-        6,
-        lua.create_function(move |_, ()| Ok(state.get().ui_mode == 9))?,
-    )?;
-    // Pinned window.lua:830-838 HINT_BUTTON table (exact Forge button hint escape mapping).
-    const FORGE_HINT_BUTTON: &[(&str, &str)] = &[
-        ("x", "cross"),
-        ("t", "triangle"),
-        ("s", "square"),
-        ("c", "circle"),
-        ("8", "r1"),
-        ("-", "dpad_left"),
-        ("+", "dpad_right"),
-    ];
-    super::native::bind_compat(
-        &lua,
-        &window_mod,
-        "frontiers_forge.window.FormatButtonHint",
-        6,
-        lua.create_function(|_, (button, label): (Value, Option<String>)| {
-            let label = label.unwrap_or_default();
-            let b = match button {
-                Value::String(s) => s.to_str().ok().map(|v| v.to_string()),
-                _ => None,
-            };
-            if let Some(btn) = b {
-                if let Some((esc, _)) = FORGE_HINT_BUTTON.iter().find(|(_, name)| *name == btn) {
-                    return Ok(format!("|{esc}{label}"));
-                }
-            }
-            Ok(label)
-        })?,
-    )?;
-    super::native::bind_compat(
-        &lua,
-        &window_mod,
-        "frontiers_forge.window.ParseButtonHint",
-        6,
-        lua.create_function(|lua, hint: Value| {
-            let Some(text) = hint.as_string().and_then(|s| s.to_str().ok().map(|v| v.to_string()))
-            else {
-                return Ok((Value::Nil, "".to_string()));
-            };
-            if let Some(rest) = text.strip_prefix('|') {
-                if let Some(ch) = rest.chars().next() {
-                    let mut esc_buf = [0u8; 4];
-                    let esc = ch.encode_utf8(&mut esc_buf);
-                    let label = rest[ch.len_utf8()..].to_string();
-                    let button = FORGE_HINT_BUTTON
-                        .iter()
-                        .find(|(e, _)| *e == esc)
-                        .map(|(_, n)| *n);
-                    if let Some(btn) = button {
-                        return Ok((Value::String(lua.create_string(btn)?), label));
-                    }
-                    return Ok((Value::Nil, label));
-                }
-            }
-            Ok((Value::Nil, text))
-        })?,
-    )?;
-    package_loaded.set("frontiers_forge.window", window_mod.clone())?;
-
-    // frontiers_forge.camera — pinned reference camera.lua:6-28
-    let cam_mod = lua.create_table()?;
-    super::native::bind_compat(
-        &lua,
-        &cam_mod,
-        "frontiers_forge.camera.GetCoordinates",
-        6,
-        lua.create_function(|lua, ()| {
-            let pos = super::native_core::CORE.with(|c| {
-                let c = c.borrow();
-                c.view.camera.get("position").and_then(|p| {
-                    Some((p["x"].as_f64()?, p["y"].as_f64()?, p["z"].as_f64()?))
-                })
-            });
-            // Pinned camera.lua:6-15 defines an x/y/z table, no absent-state case.
-            if pos.is_none() {
-                super::native::diagnose(
-                    lua,
-                    "frontiers_forge.camera.GetCoordinates",
-                    "unavailable",
-                    "native camera state is unavailable",
-                );
-            }
-            let (x, y, z) = pos.unwrap_or((0.0, 0.0, 0.0));
-            let t = lua.create_table()?;
-            t.set("x", x)?;
-            t.set("y", y)?;
-            t.set("z", z)?;
-            Ok(t)
-        })?,
-    )?;
-    super::native::bind_compat(
-        &lua,
-        &cam_mod,
-        "frontiers_forge.camera.GetFacingRadians",
-        6,
-        lua.create_function(|_, ()| {
-            let rad = super::native_core::CORE.with(|c| c.borrow().view.camera_orbit_x);
-            Ok(rad.map(f64::from))
-        })?,
-    )?;
-    super::native::bind_compat(
-        &lua,
-        &cam_mod,
-        "frontiers_forge.camera.GetFacingDegrees",
-        6,
-        lua.create_function(|_, ()| {
-            let rad = super::native_core::CORE
-                .with(|c| c.borrow().view.camera_orbit_x)
-                .unwrap_or(0.0);
-            Ok((f64::from(rad).to_degrees()).rem_euclid(360.0))
-        })?,
-    )?;
-    package_loaded.set("frontiers_forge.camera", cam_mod.clone())?;
-
-    super::native::bind_compat(
-        &lua,
-        &util,
-        "frontiers_forge.util.GetCompassRadians",
-        6,
-        lua.create_function(|_, ()| {
-            let rad = super::native_core::CORE.with(|c| c.borrow().view.camera_orbit_x);
-            Ok(rad.map(f64::from))
-        })?,
-    )?;
-    super::native::bind_compat(
-        &lua,
-        &util,
-        "frontiers_forge.util.GetCompassDegrees",
-        6,
-        lua.create_function(|_, ()| {
-            let rad = super::native_core::CORE
-                .with(|c| c.borrow().view.camera_orbit_x)
-                .unwrap_or(0.0);
-            Ok(f64::from(rad).to_degrees().rem_euclid(360.0))
-        })?,
-    )?;
-    util.set(
-        "GetBearingToPoint",
-        lua.create_function(|_, (from, to): (Table, Table)| {
-            let from_x: f64 = from.get("x").unwrap_or(0.0);
-            let from_z: f64 = from.get("z").unwrap_or(0.0);
-            let to_x: f64 = to.get("x").unwrap_or(0.0);
-            let to_z: f64 = to.get("z").unwrap_or(0.0);
-            let dx = to_x - from_x;
-            let dz = to_z - from_z;
-            let deg = (-dx).atan2(-dz).to_degrees().rem_euclid(360.0);
-            Ok(deg)
-        })?,
-    )?;
-    util.set(
-        "GetExpRequiredForLevel",
-        lua.create_function(|_, level: i32| {
-            if (1..=59).contains(&level) {
-                // Pinned Forge util.lua:59-73 uses the original 28/25
-                // table through 59; the native HUD changes its formula at 51.
-                let next = (level + 1) as u32;
-                Ok(Some(next.pow(3) * (level as u32 * 28 + 25)))
-            } else {
-                Ok(None)
-            }
-        })?,
-    )?;
-    util.set(
-        "IsBattleMusicPlaying",
-        lua.create_function(|_, ()| {
-            Ok(super::native_core::CORE.with(|c| {
-                c.borrow().view.player["fighting"]
-                    .as_bool()
-                    .unwrap_or(false)
-            }))
-        })?,
-    )?;
-    // Pinned util.lua:400-403 GetWorldId: native world identity; nil outside a world.
-    super::native::bind_compat(
-        &lua,
-        &util,
-        "frontiers_forge.util.GetWorldId",
-        7,
-        lua.create_function(|_, ()| {
-            Ok(super::native_core::CORE.with(|c| {
-                let c = c.borrow();
-                if c.view.in_world {
-                    c.view.world_id
-                } else {
-                    None
-                }
-            }))
-        })?,
-    )?;
-    util.set(
-        "IsBitZero",
-        lua.create_function(|_, (value, mask): (u32, u32)| Ok(value & mask == 0))?,
-    )?;
-    for name in ["utf8_to_utf16", "utf16_to_utf8"] {
-        super::native::refuse_member(
-            &lua,
-            &util,
-            &format!("frontiers_forge.util.{name}"),
-            "unsupported",
-            None,
-            "unsupported: pointer-based UTF conversion is unavailable; native API strings are UTF-8",
-            super::native::RefusalShape::ForgeReason,
-        )?;
-    }
-
-    lua.set_named_registry_value("forge_callbacks", lua.create_table()?)?;
-    let forge = lua.create_table()?;
-    lua.set_named_registry_value("forge_log", lua.create_table()?)?;
+    lua.set_named_registry_value("eqoa_callbacks", lua.create_table()?)?;
+    let forge = super::services::create(&lua)?;
+    lua.set_named_registry_value("eqoa_log", lua.create_table()?)?;
     forge.set(
-        "Log",
+        super::services::LOG,
         lua.create_function(|lua, (level, message): (i32, String)| {
-            let messages: Table = lua.named_registry_value("forge_log")?;
+            let messages: Table = lua.named_registry_value("eqoa_log")?;
             if messages.raw_len() < 64 {
                 let bounded: String = message.chars().take(4096).collect();
                 messages.raw_push(format!("Lua log (level {level}): {bounded}"))?;
-            }
-            Ok(())
-        })?,
-    )?;
-    util.set(
-        "LogError",
-        lua.create_function(|lua, message: String| {
-            let forge: Table = lua.globals().get("UiForge")?;
-            if let Some(log) = forge.get::<Option<Function>>("Log")? {
-                log.call::<()>((2, message))?;
             }
             Ok(())
         })?,
@@ -427,18 +128,17 @@ fn create_base_host() -> Result<BaseHost> {
     {
         types.set(*name, i)?;
     }
-    forge.set("CallbackType", types)?;
+    forge.set(super::services::CALLBACK_TYPE, types)?;
     forge.set(
-        "RegisterCallback",
+        super::services::REGISTER_CALLBACK,
         lua.create_function(|lua, (kind, callback): (i32, Function)| {
             if !(0..=4).contains(&kind) {
                 return Err(mlua::Error::runtime("unknown callback type"));
             }
-            lua.named_registry_value::<Table>("forge_callbacks")?
+            lua.named_registry_value::<Table>("eqoa_callbacks")?
                 .set(kind + 1, callback)
         })?,
     )?;
-    lua.globals().set("UiForge", forge)?;
 
     let remaining = Rc::new(Cell::new(0u32));
     let fatal = Rc::new(Cell::new(false));
@@ -485,12 +185,12 @@ fn create_base_host() -> Result<BaseHost> {
     })?;
     lua.globals().set("pcall", pcall_fn)?;
 
+    #[cfg(test)]
+    super::services::legacy_test_global(&lua)?;
+
     Ok(BaseHost {
         lua,
         snapshot,
-        util,
-        window: window_mod,
-        camera: cam_mod,
         bit: bit_table,
         clean_os,
         remaining,
@@ -535,12 +235,12 @@ impl Host {
         Ok(host)
     }
     pub fn drain_logs(&self) -> Result<Vec<String>> {
-        let messages: Table = self.lua.named_registry_value("forge_log")?;
+        let messages: Table = self.lua.named_registry_value("eqoa_log")?;
         let mut output = messages
             .sequence_values::<String>()
             .collect::<Result<Vec<_>>>()?;
         self.lua
-            .set_named_registry_value("forge_log", self.lua.create_table()?)?;
+            .set_named_registry_value("eqoa_log", self.lua.create_table()?)?;
         output.extend(super::file_io::drain_diagnostics(&self.lua));
         output.extend(super::native::drain(&self.lua));
         Ok(output)
@@ -568,7 +268,6 @@ impl Host {
         super::package::install_package_loader(
             &base.lua,
             addon,
-            base.util,
             base.bit,
             base.clean_os,
             host_registry.clone(),
@@ -583,31 +282,15 @@ impl Host {
             addon: Some(addon.clone()),
             host_registry,
         };
-        host.register_host_module("frontiers_forge.window", Value::Table(base.window))?;
-        host.register_host_module("frontiers_forge.camera", Value::Table(base.camera))?;
-        super::player::install_player_adapter(&host)?;
-        super::visibility::install_standalone_ui_adapter(&host)?;
-        super::group::install_group_adapter(&host)?;
-        super::entity::install_entity_adapter(&host)?;
-        super::entity::install_entity_list_adapter(&host)?;
-        super::ability::install_ability_adapter(&host)?;
-        super::ability::install_ability_list_adapter(&host)?;
-        super::ability::install_ability_bar_adapter(&host)?;
-        super::ability::install_icon_adapter(&host)?;
-        super::chat::install_chat_adapter(&host)?;
-        super::combat::install_combat_adapter(&host)?;
-        super::input::install_input_adapter(&host)?;
-        super::effects::install_effects_adapter(&host)?;
-        super::quest_log::install(&host)?;
         super::weapon_sets::install(&host)?;
         super::chat_history::install(&host)?;
-        let forge: Table = host.lua.globals().get("UiForge")?;
+        let forge = super::services::get(&host.lua)?;
         forge.set(
-            "scripts_path",
+            super::services::SCRIPTS_PATH,
             addon.script_root.to_string_lossy().replace("\\\\?\\", ""),
         )?;
         forge.set(
-            "resources_path",
+            super::services::RESOURCES_PATH,
             addon
                 .script_root
                 .join("resources")
@@ -622,41 +305,6 @@ impl Host {
 
     pub fn new() -> Result<Self> {
         let base = create_base_host()?;
-        let util_t = base.util.clone();
-        let window_t = base.window.clone();
-        let camera_t = base.camera.clone();
-        let bit_t = base.bit.clone();
-        let os_t = base.clean_os.clone();
-        base.lua.globals().set(
-            "require",
-            base.lua.create_function(move |lua, name: String| {
-                if name == "frontiers_forge.util" {
-                    Ok(Value::Table(util_t.clone()))
-                } else if name == "frontiers_forge.window" {
-                    Ok(Value::Table(window_t.clone()))
-                } else if name == "frontiers_forge.camera" {
-                    Ok(Value::Table(camera_t.clone()))
-                } else if name == "bit" {
-                    Ok(Value::Table(bit_t.clone()))
-                } else if name == "os" {
-                    Ok(Value::Table(os_t.clone()))
-                } else if name == "frontiers_forge.icon" {
-                    if let Ok(icon_t) = lua.named_registry_value::<mlua::Table>("__forge_icon_mod")
-                    {
-                        Ok(Value::Table(icon_t))
-                    } else {
-                        Err(mlua::Error::runtime("frontiers_forge.icon not attached"))
-                    }
-                } else if name == "coroutine" {
-                    Err(mlua::Error::runtime("coroutine module is unavailable"))
-                } else {
-                    Err(mlua::Error::runtime(format!(
-                        "unsupported spike module: {name}"
-                    )))
-                }
-            })?,
-        )?;
-
         let host = Self {
             lua: base.lua,
             snapshot: base.snapshot,
@@ -844,7 +492,7 @@ impl Host {
         }
         let res = match self
             .lua
-            .named_registry_value::<Table>("forge_callbacks")?
+            .named_registry_value::<Table>("eqoa_callbacks")?
             .get::<Option<Function>>(kind + 1)?
         {
             Some(callback) => callback.call(value),
@@ -880,6 +528,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn forge_host_limits_memory_and_rejects_native_modules() {
+        let host = Host::new().unwrap();
+        // no collection of its own: only the host's recovery after the memory error can free the failed call's garbage
+        host.lua.gc_stop();
+        assert!(
+            host.execute("x = string.rep('x', 32 * 1024 * 1024)")
+                .is_err()
+        );
+        // The host collects the failed allocation's garbage itself: no manual gc_collect here. Allocate again to
+        // show the room really came back.
+        host.execute("y = string.rep('y', 1024 * 1024); y = nil").unwrap();
+        host.execute("assert(package.loadlib == nil)").unwrap();
+        // the FrontiersForge modules are gone: requiring one is an error
+        assert!(host.execute("require('frontiers_forge.util')").is_err());
+        assert!(host.execute("require('ffi')").is_err());
+    }
+
+    #[test]
     fn forge_host_keeps_globals_and_replaces_callbacks() {
         let host = Host::new().unwrap();
         host.execute("count = (count or 0) + 1; UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return 'old' end); UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return count end)").unwrap();
@@ -897,21 +563,6 @@ mod tests {
         assert_eq!(host.lua.globals().get::<i32>("answer").unwrap(), 42);
     }
 
-    #[test]
-    fn forge_host_limits_memory_and_rejects_native_modules() {
-        let host = Host::new().unwrap();
-        // no collection of its own: only the host's recovery after the memory error can free the failed call's garbage
-        host.lua.gc_stop();
-        assert!(
-            host.execute("x = string.rep('x', 32 * 1024 * 1024)")
-                .is_err()
-        );
-        // The host collects the failed allocation's garbage itself: no manual gc_collect here. Allocate again to
-        // show the room really came back.
-        host.execute("y = string.rep('y', 1024 * 1024); y = nil").unwrap();
-        host.execute("assert(package.loadlib == nil); assert(require('frontiers_forge.util').IsInGame() == 0)").unwrap();
-        assert!(host.execute("require('ffi')").is_err());
-    }
     #[test]
     fn forge_host_pcall_catches_ordinary_errors_and_preserves_multireturns_and_identity() {
         let host = Host::new().unwrap();
@@ -1118,110 +769,5 @@ mod tests {
         .unwrap();
         let res = host.callback(2, Value::Nil).unwrap();
         assert!(matches!(res, Value::String(ref s) if s.to_str().unwrap() == "recovered"));
-    }
-    #[test]
-    fn forge_host_util_and_window_menu_semantics() {
-        let host = Host::new().unwrap();
-        // 1. Initial / Normal gameplay: start menu closed, ui_mode 0, not busy
-        host.snapshot.set(Snapshot {
-            in_game: true,
-            start_menu: false,
-            ui_mode: 0,
-            ui_busy: false,
-            ..Default::default()
-        });
-
-        host.execute(
-            r#"
-            local Util = require("frontiers_forge.util")
-            local Window = require("frontiers_forge.window")
-
-            assert(Util.IsStartMenuOpen() == 0)
-            assert(Window.IsStartMenuOpen() == false)
-            assert(Util.GetUiMode() == 0)
-            assert(Window.GetMode() == 0)
-            assert(Util.IsUiBusy() == false)
-            assert(Window.IsBusy() == false)
-
-            -- Identified UiMode constants
-            assert(Util.UiMode.normal == 0x00)
-            assert(Util.UiMode.loot == 0x01)
-            assert(Util.UiMode.input == 0x02)
-            assert(Util.UiMode.text_dialog == 0x09)
-            assert(Util.UiMode.merchant == 0x0A)
-            assert(Util.UiMode.trainer == 0x0C)
-            assert(Util.UiMode.start_menu == 0x0D)
-            assert(Util.UiMode.confirm == 0x0E)
-            assert(Util.UiMode.context_menu == 0x1E)
-            assert(Util.UiMode.r2_chat_window == 0x21)
-
-            assert(Window.Mode.normal == 0x00)
-            assert(Window.Mode.start_menu == 0x0D)
-            assert(Window.Mode.trainer == 0x0C)
-        "#,
-        )
-        .unwrap();
-
-        // 2. Spellbook mode (5): start menu open, ui_mode 5, busy
-        host.snapshot.set(Snapshot {
-            in_game: true,
-            start_menu: true,
-            ui_mode: 5,
-            ui_busy: true,
-            ..Default::default()
-        });
-
-        host.execute(
-            r#"
-            local Util = require("frontiers_forge.util")
-            local Window = require("frontiers_forge.window")
-
-            assert(Util.IsStartMenuOpen() == 1)
-            assert(Window.IsStartMenuOpen() == true)
-            assert(Util.GetUiMode() == 5)
-            assert(Window.GetMode() == 5)
-            assert(Util.IsUiBusy() == true)
-            assert(Window.IsBusy() == true)
-        "#,
-        )
-        .unwrap();
-
-        // 3. Auction search mode (39): start menu open, ui_mode 39, busy
-        host.snapshot.set(Snapshot {
-            in_game: true,
-            start_menu: true,
-            ui_mode: 39,
-            ui_busy: true,
-            ..Default::default()
-        });
-
-        host.execute(
-            r#"
-            local Util = require("frontiers_forge.util")
-            assert(Util.IsStartMenuOpen() == 1)
-            assert(Util.GetUiMode() == 39)
-            assert(Util.IsUiBusy() == true)
-        "#,
-        )
-        .unwrap();
-
-        // 4. Chat editbox mode (2): start menu closed, ui_mode 2, busy
-        host.snapshot.set(Snapshot {
-            in_game: true,
-            start_menu: false,
-            ui_mode: 2,
-            ui_busy: true,
-            ..Default::default()
-        });
-
-        host.execute(
-            r#"
-            local Util = require("frontiers_forge.util")
-            assert(Util.IsStartMenuOpen() == 0)
-            assert(Util.GetUiMode() == 2)
-            assert(Util.IsUiBusy() == true)
-        "#,
-        )
-        .unwrap();
     }
 }

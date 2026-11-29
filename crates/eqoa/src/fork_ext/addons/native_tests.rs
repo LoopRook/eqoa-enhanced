@@ -270,42 +270,6 @@ fn round7c_supported_event_inventory_has_fixture_coverage() {
     assert_eq!(events.iter().map(String::as_str).collect::<BTreeSet<_>>(), fixtures);
 }
 
-#[test]
-fn round7c_refusing_members_report_the_same_capability_as_their_call() {
-    let host = Host::new().unwrap();
-    host.execute(
-        r#"
-        local caps = eqoa.capabilities
-        local f = require('frontiers_forge.util')
-        local value, reason = f.utf8_to_utf16('text')
-        local d = caps.get('frontiers_forge.util.utf8_to_utf16')
-        assert(value == nil and d.status == 'unsupported' and d.reason == reason, d.reason)
-        local result, err = eqoa.actions.move()
-        d = caps.get('eqoa.actions.move')
-        assert(result == nil and d.status == err.code and d.reason == err.message)
-        assert(d.reason:find('upstream PR', 1, true), d.reason)
-        assert(caps.get('eqoa.actions').status == 'partial')
-        assert(caps.get('eqoa.capabilities').status == 'supported')
-        assert(caps.get('eqoa.inventory.get').round == 5)
-        assert(caps.get('eqoa.windows.takeover').round == 6)
-        assert(caps.get('eqoa.entities.Entity.npc_flags').round == 6)
-        assert(caps.get('eqoa.files.list').round == 7)
-        assert(caps.get('eqoa.chat.ChatMessage.sender').status == 'supported')
-        assert(caps.get('eqoa.events.chat.message.data.sender').status == 'supported')
-        assert(caps.get('eqoa.chat.ChatMessage.channel_code').status == 'unsupported')
-        assert(caps.get('eqoa.chat.ChatMessage.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.events.chat.message.data.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.hotbar.HotbarSlot.command').status == 'unsupported')
-        for _, row in ipairs(caps.list('')) do
-            if row.status == 'not_yet' then
-                assert(row.reason and (row.reason:find('plan', 1, true)
-                    or row.reason:find('upstream PR', 1, true)), row.path)
-            end
-        end
-        "#,
-    )
-    .unwrap();
-}
 
 #[test]
 fn round7c_all_scope_refuses_an_undeclared_window_without_claiming_it() {
@@ -557,45 +521,6 @@ fn native_settings_reject_nonplain_data_and_wait_for_a_real_writer() {
 }
 
 #[test]
-fn native_legacy_chat_queue_is_owned_bounded_and_cancelled_on_disable() {
-    use super::{chat, native_events};
-    chat::take_outgoing_chat();
-    let a = Host::new().unwrap();
-    let b = Host::new().unwrap();
-    chat::install_chat_adapter(&a).unwrap();
-    chat::install_chat_adapter(&b).unwrap();
-    a.snapshot.set(super::host::Snapshot {
-        in_game: true,
-        ..Default::default()
-    });
-    b.snapshot.set(super::host::Snapshot {
-        in_game: true,
-        ..Default::default()
-    });
-    a.lua
-        .globals()
-        .set(
-            "chat",
-            a.registered_modules()["frontiers_forge.chat"].clone(),
-        )
-        .unwrap();
-    b.lua
-        .globals()
-        .set(
-            "chat",
-            b.registered_modules()["frontiers_forge.chat"].clone(),
-        )
-        .unwrap();
-    a.execute("assert(chat.SendChatText('a'));assert(chat.IsSendPending())")
-        .unwrap();
-    b.execute("assert(not chat.IsSendPending());assert(chat.SendChatText('b'))")
-        .unwrap();
-    native_events::clear(&a);
-    assert_eq!(chat::take_outgoing_chat(), vec!["b"]);
-    b.execute("for i=1,32 do assert(chat.SendChatText('queued')) end;assert(not chat.SendChatText('overflow'));assert(chat.UninstallSendHook());assert(not chat.IsSendPending());assert(not chat.SendChatText('after uninstall'))").unwrap();
-    assert!(chat::take_outgoing_chat().is_empty());
-}
-#[test]
 fn native_iteration_shares_instruction_budget_across_entry_and_callbacks() {
     let h = Host::new().unwrap();
     h.execute("UiForge.RegisterCallback(UiForge.CallbackType.Save,function() for i=1,2500000 do end;return 1 end)").unwrap();
@@ -731,13 +656,6 @@ fn native_events_enforce_two_mebibyte_payload_retention_without_losing_dispatch_
         .unwrap();
 }
 
-#[test]
-fn native_forge_input_defaults_use_raw_neutral_byte_128() {
-    let snapshot = super::input::InputSnapshot::default();
-    assert_eq!(snapshot.right_analog, (128, 128));
-    assert_eq!(snapshot.left_analog, (128, 128));
-    assert_eq!(snapshot.button_bitfield, 0xffff);
-}
 
 #[test]
 fn review_fix_m4_native_binding_preserves_runtime_io_and_argument_error_taxonomy() {
@@ -2003,4 +1921,37 @@ fn round7c_only_payload_free_events_can_have_a_nil_record() {
         event_fields({enabled={}}, {'enabled'})
         "#,
     ).unwrap();
+}
+
+#[test]
+fn round7c_refusing_members_report_the_same_capability_as_their_call() {
+    let host = Host::new().unwrap();
+    host.execute(
+        r#"
+        local caps = eqoa.capabilities
+        local result, err = eqoa.actions.move()
+        local d = caps.get('eqoa.actions.move')
+        assert(result == nil and d.status == err.code and d.reason == err.message)
+        assert(d.reason:find('upstream PR', 1, true), d.reason)
+        assert(caps.get('eqoa.actions').status == 'partial')
+        assert(caps.get('eqoa.capabilities').status == 'supported')
+        assert(caps.get('eqoa.inventory.get').round == 5)
+        assert(caps.get('eqoa.windows.takeover').round == 6)
+        assert(caps.get('eqoa.entities.Entity.npc_flags').round == 6)
+        assert(caps.get('eqoa.files.list').round == 7)
+        assert(caps.get('eqoa.chat.ChatMessage.sender').status == 'supported')
+        assert(caps.get('eqoa.events.chat.message.data.sender').status == 'supported')
+        assert(caps.get('eqoa.chat.ChatMessage.channel_code').status == 'unsupported')
+        assert(caps.get('eqoa.chat.ChatMessage.outgoing').status == 'unsupported')
+        assert(caps.get('eqoa.events.chat.message.data.outgoing').status == 'unsupported')
+        assert(caps.get('eqoa.hotbar.HotbarSlot.command').status == 'unsupported')
+        for _, row in ipairs(caps.list('')) do
+            if row.status == 'not_yet' then
+                assert(row.reason and (row.reason:find('plan', 1, true)
+                    or row.reason:find('upstream PR', 1, true)), row.path)
+            end
+        end
+        "#,
+    )
+    .unwrap();
 }

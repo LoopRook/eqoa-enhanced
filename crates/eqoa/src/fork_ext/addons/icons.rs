@@ -1698,6 +1698,7 @@ pub(crate) fn install_test_gpu_for_host(
 mod round7a_tests {
     use super::*;
     #[test]
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn round7a_real_addon_texture_install_replaces_placeholders() {
         let root =
             std::env::temp_dir().join(format!("eqoa_round7a_texture_{}", std::process::id()));

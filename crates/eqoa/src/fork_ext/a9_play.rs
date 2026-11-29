@@ -28,7 +28,7 @@ use crate::fork_ext::addons::{
     confirm::{self, Act},
     native_a9::{self as a9, A9Action, MAX_OFFER, REQUEST_TIMEOUT, View},
     native_core,
-    player::{CLASSES, RACES},
+    names::{CLASSES, RACES},
     window_sessions,
     window_takeover::{self, TakeoverKind},
 };

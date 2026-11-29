@@ -4,7 +4,7 @@
 //! interfaces (PC and Controller) where the fix touches input or layout, and says what its negative control is.
 use super::*;
 use crate::fork_ext::addons::{
-    health::InstanceToken,
+    claims::InstanceToken,
     host::Host,
     visibility::{HudClaimsRegistry, publish_claims},
     window_takeover::{self, TakeoverKind},

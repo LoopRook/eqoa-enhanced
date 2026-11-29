@@ -11,7 +11,7 @@ use crate::fork_ext::addons::{
         self as a7, A7Action, FriendEntry, GuildMemberSnap, GuildSnap, IdOrName, IgnoredEntry, LfgEntrySnap, LfgSnap,
         WhoEntrySnap, WhoSnap,
     },
-    player::{CLASSES, RACES},
+    names::{CLASSES, RACES},
     window_sessions,
     window_takeover::{self, TakeoverKind},
 };

@@ -2,7 +2,7 @@
 //! Round A12: world overlays for a mod. `eqoa.camera.project` (the maths, then through Lua) and the three hide
 //! switches (`name_plates`, `damage_numbers`, `target_rings`) on `eqoa.hud.hide`.
 use super::{
-    health::{HealthBarClaimsRegistry, HealthSnapshot},
+    claims::{HealthBarClaimsRegistry, HealthSnapshot},
     host::Host,
     native_a12,
     native_core::{CORE, Core},
@@ -145,7 +145,7 @@ fn hud_on(claims: Rc<RefCell<HudClaimsRegistry>>) -> Hud {
     let lease =
         VisibilityLease::with_hud_claims(Rc::new(RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
     lease.update(snapshot.health, true);
-    visibility::install_managed_health_adapter(&host, &lease).unwrap();
+    visibility::install_hud_api(&host, &lease).unwrap();
     publish_claims(&claims.borrow());
     Hud { host, lease, claims }
 }

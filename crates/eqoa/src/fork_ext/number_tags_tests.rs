@@ -189,7 +189,7 @@ fn combat_hit_with_the_players_id_not_known_is_unknown_not_id() {
 /// graphics adapter).
 #[test]
 fn stat_figures_are_asked_for_while_a_mod_holds_the_stat_window_whatever_the_setting_says() {
-    use crate::fork_ext::addons::{health::InstanceToken, visibility::{HudClaimsRegistry, publish_claims}};
+    use crate::fork_ext::addons::{claims::InstanceToken, visibility::{HudClaimsRegistry, publish_claims}};
     let (mut p, sent) = play_with_recorder();
     p.session.stat_figures_offer = true;
     assert!(!crate::settings::stat_window(), "the player's setting is off");

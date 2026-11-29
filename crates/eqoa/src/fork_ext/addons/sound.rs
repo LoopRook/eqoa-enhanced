@@ -960,14 +960,14 @@ impl SoundBank {
     ) -> LuaResult<()> {
         #[cfg(unix)]
         super::rooted::register_addon(addon);
-        let forge: Table = lua.globals().get("UiForge")?;
+        let forge = super::services::get(lua)?;
         let script_root = addon.script_root.clone();
         let resource_dirs = addon.resource_dirs.clone();
 
         let bank = owner.clone();
         let event_owner = owner.clone();
         forge.set(
-            "LoadSound",
+            super::services::LOAD_SOUND,
             lua.create_function(move |lua, path: String| {
                 let mut bank = bank.borrow_mut();
                 let before = bank.sounds.len();
@@ -1024,7 +1024,7 @@ impl SoundBank {
         super::native_media::sound(lua, owner)?;
         let bank = owner.clone();
         forge.set(
-            "PlaySound",
+            super::services::PLAY_SOUND,
             lua.create_function(
                 move |_, (sound_id, options): (Option<i64>, Option<Table>)| {
                     let mut bank = bank.borrow_mut();
@@ -1054,7 +1054,7 @@ impl SoundBank {
 
         let bank = owner.clone();
         forge.set(
-            "StopSound",
+            super::services::STOP_SOUND,
             lua.create_function(move |_, sound_id: Option<i64>| {
                 let mut bank = bank.borrow_mut();
                 let id = sound_id.and_then(parse_lua_sound_id);
@@ -1064,7 +1064,7 @@ impl SoundBank {
 
         let bank = owner.clone();
         forge.set(
-            "IsSoundPlaying",
+            super::services::IS_SOUND_PLAYING,
             lua.create_function(move |_, sound_id: Option<i64>| {
                 let mut bank = bank.borrow_mut();
                 let id = sound_id.and_then(parse_lua_sound_id);
@@ -1074,7 +1074,7 @@ impl SoundBank {
 
         let bank = owner.clone();
         forge.set(
-            "SetSoundVolume",
+            super::services::SET_SOUND_VOLUME,
             lua.create_function(move |_, (sound_id, volume): (Option<i64>, f32)| {
                 let mut bank = bank.borrow_mut();
                 let id = sound_id.and_then(parse_lua_sound_id);
@@ -1084,7 +1084,7 @@ impl SoundBank {
 
         let bank = owner.clone();
         forge.set(
-            "ReleaseSound",
+            super::services::RELEASE_SOUND,
             lua.create_function(move |_, sound_id: Option<i64>| {
                 let mut bank = bank.borrow_mut();
                 let id = sound_id.and_then(parse_lua_sound_id);
@@ -1496,7 +1496,8 @@ mod tests {
         )));
         bank.borrow_mut().set_active(true);
         let script_root = std::env::temp_dir();
-        lua.globals().set("UiForge", uiforge_table.clone()).unwrap();
+        lua.set_named_registry_value("eqoa_services", uiforge_table.clone()).unwrap();
+        super::super::services::legacy_test_global(&lua).unwrap();
         SoundBank::install_for_addon(
             &bank,
             &lua,
@@ -1518,7 +1519,8 @@ mod tests {
             },
         )
         .unwrap();
-        lua.globals().set("UiForge", uiforge_table).unwrap();
+        lua.set_named_registry_value("eqoa_services", uiforge_table).unwrap();
+        super::super::services::legacy_test_global(&lua).unwrap();
 
         let script = r#"
             assert(UiForge.PlaySound(nil) == false)
@@ -1867,7 +1869,8 @@ mod tests {
         )));
         bank.borrow_mut().set_active(true);
         let script_root = std::env::temp_dir();
-        lua.globals().set("UiForge", uiforge_table.clone()).unwrap();
+        lua.set_named_registry_value("eqoa_services", uiforge_table.clone()).unwrap();
+        super::super::services::legacy_test_global(&lua).unwrap();
         SoundBank::install_for_addon(
             &bank,
             &lua,

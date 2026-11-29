@@ -518,46 +518,6 @@ impl Play {
     }
 }
 
-#[test]
-fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
-    let mut p = Play::bundled_ui_fixture();
-    let first = p.forge_snapshot(None);
-    assert!(first.in_game && first.player.available);
-    assert_eq!(first.player.current_hp, 2500);
-    assert_eq!(first.abilities.ability_count, 5);
-    assert_eq!(first.entities.entities[1].id, 2002);
-    assert_eq!(first.group.member_count, 2);
-    assert_eq!(first.journal.count, 2);
-    super::api_capture::take_view_builds();
-    let cached = p.forge_snapshot(None);
-    assert_eq!(cached.player.current_hp, first.player.current_hp);
-    assert_eq!(
-        super::api_capture::take_view_builds(),
-        0,
-        "second frame must use cache"
-    );
-    // Negative control: a cached old frame must fail after a real entity packet.
-    let event = net::session::Event::State {
-        channel: 1,
-        data: vec![],
-    };
-    let capture = begin_game_event(&p, &event);
-    p.entities.slots[1]
-        .as_mut()
-        .unwrap()
-        .creature
-        .as_mut()
-        .unwrap()
-        .name = "Changed Snake".into();
-    end_game_event(&p, capture);
-    let next = p.forge_snapshot(None);
-    assert_ne!(
-        first.entities.entities[1].name,
-        next.entities.entities[1].name
-    );
-    p.session.self_id = None;
-    assert!(!p.forge_snapshot(None).in_game);
-}
 
 #[test]
 fn native_state_preserves_signed_stats_full_strings_ids_and_unbounded_lists() {
@@ -621,10 +581,7 @@ fn native_effects_and_group_use_actual_channels_and_current_roster() {
             ..Default::default()
         },
     ];
-    let snapshot = p.forge_snapshot(None);
-    assert_eq!(snapshot.effects.count, 1);
-    assert_eq!(snapshot.effects.effects[0].icon_ref, 123);
-    assert!(!snapshot.group.is_leader);
+    p.forge_snapshot(None);
     host.execute("local e=eqoa.effects.list()[1];assert(e.index==1 and e.icon==123 and e.name=='An actual native effect');local g=eqoa.group.get();assert(g.self_leader==false and #g.members==1 and g.members[1].name=='New leader' and g.members[1].hp_fraction==nil)").unwrap();
 }
 #[test]
@@ -653,9 +610,6 @@ fn native_controller_snapshot_uses_live_report_bytes_and_rotation_is_consumed() 
         triggers: [0.0; 2],
     };
     crate::fork_ext::prepare_controls(&mut report, true, true);
-    let snapshot = crate::fork_ext::addons::input::live_snapshot();
-    assert_eq!(snapshot.button_bitfield, !(1 << 4));
-    assert_eq!(snapshot.right_analog, (report.data()[4], report.data()[5]));
     let host = Host::new().unwrap();
     host.execute("local p=eqoa.input.get().pad;assert(p.buttons[1]=='up' and p.right.x==0.25 and p.right.y==-0.5 and p.left.x==0.75 and p.raw_left.y==128)").unwrap();
     crate::fork_ext::prepare_controls(&mut report, false, false);
@@ -684,16 +638,7 @@ fn native_cooldowns_capture_whole_record_and_lockout_edges_with_stable_ids() {
     let mut p = ready();
     p.forge_snapshot(None);
     let h = Host::new().unwrap();
-    crate::fork_ext::addons::ability::install_ability_list_adapter(&h).unwrap();
-    h.lua
-        .globals()
-        .set(
-            "forge_abilities",
-            h.registered_modules()["frontiers_forge.ability_list"].clone(),
-        )
-        .unwrap();
     h.snapshot.set(p.forge_snapshot(None));
-    h.execute("forge_edges={};forge_abilities.Acquire('native-regression');for _,name in ipairs({'OnLockoutStart','OnLockoutEnd'}) do forge_abilities.On('native-regression',name,function(e) forge_edges[#forge_edges+1]={name=name,key=e.display_index,lockout=e.lockout_ms} end) end").unwrap();
     h.execute("edges={};for _,name in ipairs({'cooldown.started','cooldown.updated','cooldown.ended'}) do eqoa.events.on(name,function(e) edges[#edges+1]={name=e.name,id=e.data.ability_id,key=e.data.display_key,lockout=e.data.lockout,ref=e.data.ability} end) end").unwrap();
     let a = net::dump::Ability {
         id: i64::MAX,
@@ -724,41 +669,10 @@ fn native_cooldowns_capture_whole_record_and_lockout_edges_with_stable_ids() {
     p.abilities.get_mut(&i64::MAX).unwrap().display_index = 22;
     p.forge_snapshot(None);
     h.snapshot.set(p.forge_snapshot(None));
-    h.execute("forge_abilities.Update();assert(#forge_edges==2);assert(forge_edges[1].name=='OnLockoutStart' and forge_edges[1].key==17 and forge_edges[1].lockout==5000);assert(forge_edges[2].name=='OnLockoutEnd' and forge_edges[2].key==17 and forge_edges[2].lockout==0)").unwrap();
     native_events::dispatch(&h).unwrap();
     h.execute("assert(#edges==3);assert(edges[1].name=='cooldown.started' and edges[1].id=='9223372036854775807' and edges[1].key==17 and edges[1].lockout==5);assert(edges[2].name=='cooldown.updated' and edges[2].lockout==2.5);assert(edges[3].name=='cooldown.ended' and edges[3].lockout==0);assert(eqoa.abilities.get(edges[1].ref).display_key==22)").unwrap();
 }
 
-#[test]
-fn native_combat_and_forge_share_signed_amount_rgb_snapshot_and_consumer_lifecycle() {
-    let mut p = ready();
-    p.forge_snapshot(None);
-    let h = Host::new().unwrap();
-    crate::fork_ext::addons::combat::install_combat_adapter(&h).unwrap();
-    h.lua
-        .globals()
-        .set(
-            "forge_combat",
-            h.registered_modules()["frontiers_forge.combat"].clone(),
-        )
-        .unwrap();
-    h.snapshot.set(p.forge_snapshot(None));
-    h.execute("hits={};forge_combat.Acquire('source');forge_combat.On('source','OnDamageDealt',function(e) hits[#hits+1]=e end)").unwrap();
-    p.fork_combat_event(0x100, i32::MIN, 0x200, Some([0, 0, 0]), None);
-    let snapshot = p.forge_snapshot(None);
-    assert_eq!(snapshot.combat.count, 1);
-    assert_eq!(snapshot.combat.events[0].color, 0x01000000);
-    assert_eq!(snapshot.combat.events[0].amount, i32::MIN);
-    h.snapshot.set(snapshot);
-    h.execute("forge_combat.Update();assert(#hits==1 and hits[1].amount==-2147483648 and hits[1].color==0x01000000 and not hits[1].is_heal);assert(forge_combat.UninstallHook());assert(not forge_combat.IsHookInstalled());assert(not forge_combat.GetHookInfo().installed)").unwrap();
-    p.fork_combat_event(0x100, -1, 0x200, None, None);
-    h.snapshot.set(p.forge_snapshot(None));
-    h.execute("forge_combat.Update();assert(#hits==1);assert(forge_combat.InstallHook());assert(forge_combat.IsHookInstalled());forge_combat.Update();assert(#hits==1)").unwrap();
-    native_events::clear(&h);
-    p.fork_combat_event(0x100, -2, 0x200, None, None);
-    h.snapshot.set(p.forge_snapshot(None));
-    h.execute("forge_combat.Update();assert(#hits==1);assert(not forge_combat.IsHookInstalled());assert(not forge_combat.GetHookInfo().installed)").unwrap();
-}
 
 #[test]
 fn native_chat_context_uses_group_opcode_and_restores_after_capture_is_revoked() {
@@ -801,41 +715,6 @@ fn native_presentation_counter_includes_pregame_without_counting_extra_game_step
     });
 }
 
-#[test]
-fn review_fix_h1_forge_projection_requires_a_positive_creature_level() {
-    let mut p = ready();
-    p.entities.slots = vec![None; 4];
-    for (slot, creature) in [
-        (1, None),
-        (
-            2,
-            Some(net::entity::Creature {
-                level: 0,
-                ..Default::default()
-            }),
-        ),
-        (
-            3,
-            Some(net::entity::Creature {
-                level: 7,
-                ..Default::default()
-            }),
-        ),
-    ] {
-        p.entities.slots[slot] = Some(net::entity::Entity {
-            id: 0x100 + slot as u32,
-            creature,
-            ..Default::default()
-        });
-    }
-    let snapshot = p.forge_snapshot(None);
-    assert!(
-        !snapshot.entities.entities[1].is_populated,
-        "ID alone is not a populated Forge record"
-    );
-    assert!(!snapshot.entities.entities[2].is_populated);
-    assert!(snapshot.entities.entities[3].is_populated);
-}
 
 #[test]
 fn review_fix_h2_forge_target_is_low_byte_while_native_target_is_full_u32() {
@@ -852,8 +731,7 @@ fn review_fix_h2_forge_target_is_low_byte_while_native_target_is_full_u32() {
             ..Default::default()
         }),
     ];
-    let snapshot = p.forge_snapshot(None);
-    assert_eq!(snapshot.entities.entities[1].target_id, 0xef);
+    p.forge_snapshot(None);
     let host = Host::new().unwrap();
     host.execute("assert(eqoa.entities.find(0x1234).target_id==0xfeedbeef)")
         .unwrap();
@@ -893,42 +771,6 @@ fn review_fix_h3_entity_names_match_case_insensitive_literal_utf8_and_optional_s
     .unwrap();
 }
 
-#[test]
-fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
-    use crate::fork_ext::addons::chat;
-    let mut p = ready();
-    chat::take_outgoing_chat();
-    let host = Host::new().unwrap();
-    chat::install_chat_adapter(&host).unwrap();
-    host.snapshot.set(p.forge_snapshot(None));
-    host.lua
-        .globals()
-        .set(
-            "chat",
-            host.registered_modules()["frontiers_forge.chat"].clone(),
-        )
-        .unwrap();
-    host.execute("assert(chat.SendChatText('hello'));assert(chat.IsSendPending())")
-        .unwrap();
-    p.mode = 60;
-    begin_iteration(&mut p, true);
-    host.execute("assert(chat.IsSendPending(),'accepted modal send must remain queued')")
-        .unwrap();
-    p.mode = 0;
-    begin_iteration(&mut p, true);
-    host.execute("assert(not chat.IsSendPending());assert(chat.SendChatText('world gap'))")
-        .unwrap();
-    p.session.self_id = None;
-    begin_iteration(&mut p, true);
-    host.execute("assert(not chat.IsSendPending())").unwrap();
-    let logs = host.drain_logs().unwrap();
-    assert!(
-        logs.iter()
-            .any(|line| line.contains("frontiers_forge.chat.SendChatText")
-                && line.contains("cancelled")),
-        "world-loss cancellation must be visible: {logs:?}"
-    );
-}
 
 #[test]
 fn review_fix_m6_iteration_readiness_does_not_build_a_native_view() {
@@ -999,7 +841,6 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     std::hint::black_box(health_hidden(&p));
     std::hint::black_box(p.forge_snapshot(None));
     input::observe_report(&mut report, true, true);
-    std::hint::black_box(input::live_snapshot());
     super::api_capture::take_view_builds();
     let (_, frame_time, frame_allocs, frame_bytes) = measure(|| {
         for _ in 0..300 {
@@ -1008,8 +849,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
             std::hint::black_box(health_hidden(&p));
             std::hint::black_box(p.forge_snapshot(None));
             input::observe_report(&mut report, true, true);
-            std::hint::black_box(input::live_snapshot());
-        }
+                }
     });
     p.mode = 13;
     let (_, menu_time, menu_allocs, menu_bytes) = measure(|| {
@@ -1503,61 +1343,6 @@ fn perf_review_m1_motion_tick_and_non_motion_delivery() {
     );
 }
 
-#[test]
-fn perf_review_m1_other_vm_events_do_not_evict_forge_edges_or_hits() {
-    use crate::fork_ext::addons::{ability, combat, native_core};
-    let mut p = ready();
-    native_core::fixture_demand(false);
-    let subscriber = Host::new().unwrap();
-    p.forge_snapshot(None);
-    subscriber
-        .execute("eqoa.events.on('player.changed',function() end)")
-        .unwrap();
-    let forge = Host::new().unwrap();
-    ability::install_ability_list_adapter(&forge).unwrap();
-    combat::install_combat_adapter(&forge).unwrap();
-    forge.snapshot.set(p.forge_snapshot(None));
-    forge
-        .lua
-        .globals()
-        .set(
-            "abilities",
-            forge.registered_modules()["frontiers_forge.ability_list"].clone(),
-        )
-        .unwrap();
-    forge
-        .lua
-        .globals()
-        .set(
-            "combat",
-            forge.registered_modules()["frontiers_forge.combat"].clone(),
-        )
-        .unwrap();
-    forge.execute("edges=0;hits=0;abilities.Acquire('consumer');abilities.On('consumer','OnLockoutStart',function() edges=edges+1 end);combat.Acquire('consumer');combat.On('consumer','OnDamageDealt',function() hits=hits+1 end)").unwrap();
-    native_core::emit(
-        "cooldown.started",
-        serde_json::json!({"display_key":17,"lockout":5}),
-    );
-    native_core::observe_hit(0x100, 0x200, -17, None);
-    native_core::flush_deferred();
-    for _ in 0..3000 {
-        native_core::emit(
-            "player.changed",
-            serde_json::json!({"before":{"name":"x".repeat(2048)},"after":{"name":"y".repeat(2048)}}),
-        );
-    }
-    assert_eq!(combat::snapshot_combat_events().count, 1);
-    forge.execute("abilities.Update();combat.Update();assert(edges==1 and hits==1);assert(abilities.GetDroppedCount()==0)").unwrap();
-    for _ in 0..1030 {
-        native_core::emit(
-            "cooldown.updated",
-            serde_json::json!({"display_key":17,"lockout":1}),
-        );
-    }
-    forge
-        .execute("abilities.Update();assert(abilities.GetDroppedCount()==6)")
-        .unwrap();
-}
 
 #[test]
 fn performance_busy_world_perf_review_m3_moving_player_bound() {
@@ -1599,14 +1384,6 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
         })
         .collect();
     let h = Host::new().unwrap();
-    crate::fork_ext::addons::player::install_player_adapter(&h).unwrap();
-    h.lua
-        .globals()
-        .set(
-            "forge_player",
-            h.registered_modules()["frontiers_forge.player"].clone(),
-        )
-        .unwrap();
     let mut w = perf_review_walker();
     p.forge_snapshot(Some(&w));
     h.execute("eqoa.events.on('player.changed',function() end)")
@@ -1618,7 +1395,6 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
             w.cam.walk.phys.position.x = vi::fpu::F::new(ee::mul(frame as f32, 0.5));
             w.cam.walk.committed.position = w.cam.walk.phys.position;
             let snap = p.forge_snapshot(Some(&w));
-            assert_eq!(snap.player.position[0], ee::mul(frame as f32, 0.5));
             h.snapshot.set(snap);
         }
     });
@@ -1635,7 +1411,7 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
         "moving path allocated {bytes} bytes"
     );
     h.execute(
-        "assert(eqoa.player.get().position.x==150);assert(forge_player.GetCoordinates().x==150)",
+        "assert(eqoa.player.get().position.x==150)",
     )
     .unwrap();
 }
@@ -1647,15 +1423,7 @@ fn perf_review_l5_target_knowledge_survives_a_missing_roster_record() {
     native_core::fixture_demand(false);
     let h = Host::new().unwrap();
     h.snapshot.set(p.forge_snapshot(None));
-    crate::fork_ext::addons::ability::install_ability_list_adapter(&h).unwrap();
-    h.lua
-        .globals()
-        .set(
-            "forge_abilities",
-            h.registered_modules()["frontiers_forge.ability_list"].clone(),
-        )
-        .unwrap();
-    h.execute("edges=0;seen=0;forge_abilities.Acquire('unknown');for _,name in ipairs({'OnLockoutStart','OnLockoutEnd'}) do forge_abilities.On('unknown',name,function(e) assert(e.display_index==17);edges=edges+1 end) end;eqoa.events.on('cooldown.started',function(e) assert(e.data.ability==nil and e.data.ability_id==nil and e.data.display_key==17);seen=seen+1 end)").unwrap();
+    h.execute("seen=0;eqoa.events.on('cooldown.started',function(e) assert(e.data.ability==nil and e.data.ability_id==nil and e.data.display_key==17);seen=seen+1 end)").unwrap();
     let event = net::session::Event::AbilityLockout {
         index: 17,
         token: 0,
@@ -1686,21 +1454,6 @@ fn perf_review_l5_target_knowledge_survives_a_missing_roster_record() {
         end_game_event(&p, capture);
     }
     h.snapshot.set(p.forge_snapshot(None));
-    CORE.with(|c| {
-        let c = c.borrow();
-        let names = c
-            .forge_cooldowns
-            .entries
-            .iter()
-            .map(|(_, e)| e.name.as_str())
-            .collect::<Vec<_>>();
-        assert_eq!(
-            names,
-            ["cooldown.started", "cooldown.updated", "cooldown.ended"]
-        );
-    });
-    h.execute("forge_abilities.Update();assert(edges==2,'edges='..tostring(edges)..';hook='..tostring(forge_abilities.IsHookInstalled())..';errors='..tostring(#forge_abilities.GetSubscriberErrors()))")
-        .unwrap();
     CORE.with(|c| {
         assert_eq!(
             c.borrow()
@@ -1755,8 +1508,6 @@ fn perf_review_l5_target_knowledge_survives_a_missing_roster_record() {
     p.abilities.get_mut(&987).unwrap().lockout = 0;
     end_game_event(&p, capture);
     h.snapshot.set(p.forge_snapshot(None));
-    h.execute("forge_abilities.Update();assert(edges==4)")
-        .unwrap();
     native_events::dispatch(&h).unwrap();
     h.execute("assert(seen==2)").unwrap();
     p.target = 0x7777;
@@ -1823,12 +1574,6 @@ fn live_regression_signed_icon_hashes_keep_modern_slots_separate() {
     p.hud_menus
         .build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
     let current = p.forge_snapshot(None);
-    for i in 0..5 {
-        assert_eq!(
-            current.abilities.abilities[i].icon_foreground_ref,
-            0x8000_1000 + i as u32
-        );
-    }
     let mut ability = p.abilities[&400].clone();
     ability.icon_front = (0xfedc_ba98u32 as i32) as i64;
     let event = net::session::Event::AbilityAdd {
@@ -1842,91 +1587,8 @@ fn live_regression_signed_icon_hashes_keep_modern_slots_separate() {
     host.snapshot.set(p.forge_snapshot(None));
     host.execute("assert(eqoa.abilities.find('400').icon_foreground==0xfedcba98)")
         .unwrap();
-    assert_eq!(
-        host.snapshot.get().abilities.abilities[0].icon_foreground_ref,
-        0xfedc_ba98
-    );
 }
 
-#[test]
-fn live_regression_extended_carousel_keeps_stock_forge_and_native_bar_indices() {
-    struct Restore(crate::settings::ClientOptions);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            crate::settings::set_client(self.0);
-        }
-    }
-    let previous = crate::settings::client();
-    let _restore = Restore(previous);
-    let mut options = previous;
-    options.ability_bars = 4;
-    crate::settings::set_client(options);
-    let mut p = ready();
-    p.session.expansion |= 2;
-    let host = Host::new().unwrap();
-    for slot in 0..20 {
-        p.abilities.insert(
-            400 + slot,
-            net::dump::Ability {
-                id: 400 + slot,
-                display_index: slot,
-                slot,
-                valid: 1,
-                icon_back: 10,
-                icon_front: 11,
-                name: format!("Server slot {slot}"),
-                ..Default::default()
-            },
-        );
-    }
-    for slot in 252..256 {
-        p.abilities.insert(
-            1000 + slot,
-            net::dump::Ability {
-                id: 1000 + slot,
-                display_index: slot,
-                slot,
-                valid: 1,
-                icon_front: 11,
-                ..Default::default()
-            },
-        );
-    }
-    p.hud_menus
-        .build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
-    assert_eq!(
-        p.hud_menus.defs[0].count, 9,
-        "native first menu includes four special slots"
-    );
-    assert_eq!(p.hud_menus.defs[4].entries[0].id, 410);
-    assert_eq!(p.hud_menus.defs[5].entries[0].id, 415);
-    host.snapshot.set(p.forge_snapshot(None));
-    crate::fork_ext::addons::ability::install_ability_bar_adapter(&host).unwrap();
-    host.lua
-        .globals()
-        .set(
-            "forge_bars",
-            host.registered_modules()["frontiers_forge.ability_bar"].clone(),
-        )
-        .unwrap();
-    host.execute(
-        r#"
-        local bars=eqoa.hotbar.list()
-        assert(#bars==5 and #bars[1].slots==9)
-        for b=1,4 do assert(bars[b].index==b and bars[b].kind=='abilities') end
-        assert(bars[5].kind=='items' and #bars[5].slots==4)
-        assert(bars[3].slots[1].ability==eqoa.abilities.find('410').ref)
-        assert(bars[4].slots[1].ability==eqoa.abilities.find('415').ref)
-        assert(forge_bars.num_bars==3 and forge_bars.GetSlotCount(0)==5)
-        assert(forge_bars.GetSlotCount(1)==5 and forge_bars.GetSlotCount(2)==4)
-        assert(forge_bars.GetAbility(0,0):GetId()==400)
-        assert(forge_bars.GetAbility(1,0):GetId()==405)
-        assert(forge_bars.GetAbility(2,0)==nil)
-        assert(not pcall(forge_bars.GetAbilitySlot,3,0))
-    "#,
-    )
-    .unwrap();
-}
 #[test]
 fn round4b_gate_group_excludes_player_and_keeps_inactive_members_unpositioned() {
     let mut p = ready();
@@ -3774,4 +3436,124 @@ fn the_support_windows_open_when_a_mod_asks() {
     let mut p = ready();
     round7w_assert_opens(&mut p, "support", 31);
     round7w_assert_opens(&mut p, "support_inbox", 32);
+}
+
+#[test]
+fn live_regression_extended_carousel_keeps_stock_forge_and_native_bar_indices() {
+    struct Restore(crate::settings::ClientOptions);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            crate::settings::set_client(self.0);
+        }
+    }
+    let previous = crate::settings::client();
+    let _restore = Restore(previous);
+    let mut options = previous;
+    options.ability_bars = 4;
+    crate::settings::set_client(options);
+    let mut p = ready();
+    p.session.expansion |= 2;
+    let host = Host::new().unwrap();
+    for slot in 0..20 {
+        p.abilities.insert(
+            400 + slot,
+            net::dump::Ability {
+                id: 400 + slot,
+                display_index: slot,
+                slot,
+                valid: 1,
+                icon_back: 10,
+                icon_front: 11,
+                name: format!("Server slot {slot}"),
+                ..Default::default()
+            },
+        );
+    }
+    for slot in 252..256 {
+        p.abilities.insert(
+            1000 + slot,
+            net::dump::Ability {
+                id: 1000 + slot,
+                display_index: slot,
+                slot,
+                valid: 1,
+                icon_front: 11,
+                ..Default::default()
+            },
+        );
+    }
+    p.hud_menus
+        .build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
+    assert_eq!(
+        p.hud_menus.defs[0].count, 9,
+        "native first menu includes four special slots"
+    );
+    assert_eq!(p.hud_menus.defs[4].entries[0].id, 410);
+    assert_eq!(p.hud_menus.defs[5].entries[0].id, 415);
+    host.snapshot.set(p.forge_snapshot(None));
+    host.execute(
+        r#"
+        local bars=eqoa.hotbar.list()
+        assert(#bars==5 and #bars[1].slots==9)
+        for b=1,4 do assert(bars[b].index==b and bars[b].kind=='abilities') end
+        assert(bars[5].kind=='items' and #bars[5].slots==4)
+        assert(bars[3].slots[1].ability==eqoa.abilities.find('410').ref)
+        assert(bars[4].slots[1].ability==eqoa.abilities.find('415').ref)
+    "#,
+    )
+    .unwrap();
+}
+
+/// A chat line accepted for sending stays queued while a window (mode 60) is up, goes out when it closes, and a line
+/// still queued when the world is lost is dropped and said so. (Through the removed `frontiers_forge.chat` adapter
+/// before; now through the queue `eqoa.actions` uses.)
+#[test]
+fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
+    use crate::fork_ext::addons::{chat, native};
+    let mut p = ready();
+    chat::take_outgoing_chat();
+    let host = Host::new().unwrap();
+    host.snapshot.set(p.forge_snapshot(None));
+    let sink = || Some(native::diagnostic_sink(&host.lua));
+    assert!(chat::queue_owned(None, "hello".into(), sink()));
+    assert_eq!(chat::pending_for_test(), 1);
+    p.mode = 60;
+    begin_iteration(&mut p, true);
+    assert_eq!(chat::pending_for_test(), 1, "accepted modal send must remain queued");
+    p.mode = 0;
+    begin_iteration(&mut p, true);
+    assert_eq!(chat::pending_for_test(), 0);
+    assert!(chat::queue_owned(None, "world gap".into(), sink()));
+    p.session.self_id = None;
+    begin_iteration(&mut p, true);
+    assert_eq!(chat::pending_for_test(), 0);
+    let logs = host.drain_logs().unwrap();
+    assert!(
+        logs.iter().any(|line| line.contains("SendChatText") && line.contains("cancelled")),
+        "world-loss cancellation must be visible: {logs:?}"
+    );
+}
+
+/// The fixture's game state reaches the mods (player, abilities, entities, group), a second frame reuses the cached
+/// view (no view build), a real entity packet invalidates it, and a lost world leaves nothing in the game.
+#[test]
+fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
+    let mut p = Play::bundled_ui_fixture();
+    let h = Host::new().unwrap();
+    let first = p.forge_snapshot(None);
+    assert!(first.in_game);
+    h.execute("assert(eqoa.player.get().hp.current == 2500); assert(#eqoa.abilities.list() == 5); assert(eqoa.entities.find(2002) ~= nil); assert(#eqoa.group.get().members == 2)").unwrap();
+    super::api_capture::take_view_builds();
+    p.forge_snapshot(None);
+    assert_eq!(super::api_capture::take_view_builds(), 0, "second frame must use cache");
+    h.execute("name_before = eqoa.entities.find(2002).name").unwrap();
+    // Negative control: a cached old frame must fail after a real entity packet.
+    let event = net::session::Event::State { channel: 1, data: vec![] };
+    let capture = begin_game_event(&p, &event);
+    p.entities.slots[1].as_mut().unwrap().creature.as_mut().unwrap().name = "Changed Snake".into();
+    end_game_event(&p, capture);
+    p.forge_snapshot(None);
+    h.execute("assert(eqoa.entities.find(2002).name == 'Changed Snake' and name_before ~= 'Changed Snake')").unwrap();
+    p.session.self_id = None;
+    assert!(!p.forge_snapshot(None).in_game);
 }

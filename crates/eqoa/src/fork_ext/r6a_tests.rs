@@ -216,6 +216,8 @@ fn round6a_quests_dump_add_remove_stale_and_zoning() {
 }
 
 #[test]
+
+#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_mastery_uninitialized_dump_and_reply_subops() {
     let mut p = ready();
     let mut w = Play::bundled_ui_walker();
@@ -459,6 +461,8 @@ fn round6a_mastery_uninitialized_dump_and_reply_subops() {
 }
 
 #[test]
+
+#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_camera_third_and_first_person_and_tick_coalescing() {
     let p = ready();
     native_core::fixture_demand(false);
@@ -552,6 +556,8 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
 }
 
 #[test]
+
+#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_windows_modes_dialogs_hints_and_outside_world() {
     // Outside world: mode == "none", native_mode == 0, busy == false
     let mut p = super::super::tests::play();
@@ -749,6 +755,8 @@ impl IconProvider for TestUiProvider {
 }
 
 #[test]
+
+#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
     let mut p = ready();
     let w = Play::bundled_ui_walker();

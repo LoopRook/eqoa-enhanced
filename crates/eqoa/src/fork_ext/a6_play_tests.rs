@@ -769,7 +769,7 @@ struct Rig {
     /// more mods (a test adds them: Dialogs, Bag Viewer)
     more: Vec<Running>,
     /// the game's HUD as the manager keeps it for the Chat mod (its lease, what the mods hide, and the snapshot it is updated with)
-    hud: Option<(crate::fork_ext::addons::visibility::VisibilityLease, std::rc::Rc<std::cell::RefCell<crate::fork_ext::addons::visibility::HudClaimsRegistry>>, crate::fork_ext::addons::health::HealthSnapshot)>,
+    hud: Option<(crate::fork_ext::addons::visibility::VisibilityLease, std::rc::Rc<std::cell::RefCell<crate::fork_ext::addons::visibility::HudClaimsRegistry>>, crate::fork_ext::addons::claims::HealthSnapshot)>,
     /// the hotkey's key, its combo, its code and the kind of window it opens
     hotkey: (&'static str, &'static str, u8, &'static str),
 }
@@ -1330,7 +1330,7 @@ impl Rig {
     /// The Chat mod run as the manager runs it: with a lease on the game's HUD, so what it hides is what the game's own chat
     /// box draws from (`effective_visibility().chat`). It replaces the plain one, and is told it is in a world.
     fn chat_with_the_games_hud(&mut self) {
-        use crate::fork_ext::addons::{health::HealthBarClaimsRegistry, visibility::{self, HudClaimsRegistry, VisibilityLease}};
+        use crate::fork_ext::addons::{claims::HealthBarClaimsRegistry, visibility::{self, HudClaimsRegistry, VisibilityLease}};
         window_takeover::release_vm(self.chat.vm);
         let a = bundled_edited("eqoa_chat", None);
         let host = Host::for_addon(&a).unwrap();
@@ -1339,7 +1339,7 @@ impl Rig {
         let lease = VisibilityLease::with_hud_claims(std::rc::Rc::new(std::cell::RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
         let health = host.snapshot.get().health;
         lease.update(health, true);
-        visibility::install_managed_health_adapter(&host, &lease).unwrap();
+        visibility::install_hud_api(&host, &lease).unwrap();
         let bridge = crate::fork_ext::addons::bridge::Bridge::install(&host).unwrap();
         native_core::CORE.with(|c| c.borrow_mut().view.in_world = true); // (the fixture above may have changed it)
         host.run_addon(&a).unwrap();

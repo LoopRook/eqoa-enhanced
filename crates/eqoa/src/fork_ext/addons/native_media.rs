@@ -103,8 +103,8 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
     if lua.named_registry_value::<Table>("eqoa_root").is_err() {
         return Ok(());
     }
-    let forge: Table = lua.globals().get("UiForge")?;
-    let load: Function = forge.get("LoadTexture")?;
+    let forge = super::services::get(lua)?;
+    let load: Function = forge.get(super::services::LOAD_TEXTURE)?;
     bind(
         lua,
         "textures",
@@ -140,7 +140,7 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
             }
         })?,
     )?;
-    let create: Function = forge.get("CreateTextureFromMemory")?;
+    let create: Function = forge.get(super::services::CREATE_TEXTURE_FROM_MEMORY)?;
     bind(
         lua,
         "textures",
@@ -287,8 +287,8 @@ pub(crate) fn sound(lua: &Lua, owner: &Rc<RefCell<super::sound::SoundBank>>) -> 
                     "native paths must be relative",
                 );
             }
-            let forge: Table = lua.globals().get("UiForge")?;
-            let load: Function = forge.get("LoadSound")?;
+            let forge = super::services::get(lua)?;
+            let load: Function = forge.get(super::services::LOAD_SOUND)?;
             let Some(id) = load.call::<Option<u32>>(path)? else {
                 return error(
                     lua,

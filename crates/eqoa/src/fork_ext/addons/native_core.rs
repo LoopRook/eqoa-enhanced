@@ -155,35 +155,6 @@ impl Event {
     }
 }
 
-/// Forge consumers retain only their own source stream, with a local cursor.
-#[derive(Default)]
-pub(crate) struct RetainedStream {
-    pub entries: VecDeque<(u64, Event)>,
-    pub next: u64,
-    bytes: usize,
-}
-impl RetainedStream {
-    fn push(&mut self, event: &Event) {
-        let index = self.next;
-        self.next += 1;
-        while self.entries.len() >= 1024 || self.bytes.saturating_add(event.bytes) > 2 * 1024 * 1024
-        {
-            let Some((_, old)) = self.entries.pop_front() else {
-                break;
-            };
-            self.bytes = self.bytes.saturating_sub(old.bytes);
-        }
-        if event.bytes <= 2 * 1024 * 1024 {
-            self.bytes += event.bytes;
-            self.entries.push_back((index, event.clone()));
-        }
-    }
-    fn clear(&mut self) {
-        self.entries.clear();
-        self.bytes = 0;
-    }
-}
-
 pub(crate) struct Core {
     pub view: View,
     pub generation: u64,
@@ -199,8 +170,6 @@ pub(crate) struct Core {
     pending_player_before: Option<Json>,
     camera_tick: u64,
     pending_camera_before: Option<Json>,
-    pub forge_cooldowns: RetainedStream,
-    pub forge_combat: RetainedStream,
     pub chat: VecDeque<Json>,
     pub stats_received: bool,
     pub effects_received: bool,
@@ -248,8 +217,6 @@ impl Default for Core {
             pending_player_before: None,
             camera_tick: u64::MAX,
             pending_camera_before: None,
-            forge_cooldowns: RetainedStream::default(),
-            forge_combat: RetainedStream::default(),
             chat: VecDeque::new(),
             stats_received: false,
             effects_received: false,
@@ -416,12 +383,6 @@ impl Core {
             only_vm,
             audience,
         };
-        if event.name.starts_with("cooldown.") {
-            self.forge_cooldowns.push(&event);
-        }
-        if event.name == "combat.hit" {
-            self.forge_combat.push(&event);
-        }
         super::native_events::publish(&event);
         self.events.push_back(event);
     }
@@ -524,8 +485,6 @@ impl Core {
         self.motion_tick = u64::MAX;
         self.pending_camera_before = None;
         self.camera_tick = u64::MAX;
-        self.forge_cooldowns.clear();
-        self.forge_combat.clear();
         self.entity_worlds.clear();
         self.entity_hint.clear();
         self.entity_versions.clear();
