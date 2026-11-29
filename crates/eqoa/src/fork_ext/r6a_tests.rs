@@ -516,6 +516,17 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
     )
     .unwrap();
 
+    // No walker (no camera yet): both answer `unavailable` instead of the last camera
+    frame(&p, None, &h);
+    h.execute(
+        r#"
+        local c, cerr = eqoa.camera.get()
+        assert(c == nil and cerr.code == 'unavailable', 'camera.get: ' .. tostring(cerr and cerr.code))
+        local comp, perr = eqoa.camera.compass()
+        assert(comp == nil and perr.code == 'unavailable', 'camera.compass: ' .. tostring(perr and perr.code))
+        "#,
+    )
+    .unwrap();
 }
 
 #[test]

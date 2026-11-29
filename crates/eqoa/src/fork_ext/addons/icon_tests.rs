@@ -1613,3 +1613,38 @@ fn icon_cache_unresolvable_id_looked_up_once_not_every_frame() {
     });
 }
 
+#[test]
+fn icon_cache_high_bit_surface_id_resolves_as_u32_and_zero_control() {
+    let mut lib = esf::Library::new();
+    let negative_id = -1000i32; // 0xFFFFFC18 as u32: the container stores the id signed
+    let expected_u32 = negative_id as u32;
+    lib.add("SPELLICON.ESF", make_test_container_with_surface(negative_id, 32, 32));
+
+    icons::update_live_data(&lib, None, &[expected_u32]);
+    assert!(icons::snapshot_has_icon(expected_u32), "a surface with bit 31 set is indexed by its u32 hash");
+
+    let Some(gpu) = TestGpu::new() else {
+        eprintln!("SKIP icon_cache_high_bit_surface_id_resolves_as_u32_and_zero_control: no GPU available");
+        return;
+    };
+    let host = Host::new().unwrap();
+    let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
+    attach(&host, textures);
+
+    let (loaded, w, h): (bool, u32, u32) = host
+        .lua
+        .load(format!(
+            r#"
+            local tex, w, h = IconShim.GetTexture({expected_u32})
+            return tex ~= nil, w or 0, h or 0
+            "#
+        ))
+        .eval()
+        .unwrap();
+    assert!(loaded, "eqoa.icons.resource with the unsigned hash must resolve");
+    assert_eq!((w, h), (32, 32));
+
+    // negative control: hash 0 (what a max(0) clamp of the negative hash would ask for) answers nothing
+    let loaded_zero: bool = host.lua.load("return IconShim.GetTexture(0) ~= nil").eval().unwrap();
+    assert!(!loaded_zero, "control: hash 0 resolves nothing");
+}

@@ -389,10 +389,11 @@ fn install_test_probes(host: &Host, lease: &VisibilityLease) -> mlua::Result<()>
         "test_hold_hud",
         host.lua.create_function(move |_, (element, owner): (String, Option<String>)| {
             let leaves = native_leaves(&element).ok_or_else(|| mlua::Error::runtime("unknown HUD element"))?;
+            let mut all = true;
             for leaf in leaves {
-                disable_element(&mut intent.borrow_mut(), snapshot.get(), leaf, owner.clone())?;
+                all &= disable_element(&mut intent.borrow_mut(), snapshot.get(), leaf, owner.clone())?;
             }
-            Ok(true)
+            Ok(all)
         })?,
     )?;
     Ok(())
