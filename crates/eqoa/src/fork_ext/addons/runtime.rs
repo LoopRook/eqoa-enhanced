@@ -1557,19 +1557,23 @@ mod tests {
                 "empty/diagnostic manager must still open"
             );
         }
+        fs::create_dir_all(root.0.join("legacy")).unwrap();
         fs::write(
-            root.0.join("legacy.lua"),
+            root.0.join("legacy").join("legacy.lua"),
             "error('must not execute during discovery')",
         )
         .unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root.0);
         let runtime = Runtime::new(Paths::select(root.0.clone(), None, None));
         assert_eq!(runtime.discovery().addons.len(), 1);
         assert_eq!(runtime.launch(false), Launch::Dormant);
+        fs::create_dir_all(root.0.join("added")).unwrap();
         fs::write(
-            root.0.join("added.lua"),
+            root.0.join("added").join("added.lua"),
             "error('no automatic rediscovery')",
         )
         .unwrap();
+        crate::fork_ext::addons::fixture::eqoa1(&root.0);
         assert_eq!(
             runtime.discovery().addons.len(),
             1,

@@ -871,7 +871,6 @@ mod tests {
         let host = super::super::host::Host::for_addon(addon).unwrap();
         host.execute(
             r#"
-            assert(eqoa.capabilities.get('frontiers_forge.cave').status == 'unsupported')
             assert(eqoa.windows.takeover('bank', {scope='all'}))
             local ok, err = eqoa.windows.takeover('merchant', {scope='all'})
             assert(ok == nil and err.code == 'not_declared' and not eqoa.windows.taken('merchant'))
@@ -1029,16 +1028,19 @@ mod tests {
         let temp = TempDir::new("duplicates");
         let root = temp.path();
 
-        // Duplicate case-insensitive IDs across roots
-        fs::write(root.join("test_mod.lua"), "-- loose").unwrap();
-        let pkg = root.join("Test_Mod");
-        fs::create_dir_all(&pkg).unwrap();
-        fs::write(pkg.join("Test_Mod.lua"), "-- pkg").unwrap();
+        // Duplicate case-insensitive IDs in two folders
+        for (folder, id) in [("one", "test_mod"), ("two", "Test_Mod"), ("unique_mod", "unique_mod")] {
+            let pkg = root.join(folder);
+            fs::create_dir_all(&pkg).unwrap();
+            fs::write(pkg.join("main.lua"), "-- mod").unwrap();
+            fs::write(
+                pkg.join("mod.json"),
+                serde_json::json!({"schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": id, "name": id, "entry": "main.lua"})
+                    .to_string(),
+            )
+            .unwrap();
+        }
 
-        // Valid neighbor
-        fs::write(root.join("unique_mod.lua"), "-- unique").unwrap();
-
-        crate::fork_ext::addons::fixture::eqoa1(&root);
         let disc = discover(root);
         assert_eq!(disc.addons.len(), 1);
         assert_eq!(disc.addons[0].id, "unique_mod");

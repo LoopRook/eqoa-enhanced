@@ -1071,7 +1071,7 @@ mod tests {
                 .any(|d| d.contains("failed to decode PNG") || d.contains("invalid PNG header"))
         );
         assert!(diagnostics.iter().any(|d| d.contains("parent traversal")));
-        let log_content = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_content = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         assert!(
             log_content.contains("nonexistent.png"),
             "missing optional texture logged to addons_error.log: {log_content}"
@@ -1088,7 +1088,7 @@ mod tests {
             .eval()
             .unwrap();
         assert_eq!(missing_again, Value::Nil);
-        let log_content2 = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_content2 = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         let lines_after = log_content2
             .lines()
             .filter(|l| l.contains("nonexistent.png"))
@@ -1134,7 +1134,7 @@ mod tests {
             "missing optional texture must raise no visible diagnostic, got: {diags:?}"
         );
 
-        let log_content = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_content = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         assert!(
             log_content.contains("class_icons/bard.png"),
             "missing optional texture logged to addons_error.log: {log_content}"
@@ -1154,7 +1154,7 @@ mod tests {
             diags_repeat.is_empty(),
             "repeated misses still raise no visible diagnostics"
         );
-        let log_repeat = fs::read_to_string(root.join("addons_error.log")).unwrap_or_default();
+        let log_repeat = fs::read_to_string(addon.package_root.join("addons_error.log")).unwrap_or_default();
         assert_eq!(
             log_repeat
                 .lines()
