@@ -6,7 +6,7 @@
 //! game's own HUD pass through the authentic `UiRaster` and `esf::Font` (ArialUI).
 //!
 //! Draw calls use reusable command and text buffers (zero text-storage allocations
-//! after warmup) and execute in `fork_hud::draw` when the HUD is visible. Native
+//! after warmup) and execute in `modhud::draw` when the HUD is visible. Native
 //! art composition retains upstream resource-name hash formatting allocations.
 
 use crate::ui::Layout;

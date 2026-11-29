@@ -9,7 +9,7 @@ use crate::loot::{AutoLoot, Loot, LootOut};
 use crate::merchant::{Merchant, MerchantOut, Shop};
 use crate::trade::{Trade, TradeMsg, TradeOut, TradeState};
 use net::dump::ItemList;
-#[path = "fork_ext/a1_pass_npcw.rs"] pub(in crate::play) mod fork_pass;
+#[path = "fork_ext/a1_pass_npcw.rs"] pub(in crate::play) mod held;
 
 /// The three windows and what they read.
 #[derive(Default)]
@@ -175,7 +175,7 @@ impl Play {
                 } else {
                     self.session.send_opcode(0x0016);
                 }
-                if self.mode == 1 && super::fork_hooks::window_taken(self, 1) { self.npcw.loot_open = false; self.mode = 0; }
+                if self.mode == 1 && super::modplay::window_taken(self, 1) { self.npcw.loot_open = false; self.mode = 0; }
             }
             0x0016 => {
                 // LootClose, and the corpse forgotten
@@ -214,7 +214,7 @@ impl Play {
                     self.mode = 10;
                     self.npcw.shop.pending = false;
                 }
-                if self.mode == 10 && super::fork_hooks::window_taken(self, 10) { self.npcw.merchant_open = false; self.mode = 0; }
+                if self.mode == 10 && super::modplay::window_taken(self, 10) { self.npcw.merchant_open = false; self.mode = 0; }
             }
             0x00D7 => {
                 // Msg00D7: the pending flags cleared
@@ -507,7 +507,7 @@ impl Play {
             }
         }
         self.cues.extend(cues.into_iter().map(crate::sound::Cue::Ui));
-        super::fork_hooks::npcw_requests(self, &mut loot_out, &mut merch_out);
+        super::modplay::npcw_requests(self, &mut loot_out, &mut merch_out);
         for o in loot_out {
             eprintln!("play: loot request {o:?}");
             match o {

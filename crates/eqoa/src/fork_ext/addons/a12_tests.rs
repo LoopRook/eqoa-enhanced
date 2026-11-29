@@ -162,9 +162,9 @@ impl Hud {
 
 fn hidden() -> (bool, bool, bool) {
     (
-        crate::hud::fork_hud::plates_hidden(),
-        crate::hud::fork_hud::damage_hidden(),
-        crate::hud::fork_hud::rings_hidden(),
+        crate::hud::modhud::plates_hidden(),
+        crate::hud::modhud::damage_hidden(),
+        crate::hud::modhud::rings_hidden(),
     )
 }
 
@@ -226,13 +226,13 @@ fn a12_two_mods_holding_one_switch_keep_it_until_both_let_go() {
     a.host.execute("t=assert(eqoa.hud.hide('name_plates'))").unwrap();
     b.host.execute("t=assert(eqoa.hud.hide('name_plates'))").unwrap();
     a.publish();
-    assert!(crate::hud::fork_hud::plates_hidden());
+    assert!(crate::hud::modhud::plates_hidden());
     a.lease.clear();
     a.publish();
-    assert!(crate::hud::fork_hud::plates_hidden(), "the other mod still holds it");
+    assert!(crate::hud::modhud::plates_hidden(), "the other mod still holds it");
     b.lease.clear();
     b.publish();
-    assert!(!crate::hud::fork_hud::plates_hidden());
+    assert!(!crate::hud::modhud::plates_hidden());
 }
 
 #[test]
@@ -487,11 +487,11 @@ fn guards_ok(src: &str) -> bool {
 fn stat_window_a_mod_holds_back_the_games_stat_window_and_gives_it_back() {
     let h = hud();
     // negative control: no mod holds it, the game draws it
-    assert!(crate::hud::fork_hud::stat_window_visible());
+    assert!(crate::hud::modhud::stat_window_visible());
     assert!(super::hud_layout::hud_element_visible("stat_window"));
     h.host.execute("claim=assert(eqoa.hud.hide('stat_window'))").unwrap();
     h.publish();
-    assert!(!crate::hud::fork_hud::stat_window_visible());
+    assert!(!crate::hud::modhud::stat_window_visible());
     assert!(!super::hud_layout::hud_element_visible("stat_window"), "reads as hidden through eqoa.hud.visible");
     h.host.execute("assert(#eqoa.hud.hidden_by('stat_window')==1)").unwrap();
     // it holds back only the Stat Window: the other overlays stay the game's
@@ -500,13 +500,13 @@ fn stat_window_a_mod_holds_back_the_games_stat_window_and_gives_it_back() {
     assert!(super::hud_layout::hud_element_visible("target"));
     // the player's "Use the game's windows" gives the game's window back while the mod still holds its claim
     super::window_takeover::set_use_game_windows(true);
-    assert!(crate::hud::fork_hud::stat_window_visible(), "the switch is on: the game's Stat Window");
+    assert!(crate::hud::modhud::stat_window_visible(), "the switch is on: the game's Stat Window");
     assert!(super::hud_layout::hud_element_visible("stat_window"));
     super::window_takeover::set_use_game_windows(false);
-    assert!(!crate::hud::fork_hud::stat_window_visible(), "the switch is off again: held");
+    assert!(!crate::hud::modhud::stat_window_visible(), "the switch is off again: held");
     h.host.execute("assert(eqoa.hud.show(claim))").unwrap();
     h.publish();
-    assert!(crate::hud::fork_hud::stat_window_visible(), "shown again");
+    assert!(crate::hud::modhud::stat_window_visible(), "shown again");
     super::window_takeover::forget_switch_for_test();
 }
 
@@ -517,7 +517,7 @@ fn stat_window_the_other_hide_tokens_leave_it_to_the_game() {
         .execute("a=assert(eqoa.hud.hide('all')); b=assert(eqoa.hud.hide('all_pieces')); c=assert(eqoa.hud.hide('player'))")
         .unwrap();
     h.publish();
-    assert!(crate::hud::fork_hud::stat_window_visible(), "all, all_pieces and player do not hide it");
+    assert!(crate::hud::modhud::stat_window_visible(), "all, all_pieces and player do not hide it");
 }
 
 #[test]
@@ -527,17 +527,17 @@ fn stat_window_a_disabled_or_failed_mod_gives_it_back_and_two_mods_share_the_cla
     a.host.execute("t=assert(eqoa.hud.hide('stat_window'))").unwrap();
     b.host.execute("t=assert(eqoa.hud.hide('stat_window'))").unwrap();
     a.publish();
-    assert!(!crate::hud::fork_hud::stat_window_visible());
+    assert!(!crate::hud::modhud::stat_window_visible());
     a.lease.clear();
     a.publish();
-    assert!(!crate::hud::fork_hud::stat_window_visible(), "the other mod still holds it");
+    assert!(!crate::hud::modhud::stat_window_visible(), "the other mod still holds it");
     b.lease.clear();
     b.publish();
-    assert!(crate::hud::fork_hud::stat_window_visible(), "released when the last mod stops");
+    assert!(crate::hud::modhud::stat_window_visible(), "released when the last mod stops");
     // and the claim does not come back on its own
     b.lease.update(HealthSnapshot::new(true, 10, 10), true);
     b.publish();
-    assert!(crate::hud::fork_hud::stat_window_visible());
+    assert!(crate::hud::modhud::stat_window_visible());
 }
 
 /// The game's own key for the Stat Window (and `/stats`) is told to the mod that holds the window, and to no other mod; with
@@ -545,7 +545,7 @@ fn stat_window_a_disabled_or_failed_mod_gives_it_back_and_two_mods_share_the_cla
 /// declared (`piece`, `action`).
 #[test]
 fn stat_window_the_games_key_is_told_to_the_holder_only() {
-    use crate::hud::fork_hud::{stat_window_set_held, stat_window_toggle_held};
+    use crate::hud::modhud::{stat_window_set_held, stat_window_toggle_held};
     let a = hud();
     let b = hud_on(a.claims.clone());
     let listen = |h: &Hud, tag: &str| {
@@ -590,7 +590,7 @@ fn stat_window_the_games_key_is_told_to_the_holder_only() {
 /// holder that lets go stops hearing it.
 #[test]
 fn stat_window_every_holder_is_told_and_no_other() {
-    use crate::hud::fork_hud::stat_window_toggle_held;
+    use crate::hud::modhud::stat_window_toggle_held;
     let a = hud();
     let b = hud_on(a.claims.clone());
     let c = hud_on(a.claims.clone());
@@ -635,11 +635,11 @@ fn stat_window_the_guard_lines_sit_in_the_games_own_code() {
     let a = statplay.find("fn set_stat_window(").expect("set_stat_window");
     let body = &statplay[a..a + statplay[a..].find("/// `/stats`").unwrap()];
     // the hold asks the mod (`hud.piece_requested`) before the setting is touched, for `/stats on|off` and a click on the X
-    assert!(body.find("fork_hud::stat_window_set_held(on)").unwrap() < body.find("settings::set_stat_window(on)").unwrap());
+    assert!(body.find("modhud::stat_window_set_held(on)").unwrap() < body.find("settings::set_stat_window(on)").unwrap());
     // and the key and `/stats` alone (`toggle_stat_window`) ask before the toggle is worked out from the setting
     let t = statplay.find("fn toggle_stat_window(").expect("toggle_stat_window");
     let toggle = &statplay[t..t + statplay[t..].find("
     }
 ").unwrap()];
-    assert!(toggle.find("fork_hud::stat_window_toggle_held()").unwrap() < toggle.find("settings::stat_window()").unwrap(), "{toggle}");
+    assert!(toggle.find("modhud::stat_window_toggle_held()").unwrap() < toggle.find("settings::stat_window()").unwrap(), "{toggle}");
 }

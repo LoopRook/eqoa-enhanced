@@ -15,7 +15,7 @@ use crate::fork_ext::addons::{
     native_core::{self, CORE, Core},
     native_events, window_sessions as ws, window_takeover,
 };
-use crate::play::npcw::fork_pass as trade_pass;
+use crate::play::npcw::held as trade_pass;
 use net::dump::{Item, NetItem};
 use net::session::{Datagrams, Event, Session};
 use net::stream::Writer;

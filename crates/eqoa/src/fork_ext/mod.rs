@@ -55,6 +55,8 @@ pub mod report {
 pub mod report_core;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) mod session_replay;
+#[cfg(test)]
+mod seam_names_tests;
 pub mod telemetry;
 pub mod version;
 
@@ -101,6 +103,13 @@ pub fn is_plain_play(play: Option<&mut crate::play::Play>) -> bool {
         None => false,
     }
 }
+// The names the host's lines in the game's own files use (`crate::modhost` is this module).
+pub(crate) use bindpage as keys;
+pub(crate) use map::{capture_without_frame, draw_minimap};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use map::map_overlay;
+pub(crate) use modtools as tools;
+pub(crate) use prepare_controls as pad;
 pub(crate) fn prepare_controls(
     _report: &mut crate::input::Report,
     _connected: bool,

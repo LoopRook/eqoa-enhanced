@@ -477,9 +477,9 @@ pub(crate) fn tick(play: &mut Play) {
         }
         match kind {
             // the flags that open the game's window are private to `npcw` and `bankplay`: their children set them
-            TakeoverKind::Loot => crate::play::npcw::fork_pass::show_loot(play),
-            TakeoverKind::Merchant => crate::play::npcw::fork_pass::show_merchant(play),
-            TakeoverKind::Bank => crate::play::bankplay::fork_pass::show_bank(play),
+            TakeoverKind::Loot => crate::play::npcw::held::show_loot(play),
+            TakeoverKind::Merchant => crate::play::npcw::held::show_merchant(play),
+            TakeoverKind::Bank => crate::play::bankplay::held::show_bank(play),
             // the raid strips are not held sessions: nothing of theirs is passed
             _ => {}
         }

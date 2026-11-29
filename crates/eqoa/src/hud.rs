@@ -16,7 +16,7 @@ use render::ui::{Anchor, Quad, Vertical};
 use vi::ui::TextScroll;
 
 #[path = "fork_ext/hud.rs"]
-pub(crate) mod fork_hud;
+pub(crate) mod modhud;
 
 /// What the HUD reads off the client this frame.
 #[derive(Clone, Debug, Default)]
@@ -861,7 +861,7 @@ impl Hud {
         self.draw_target(vui, ui, TARGET_AT, s);
         crate::hudlayout::end(ui.ui, m);
         if let Some(rect) = crate::fork_ext::report_core::hud_button(vui, ui) { self.note(ui, rect, Pick::Report); }
-        fork_hud::draw(vui, ui, s, self.glow0);
+        modhud::draw(vui, ui, s, self.glow0);
         // the minimap's place, out at a wide window's right and up a tall
         // one's top with the quick menus (`map::mini::FRAME`)
         if s.minimap {

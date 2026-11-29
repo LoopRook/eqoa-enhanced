@@ -400,7 +400,7 @@ fn one_press_l1_body() {
     keys_core::flush_deferred();
     frames(&mods, &mut context, 1);
     super::visibility::publish_claims(&claims.borrow());
-    assert!(!crate::hud::fork_hud::chat_window_visible(), "control: the mod hides the game's chat");
+    assert!(!crate::hud::modhud::chat_window_visible(), "control: the mod hides the game's chat");
     let told = || KEYS_CORE.with(|c| c.borrow().stream_counts.get("chat.history_scroll").copied().unwrap_or(0));
     let last_told = || {
         KEYS_CORE.with(|c| {
@@ -491,7 +491,7 @@ fn one_press_stats_box_body() {
     let (stats, _lease) = keys_stats_box(&claims);
     frames(&[&stats], &mut context, 3);
     super::visibility::publish_claims(&claims.borrow());
-    assert!(!crate::hud::fork_hud::stat_window_visible(), "control: the mod holds the game's Stat Window");
+    assert!(!crate::hud::modhud::stat_window_visible(), "control: the mod holds the game's Stat Window");
     let box_on = || super::options::get_toggle("eqoa_stats_box", "stats_box").unwrap_or(false);
     let mut play = crate::play::Play::bundled_ui_fixture();
     let mut rt = keys_runtime();

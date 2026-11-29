@@ -289,7 +289,7 @@
 #![allow(clippy::too_many_arguments)]
 
 #[path = "fork_ext/options.rs"]
-mod fork_options;
+mod extra;
 
 use crate::bindpage::ControlsPage;
 use crate::macropage::MacrosPage;
@@ -622,7 +622,7 @@ impl WndOptions {
         self.saved_spell_bar_scale = crate::hudlayout::piece_scale_percent(crate::hudlayout::Piece::SpellBars);
         self.spell_bar_scale_edited = false;
         self.saved_binds = crate::settings::binds();
-        crate::fork_ext::bindpage::session_begin();
+        crate::modhost::keys::session_begin();
         self.edit = [(o.no_faction == 0) as u8, (o.no_loot == 0) as u8, o.auto_attack, o.vibration];
         self.sel = 0;
         self.page = -1;
@@ -797,7 +797,7 @@ impl WndOptions {
                 o.no_damage = s.no_damage;
                 crate::settings::set_client(self.saved_client);
                 crate::settings::set_binds(self.saved_binds.clone());
-                crate::fork_ext::bindpage::session_cancel();
+                crate::modhost::keys::session_cancel();
                 if self.spell_bar_scale_edited {
                     crate::hudlayout::set_piece_scale_percent(crate::hudlayout::Piece::SpellBars, self.saved_spell_bar_scale);
                     self.spell_bar_scale_edited = false;
@@ -1428,7 +1428,7 @@ impl WndOptions {
                         let at = all.iter().position(|&r| r == crate::settings::frame_rate()).unwrap_or(0);
                         c.frame_rate = Some(all[(at + if d < 0 { all.len() - 1 } else { 1 }) % all.len()]);
                     }
-                    _ => { fork_options::change(&mut c, self.item); }
+                    _ => { extra::change(&mut c, self.item); }
                 }
                 crate::settings::set_client(c);
             }
@@ -1510,7 +1510,7 @@ impl WndOptions {
         }
         // ✕ on Texture Folder shows it, as left and right do (`change`); on
         // any other row of a page it does nothing, as on the game's
-        if self.page == 3 && self.cat.is_some() && fork_options::activate(self.item) {
+        if self.page == 3 && self.cat.is_some() && extra::activate(self.item) {
             cues.push(8);
             return false;
         }
@@ -1945,7 +1945,7 @@ impl WndOptions {
     /// Group `g`'s menu of its categories, as the groups' (`draw_groups`), in
     /// its place.
     fn draw_categories(&mut self, vui: &Vui, r: &mut dyn Raster, g: usize) {
-        let names: Vec<&str> = group_categories(g).into_iter().map(|c| fork_options::pages()[c].name).collect();
+        let names: Vec<&str> = group_categories(g).into_iter().map(|c| extra::pages()[c].name).collect();
         let (sel, live) = (self.cat_sel, self.cat.is_none());
         Self::draw_menu_of(vui, r, &mut self.window5, &mut self.hits, &names, sel, live);
     }
@@ -2015,7 +2015,7 @@ impl WndOptions {
     /// What category `c`'s page says beside its Back legend (`Note`), its
     /// row being the one drawn last (`item`).
     fn page_note(&self, c: usize) -> Option<String> {
-        let cat = &fork_options::pages()[c];
+        let cat = &extra::pages()[c];
         if crate::settings::qol::item_off(self.item, TARGET_LEVEL) && cat.items.contains(&self.item) {
             return Some(OFF_HERE.to_string());
         }
@@ -2652,7 +2652,7 @@ const CATEGORIES: &[Category] = &{
 
 /// The categories group `g` lists, by their place in `CATEGORIES`.
 fn category(i: usize) -> Category {
-    let mut cat = fork_options::pages()[i];
+    let mut cat = extra::pages()[i];
     cat.items = match (crate::settings::pc_mode(), cat.name) {
         // the Controller's: HUD Scale and Nameplate Size (petitions 2912,
         // 2908), the chat's sizes the PC's
@@ -2671,7 +2671,7 @@ fn category(i: usize) -> Category {
 
 fn group_categories(g: usize) -> Vec<usize> {
     let group = GROUPS[g].0;
-    (0..fork_options::pages().len()).filter(|&i| fork_options::pages()[i].group == group && !category(i).items.is_empty()).collect()
+    (0..extra::pages().len()).filter(|&i| extra::pages()[i].group == group && !category(i).items.is_empty()).collect()
 }
 
 /// The group `g`'s one category when it has only one, its page opened from
@@ -2749,6 +2749,15 @@ const fn menus_fit(cats: &[Category]) -> bool {
 
 const _: () = assert!(menus_fit(CATEGORIES), "a group's menu would be empty or too tall");
 
+/// Ids from here up are for rows from outside the game (`extra`); the game's own (`EXTENDED_ITEMS`) are all below.
+const OUTSIDE: i32 = 1000;
+const fn items_below(items: &[(i32, &str)], most: i32) -> bool {
+    let mut i = 0;
+    while i < items.len() && items[i].0 < most { i += 1; }
+    i == items.len()
+}
+const _: () = assert!(items_below(EXTENDED_ITEMS, OUTSIDE), "a game row's id is among the rows from outside");
+
 /// Extended's menus (`draw_groups`, `draw_categories`): the entries from the
 /// first row, the legend two under the last, as the options menu's six and
 /// its legend on its eighth row of nine (`draw_menu`), the window as tall as
@@ -2777,12 +2786,12 @@ const _: () = assert!(pages_fit(CATEGORIES), "a category's page would be too tal
 
 /// Whether `item` is one of Extended's rows.
 fn extended(item: i32) -> bool {
-    fork_options::items().any(|&(i, _)| i == item)
+    extra::items().any(|&(i, _)| i == item)
 }
 
 /// An Extended row's label.
 fn label_of(item: i32) -> &'static str {
-    fork_options::items().find(|&&(i, _)| i == item).map_or("", |&(_, l)| l)
+    extra::items().find(|&&(i, _)| i == item).map_or("", |&(_, l)| l)
 }
 
 /// An Extended row's value as its frame shows it; none for a slider
@@ -2936,7 +2945,7 @@ fn value_text(vui: &Vui, item: i32) -> Option<Vec<u16>> {
         }),
         32 => wide(c.output.as_ref().map_or(SYSTEM_DEFAULT, |d| d.as_str())),
         33 => wide(if crate::display::full() { "Full Screen" } else { "Window" }),
-        _ => return fork_options::value_text(vui, item, &c),
+        _ => return extra::value_text(vui, item, &c),
     })
 }
 

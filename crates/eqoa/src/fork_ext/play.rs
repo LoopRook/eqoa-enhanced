@@ -357,7 +357,7 @@ pub(crate) fn number_tags_wanted() -> bool {
 /// the player's "Use the game's windows" gives the game's window back (`stat_window_visible`). The one upstream line for it.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn stat_figures_wanted() -> bool {
-    !crate::settings::qol::off(crate::settings::qol::STAT_CAPS) && !crate::hud::fork_hud::stat_window_visible()
+    !crate::settings::qol::off(crate::settings::qol::STAT_CAPS) && !crate::hud::modhud::stat_window_visible()
 }
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn stat_figures_wanted() -> bool {
@@ -772,7 +772,7 @@ fn close_hidden_session(
         }
         TakeoverKind::Merchant => {
             tlog!("takeover: merchant hidden session closed ({})", owed.reason);
-            crate::play::npcw::fork_pass::merchant_mut(&mut play.npcw).visible = false;
+            crate::play::npcw::held::merchant_mut(&mut play.npcw).visible = false;
             play.npcw.shop = Default::default();
         }
         TakeoverKind::Bank => {
@@ -925,7 +925,7 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
         if crate::fork_ext::addons::native_core::capture_requested()
             || crate::fork_ext::addons::window_takeover::has_activity()
         {
-            super::raidplay::fork_win::snapshot_raid(_play);
+            super::raidplay::held::snapshot_raid(_play);
         }
         // the change events of crafting, mail, the auction, the raid and the factions: one a step each
         crate::fork_ext::addons::change_events::flush();
@@ -1618,7 +1618,7 @@ mod report_state;
 #[path = "fork_observer.rs"]
 mod fork_observer;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn fork_observer() -> Box<dyn crate::hooks::Observer> {
+pub(crate) fn extra_observer() -> Box<dyn crate::hooks::Observer> {
     fork_observer::observer()
 }
 
@@ -1781,18 +1781,19 @@ impl crate::hooks::Observer for HostObserver {
     fn held(&self, _play: &Play) -> crate::hideui::Parts {
         crate::fork_ext::addons::visibility::held_parts(&crate::fork_ext::addons::visibility::effective_visibility())
     }
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        Some(self)
-    }
+}
+
+/// The host's observer in `list`, found by upcasting each (`Observer: Any`); `None` when the list has none. The cast is
+/// of the observer itself (`&**o`), not of the `Box` that holds it: a `Box<dyn Observer>` is its own `Any`.
+#[cfg(not(target_arch = "wasm32"))]
+fn find_host_observer(list: &[Box<dyn crate::hooks::Observer>]) -> Option<&HostObserver> {
+    list.iter().find_map(|o| (&**o as &dyn std::any::Any).downcast_ref::<HostObserver>())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Play {
     fn host_observer(&self) -> &HostObserver {
-        self.observers
-            .iter()
-            .find_map(|o| o.as_any()?.downcast_ref::<HostObserver>())
-            .expect("the host's observer is in every play's list")
+        find_host_observer(&self.observers).expect("the host's observer is in every play's list")
     }
     /// The health this play was told of (channel 0x42): the host's observer
     /// holds it, so it ends with the `Play`.
@@ -3113,7 +3114,7 @@ fn dispatch_broker_action(
             }
         }
         ActionKind::ReadyCheckAnswer { id, ready } => {
-            match super::raidplay::fork_win::answer_ready(play, *id, *ready) {
+            match super::raidplay::held::answer_ready(play, *id, *ready) {
                 Ok(()) => DispatchOutcome::Completed {
                     detail: Some(serde_json::json!({"id": id, "ready": ready, "sent": true})),
                 },
@@ -3126,7 +3127,7 @@ fn dispatch_broker_action(
                 2 => net::raid::Choice::Greed,
                 _ => net::raid::Choice::Pass,
             };
-            match super::raidplay::fork_win::answer_roll(play, *id, c) {
+            match super::raidplay::held::answer_roll(play, *id, c) {
                 Ok(()) => {
                     let choice_name = match c {
                         net::raid::Choice::Need => "need",
@@ -4128,7 +4129,12 @@ fn weapon_sets_requests(play: &mut Play, ready: bool) {
     }
 }
 
-pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) -> bool {
+/// The mods' part of whether the HUD's kept picture is stale: a window the mods asked to close, the HUD or the visible
+/// parts changed, the mods' layer dirty. It does the host's per-frame work every time it is called (the held-back
+/// request sweeps, the readiness publication), so it is called on a line of its own, never as a term of a condition
+/// that can skip it. The game's own terms (a game step, the loading screen up or down) are not in it: `play.rs` adds
+/// them to its own condition.
+pub(super) fn hud_stale(play: &mut Play) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
         a7_play::hide_taken_requests(play);
@@ -4159,13 +4165,19 @@ pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) 
         let hud_changed = play.forge_health_mut().hud_changed(hidden);
         let vis_changed = play.forge_health_mut().vis_changed(vis);
         let layer_dirty = crate::fork_ext::addons::hud_layer::take_dirty();
-        hud_changed || vis_changed || layer_dirty || options_closed || step || loading_changed
+        hud_changed || vis_changed || layer_dirty || options_closed
     }
     #[cfg(target_arch = "wasm32")]
     {
         let _ = play;
-        step || loading_changed
+        false
     }
+}
+
+/// `hud_stale` with the game's own terms: the whole "is the kept HUD stale" answer, for the tests that drive it.
+pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) -> bool {
+    let stale = hud_stale(play);
+    stale || step || loading_changed
 }
 use crate::fork_ext::telemetry::{CombatEvent, CombatKind};
 struct CombatSnapshot {
@@ -4248,6 +4260,31 @@ impl Play {
 }
 #[cfg(test)]
 mod tests {
+    /// The host finds its observer in a `Play`'s list by upcasting it to `Any`, whichever place it has in the list
+    /// and with other observers beside it. Controls: a list without it finds none (so the cast is a real question),
+    /// and the cast of the `Box` instead of what it holds answers for the `Box`, never for the observer: the form
+    /// that is easy to get wrong.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn the_host_finds_its_observer_by_upcasting_in_either_order_and_not_by_the_box() {
+        use std::any::{Any, TypeId};
+        struct Recorder;
+        impl crate::hooks::Observer for Recorder {}
+        let recorder = || -> Box<dyn crate::hooks::Observer> { Box::new(Recorder) };
+        for list in [vec![recorder(), observer()], vec![observer(), recorder()], vec![observer()]] {
+            assert!(super::find_host_observer(&list).is_some(), "the host's observer is found, a recorder beside it or not");
+        }
+        assert!(super::find_host_observer(&[recorder(), recorder()]).is_none(), "control: a list without it finds none");
+        assert!(super::find_host_observer(&[]).is_none(), "control: an empty list finds none");
+        // the one it finds is the one in the list, not a new one
+        let list = vec![recorder(), observer()];
+        let found = super::find_host_observer(&list).unwrap() as *const super::HostObserver as *const ();
+        assert_eq!(found, &*list[1] as *const dyn crate::hooks::Observer as *const (), "it is the listed observer itself");
+        // control: asking the `Box` (`o.type_id()` on `&Box<dyn Observer>` is the Box's) says it is not a HostObserver
+        assert_ne!((&list[1] as &dyn Any).type_id(), TypeId::of::<super::HostObserver>());
+        assert_eq!((&*list[1] as &dyn Any).type_id(), TypeId::of::<super::HostObserver>());
+    }
+
     use super::*;
     /// A play made takes what its observers hold, not what the last play left held: a part held for a
     /// play that is gone is shown again in the next. Control: the line in `Play::new` removed fails this.
@@ -4399,7 +4436,7 @@ mod tests {
         let stock = p.forge_snapshot(None).chat_history;
         assert!(!stock.active, "stock mode 33 scrolls the native chat");
         assert!(
-            crate::hud::fork_hud::chat_history_keeps_ability_bar(p.mode),
+            crate::hud::modhud::chat_history_keeps_ability_bar(p.mode),
             "stock mode 33 keeps the ability bar up"
         );
 
@@ -4411,11 +4448,11 @@ mod tests {
         assert!(claimed.active, "claimed chat follows R2");
         assert_eq!(claimed.total, 0, "no invented scroll");
         assert!(
-            crate::hud::fork_hud::chat_history_keeps_ability_bar(p.mode),
+            crate::hud::modhud::chat_history_keeps_ability_bar(p.mode),
             "the ability bar stays up while the claimed chat is scrolled"
         );
         assert!(
-            crate::hud::fork_hud::ability_bar_shown(false, p.mode),
+            crate::hud::modhud::ability_bar_shown(false, p.mode),
             "the carousel's mode list takes the claimed chat too"
         );
 
@@ -4430,7 +4467,7 @@ mod tests {
         let vui = crate::ui::Vui::new(Default::default(), Default::default(), atlas);
         let mut wnd = crate::chat::WndChat::new();
         let draw = |wnd: &mut crate::chat::WndChat, dt: f32| {
-            crate::hud::fork_hud::draw_chat_window(wnd, &vui, &mut Discard, 0, dt);
+            crate::hud::modhud::draw_chat_window(wnd, &vui, &mut Discard, 0, dt);
         };
         p.chat_history_key(19, true);
         draw(&mut wnd, 0.44);
@@ -4480,7 +4517,7 @@ mod tests {
         publish_claims(&HudClaimsRegistry::new());
         assert!(!p.forge_snapshot(None).chat_history.active);
         assert!(
-            crate::hud::fork_hud::chat_history_keeps_ability_bar(p.mode),
+            crate::hud::modhud::chat_history_keeps_ability_bar(p.mode),
             "mode 33 keeps the carousel without a claim"
         );
         crate::fork_ext::chat_history::reset();
@@ -4941,7 +4978,7 @@ mod tests {
         assert!(crate::fork_ext::addons::take_open_request());
 
         // Now verify that when all non-health HUD elements have published claims and Play hits a
-        // connect gap / unready frame before Runtime::draw runs, fork_hud visibility predicates
+        // connect gap / unready frame before Runtime::draw runs, modhud visibility predicates
         // agree with health_redraw and report visible so ui.keep() never caches stale hidden quads.
         let mut reg = HudClaimsRegistry::new();
         let tok = InstanceToken::next().unwrap();
@@ -4967,20 +5004,20 @@ mod tests {
         assert!(health_redraw(&mut p, false, false));
 
         let hud_state = crate::hud::HudState::default();
-        assert!(!crate::hud::fork_hud::compass_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::group_compass_marks_visible(
+        assert!(!crate::hud::modhud::compass_visible(&hud_state));
+        assert!(!crate::hud::modhud::group_compass_marks_visible(
             &hud_state
         ));
-        assert!(!crate::hud::fork_hud::target_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::group_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::pet_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::power_bar_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::main_exp_bar_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::secondary_exp_bar_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::exp_bar_visible(&hud_state));
+        assert!(!crate::hud::modhud::target_visible(&hud_state));
+        assert!(!crate::hud::modhud::group_visible(&hud_state));
+        assert!(!crate::hud::modhud::pet_visible(&hud_state));
+        assert!(!crate::hud::modhud::power_bar_visible(&hud_state));
+        assert!(!crate::hud::modhud::main_exp_bar_visible(&hud_state));
+        assert!(!crate::hud::modhud::secondary_exp_bar_visible(&hud_state));
+        assert!(!crate::hud::modhud::exp_bar_visible(&hud_state));
         assert!(!crate::hideui::shows(crate::hideui::Part::Chat));
-        assert!(!crate::hud::fork_hud::ability_bar_visible());
-        assert!(!crate::hud::fork_hud::active_effects_visible());
+        assert!(!crate::hud::modhud::ability_bar_visible());
+        assert!(!crate::hud::modhud::active_effects_visible());
 
         // Connect gap occurs while PUBLISHED_VIS still holds claims:
         p.session.self_id = None;
@@ -4988,28 +5025,28 @@ mod tests {
             health_redraw(&mut p, false, false),
             "connect gap must invalidate HUD cache for all elements"
         );
-        assert!(crate::hud::fork_hud::compass_visible(&hud_state));
-        assert!(crate::hud::fork_hud::group_compass_marks_visible(
+        assert!(crate::hud::modhud::compass_visible(&hud_state));
+        assert!(crate::hud::modhud::group_compass_marks_visible(
             &hud_state
         ));
-        assert!(crate::hud::fork_hud::target_visible(&hud_state));
-        assert!(crate::hud::fork_hud::group_visible(&hud_state));
-        assert!(crate::hud::fork_hud::pet_visible(&hud_state));
-        assert!(crate::hud::fork_hud::power_bar_visible(&hud_state));
-        assert!(crate::hud::fork_hud::main_exp_bar_visible(&hud_state));
-        assert!(crate::hud::fork_hud::secondary_exp_bar_visible(&hud_state));
-        assert!(crate::hud::fork_hud::exp_bar_visible(&hud_state));
+        assert!(crate::hud::modhud::target_visible(&hud_state));
+        assert!(crate::hud::modhud::group_visible(&hud_state));
+        assert!(crate::hud::modhud::pet_visible(&hud_state));
+        assert!(crate::hud::modhud::power_bar_visible(&hud_state));
+        assert!(crate::hud::modhud::main_exp_bar_visible(&hud_state));
+        assert!(crate::hud::modhud::secondary_exp_bar_visible(&hud_state));
+        assert!(crate::hud::modhud::exp_bar_visible(&hud_state));
         assert!(crate::hideui::shows(crate::hideui::Part::Chat));
-        assert!(crate::hud::fork_hud::ability_bar_visible());
-        assert!(crate::hud::fork_hud::active_effects_visible());
+        assert!(crate::hud::modhud::ability_bar_visible());
+        assert!(crate::hud::modhud::active_effects_visible());
 
         // Reconnect restores readiness and reapplies active claims:
         p.session.self_id = Some(0x100);
         p.forge_health_mut().receive(&bytes);
         assert!(health_redraw(&mut p, false, false));
-        assert!(!crate::hud::fork_hud::compass_visible(&hud_state));
-        assert!(!crate::hud::fork_hud::ability_bar_visible());
-        assert!(!crate::hud::fork_hud::active_effects_visible());
+        assert!(!crate::hud::modhud::compass_visible(&hud_state));
+        assert!(!crate::hud::modhud::ability_bar_visible());
+        assert!(!crate::hud::modhud::active_effects_visible());
         assert!(!crate::hideui::shows(crate::hideui::Part::Chat));
     }
 
@@ -5322,7 +5359,7 @@ mod tests {
         // stays up: the native history box (about y 336..444) is below it.
         p.mode = 33;
         assert!(crate::hideui::shows(crate::hideui::Part::Chat));
-        assert!(crate::hud::fork_hud::chat_history_keeps_right_hud(33));
+        assert!(crate::hud::modhud::chat_history_keeps_right_hud(33));
         assert!(
             p.minimap_up(),
             "minimap must stay up in mode 33 with the stock chat"
@@ -5344,7 +5381,7 @@ mod tests {
         // Negative controls:
         // Even with chat claimed, opening a menu (mode 1) hides minimap
         p.mode = 1;
-        assert!(!crate::hud::fork_hud::chat_history_keeps_right_hud(1));
+        assert!(!crate::hud::modhud::chat_history_keeps_right_hud(1));
         assert!(
             !p.minimap_up(),
             "menu mode must hide minimap even if chat is claimed"

@@ -18,7 +18,7 @@ use winit::window::Window;
 /// method gets the `Play` shared, and the observer keeps its own state behind
 /// `Cell`/`RefCell`, so a line added to the chat while an event is being told
 /// still reaches every observer.
-pub trait Observer {
+pub trait Observer: std::any::Any {
     /// A frame drawn begins (`Play::frame`); `game_frame` on the game's own
     /// 30 a second, not on every frame drawn.
     fn frame(&self, _play: &Play, _walker: &Walker, _lib: &Library, _game_frame: bool) {}
@@ -35,11 +35,6 @@ pub trait Observer {
     /// The parts of the HUD this observer holds back this frame (`hideui`).
     fn held(&self, _play: &Play) -> crate::hideui::Parts {
         crate::hideui::Parts::NONE
-    }
-    /// This observer as itself, for code that put it in the list and wants it
-    /// back from a `Play` it was handed.
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        None
     }
 }
 

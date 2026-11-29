@@ -903,7 +903,7 @@ fn forge_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat
 
     // Verify chat window is claimed (suppressed) in plain play
     assert!(
-        !crate::hud::fork_hud::chat_window_visible(),
+        !crate::hud::modhud::chat_window_visible(),
         "chat_window must be claimed/hidden in plain play"
     );
 
@@ -916,7 +916,7 @@ fn forge_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat
     wnd.mode = 33;
     wnd.set_scroll(1);
     let mut recorder_history = TestBlitRecorder::default();
-    crate::hud::fork_hud::draw_chat_window(&mut wnd, &vui, &mut recorder_history, 1000, 0.016);
+    crate::hud::modhud::draw_chat_window(&mut wnd, &vui, &mut recorder_history, 1000, 0.016);
     assert_eq!(
         recorder_history.blits.len(),
         0,
@@ -935,11 +935,11 @@ fn forge_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat
     gpu.frame(&mut manager, snap.clone());
 
     assert!(
-        crate::hud::fork_hud::chat_window_visible(),
+        crate::hud::modhud::chat_window_visible(),
         "Wereoxxs EnableChatWindow during pause/start menu must be honoured"
     );
     let mut recorder_menu = TestBlitRecorder::default();
-    crate::hud::fork_hud::draw_chat_window(&mut wnd, &vui, &mut recorder_menu, 1000, 0.016);
+    crate::hud::modhud::draw_chat_window(&mut wnd, &vui, &mut recorder_menu, 1000, 0.016);
     assert!(
         !recorder_menu.blits.is_empty(),
         "game chat may draw in the start menu when Wereoxxs unhides it for pause"
@@ -954,7 +954,7 @@ fn forge_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat
     gpu.frame(&mut manager, snap.clone());
 
     assert!(
-        crate::hud::fork_hud::chat_window_visible(),
+        crate::hud::modhud::chat_window_visible(),
         "chat_window must be visible when unclaimed"
     );
 
@@ -962,7 +962,7 @@ fn forge_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat
     wnd.mode = 33;
     wnd.set_scroll(1);
     let mut recorder_unclaimed = TestBlitRecorder::default();
-    crate::hud::fork_hud::draw_chat_window(&mut wnd, &vui, &mut recorder_unclaimed, 1000, 0.016);
+    crate::hud::modhud::draw_chat_window(&mut wnd, &vui, &mut recorder_unclaimed, 1000, 0.016);
     assert!(
         !recorder_unclaimed.blits.is_empty(),
         "game chat history MUST draw when unclaimed"
@@ -1032,8 +1032,8 @@ fn forge_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
         published_visibility().any_hidden(),
         "healthy addon with all hide options must hold claims"
     );
-    assert!(!crate::hud::fork_hud::chat_window_visible());
-    assert!(!crate::hud::fork_hud::ability_bar_visible());
+    assert!(!crate::hud::modhud::chat_window_visible());
+    assert!(!crate::hud::modhud::ability_bar_visible());
 
     let entry = manager
         .entries()
@@ -1071,11 +1071,11 @@ fn forge_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
         "all hide claims must be released when addon hits a runtime error"
     );
     assert!(
-        crate::hud::fork_hud::chat_window_visible(),
+        crate::hud::modhud::chat_window_visible(),
         "game chat window must be visible again after addon fault"
     );
     assert!(
-        crate::hud::fork_hud::ability_bar_visible(),
+        crate::hud::modhud::ability_bar_visible(),
         "game ability bars must be visible again after addon fault"
     );
 }

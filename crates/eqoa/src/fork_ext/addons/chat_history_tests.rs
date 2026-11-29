@@ -276,18 +276,18 @@ fn forge_chat_history_keeps_ability_bar_in_mode_33_always() {
     );
     menus.sel = 0;
     let play_condition = |mode: i32| {
-        crate::hud::fork_hud::ability_bar_shown(matches!(mode, 0 | 30 | 38 | 43), mode)
+        crate::hud::modhud::ability_bar_shown(matches!(mode, 0 | 30 | 38 | 43), mode)
     };
     let draw = |menus: &mut HudMenus| {
         let mut r = BlitRecorder::default();
-        crate::hud::fork_hud::draw_hud_menus(menus, &vui, &mut r, 0, &|_, _| Vec::new());
+        crate::hud::modhud::draw_hud_menus(menus, &vui, &mut r, 0, &|_, _| Vec::new());
         r.blits.len()
     };
 
     // Stock mode 33 is not in upstream's carousel mode list, so the fork adds
     // it for the native chat too.
     clear_claims();
-    assert!(crate::hud::fork_hud::chat_history_keeps_ability_bar(33));
+    assert!(crate::hud::modhud::chat_history_keeps_ability_bar(33));
     assert!(play_condition(33), "stock mode 33 keeps the ability bar");
     assert!(
         draw(&mut menus) > 0,
@@ -297,7 +297,7 @@ fn forge_chat_history_keeps_ability_bar_in_mode_33_always() {
     // A claimed chat changes nothing here, and the bar's own claim still
     // hides it.
     set_claims(&["chat_window"]);
-    assert!(crate::hud::fork_hud::chat_history_keeps_ability_bar(33));
+    assert!(crate::hud::modhud::chat_history_keeps_ability_bar(33));
     assert!(
         play_condition(33),
         "claimed chat keeps the ability bar in mode 33"
@@ -312,10 +312,10 @@ fn forge_chat_history_keeps_ability_bar_in_mode_33_always() {
 
     // Negative controls: a menu (mode 1) still hides the bar, the other modes
     // are unchanged, and releasing the chat claim changes nothing.
-    assert!(!crate::hud::fork_hud::chat_history_keeps_ability_bar(1));
+    assert!(!crate::hud::modhud::chat_history_keeps_ability_bar(1));
     assert!(!play_condition(1), "a menu (mode 1) still hides the bar");
-    assert!(!crate::hud::fork_hud::chat_history_keeps_ability_bar(0));
-    assert!(!crate::hud::fork_hud::chat_history_keeps_ability_bar(30));
+    assert!(!crate::hud::modhud::chat_history_keeps_ability_bar(0));
+    assert!(!crate::hud::modhud::chat_history_keeps_ability_bar(30));
     clear_claims();
     assert!(
         play_condition(33),

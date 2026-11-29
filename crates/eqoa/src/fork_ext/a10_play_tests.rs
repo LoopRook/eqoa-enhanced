@@ -494,8 +494,8 @@ fn a10_without_the_one_line_the_hidden_search_misses_its_pages() {
     lua_ok(&host, "assert(eqoa.auction.get() == nil)");
     // the wiring: the hook is the one changed line in bankplay.rs, and upstream's own test is still in it
     let src = include_str!("../bankplay.rs").replace("\r\n", "\n");
-    assert_eq!(src.matches("fork_hooks::auction_reading()").count(), 1);
-    assert!(src.contains("self.mode == 39 || super::fork_hooks::auction_reading()"));
+    assert_eq!(src.matches("modplay::auction_reading()").count(), 1);
+    assert!(src.contains("self.mode == 39 || super::modplay::auction_reading()"));
 }
 
 #[test]
@@ -1752,7 +1752,7 @@ mod mods {
         assert!(q.text.contains("Gold Ring") && q.text.contains("from 50 tunar"), "{}", q.text);
         // the Yes lands on a frame that is not a game step (the client carries it out on every drawn frame)
         say_yes();
-        crate::play::fork_hooks::begin_iteration(&mut r.p, false);
+        crate::play::modplay::begin_iteration(&mut r.p, false);
         r.frames(1);
         assert_eq!(sent().len(), n + 1, "the first sale went");
         // the server answers, the second form comes with its own lowest price; nothing is silently listed

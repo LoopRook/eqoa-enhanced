@@ -49,7 +49,7 @@
 //! window's redraws both go through it.
 
 #[path = "fork_ext/settings.rs"]
-mod fork_settings;
+mod extra;
 
 use crate::options::GameOptions;
 use std::cell::Cell;
@@ -2437,7 +2437,7 @@ impl ClientOptions {
         if let Some(d) = self.output {
             s.push_str(&format!("output={}\n", d.as_str()));
         }
-        fork_settings::write(&self, &mut s);
+        extra::write(&self, &mut s);
         // the touch rows only when not the pad as it was
         for (v, was, key) in [
             (self.touch_stick, TOUCH_SIZE_WAS, "touch_stick"),
@@ -2883,7 +2883,7 @@ impl ClientOptions {
                         c.slow_unfocused[w - 1] = v == "on";
                     }
                 }
-                (k, v) => fork_settings::parse(&mut c, k, v),
+                (k, v) => extra::parse(&mut c, k, v),
             }
         }
         c.touch_stick = stick.or(old_size).unwrap_or(c.touch_stick);
@@ -2908,7 +2908,7 @@ impl ClientOptions {
 
 /// client.opt as it stands: window 1's rows, and what the windows share.
 fn read_shared() -> ClientOptions {
-    if let Some(c) = fork_settings::migrate_defaults() { return c; }
+    if let Some(c) = extra::migrate_defaults() { return c; }
     store::read(CLIENT_FILE).map_or_else(ClientOptions::default, |b| ClientOptions::from_text(&String::from_utf8_lossy(&b)))
 }
 
@@ -4382,7 +4382,7 @@ pub mod testing {
         super::DISPLAY_GAP.with(|g| g.set(1000.0 / 60.0));
         super::FILE_SHARED.with(|f| f.set(None));
         super::qol::set_off(0);
-        super::fork_settings::reset_test_client();
+        super::extra::reset_test_client();
     }
 
     /// Writes `name` in the store as another window's save would.

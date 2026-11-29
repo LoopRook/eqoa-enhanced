@@ -933,7 +933,7 @@ fn stats_box_answers_the_games_stat_window_key_and_command_body() {
         // the window is held back with the box off, which is when the game's window used to come back
         assert!(!shown(&stats), "{note}: the box starts off");
         assert!(rm.manager.is_hud_element_hidden("stat_window"), "{note}: the game's Stat Window is held while the box is off");
-        assert!(!crate::hud::fork_hud::stat_window_visible(), "{note}: and the game is told so");
+        assert!(!crate::hud::modhud::stat_window_visible(), "{note}: and the game is told so");
         // the game's key opens the box and closes it; the player's own Stat Window setting is not touched while the window is
         // held (the spec's promise; until 2026-11-27 the client made the box's switch that setting, a special case now gone)
         for (step, want) in [("F4", true), ("F4", false), ("F4", true)] {
@@ -972,7 +972,7 @@ fn stats_box_answers_the_games_stat_window_key_and_command_body() {
         assert!(shown(&stats) && drawing() && !standing_down(), "{note}: the box is open and drawing");
         super::super::window_takeover::set_use_game_windows(true);
         rm.frames(3);
-        assert!(crate::hud::fork_hud::stat_window_visible(), "{note}: the switch gives the game's window back");
+        assert!(crate::hud::modhud::stat_window_visible(), "{note}: the switch gives the game's window back");
         assert!(standing_down() && !drawing(), "{note}: the box stands down while the game's windows are in use, so the two are never both up");
         assert!(shown(&stats) && !settings::stat_window(), "{note}: the box's switch and the player's setting are left as they were");
         // the game's key is the game's own with the switch on: it turns the game's window; the box is left alone
@@ -985,7 +985,7 @@ fn stats_box_answers_the_games_stat_window_key_and_command_body() {
         super::super::window_takeover::set_use_game_windows(false);
         rm.frames(3);
         assert!(!standing_down() && drawing() && shown(&stats), "{note}: the box is back, as it was left, when the switch goes off");
-        assert!(!crate::hud::fork_hud::stat_window_visible(), "{note}: and the game's window is held again");
+        assert!(!crate::hud::modhud::stat_window_visible(), "{note}: and the game's window is held again");
         rm.play.toggle_stat_window();
         rm.frames(3);
         assert!(!shown(&stats) && !settings::stat_window(), "{note}: the key closes it again, the player's setting untouched");
@@ -993,7 +993,7 @@ fn stats_box_answers_the_games_stat_window_key_and_command_body() {
         rm.manager.queue(Command::Enable("eqoa_stats_box".into(), false));
         rm.frames(3);
         assert!(!rm.manager.is_hud_element_hidden("stat_window"), "{note}: the mod off lets go of the window");
-        assert!(crate::hud::fork_hud::stat_window_visible());
+        assert!(crate::hud::modhud::stat_window_visible());
         rm.play.toggle_stat_window();
         assert!(settings::stat_window(), "{note}: with the mod off F4 turns the game's window as before (the setting the player last saw was Off)");
         super::super::window_takeover::forget_switch_for_test();

@@ -32,9 +32,9 @@ use crate::fork_ext::addons::{
     window_sessions,
     window_takeover::{self, TakeoverKind},
 };
-use crate::play::duelplay::fork_a9 as duel_pass;
-use crate::play::npcw::fork_pass as trade_pass;
-use crate::play::support::fork_a9 as smith_pass;
+use crate::play::duelplay::held as duel_pass;
+use crate::play::npcw::held as trade_pass;
+use crate::play::support::held as smith_pass;
 use net::dump::NetItem;
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
