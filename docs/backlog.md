@@ -39,6 +39,13 @@ each does. His **Debuff Icons** (petition 2997; `play.rs` `DebuffMark`: the play
 left) are not in `eqoa/1`: an additive read (a creature's debuffs from this player, icon + time left) would let the
 Camp mod recast a DoT as it falls off instead of "every N s". Also **Attack With Abilities** (Extended > Other > Combat).
 
+## Camp mod: chain spells for unbroken coverage (owner, 2026-11-29)
+
+Some spells should follow each other so an effect never lapses (one ends, the next lands at once: two DoTs, two
+stuns, a buff and its successor). Today the player can approximate it with each slot's "Every N s" timing. Later: a
+"follows slot X" mode that casts this slot when X's effect has less time left than this slot's cast time; on the
+creature that needs the debuff-timer read from the upstream review entry above. Camp itself is local (not shipped).
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
