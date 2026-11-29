@@ -31,6 +31,36 @@ pub(crate) struct DiscoveredAddon {
     pub mods_root: Option<PathBuf>,
 }
 
+/// What the API layers of this build can honour in a manifest. A layer that brings windows to replace, or actions
+/// to act with, adds its own predicate to these lists (the host alone has none), and a manifest that asks for
+/// what no predicate answers is refused when it is discovered, instead of enabling and failing later.
+const REPLACERS: &[fn(&str) -> bool] = &[
+    crate::modhost::api::window_kinds::is_window,
+    crate::modhost::ui::hud_claims::is_hud_disclosure,
+];
+const ACTORS: &[fn(&str) -> bool] = &[
+    crate::modhost::api::broker::honours,
+    crate::modhost::api::window_takeover::honours,
+    crate::modhost::api::map_views::honours,
+];
+
+/// The capabilities that need a layer of the API behind them (acting, taking a window over, the waypoint).
+fn needs_a_layer(capability: &str) -> bool {
+    capability.starts_with("eqoa.actions.") || capability == "eqoa.windows.takeover" || capability == "eqoa.map.waypoint"
+}
+
+fn replace_honoured(kind: &str, replacers: &[fn(&str) -> bool]) -> bool {
+    replacers.iter().any(|honours| honours(kind))
+}
+
+/// The first capability the manifest asks for that needs a layer no predicate of `actors` brings.
+fn unhonoured_capability<'a>(capabilities: &'a [String], actors: &[fn(&str) -> bool]) -> Option<&'a str> {
+    capabilities
+        .iter()
+        .map(String::as_str)
+        .find(|c| needs_a_layer(c) && !actors.iter().any(|honours| honours(c)))
+}
+
 /// Startup-only declarations; no host path or ambient filesystem authority.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Extensions {
@@ -70,7 +100,7 @@ fn extension_list(raw: &serde_json::Value, field: &str) -> Result<Vec<String>, S
             }
             "commands" => is_valid_id(value),
             "replaces" => {
-                if !crate::modhost::api::window_kinds::is_window(value) && !crate::modhost::ui::hud_claims::is_hud_disclosure(value) {
+                if !replace_honoured(value, REPLACERS) {
                     return Err(format!(
                         "Invalid manifest 'replaces': {value:?} is not a game window kind \
                          or an eqoa.hud piece token"
@@ -696,6 +726,14 @@ fn parse_native_manifest(
         );
     }
 
+    if let Some(capability) = unhonoured_capability(&requested_capabilities, ACTORS) {
+        ctx.add_diagnostic(
+            manifest_path.to_path_buf(),
+            format!("Manifest 'capabilities' lists {capability}, which this client does not have"),
+        );
+        return;
+    }
+
     // Enabled
     let initially_enabled = match raw.get("enabled") {
         Some(serde_json::Value::Bool(b)) => *b,
@@ -847,6 +885,36 @@ mod tests {
             "the mod and the empty folder carry no diagnostic: {:?}",
             disc.diagnostics
         );
+    }
+
+    /// A manifest asks for what a build's layers may not bring: a window to replace, an action, the window
+    /// takeover, the waypoint. With no layer behind them each is refused; with this build's lists the same asks
+    /// are honoured (the control), and a name no layer knows stays refused either way.
+    #[test]
+    fn a_manifest_that_asks_for_what_the_build_cannot_honour_is_refused() {
+        let caps = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let none: &[fn(&str) -> bool] = &[];
+        for ask in ["eqoa.actions.chat", "eqoa.actions.*", "eqoa.windows.takeover", "eqoa.map.waypoint"] {
+            assert_eq!(unhonoured_capability(&caps(&[ask]), none), Some(ask), "{ask}: no layer, refused");
+            assert_eq!(unhonoured_capability(&caps(&[ask]), ACTORS), None, "control: {ask} is honoured by this build");
+        }
+        // a capability that needs no layer is never refused
+        assert_eq!(unhonoured_capability(&caps(&["hud", "combat"]), none), None);
+        assert!(!replace_honoured("bank", none) && !replace_honoured("hud.target", none));
+        assert!(replace_honoured("bank", REPLACERS) && replace_honoured("hud.target", REPLACERS), "control");
+        assert!(!replace_honoured("no_such_window", REPLACERS), "an unknown window is refused with the layers too");
+        // the real discovery: a mod that asks for an action is listed (this build brings the actions)
+        let temp = TempDir::new("honoured_caps");
+        let pkg = temp.path().join("acts");
+        fs::create_dir(&pkg).unwrap();
+        fs::write(pkg.join("main.lua"), "-- fixture").unwrap();
+        let manifest = serde_json::json!({
+            "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": "acts", "entry": "main.lua",
+            "capabilities": ["eqoa.actions.chat"]
+        });
+        fs::write(pkg.join("mod.json"), manifest.to_string()).unwrap();
+        let found = discover(temp.path());
+        assert_eq!(found.addons.len(), 1, "{:?}", found.diagnostics);
     }
 
     #[test]

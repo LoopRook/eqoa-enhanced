@@ -379,6 +379,11 @@ pub(crate) fn take_state_borrows_for_test() -> usize {
 const SETTINGS_FILE: &str = "enhanced.opt";
 const SWITCH_KEY: &str = "use_game_windows=";
 
+/// Whether this build brings the window takeover a manifest's `eqoa.windows.takeover` capability asks for.
+pub(crate) fn honours(capability: &str) -> bool {
+    capability == "eqoa.windows.takeover"
+}
+
 pub(crate) fn use_game_windows() -> bool {
     USE_GAME_WINDOWS.with(|value| {
         value.get().unwrap_or_else(|| {
