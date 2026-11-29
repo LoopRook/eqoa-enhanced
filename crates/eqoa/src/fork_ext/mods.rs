@@ -36,7 +36,7 @@ pub fn mods_dir() -> PathBuf {
     PathBuf::from("mods")
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 use super::addons::mods_folder::native_mods_dir;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

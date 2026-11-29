@@ -15,6 +15,7 @@ pub(crate) fn slots() {
         },
         search_anchor: super::map_toolbar::anchor,
         client_version: || include_str!("../../../../VERSION").trim().to_string(),
+        #[cfg(test)]
         update_notes: "FORK-UPDATE-NOTES.md",
     });
 }

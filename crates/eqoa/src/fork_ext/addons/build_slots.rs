@@ -16,6 +16,7 @@ pub(crate) struct Slots {
     /// The build's version for the support table.
     pub client_version: fn() -> String,
     /// The file the build's player notes are kept in, beside `Cargo.toml`'s workspace.
+    #[cfg(test)]
     pub update_notes: &'static str,
 }
 
@@ -40,6 +41,7 @@ pub(crate) const NEUTRAL: Slots = Slots {
     bundled: none_bundled,
     search_anchor: no_anchor,
     client_version: package_version,
+    #[cfg(test)]
     update_notes: "UPDATE-NOTES.md",
 };
 
@@ -72,6 +74,7 @@ pub(crate) fn client_version() -> String {
     (SLOTS.read().unwrap_or_else(|e| e.into_inner()).client_version)()
 }
 
+#[cfg(test)]
 pub(crate) fn update_notes() -> &'static str {
     SLOTS.read().unwrap_or_else(|e| e.into_inner()).update_notes
 }
