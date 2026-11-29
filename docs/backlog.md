@@ -46,6 +46,13 @@ stuns, a buff and its successor). Today the player can approximate it with each 
 "follows slot X" mode that casts this slot when X's effect has less time left than this slot's cast time; on the
 creature that needs the debuff-timer read from the upstream review entry above. Camp itself is local (not shipped).
 
+## Dialogs mod: the "You have earned N mastery point." message shows in the game's window (owner, 2026-11-29)
+
+The class-mastery point message (one entry, "Done") opens from a path that is not a server packet, so the host
+never diverts it and our Dialog window cannot hold it (spec, dialog sessions "Known limits"). Covering it needs a
+host change: divert that path into a dialog session too. Small but a Rust build; after the host pull requests.
+The Camp mod closes it while camping (local).
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
