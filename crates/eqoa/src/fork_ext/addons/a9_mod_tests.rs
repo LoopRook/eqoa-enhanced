@@ -316,8 +316,8 @@ fn a9_bag_viewer_repair_lists_costs_asks_once_for_all_and_repairs_one_at_a_time(
     frames(&host, &bridge, &mut ctx, 3);
     assert!(window_drawn("Repair##eqoa_bag_viewer_repair"), "the panel is up while a smith is open");
     assert_window_fits("Repair##eqoa_bag_viewer_repair", "repair panel at the default size");
-    // the smith's own diagnostics: only the Bag Viewer's start-up note (auto-loot) is allowed
-    let logs: Vec<String> = host.drain_logs().unwrap().into_iter().filter(|l| !l.contains("auto-loot")).collect();
+    // the smith's own diagnostics: only the Bag Viewer's start-up notes (auto-loot, the held windows) are allowed
+    let logs: Vec<String> = host.drain_logs().unwrap().into_iter().filter(|l| !l.contains("auto-loot") && !l.contains("Bag Viewer merchants and bankers: holding the")).collect();
     assert!(logs.is_empty(), "{logs:?}");
     assert!(bridge.drain_diagnostics().is_empty());
     // one click repairs one item, and it is told as repaired only once the smith's list shows it so

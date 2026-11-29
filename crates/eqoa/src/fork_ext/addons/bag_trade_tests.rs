@@ -144,7 +144,8 @@ fn viewer_closed(lua: &Lua) {
 #[test]
 fn trade_option_off_holds_nothing_opens_nothing_and_the_game_keeps_its_windows() {
     let scenario = r#"
-        T.poll(true)                                        -- the option was never turned on
+        OPTIONS.open_npc = false                            -- the player turned the option off
+        T.poll(true)
         local out = {}
         out[#out + 1] = #TAKEOVERS                          -- nothing is held
         talk_merchant({ware_(1, "Bread")})
@@ -156,16 +157,16 @@ fn trade_option_off_holds_nothing_opens_nothing_and_the_game_keeps_its_windows()
         out[#out + 1] = table.concat(tabs, ",")
         banker_talk({})
         out[#out + 1] = OPENED
-        out[#out + 1] = #OPTION_ROWS .. ":" .. OPTION_ROWS[1].id .. ":" .. tostring(OPTION_ROWS[1].default)
+        out[#out + 1] = #OPTION_ROWS .. ":" .. OPTION_ROWS[1].id .. ":" .. tostring(OPTION_ROWS[1].default) .. ":" .. OPTION_ROWS[2].id .. ":" .. tostring(OPTION_ROWS[2].default)
         return table.concat(out, ";")
     "#;
     let got = string(&world(), &format!("(function() {scenario} end)()"));
-    assert_eq!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;1:open_npc:false", "off by default: the game's windows");
+    assert_eq!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;2:open_npc:true:open_corpse:true", "off: the game's windows");
 
     // negative control: with the option ignored, the merchant opens the window and the tab appears
     let bad = mutated(&[("T.on = eqoa.options.get(OPTION) == true", "T.on = true")]);
     let got = string(&bad, &format!("(function() {scenario} end)()"));
-    assert_ne!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;1:open_npc:false", "negative control: {got}");
+    assert_ne!(got, "0;0;false;nil;All,Usable,Equipment,Charged,Misc,Bank;0;2:open_npc:true:open_corpse:true", "negative control: {got}");
     assert!(got.starts_with("2;"), "negative control: it holds both windows ({got})");
 }
 
@@ -720,4 +721,135 @@ fn third_check_a_poll_while_a_pass_is_carried_keeps_the_claim_and_the_wait_lets_
     viewer_closed(&bad);
     run(&bad, flow);
     assert!(boolean(&bad, "T.dead == true and released('merchant')"), "negative control: the poll raised and dropped the pass");
+}
+
+/// What the corpse tests need: a corpse window as the client lists it, a corpse the player opens by hand, and the claims.
+const CORPSE: &str = r##"
+function corpse_window(id, items)
+  LOOT = {open = true, kind = "loot", items = items or {{name = "Rat Pelt", ref = "l1", quantity = 1}}, revision = 1,
+    source = {entity_id = id or 600, name = "a rat"}}
+  return LOOT
+end
+-- the player opens a corpse the game's way: the client lists it, and the mod's always-on loot.changed listener (main.lua)
+-- tells the module first
+function player_opens_corpse(id) T.on_loot({before = nil, after = corpse_window(id), cause = "open"}) end
+function corpse_closes() local before = LOOT; LOOT = nil; T.on_loot({before = before, after = nil, cause = "close"}) end
+function tabs_idx() local t = {} for _, x in ipairs(B.visible_tabs()) do t[#t + 1] = x.label .. x.idx end return table.concat(t, ",") end
+"##;
+
+fn corpse_world(mutations: &[(&str, &str)]) -> Lua {
+    let lua = world_with(mutations);
+    run(&lua, CORPSE);
+    lua
+}
+fn corpse_viewer_closed(lua: &Lua) {
+    run(lua, "OPTIONS.open_corpse = true; T.poll(true); B.open = false; B.tab = 1; SESSIONS.inventory = nil");
+}
+
+#[test]
+fn corpse_option_off_holds_nothing_and_a_corpse_opened_by_hand_is_the_games_own_window() {
+    let scenario = r#"
+        OPTIONS.open_corpse = false                   -- the player turned the option off
+        T.poll(true)
+        local out = {}
+        out[#out + 1] = #TAKEOVERS
+        player_opens_corpse(600)
+        out[#out + 1] = OPENED                        -- the viewer is not opened for a corpse
+        out[#out + 1] = B.tab
+        return table.concat(out, ";")
+    "#;
+    assert_eq!(string(&corpse_world(&[]), &format!("(function() {scenario} end)()")), "0;0;1", "off: the game's own corpse window");
+    // negative control: with the option ignored, the loot window is held and the corpse opens the viewer
+    let bad = corpse_world(&[("T.corpse_on = eqoa.options.get(CORPSE_OPTION) == true", "T.corpse_on = true")]);
+    let got = string(&bad, &format!("(function() {scenario} end)()"));
+    assert_ne!(got, "0;0;1", "negative control: {got}");
+}
+
+#[test]
+fn corpse_option_on_holds_the_loot_window_whole_and_a_corpse_opened_by_hand_opens_the_corpse_tab_filled() {
+    let lua = corpse_world(&[]);
+    corpse_viewer_closed(&lua);
+    assert_eq!(string(&lua, "taken_scope('loot')"), "all", "the game's corpse window is held whole");
+    // the player opens a corpse with the viewer shut: it opens on the Corpse tab, with the corpse's list
+    run(&lua, "player_opens_corpse(600)");
+    assert_eq!(int(&lua, "OPENED"), 1);
+    assert_eq!(int(&lua, "B.tab"), 7);
+    assert!(boolean(&lua, "T.corpse_auto"), "the visit opened the window");
+    assert_eq!(string(&lua, "tabs_idx()"), "All1,Usable2,Equipment3,Charged4,Misc5,Bank6,Corpse7");
+    assert_eq!(string(&lua, "eqoa.loot.get().items[1].name"), "Rat Pelt", "the tab's list is the corpse's");
+    // the corpse closes again: the window it opened goes with it
+    run(&lua, "corpse_closes()");
+    assert!(boolean(&lua, "B.step_aside == true"), "the window the visit opened goes with the corpse");
+
+    // the viewer already open on another tab: the tab changes, the window is not the visit's to close
+    let lua = corpse_world(&[]);
+    corpse_viewer_closed(&lua);
+    run(&lua, "B.open = true; B.tab = 3; player_opens_corpse(600)");
+    assert_eq!(int(&lua, "OPENED"), 0, "already open");
+    assert_eq!(int(&lua, "B.tab"), 7);
+    assert!(!boolean(&lua, "T.corpse_auto"));
+    run(&lua, "corpse_closes()");
+    assert!(boolean(&lua, "B.step_aside == nil"), "a window that was open stays open");
+
+    // a corpse the mod asked for itself (Look at corpse, Take all, Auto-loot: a pending open) is not a visit
+    let lua = corpse_world(&[]);
+    corpse_viewer_closed(&lua);
+    run(&lua, "B.pending_open = {kind = 'loot', req = 'open1', verb = 'Open corpse'}; player_opens_corpse(600)");
+    assert_eq!(int(&lua, "OPENED"), 0, "the mod's own open shows nothing new");
+    // negative control: without telling the mod's own open from the player's, Look at corpse opens the window
+    let bad = corpse_world(&[("if B.pending_open or B.batch_id then return end", "if false then return end")]);
+    corpse_viewer_closed(&bad);
+    run(&bad, "B.pending_open = {kind = 'loot', req = 'open1', verb = 'Open corpse'}; player_opens_corpse(600)");
+    assert_eq!(int(&bad, "OPENED"), 1, "negative control: the mod's own open opened the window");
+    // a Take-all batch is not a visit either
+    let lua = corpse_world(&[]);
+    corpse_viewer_closed(&lua);
+    run(&lua, "B.batch_id = 'b1'; B.batch_kind = 'loot'; player_opens_corpse(600)");
+    assert_eq!(int(&lua, "OPENED"), 0);
+    // a second listing of the same corpse (before is set) is not a new corpse
+    let lua = corpse_world(&[]);
+    corpse_viewer_closed(&lua);
+    run(&lua, "player_opens_corpse(600); B.tab = 2; T.on_loot({before = LOOT, after = LOOT, cause = 'take'})");
+    assert_eq!(int(&lua, "B.tab"), 2, "a list that changed does not pull the player back to the tab");
+}
+
+#[test]
+fn corpse_option_the_claim_goes_with_the_option_comes_back_with_the_window_and_leaving_the_tab_ends_the_corpse() {
+    let lua = corpse_world(&[]);
+    corpse_viewer_closed(&lua);
+    run(&lua, "player_opens_corpse(600)");
+    // leaving the tab closes the game's session (the release), and the claim is taken again for the next corpse
+    run(&lua, "N = #TAKEOVERS; B.select(1)");
+    assert!(boolean(&lua, "released('loot')"), "leaving the tab closes the corpse");
+    assert!(boolean(&lua, "#TAKEOVERS > N and TAKEOVERS[#TAKEOVERS].kind == 'loot' and TAKEOVERS[#TAKEOVERS].scope == 'all'"), "held whole again");
+    assert!(!boolean(&lua, "T.corpse_auto"), "the window is the player's now");
+    // closing the window: the claim is held again too
+    run(&lua, "RELEASED = {}; TAKEN = {}; T.after_close()");
+    assert_eq!(string(&lua, "taken_scope('loot')"), "all");
+    // the option turned off: the claim goes
+    run(&lua, "OPTIONS.open_corpse = false; RELEASED = {}; T.tick()");
+    assert!(boolean(&lua, "released('loot')"), "the game's own corpse window is back");
+    // negative control: without the loot kind among the claims nothing is held when the option is on
+    let bad = corpse_world(&[("local KINDS = {\"merchant\", \"bank\", \"loot\"}", "local KINDS = {\"merchant\", \"bank\"}")]);
+    corpse_viewer_closed(&bad);
+    assert_eq!(string(&bad, "taken_scope('loot')"), "nil", "negative control: no claim, no hidden window");
+}
+
+#[test]
+fn corpse_and_merchant_options_are_on_by_default_so_their_windows_are_held_with_nothing_set() {
+    // the option as the host answers an option nobody has set: its declared default
+    let scenario = r#"
+        local rows = {}
+        for _, o in ipairs(OPTION_ROWS) do rows[o.id] = o.default end
+        eqoa.options.get = function(id) if OPTIONS[id] ~= nil then return OPTIONS[id] end return rows[id] end
+        T.refresh()
+        T.poll(true)
+        return tostring(T.corpse_on) .. ":" .. tostring(T.on) .. ":" .. tostring(taken_scope("loot")) .. ":" .. tostring(taken_scope("merchant"))
+    "#;
+    assert_eq!(string(&corpse_world(&[]), &format!("(function() {scenario} end)()")), "true:true:all:all", "corpses and merchants on, the loot and merchant windows held whole");
+    // negative control: the default declared off holds nothing
+    let bad = corpse_world(&[("label = \"Corpses in Bag Viewer\", default = true", "label = \"Corpses in Bag Viewer\", default = false")]);
+    assert_eq!(string(&bad, &format!("(function() {scenario} end)()")), "false:true:nil:all", "negative control: corpse default off, the loot window is not held");
+    let bad = corpse_world(&[("label = \"Merchants in Bag Viewer\", default = true", "label = \"Merchants in Bag Viewer\", default = false")]);
+    assert_eq!(string(&bad, &format!("(function() {scenario} end)()")), "true:false:all:nil", "negative control: merchant default off, the merchant window is not held");
 }
