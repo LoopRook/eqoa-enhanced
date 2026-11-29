@@ -428,7 +428,9 @@ pub(crate) fn tick(play: &mut Play) {
     let passable = plain && play.mode == 0;
     window_sessions::set_env(Env { plain, dead, away, passable });
     // what keeps it from being plain, for the controller's refusal, and said in the log once it has lasted
-    window_sessions::set_not_plain_why(if plain { String::new() } else { play.plain_blockers().join(", ") });
+    // (named only while a mod window is open, which is when a controller may be asked for: a game with no mod window
+    // allocates nothing here)
+    window_sessions::set_not_plain_why(if plain || !window_sessions::is_active() { String::new() } else { play.plain_blockers().join(", ") });
     if let Some(line) = WATCH.with(|w| w.borrow_mut().step(plain, play)) {
         tlog!("{line}");
         crate::say(&line);
