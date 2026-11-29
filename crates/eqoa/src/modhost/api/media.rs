@@ -3,6 +3,11 @@ use crate::modhost::ui::textures::{Handle, Textures};
 use mlua::{AnyUserData, Function, Lua, Result, Table, UserData, Value};
 use std::{cell::RefCell, rc::Rc};
 
+/// Whether this build brings the Dear ImGui a manifest's `eqoa.imgui` capability asks for (`discovery`).
+pub(crate) fn honours(capability: &str) -> bool {
+    capability == "eqoa.imgui"
+}
+
 pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
     let root: Table = lua.named_registry_value("eqoa_root")?;
     root.set("imgui", imgui.clone())?;

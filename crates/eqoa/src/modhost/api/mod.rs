@@ -906,6 +906,150 @@ fn register_descriptor(lua: &Lua, module: &str, name: &str) {
     describe(lua, &path, "supported", declared_round(lua, &path), "");
 }
 
+/// The names of this host's API that are planned native entry points: module, names, the round that brings them.
+/// The table is what a manifest's capability is checked against (`registers`).
+pub(crate) const NAMES: &[(&str, &str, u8)] = &[
+("abilities", "list get find in_range", 2),
+("actions", "assist target_target toggle_stats_box", 3),
+(
+    "actions",
+    "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot weapon_set prepare_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money chat command autorun follow stop camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
+    6,
+),
+(
+    "actions",
+    "ready_check_answer loot_roll loot_assign loot_abandon",
+    7,
+),
+("bank", "get", 5),
+("binds", "get register", 3),
+("camera", "get compass", 6),
+("capabilities", "get list has", 2),
+("chat", "history get_channel channel_name", 2),
+("client", "get display", 2),
+("combat", "get_counters", 2),
+("cooldowns", "get", 2),
+("effects", "list", 2),
+("entities", "list get find named distance", 2),
+("entities", "pick_dot dots", 4),
+("events", "on off once after", 2),
+("files", "read write remove", 2),
+("files", "load_json save_json_async import export", 4),
+("files", "list", 7),
+("fonts", "load default release", 2),
+("gems", "get is_gem format", 5),
+("group", "get", 2),
+("hotbar", "list", 2),
+("hud", "hide show hidden_by", 2),
+("hud", "frame layout visible text gauge image panel", 3),
+("icons", "resource ui info", 2),
+("icons", "class disposition", 6),
+("input", "get claim release capture_text rotate_dpad", 2),
+("input", "bind", 3),
+("input", "pointer claim_pointer minimap_wheel", 4),
+("inventory", "get", 5),
+(
+    "items",
+    "get can_use stat slot_info attack_name stat_name",
+    5,
+),
+("log", "write", 2),
+("loot", "get", 5),
+("map", "get open markers view set_guide clear_guide", 4),
+("map", "set_waypoint clear_waypoint", 7),
+("map", "terrain", 8),
+("mastery", "get skills selected", 6),
+("mods", "send", 4),
+(
+    "math",
+    "bearing degrees radians normalize signed_angle facing is_bit_zero",
+    2,
+),
+("merchant", "get price", 5),
+("options", "toggle get set", 3),
+("options", "button", 4),
+("player", "get experience_for_level", 2),
+("player", "stats", 3),
+("quests", "list get", 6),
+("raid", "get ready_check loot_rolls", 7),
+("settings", "load save on_save on_load", 2),
+("sound", "load play stop set_volume is_playing release", 2),
+("target", "get", 2),
+("text", "localized", 2),
+("textures", "load rgba release", 2),
+("windows", "open", 3),
+(
+    "windows",
+    "get find get_window format_hint parse_hint takeover release taken",
+    6,
+),
+// round A3, last so that no older module takes its round from these
+("casts", "list get", 8),
+("actions", "group_invite pet_attack pet_back_off emote jump remove_effect", 8),
+("effects", "buffs pet", 8),
+("group", "raid_roles", 8),
+("player", "training breath", 8),
+("quests", "goals", 8),
+("target", "info", 8),
+// round A8: crafting
+("craft", "get", 8),
+(
+    "actions",
+    "craft_list craft_inspect craft_tray_add craft_tray_remove craft_tray_clear craft_fill craft_combine craft_keep",
+    8,
+),
+// round A9: trade, duels and the blacksmith
+("trade", "get", 8),
+("duel", "get", 8),
+("blacksmith", "get", 8),
+(
+    "actions",
+    "trade_answer trade_add trade_remove trade_money trade_accept trade_unaccept trade_cancel duel_answer blacksmith_repair blacksmith_close",
+    8,
+),
+// round A11: the mercenary windows, the dye picker and fishing
+("merc", "get", 8),
+("dye", "get", 8),
+("fishing", "get", 8),
+(
+    "actions",
+    "merc_give merc_equip merc_unequip merc_take merc_stock merc_spell_set merc_spells_clear merc_dismiss dye_pick dye_no_dye dye_cancel fishing_cast fishing_release fishing_reel fishing_keep fishing_pull fishing_cancel",
+    8,
+),
+// round A10: mail and the auction
+("mail", "get", 8),
+("auction", "get", 8),
+(
+    "actions",
+    "mail_refresh mail_read mail_delete mail_take mail_send auction_search auction_page auction_my_lots auction_my_bids auction_bidders auction_bid auction_buyout auction_sell",
+    8,
+),
+// round A7: community (friends, ignore, guild, who, group search)
+("social", "friends ignored friend_request", 8),
+("guild", "get invite", 8),
+("who", "get request", 8),
+("lfg", "get search register unregister", 8),
+(
+    "actions",
+    "friend_add friend_remove friend_accept friend_refuse ignore_add ignore_remove guild_invite guild_promote guild_demote guild_kick guild_set_motd guild_accept guild_refuse",
+    8,
+),
+// round A5
+("factions", "list", 8),
+("combat", "record", 8),
+("actions", "train_stats request_factions request_combat_record", 8),
+// round A12: world overlays
+("camera", "project project_entity", 8),
+];
+
+/// Whether `capability` (`eqoa.<module>.<name>`) is a name this host's API registers.
+pub(crate) fn registers(capability: &str) -> bool {
+    let Some((module, name)) = capability.strip_prefix("eqoa.").and_then(|rest| rest.split_once('.')) else {
+        return false;
+    };
+    NAMES.iter().any(|&(m, names, _)| m == module && names.split_whitespace().any(|n| n == name))
+}
+
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
     let s_ref = session(lua);
@@ -921,139 +1065,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     root.set("revision", 1)?;
     let modules = lua.create_table()?;
     // Planned native entry points carry a callable refusal until their service binds them.
-    for (module, names, round) in [
-        ("abilities", "list get find in_range", 2),
-        ("actions", "assist target_target toggle_stats_box", 3),
-        (
-            "actions",
-            "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot weapon_set prepare_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money chat command autorun follow stop camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
-            6,
-        ),
-        (
-            "actions",
-            "ready_check_answer loot_roll loot_assign loot_abandon",
-            7,
-        ),
-        ("bank", "get", 5),
-        ("binds", "get register", 3),
-        ("camera", "get compass", 6),
-        ("capabilities", "get list has", 2),
-        ("chat", "history get_channel channel_name", 2),
-        ("client", "get display", 2),
-        ("combat", "get_counters", 2),
-        ("cooldowns", "get", 2),
-        ("effects", "list", 2),
-        ("entities", "list get find named distance", 2),
-        ("entities", "pick_dot dots", 4),
-        ("events", "on off once after", 2),
-        ("files", "read write remove", 2),
-        ("files", "load_json save_json_async import export", 4),
-        ("files", "list", 7),
-        ("fonts", "load default release", 2),
-        ("gems", "get is_gem format", 5),
-        ("group", "get", 2),
-        ("hotbar", "list", 2),
-        ("hud", "hide show hidden_by", 2),
-        ("hud", "frame layout visible text gauge image panel", 3),
-        ("icons", "resource ui info", 2),
-        ("icons", "class disposition", 6),
-        ("input", "get claim release capture_text rotate_dpad", 2),
-        ("input", "bind", 3),
-        ("input", "pointer claim_pointer minimap_wheel", 4),
-        ("inventory", "get", 5),
-        (
-            "items",
-            "get can_use stat slot_info attack_name stat_name",
-            5,
-        ),
-        ("log", "write", 2),
-        ("loot", "get", 5),
-        ("map", "get open markers view set_guide clear_guide", 4),
-        ("map", "set_waypoint clear_waypoint", 7),
-        ("map", "terrain", 8),
-        ("mastery", "get skills selected", 6),
-        ("mods", "send", 4),
-        (
-            "math",
-            "bearing degrees radians normalize signed_angle facing is_bit_zero",
-            2,
-        ),
-        ("merchant", "get price", 5),
-        ("options", "toggle get set", 3),
-        ("options", "button", 4),
-        ("player", "get experience_for_level", 2),
-        ("player", "stats", 3),
-        ("quests", "list get", 6),
-        ("raid", "get ready_check loot_rolls", 7),
-        ("settings", "load save on_save on_load", 2),
-        ("sound", "load play stop set_volume is_playing release", 2),
-        ("target", "get", 2),
-        ("text", "localized", 2),
-        ("textures", "load rgba release", 2),
-        ("windows", "open", 3),
-        (
-            "windows",
-            "get find get_window format_hint parse_hint takeover release taken",
-            6,
-        ),
-        // round A3, last so that no older module takes its round from these
-        ("casts", "list get", 8),
-        ("actions", "group_invite pet_attack pet_back_off emote jump remove_effect", 8),
-        ("effects", "buffs pet", 8),
-        ("group", "raid_roles", 8),
-        ("player", "training breath", 8),
-        ("quests", "goals", 8),
-        ("target", "info", 8),
-        // round A8: crafting
-        ("craft", "get", 8),
-        (
-            "actions",
-            "craft_list craft_inspect craft_tray_add craft_tray_remove craft_tray_clear craft_fill craft_combine craft_keep",
-            8,
-        ),
-        // round A9: trade, duels and the blacksmith
-        ("trade", "get", 8),
-        ("duel", "get", 8),
-        ("blacksmith", "get", 8),
-        (
-            "actions",
-            "trade_answer trade_add trade_remove trade_money trade_accept trade_unaccept trade_cancel duel_answer blacksmith_repair blacksmith_close",
-            8,
-        ),
-        // round A11: the mercenary windows, the dye picker and fishing
-        ("merc", "get", 8),
-        ("dye", "get", 8),
-        ("fishing", "get", 8),
-        (
-            "actions",
-            "merc_give merc_equip merc_unequip merc_take merc_stock merc_spell_set merc_spells_clear merc_dismiss dye_pick dye_no_dye dye_cancel fishing_cast fishing_release fishing_reel fishing_keep fishing_pull fishing_cancel",
-            8,
-        ),
-        // round A10: mail and the auction
-        ("mail", "get", 8),
-        ("auction", "get", 8),
-        (
-            "actions",
-            "mail_refresh mail_read mail_delete mail_take mail_send auction_search auction_page auction_my_lots auction_my_bids auction_bidders auction_bid auction_buyout auction_sell",
-            8,
-        ),
-        // round A7: community (friends, ignore, guild, who, group search)
-        ("social", "friends ignored friend_request", 8),
-        ("guild", "get invite", 8),
-        ("who", "get request", 8),
-        ("lfg", "get search register unregister", 8),
-        (
-            "actions",
-            "friend_add friend_remove friend_accept friend_refuse ignore_add ignore_remove guild_invite guild_promote guild_demote guild_kick guild_set_motd guild_accept guild_refuse",
-            8,
-        ),
-        // round A5
-        ("factions", "list", 8),
-        ("combat", "record", 8),
-        ("actions", "train_stats request_factions request_combat_record", 8),
-        // round A12: world overlays
-        ("camera", "project project_entity", 8),
-    ] {
+    for &(module, names, round) in NAMES {
         let module_path = format!("eqoa.{module}");
         let backing = match modules.get::<Value>(module)? {
             Value::Table(table) => table,
