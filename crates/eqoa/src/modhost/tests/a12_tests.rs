@@ -142,7 +142,7 @@ fn hud_on(claims: Rc<RefCell<HudClaimsRegistry>>) -> Hud {
     let lease =
         VisibilityLease::with_hud_claims(Rc::new(RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
     lease.update(snapshot.health, true);
-    crate::modhost::ui::hud_claims::install_hud_api(&host, &lease).unwrap();
+    crate::modhost::ui::hud_parts::install_hud_api(&host, &lease).unwrap();
     publish_claims(&claims.borrow());
     Hud { host, lease, claims }
 }

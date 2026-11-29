@@ -5,6 +5,7 @@ pub(crate) mod game_health;
 pub(crate) mod layer;
 pub(crate) mod sound;
 pub(crate) mod hud_claims;
+pub(crate) mod hud_parts;
 pub(crate) mod gesture;
 pub(crate) mod option_buttons;
 #[cfg(not(target_arch = "wasm32"))]

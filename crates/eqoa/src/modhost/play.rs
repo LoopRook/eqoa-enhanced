@@ -1778,7 +1778,7 @@ impl crate::hooks::Observer for HostObserver {
         art_changed();
     }
     fn held(&self, _play: &Play) -> crate::hideui::Parts {
-        crate::modhost::ui::hud_claims::held_parts(&crate::modhost::ui::hud_claims::effective_visibility())
+        crate::modhost::ui::hud_parts::held_parts(&crate::modhost::ui::hud_claims::effective_visibility())
     }
 }
 

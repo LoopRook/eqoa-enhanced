@@ -142,7 +142,7 @@ fn chat_hides_the_games_chat_in_every_world_with_one_claim() {
         let claims = Rc::new(RefCell::new(HudClaimsRegistry::new()));
         let lease = VisibilityLease::with_hud_claims(Rc::new(RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
         lease.update(host.snapshot.get().health, true);
-        crate::modhost::ui::hud_claims::install_hud_api(&host, &lease).unwrap();
+        crate::modhost::ui::hud_parts::install_hud_api(&host, &lease).unwrap();
         let bridge = Bridge::install(&host).unwrap();
         CORE.with(|c| c.borrow_mut().view.in_world = false); // (the game's fixture above put a world up)
         host.run_addon(&a).unwrap();

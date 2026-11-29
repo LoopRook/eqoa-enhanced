@@ -458,7 +458,7 @@ fn keys_hud_mod(
     )
     .unwrap();
     lease.update(snapshot.health, true);
-    crate::modhost::ui::hud_claims::install_hud_api(&host, &lease).unwrap();
+    crate::modhost::ui::hud_parts::install_hud_api(&host, &lease).unwrap();
     let bridge = Bridge::install(&host).unwrap();
     host.run_addon(&addon).unwrap();
     let vm = native_events::bus(&host.lua).borrow().vm;

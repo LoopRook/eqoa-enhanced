@@ -121,7 +121,7 @@ struct Hud {
 fn attach(host: &Host) -> Hud {
     let claims = Rc::new(RefCell::new(HudClaimsRegistry::new()));
     let lease = VisibilityLease::with_hud_claims(Rc::new(RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
-    crate::modhost::ui::hud_claims::install_hud_api(host, &lease).unwrap();
+    crate::modhost::ui::hud_parts::install_hud_api(host, &lease).unwrap();
     lease.update(HealthSnapshot::new(true, 100, 100), true);
     Hud { claims, lease }
 }

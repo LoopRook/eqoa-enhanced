@@ -620,7 +620,7 @@ mod tests {
         )
         .unwrap();
         lease.update(h.snapshot.get().health, true);
-        visibility::install_hud_api(&h, &lease).unwrap();
+        crate::modhost::ui::hud_parts::install_hud_api(&h, &lease).unwrap();
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {

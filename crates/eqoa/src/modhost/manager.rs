@@ -654,7 +654,7 @@ impl Manager {
         )
         .map_err(|e| e.to_string())?;
         visibility.update(self.snapshot.health, false);
-        crate::modhost::ui::hud_claims::install_hud_api(&host, &visibility)
+        crate::modhost::ui::hud_parts::install_hud_api(&host, &visibility)
             .map_err(|e| e.to_string())?;
         let function = host
             .compile_addon_entry(metadata)
