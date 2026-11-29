@@ -107,13 +107,13 @@ fn create_base_host() -> Result<BaseHost> {
     package_loaded.set("bit", bit_table.clone())?;
 
     let snapshot = Rc::new(Cell::new(Snapshot::default()));
-    lua.set_named_registry_value("forge_callbacks", lua.create_table()?)?;
-    let forge = lua.create_table()?;
-    lua.set_named_registry_value("forge_log", lua.create_table()?)?;
+    lua.set_named_registry_value("eqoa_callbacks", lua.create_table()?)?;
+    let forge = super::services::create(&lua)?;
+    lua.set_named_registry_value("eqoa_log", lua.create_table()?)?;
     forge.set(
-        "Log",
+        super::services::LOG,
         lua.create_function(|lua, (level, message): (i32, String)| {
-            let messages: Table = lua.named_registry_value("forge_log")?;
+            let messages: Table = lua.named_registry_value("eqoa_log")?;
             if messages.raw_len() < 64 {
                 let bounded: String = message.chars().take(4096).collect();
                 messages.raw_push(format!("Lua log (level {level}): {bounded}"))?;
@@ -128,18 +128,17 @@ fn create_base_host() -> Result<BaseHost> {
     {
         types.set(*name, i)?;
     }
-    forge.set("CallbackType", types)?;
+    forge.set(super::services::CALLBACK_TYPE, types)?;
     forge.set(
-        "RegisterCallback",
+        super::services::REGISTER_CALLBACK,
         lua.create_function(|lua, (kind, callback): (i32, Function)| {
             if !(0..=4).contains(&kind) {
                 return Err(mlua::Error::runtime("unknown callback type"));
             }
-            lua.named_registry_value::<Table>("forge_callbacks")?
+            lua.named_registry_value::<Table>("eqoa_callbacks")?
                 .set(kind + 1, callback)
         })?,
     )?;
-    lua.globals().set("UiForge", forge)?;
 
     let remaining = Rc::new(Cell::new(0u32));
     let fatal = Rc::new(Cell::new(false));
@@ -185,6 +184,9 @@ fn create_base_host() -> Result<BaseHost> {
         call_res
     })?;
     lua.globals().set("pcall", pcall_fn)?;
+
+    #[cfg(test)]
+    super::services::legacy_test_global(&lua)?;
 
     Ok(BaseHost {
         lua,
@@ -233,12 +235,12 @@ impl Host {
         Ok(host)
     }
     pub fn drain_logs(&self) -> Result<Vec<String>> {
-        let messages: Table = self.lua.named_registry_value("forge_log")?;
+        let messages: Table = self.lua.named_registry_value("eqoa_log")?;
         let mut output = messages
             .sequence_values::<String>()
             .collect::<Result<Vec<_>>>()?;
         self.lua
-            .set_named_registry_value("forge_log", self.lua.create_table()?)?;
+            .set_named_registry_value("eqoa_log", self.lua.create_table()?)?;
         output.extend(super::file_io::drain_diagnostics(&self.lua));
         output.extend(super::native::drain(&self.lua));
         Ok(output)
@@ -282,13 +284,13 @@ impl Host {
         };
         super::weapon_sets::install(&host)?;
         super::chat_history::install(&host)?;
-        let forge: Table = host.lua.globals().get("UiForge")?;
+        let forge = super::services::get(&host.lua)?;
         forge.set(
-            "scripts_path",
+            super::services::SCRIPTS_PATH,
             addon.script_root.to_string_lossy().replace("\\\\?\\", ""),
         )?;
         forge.set(
-            "resources_path",
+            super::services::RESOURCES_PATH,
             addon
                 .script_root
                 .join("resources")
@@ -490,7 +492,7 @@ impl Host {
         }
         let res = match self
             .lua
-            .named_registry_value::<Table>("forge_callbacks")?
+            .named_registry_value::<Table>("eqoa_callbacks")?
             .get::<Option<Function>>(kind + 1)?
         {
             Some(callback) => callback.call(value),

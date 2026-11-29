@@ -403,11 +403,6 @@ pub(crate) fn annotate_host(host: &Host) -> Result<()> {
             }
         }
     }
-    let forge: Table = lua.globals().get("UiForge")?;
-    for pair in forge.pairs::<String, Value>() {
-        let (name, _) = pair?;
-        describe(lua, &format!("UiForge.{name}"), "supported", Some(2), "");
-    }
     Ok(())
 }
 
@@ -1260,7 +1255,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     "message must be a string",
                 );
             };
-            let messages: Table = lua.named_registry_value("forge_log")?;
+            let messages: Table = lua.named_registry_value("eqoa_log")?;
             if messages.raw_len() >= 64 {
                 return error(lua, "eqoa.log.write", "quota", "local log queue full");
             }

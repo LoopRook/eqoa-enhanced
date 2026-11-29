@@ -202,6 +202,7 @@ mod round7h_tests;
 mod sandbox;
 #[cfg(test)]
 mod gpu_test;
+pub(crate) mod services;
 #[cfg(unix)]
 pub(crate) mod rooted;
 pub(crate) mod sound_mix;

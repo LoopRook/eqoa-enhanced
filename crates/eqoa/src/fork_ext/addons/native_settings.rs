@@ -163,7 +163,7 @@ pub(crate) fn callback(lua: &Lua, kind: i32, value: &Value) -> Option<Result<Val
             }));
         }
         let forge_has_save = lua
-            .named_registry_value::<mlua::Table>("forge_callbacks")
+            .named_registry_value::<mlua::Table>("eqoa_callbacks")
             .ok()
             .and_then(|t| t.get::<Option<Function>>(3).ok())
             .flatten()

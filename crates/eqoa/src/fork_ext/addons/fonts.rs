@@ -375,12 +375,12 @@ impl FontBank {
     ) -> LuaResult<()> {
         #[cfg(unix)]
         super::rooted::register_addon(addon);
-        let forge: Table = lua.globals().get("UiForge")?;
+        let forge = super::services::get(lua)?;
         let bank = owner.clone();
         let addon_clone = addon.clone();
 
         forge.set(
-            "LoadFont",
+            super::services::LOAD_FONT,
             lua.create_function(move |lua, (path_str, size_px): (String, Option<f32>)| {
                 let context_initialized = unsafe { !sys::igGetCurrentContext().is_null() };
                 let mut bank = bank.borrow_mut();
@@ -420,8 +420,8 @@ impl FontBank {
             return Ok(());
         }
         use super::native::{bind, error};
-        let forge: Table = lua.globals().get("UiForge")?;
-        let load: mlua::Function = forge.get("LoadFont")?;
+        let forge = super::services::get(lua)?;
+        let load: mlua::Function = forge.get(super::services::LOAD_FONT)?;
         bind(
             lua,
             "fonts",
