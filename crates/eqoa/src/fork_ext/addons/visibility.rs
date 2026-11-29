@@ -808,6 +808,91 @@ mod tests {
 
 
 
+
+    #[test]
+    #[ignore = "D4: needs an eqoa/1 fixture (it holds the bar through the removed frontiers_forge.ui adapter)"]
+    fn forge_visibility_pending_labels_bounded_and_drop_clears_effective_claims() {
+        let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
+        let lease = VisibilityLease::new(registry.clone()).unwrap();
+        let host = host();
+        install_hud_api(&host, &lease).unwrap();
+        lease.update(HealthSnapshot::unavailable(), true);
+        assert!(
+            host.execute("require('frontiers_forge.ui').DisableHealthBar(string.rep('x',129))")
+                .is_err()
+        );
+        host.execute(
+            "ui=require('frontiers_forge.ui');for i=1,32 do ui.DisableHealthBar(tostring(i)) end",
+        )
+        .unwrap();
+        assert!(host.execute("ui.DisableHealthBar('overflow')").is_err());
+        lease.update(HealthSnapshot::new(true, 1, 100), true);
+        assert_eq!(registry.borrow().total_claims_count(), 32);
+        drop(lease);
+        assert!(
+            !registry.borrow().is_hidden(),
+            "Lua closure references must not prevent owner cleanup"
+        );
+    }
+
+    #[test]
+    #[ignore = "D4: needs an eqoa/1 fixture (it holds the bar through the removed frontiers_forge.ui adapter)"]
+    fn forge_visibility_pending_ready_two_owners_suspend_disable_and_explicit_enable() {
+        let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
+        let a = VisibilityLease::new(registry.clone()).unwrap();
+        let b = VisibilityLease::new(registry.clone()).unwrap();
+        let host_a = host();
+        let host_b = host();
+        install_hud_api(&host_a, &a).unwrap();
+        install_hud_api(&host_b, &b).unwrap();
+        a.update(HealthSnapshot::unavailable(), true);
+        host_a
+            .execute(
+                "ui=require('frontiers_forge.ui');assert(ui.DisableHealthBar('hearts')==false)",
+            )
+            .unwrap();
+        assert!(!registry.borrow().is_hidden());
+        let ready = HealthSnapshot::new(true, 0, 100);
+        a.update(ready, true);
+        assert!(
+            registry.borrow().is_hidden(),
+            "pending Initialize intent promotes without another callback"
+        );
+        b.update(ready, true);
+        host_b
+            .execute("ui=require('frontiers_forge.ui');assert(ui.DisableHealthBar('hearts'))")
+            .unwrap();
+        a.clear();
+        assert!(registry.borrow().is_hidden(), "neighbor keeps its claim");
+        b.suspend();
+        assert!(!registry.borrow().is_hidden());
+        b.update(ready, true);
+        assert!(registry.borrow().is_hidden());
+        b.clear();
+        b.update(ready, true);
+        assert!(
+            !registry.borrow().is_hidden(),
+            "disable does not resurrect intent"
+        );
+        a.update(HealthSnapshot::unavailable(), true);
+        host_a
+            .execute("ui.DisableHealthBar('hearts');ui.EnableHealthBar('hearts')")
+            .unwrap();
+        a.update(ready, true);
+        assert!(
+            !registry.borrow().is_hidden(),
+            "explicit Enable removes pending too"
+        );
+        a.clear();
+        host_a
+            .execute("assert(ui.DisableHealthBar('inactive')==false)")
+            .unwrap();
+        a.update(ready, true);
+        assert!(
+            !registry.borrow().is_hidden(),
+            "inactive callback cannot leave intent"
+        );
+    }
 }
 
 #[cfg(test)]

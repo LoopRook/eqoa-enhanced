@@ -526,6 +526,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn forge_host_limits_memory_and_rejects_native_modules() {
+        let host = Host::new().unwrap();
+        // no collection of its own: only the host's recovery after the memory error can free the failed call's garbage
+        host.lua.gc_stop();
+        assert!(
+            host.execute("x = string.rep('x', 32 * 1024 * 1024)")
+                .is_err()
+        );
+        // The host collects the failed allocation's garbage itself: no manual gc_collect here. Allocate again to
+        // show the room really came back.
+        host.execute("y = string.rep('y', 1024 * 1024); y = nil").unwrap();
+        host.execute("assert(package.loadlib == nil)").unwrap();
+        // the FrontiersForge modules are gone: requiring one is an error
+        assert!(host.execute("require('frontiers_forge.util')").is_err());
+        assert!(host.execute("require('ffi')").is_err());
+    }
+
+    #[test]
     fn forge_host_keeps_globals_and_replaces_callbacks() {
         let host = Host::new().unwrap();
         host.execute("count = (count or 0) + 1; UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return 'old' end); UiForge.RegisterCallback(UiForge.CallbackType.Save, function() return count end)").unwrap();

@@ -19,7 +19,7 @@ pub(super) fn line_capability(line: &str) -> &'static str {
 pub(crate) fn queue_outgoing_chat(msg: String) {
     queue_owned(None, msg, None);
 }
-fn queue_owned(
+pub(crate) fn queue_owned(
     owner: Option<u64>,
     msg: String,
     diagnostics: Option<super::native::DiagnosticSink>,
@@ -60,4 +60,34 @@ pub(crate) fn cancel_outgoing_chat(reason: &str) {
             }
         }
     });
+}
+
+/// How many lines wait in the queue (tests only).
+#[cfg(test)]
+pub(crate) fn pending_for_test() -> usize {
+    OUTGOING_CHAT.with(|q| q.borrow().len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The queue `eqoa.actions` sends chat through is owned per VM, bounded at 32 lines, and a VM's lines are dropped
+    /// when it is cancelled (this was tested through the `frontiers_forge.chat` adapter until the layer left).
+    /// Control: the other VM's line survives, and the 33rd line is refused.
+    #[test]
+    fn the_outgoing_chat_queue_is_owned_bounded_and_cancelled_per_vm() {
+        take_outgoing_chat();
+        assert!(queue_owned(Some(1), "a".into(), None));
+        assert!(queue_owned(Some(2), "b".into(), None));
+        cancel_vm(1);
+        assert_eq!(take_outgoing_chat(), vec!["b"]);
+        for i in 0..32 {
+            assert!(queue_owned(Some(2), format!("queued {i}"), None), "line {i}");
+        }
+        assert!(!queue_owned(Some(2), "overflow".into(), None), "the 33rd line is refused");
+        assert_eq!(pending_for_test(), 32);
+        cancel_vm(2);
+        assert!(take_outgoing_chat().is_empty());
+    }
 }

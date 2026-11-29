@@ -1922,3 +1922,36 @@ fn round7c_only_payload_free_events_can_have_a_nil_record() {
         "#,
     ).unwrap();
 }
+
+#[test]
+fn round7c_refusing_members_report_the_same_capability_as_their_call() {
+    let host = Host::new().unwrap();
+    host.execute(
+        r#"
+        local caps = eqoa.capabilities
+        local result, err = eqoa.actions.move()
+        local d = caps.get('eqoa.actions.move')
+        assert(result == nil and d.status == err.code and d.reason == err.message)
+        assert(d.reason:find('upstream PR', 1, true), d.reason)
+        assert(caps.get('eqoa.actions').status == 'partial')
+        assert(caps.get('eqoa.capabilities').status == 'supported')
+        assert(caps.get('eqoa.inventory.get').round == 5)
+        assert(caps.get('eqoa.windows.takeover').round == 6)
+        assert(caps.get('eqoa.entities.Entity.npc_flags').round == 6)
+        assert(caps.get('eqoa.files.list').round == 7)
+        assert(caps.get('eqoa.chat.ChatMessage.sender').status == 'supported')
+        assert(caps.get('eqoa.events.chat.message.data.sender').status == 'supported')
+        assert(caps.get('eqoa.chat.ChatMessage.channel_code').status == 'unsupported')
+        assert(caps.get('eqoa.chat.ChatMessage.outgoing').status == 'unsupported')
+        assert(caps.get('eqoa.events.chat.message.data.outgoing').status == 'unsupported')
+        assert(caps.get('eqoa.hotbar.HotbarSlot.command').status == 'unsupported')
+        for _, row in ipairs(caps.list('')) do
+            if row.status == 'not_yet' then
+                assert(row.reason and (row.reason:find('plan', 1, true)
+                    or row.reason:find('upstream PR', 1, true)), row.path)
+            end
+        end
+        "#,
+    )
+    .unwrap();
+}

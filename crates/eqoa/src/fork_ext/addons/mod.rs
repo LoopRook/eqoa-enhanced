@@ -200,6 +200,8 @@ mod round7c_fix_tests;
 #[cfg(test)]
 mod round7h_tests;
 mod sandbox;
+#[cfg(test)]
+mod gpu_test;
 #[cfg(unix)]
 pub(crate) mod rooted;
 pub(crate) mod sound_mix;

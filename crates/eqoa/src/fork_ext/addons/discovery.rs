@@ -262,6 +262,23 @@ pub(crate) fn discover(root: &Path) -> Discovery {
     // Discover directly within the root
     discover_script_root(&canonical_root, &canonical_root, &mut ctx);
 
+    // A folder laid out the way FrontiersForge keeps its add-ons (`<folder>/scripts/...`) is not read any more:
+    // it is listed with its reason, not left to vanish.
+    if let Ok(entries) = fs::read_dir(&canonical_root) {
+        let mut folders: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        folders.sort();
+        for folder in folders {
+            let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            if !is_support_or_hidden(&name)
+                && folder.join("scripts").is_dir()
+                && !folder.join("mod.json").is_file()
+                && !folder.join("manifest.json").is_file()
+            {
+                ctx.add_diagnostic(folder, FORGE_STYLE_REASON);
+            }
+        }
+    }
+
     // Process duplicates: duplicate IDs compare case-insensitively across ALL roots.
     // Exclude ALL colliding candidates and report each.
     let mut id_map: HashMap<String, Vec<usize>> = HashMap::new();
@@ -782,6 +799,55 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    /// A script or folder made for FrontiersForge (no `mod.json`: a loose `.lua`, a folder with `<name>.lua`, `main.lua`
+    /// or `init.lua`, or the old `<folder>/scripts/` layout) is not loaded, and each is listed with the same reason, so
+    /// it does not vanish from the mods window. Control: a `mod.json` mod beside them loads with no diagnostic, and a
+    /// folder with no script in it says nothing.
+    #[test]
+    fn forge_style_scripts_and_folders_are_listed_with_their_reason_and_not_loaded() {
+        let temp = TempDir::new("forge_style_reason");
+        let root = temp.path();
+        fs::write(root.join("loose.lua"), "-- loose").unwrap();
+        for (dir, file) in [("named", "named.lua"), ("mainy", "main.lua"), ("inity", "init.lua")] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+            fs::write(root.join(dir).join(file), "-- bare").unwrap();
+        }
+        fs::create_dir_all(root.join("Tree").join("scripts").join("pack")).unwrap();
+        fs::write(root.join("Tree").join("scripts").join("pack").join("pack.lua"), "-- old layout").unwrap();
+        fs::create_dir_all(root.join("empty")).unwrap();
+        fs::create_dir_all(root.join("real")).unwrap();
+        fs::write(root.join("real").join("main.lua"), "-- native").unwrap();
+        fs::write(
+            root.join("real").join("mod.json"),
+            r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"real","entry":"main.lua"}"#,
+        )
+        .unwrap();
+
+        let disc = discover(root);
+        let ids: Vec<&str> = disc.addons.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, ["real"], "only the mod.json mod loads");
+        let mut listed: Vec<String> = disc
+            .diagnostics
+            .iter()
+            .filter(|d| d.message == FORGE_STYLE_REASON)
+            .map(|d| d.path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        listed.sort();
+        assert_eq!(listed, ["Tree", "inity", "loose.lua", "mainy", "named"]);
+        assert_eq!(
+            FORGE_STYLE_REASON,
+            "Made for FrontiersForge (no mod.json). This client runs eqoa/1 mods only."
+        );
+        assert!(
+            !disc.diagnostics.iter().any(|d| {
+                let name = d.path.file_name().unwrap().to_string_lossy();
+                name == "real" || name == "empty"
+            }),
+            "the mod and the empty folder carry no diagnostic: {:?}",
+            disc.diagnostics
+        );
     }
 
     #[test]

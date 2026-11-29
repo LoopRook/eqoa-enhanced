@@ -53,6 +53,14 @@ fn done() {
     native_core::reset_game_step_for_test();
 }
 
+/// What `eqoa.player.get()` tells the mods now (the experience the game has; position and heading of the player).
+fn player_exp(h: &Host) -> i64 {
+    h.lua.load("return eqoa.player.get().experience").eval().unwrap()
+}
+fn player_x_and_heading(h: &Host) -> (f32, f32) {
+    h.lua.load("local p = eqoa.player.get(); return p.position.x, p.heading").eval().unwrap()
+}
+
 /// 60 drawn frames at 60 Hz, the game stepping on every other one, something the snapshot is built from changing
 /// every frame.
 fn builds_over_a_second(game_steps: bool) -> u64 {
@@ -86,20 +94,46 @@ fn the_snapshot_is_built_on_the_30_hz_step_not_every_drawn_frame() {
 /// A value that changed between two steps shows on the next game step, not before. (Control: before the step it is
 /// still the old value.)
 #[test]
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn a_value_changed_between_steps_shows_on_the_next_game_step() {
-    let (mut p, _host) = setup();
+    let (mut p, h) = setup();
     native_core::iteration(true);
-    p.mode = 100;
-    assert_eq!(p.forge_snapshot(None).ui_mode, 100);
+    p.dump.player.exp = 100;
+    p.forge_snapshot(None);
+    assert_eq!(player_exp(&h), 100);
     native_core::iteration(false);
-    p.mode = 250;
-    assert_eq!(p.forge_snapshot(None).ui_mode, 100, "control: between steps it is the older value");
+    p.dump.player.exp = 250;
+    p.forge_snapshot(None);
+    assert_eq!(player_exp(&h), 100, "control: between steps it is the older value");
     native_core::iteration(true);
-    assert_eq!(p.forge_snapshot(None).ui_mode, 250, "and the game's next step shows it");
+    p.forge_snapshot(None);
+    assert_eq!(player_exp(&h), 250, "and the game's next step shows it");
     done();
 }
 
+
+/// The player's position and heading are fresh on every drawn frame, between steps too, so the minimap and anything
+/// that follows the player moves smoothly. (Control: another changed field in the same frame is still step-old.)
+#[test]
+fn the_players_position_and_heading_are_fresh_on_every_drawn_frame() {
+    let (mut p, h) = setup();
+    let mut w = Play::bundled_ui_walker();
+    native_core::iteration(true);
+    p.dump.player.exp = 1;
+    p.forge_snapshot(Some(&w));
+    assert_eq!(player_exp(&h), 1);
+    for i in 0..3 {
+        native_core::iteration(false);
+        w.cam.walk.phys.position.x.0 += 3.0;
+        w.cam.walk.phys.angles.x.0 += 0.1;
+        p.dump.player.exp = 2 + i as i64;
+        p.forge_snapshot(Some(&w));
+        let (x, heading) = player_x_and_heading(&h);
+        assert_eq!(x, w.cam.walk.phys.position.x.0, "frame {i}: position is this frame's");
+        assert!((heading - w.cam.walk.phys.angles.x.0.rem_euclid(std::f32::consts::TAU)).abs() < 1e-4, "frame {i}: heading");
+        assert_eq!(player_exp(&h), 1, "frame {i}: control, the rest is from the last step");
+    }
+    done();
+}
 
 // ---- events between steps: a handler sees state at least as new as the event ------------------------------------
 
@@ -168,23 +202,23 @@ fn windows_changed_between_steps_shows_the_new_window_mode() {
 /// mod is already in the snapshot: the player's state is new on that very frame. (Control: the same change on a
 /// frame between steps, with no event, is not shown until the next step.)
 #[test]
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn an_action_result_on_a_game_step_frame_sees_the_new_player_state() {
     let (mut p, h) = setup();
     h.execute("eqoa.events.on('action.result', function() end)").unwrap();
     native_core::iteration(true);
-    p.mode = 10;
+    p.dump.player.exp = 10;
     p.forge_snapshot(None);
     // the game steps; the action it carried out changed the player; its result is queued for the mods
     native_core::iteration(true);
-    p.mode = 20;
+    p.dump.player.exp = 20;
     native_core::defer(0, |c| c.emit("action.result", serde_json::json!({"state": "completed"})));
-    let s = p.forge_snapshot(None);
-    assert_eq!(s.ui_mode, 20, "the frame of the game step has the state the action produced");
+    p.forge_snapshot(None);
+    assert_eq!(player_exp(&h), 20, "the frame of the game step has the state the action produced");
     // control: the same change one drawn frame later, no step, no event
     native_core::iteration(false);
-    p.mode = 30;
-    assert_eq!(p.forge_snapshot(None).ui_mode, 20, "control: between steps, with nothing to tell, it waits for the step");
+    p.dump.player.exp = 30;
+    p.forge_snapshot(None);
+    assert_eq!(player_exp(&h), 20, "control: between steps, with nothing to tell, it waits for the step");
     done();
 }
 

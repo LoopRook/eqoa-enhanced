@@ -3437,3 +3437,123 @@ fn the_support_windows_open_when_a_mod_asks() {
     round7w_assert_opens(&mut p, "support", 31);
     round7w_assert_opens(&mut p, "support_inbox", 32);
 }
+
+#[test]
+fn live_regression_extended_carousel_keeps_stock_forge_and_native_bar_indices() {
+    struct Restore(crate::settings::ClientOptions);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            crate::settings::set_client(self.0);
+        }
+    }
+    let previous = crate::settings::client();
+    let _restore = Restore(previous);
+    let mut options = previous;
+    options.ability_bars = 4;
+    crate::settings::set_client(options);
+    let mut p = ready();
+    p.session.expansion |= 2;
+    let host = Host::new().unwrap();
+    for slot in 0..20 {
+        p.abilities.insert(
+            400 + slot,
+            net::dump::Ability {
+                id: 400 + slot,
+                display_index: slot,
+                slot,
+                valid: 1,
+                icon_back: 10,
+                icon_front: 11,
+                name: format!("Server slot {slot}"),
+                ..Default::default()
+            },
+        );
+    }
+    for slot in 252..256 {
+        p.abilities.insert(
+            1000 + slot,
+            net::dump::Ability {
+                id: 1000 + slot,
+                display_index: slot,
+                slot,
+                valid: 1,
+                icon_front: 11,
+                ..Default::default()
+            },
+        );
+    }
+    p.hud_menus
+        .build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
+    assert_eq!(
+        p.hud_menus.defs[0].count, 9,
+        "native first menu includes four special slots"
+    );
+    assert_eq!(p.hud_menus.defs[4].entries[0].id, 410);
+    assert_eq!(p.hud_menus.defs[5].entries[0].id, 415);
+    host.snapshot.set(p.forge_snapshot(None));
+    host.execute(
+        r#"
+        local bars=eqoa.hotbar.list()
+        assert(#bars==5 and #bars[1].slots==9)
+        for b=1,4 do assert(bars[b].index==b and bars[b].kind=='abilities') end
+        assert(bars[5].kind=='items' and #bars[5].slots==4)
+        assert(bars[3].slots[1].ability==eqoa.abilities.find('410').ref)
+        assert(bars[4].slots[1].ability==eqoa.abilities.find('415').ref)
+    "#,
+    )
+    .unwrap();
+}
+
+/// A chat line accepted for sending stays queued while a window (mode 60) is up, goes out when it closes, and a line
+/// still queued when the world is lost is dropped and said so. (Through the removed `frontiers_forge.chat` adapter
+/// before; now through the queue `eqoa.actions` uses.)
+#[test]
+fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
+    use crate::fork_ext::addons::{chat, native};
+    let mut p = ready();
+    chat::take_outgoing_chat();
+    let host = Host::new().unwrap();
+    host.snapshot.set(p.forge_snapshot(None));
+    let sink = || Some(native::diagnostic_sink(&host.lua));
+    assert!(chat::queue_owned(None, "hello".into(), sink()));
+    assert_eq!(chat::pending_for_test(), 1);
+    p.mode = 60;
+    begin_iteration(&mut p, true);
+    assert_eq!(chat::pending_for_test(), 1, "accepted modal send must remain queued");
+    p.mode = 0;
+    begin_iteration(&mut p, true);
+    assert_eq!(chat::pending_for_test(), 0);
+    assert!(chat::queue_owned(None, "world gap".into(), sink()));
+    p.session.self_id = None;
+    begin_iteration(&mut p, true);
+    assert_eq!(chat::pending_for_test(), 0);
+    let logs = host.drain_logs().unwrap();
+    assert!(
+        logs.iter().any(|line| line.contains("SendChatText") && line.contains("cancelled")),
+        "world-loss cancellation must be visible: {logs:?}"
+    );
+}
+
+/// The fixture's game state reaches the mods (player, abilities, entities, group), a second frame reuses the cached
+/// view (no view build), a real entity packet invalidates it, and a lost world leaves nothing in the game.
+#[test]
+fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
+    let mut p = Play::bundled_ui_fixture();
+    let h = Host::new().unwrap();
+    let first = p.forge_snapshot(None);
+    assert!(first.in_game);
+    h.execute("assert(eqoa.player.get().hp.current == 2500); assert(#eqoa.abilities.list() == 5); assert(eqoa.entities.find(2002) ~= nil); assert(#eqoa.group.get().members == 2)").unwrap();
+    super::api_capture::take_view_builds();
+    p.forge_snapshot(None);
+    assert_eq!(super::api_capture::take_view_builds(), 0, "second frame must use cache");
+    h.execute("name_before = eqoa.entities.find(2002).name").unwrap();
+    // Negative control: a cached old frame must fail after a real entity packet.
+    let event = net::session::Event::State { channel: 1, data: vec![] };
+    let capture = begin_game_event(&p, &event);
+    p.entities.slots[1].as_mut().unwrap().creature.as_mut().unwrap().name = "Changed Snake".into();
+    end_game_event(&p, capture);
+    p.forge_snapshot(None);
+    h.execute("assert(eqoa.entities.find(2002).name == 'Changed Snake' and name_before ~= 'Changed Snake')").unwrap();
+    p.session.self_id = None;
+    assert!(!p.forge_snapshot(None).in_game);
+}
