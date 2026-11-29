@@ -4272,19 +4272,31 @@ fn round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_sec
     // stays on the player, updated every frame, and the corpse waits in combat throughout
     bv.play.bags_creature(9700, 0, 77);
     bv.eval::<bool>("(function() require('bags').scan_reset() return true end)()");
+    // The mod's throttles are in `os.clock` seconds, which the host gives by the wall clock: a fast runner packs its
+    // frames into a fraction of a second and a slow one stretches them. So the test gives the mod a clock of its own
+    // that moves a game step (1/30 s) a frame, and "seconds" below are exactly those.
+    assert!(bv.eval::<bool>("(function() FAKE_NOW = 1000.0 os.clock = function() return FAKE_NOW end return true end)()"));
+    const STEP: f64 = 1.0 / 30.0;
+    const FRAMES: usize = 120;
     let scans_before: u32 = bv.eval("require('bags').scan_count");
-    let cost = bv_cost_with(&mut bv, 120, &mut |bv, _| {
+    let cost = bv_cost_with(&mut bv, FRAMES, &mut |bv, _| {
+        bv.eval::<bool>("(function() FAKE_NOW = FAKE_NOW + 1/30 return true end)()");
         bv.play.bags_creature(9700, 0, 77);
     });
+    // the warm-up frames (25) and the counted ones, each a step of the fake clock
+    let secs = (25 + FRAMES) as f64 * STEP;
     eprintln!("R65P auto-loot on, crowded: {:.3} ms/frame, {:.2} list calls/s", cost.mod_ms, cost.lists_per_s);
     for l in &cost.lines {
         eprintln!("R65P     {l}");
     }
     let scans = bv.eval::<u32>("require('bags').scan_count") - scans_before;
-    let per_s = scans as f64 / (cost.secs + 0.001);
+    let per_s = scans as f64 / secs;
+    // The cap is one look every quarter second: `secs` of the mod's clock hold at most `secs / 0.25` looks and the one
+    // that opens the window.
+    let most = (secs / 0.25).floor() as u32 + 1;
     let state: String = bv.eval("(function() local b = require('bags') return tostring(b.auto_mode) .. ' elig=' .. tostring(next(b.eligible_corpses or {})) .. ' batch=' .. tostring(b.batch_id) .. ' open=' .. tostring(b.pending_open) .. ' last=' .. tostring(b.last_req) .. ' char=' .. tostring(b.character) end)()");
-    eprintln!("R65P scans: {scans} in {:.1} s ({per_s:.2} a second); {state}", cost.secs);
-    assert!(per_s <= 4.5, "a flip every frame made {per_s:.1} looks at the zone a second (cap: one every 0.25 s)");
+    eprintln!("R65P scans: {scans} in {secs:.2} s of the mod's clock ({per_s:.2} a second); {state}");
+    assert!(scans <= most, "a flip every frame made {scans} looks at the zone in {secs:.2} s ({per_s:.1} a second; cap: one every 0.25 s, so {most} here)");
     assert!(per_s > 0.5, "the fight check still looks at the zone ({per_s:.2} a second): {state}");
     if !cfg!(debug_assertions) {
         assert!(cost.mod_ms < RELEASE_AUTO_ON_MS, "Auto-loot on in a crowded zone costs {:.3} ms a frame (budget {RELEASE_AUTO_ON_MS})", cost.mod_ms);
@@ -6387,15 +6399,19 @@ fn owner_h_the_auction_line_goes_away_by_itself() {
 fn owner_h_auction_line_body() {
     let Some(mut bv) = trade_setup("owner h auction line") else { return };
     bv.open();
-    bv.lua().load("require('bags').NOTICE_SECS = 0.05").exec().unwrap();
+    // the line lives NOTICE_SECS of the mod's wall clock: long here, so a slow runner cannot lose it before it is read,
+    // and then made to expire at once instead of waited for, so a fast one cannot see it too early either
+    bv.lua().load("require('bags').NOTICE_SECS = 3600").exec().unwrap();
     let (x, y, _) = bv.action_hit("Auction").expect("the Auction button");
     bv.click((x, y));
     bv.frames(2);
     let (text, _) = bv.result_text().expect("the line is there");
     assert!(text.contains("Auction window is a mod"), "{text}");
-    std::thread::sleep(std::time::Duration::from_millis(150));
     bv.frames(3);
-    assert_eq!(bv.result_text(), None, "the line is gone after a few seconds");
+    assert!(bv.result_text().is_some(), "control: with time left the line stays");
+    bv.lua().load("require('bags').result.expires = os.clock() - 1").exec().unwrap();
+    bv.frames(3);
+    assert_eq!(bv.result_text(), None, "the line is gone once its time is up");
     // an action of any kind replaces it as before, and the viewer is open still
     assert!(bv.is_open());
     bv.clean();
