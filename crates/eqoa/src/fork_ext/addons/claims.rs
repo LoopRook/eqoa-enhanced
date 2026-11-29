@@ -197,3 +197,58 @@ impl HealthBarClaimsRegistry {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The registry's rules, tested on the registry itself (they were tested through the `frontiers_forge.ui` adapter
+    /// until the layer left): an unavailable HUD records nothing, a claim is idempotent and released by its owner or its
+    /// instance, labels and owners per VM are bounded, and one VM's claim is not another's. Control: each bound is exact.
+    #[test]
+    fn the_claims_registry_records_bounds_and_releases_claims() {
+        let (a, b) = (InstanceToken::next().unwrap(), InstanceToken::next().unwrap());
+        let mut r = HealthBarClaimsRegistry::new();
+        assert_eq!(r.disable(a, Some("x"), false).unwrap(), false);
+        assert!(!r.is_hidden(), "an unavailable HUD records no claim");
+        assert!(r.disable(a, Some("x"), true).unwrap() && r.disable(a, Some("x"), true).unwrap());
+        assert_eq!(r.claims_count_for_instance(a), 1, "the same owner twice is one claim");
+        assert!(r.disable(b, None, true).unwrap());
+        assert_eq!(r.total_claims_count(), 2);
+        assert!(r.enable(a, Some("x")) && r.is_hidden(), "the other VM's claim stands");
+        assert!(r.enable(a, Some("never held")), "releasing what was not held is not an error");
+        r.release_instance(b);
+        assert!(!r.is_hidden(), "a released instance holds nothing");
+        // bounds
+        assert!(r.disable(a, Some(&"y".repeat(MAX_OWNER_LABEL_BYTES)), true).is_ok());
+        assert!(r.disable(a, Some(&"y".repeat(MAX_OWNER_LABEL_BYTES + 1)), true).is_err(), "label one byte over");
+        r.release_instance(a);
+        for i in 0..MAX_OWNERS_PER_VM {
+            assert!(r.disable(a, Some(&format!("o{i}")), true).is_ok());
+        }
+        assert!(r.disable(a, Some("one too many"), true).is_err(), "owner quota");
+        assert!(r.disable(a, Some("o0"), true).is_ok(), "an owner already held is not a new owner");
+        assert!(r.disable(b, Some("one too many"), true).is_ok(), "the quota is per VM");
+    }
+
+    /// Tokens are strictly increasing and never reused.
+    #[test]
+    fn instance_tokens_are_strictly_increasing() {
+        let mut last = InstanceToken::next().unwrap();
+        for _ in 0..100 {
+            let next = InstanceToken::next().unwrap();
+            assert!(next > last);
+            last = next;
+        }
+    }
+
+    /// The health reading: a nonpositive maximum is unavailable (0 / 0), never a made-up 1.
+    #[test]
+    fn a_nonpositive_max_hp_is_unavailable() {
+        let s = HealthSnapshot::new(true, 50, 0);
+        assert!(!s.is_available() && s.current_hp() == 0 && s.max_hp() == 0);
+        let s = HealthSnapshot::new(true, 50, 100);
+        assert!(s.is_available() && s.current_hp() == 50 && s.max_hp() == 100);
+        assert!(!HealthSnapshot::unavailable().is_available());
+    }
+}
