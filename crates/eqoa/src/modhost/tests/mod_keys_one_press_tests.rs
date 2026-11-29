@@ -237,7 +237,7 @@ fn one_press_h1_keys_typed_in_the_chat_line_are_the_lines_alone_not_the_dialogs(
     assert!(keys_dialogs::start_next(true, None).is_some(), "the dialog session started");
     frames(&mods, &mut context, 3);
     assert!(keys_input::is_key_claimed(b'2'), "control: the Dialogs box is up and holds its answer keys");
-    // the player opens the Chat mod's line (what `a6_play::chat_entry` does on Enter, T, R or /)
+    // the player opens the Chat mod's line (what `start_chat::chat_entry` does on Enter, T, R or /)
     ws::open_client(chat.vm, "eqoa_chat", "chat_entry", "key", serde_json::json!({"text": "", "channel": "say", "links": []}));
     keys_core::flush_deferred();
     frames(&mods, &mut context, 2);

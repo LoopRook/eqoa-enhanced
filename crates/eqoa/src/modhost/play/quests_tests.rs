@@ -1285,9 +1285,9 @@ fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
     frame(&p, Some(&w), &h);
     h.execute("assert(#wlog == 0, 'spurious windows.changed without mutation: ' .. #wlog)").unwrap();
     // the refresh path only re-reads windows when the fingerprint moves, so it must see the rename
-    let fp_before = r6a::windows_fingerprint(&p, 0);
+    let fp_before = quests::windows_fingerprint(&p, 0);
     p.dump.bank.items.items[0].item.name = "Renamed Ruby".into();
-    assert!(r6a::windows_fingerprint(&p, 0) != fp_before, "bank item rename must move the windows fingerprint");
+    assert!(quests::windows_fingerprint(&p, 0) != fp_before, "bank item rename must move the windows fingerprint");
     frame(&p, Some(&w), &h);
     h.execute(
         r#"
@@ -1321,9 +1321,9 @@ fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
 
     frame(&p, Some(&w), &h);
     h.execute("assert(#wlog == 0, 'spurious windows.changed without mutation: ' .. #wlog)").unwrap();
-    let fp_before = r6a::windows_fingerprint(&p, 0);
+    let fp_before = quests::windows_fingerprint(&p, 0);
     p.npcw.shop.wares.items[0].item.name = "Silver Sword".into();
-    assert!(r6a::windows_fingerprint(&p, 0) != fp_before, "merchant ware rename must move the windows fingerprint");
+    assert!(quests::windows_fingerprint(&p, 0) != fp_before, "merchant ware rename must move the windows fingerprint");
     frame(&p, Some(&w), &h);
     h.execute(
         r#"

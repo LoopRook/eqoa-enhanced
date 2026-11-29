@@ -1448,7 +1448,7 @@ fn a4_master_loot_read_actions_and_refusals() {
     for (what, assign) in [("abandon", false), ("assign", true)] {
         for (changed, expect_sent) in [(true, 0usize), (false, 1usize)] {
             p.session.record.as_mut().unwrap().clear();
-            api_capture::items::set_source_for_test(Some((111, "Corpse A".into())));
+            capture::items::set_source_for_test(Some((111, "Corpse A".into())));
             let call = if assign {
                 r#"local loot = assert(eqoa.loot.get()); assert(eqoa.actions.loot_assign(loot.items[1].ref, 20))"#
             } else {
@@ -1458,7 +1458,7 @@ fn a4_master_loot_read_actions_and_refusals() {
             step_actions(&mut p);
             assert!(crate::modhost::api::confirm::current_for_test().is_some(), "{what}: the question is up");
             if changed {
-                api_capture::items::set_source_for_test(Some((222, "Corpse B".into())));
+                capture::items::set_source_for_test(Some((222, "Corpse B".into())));
             }
             {
                 use winit::keyboard::{Key, NamedKey};
@@ -1473,7 +1473,7 @@ fn a4_master_loot_read_actions_and_refusals() {
             );
         }
     }
-    api_capture::items::set_source_for_test(None);
+    capture::items::set_source_for_test(None);
 
     // Negative control 4: after corpse closes, saved_ref is stale (stale_handle).
     assert!(p.npcw_opcode(0x0016, &[]));

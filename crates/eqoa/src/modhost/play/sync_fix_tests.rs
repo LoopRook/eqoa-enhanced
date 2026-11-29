@@ -113,7 +113,7 @@ fn sync_h1_a_hidden_chat_does_not_leave_the_player_typing_into_an_invisible_inli
             p.keyboard_chat_key("");
             assert_eq!(p.mode, 2, "the line is open (pc={pc} hidden={hidden})");
             assert_eq!(p.edit.inline_chat, pc, "the game opened the inline box in the PC interface only");
-            a6_play::tick(&mut p);
+            start_chat::tick(&mut p);
             assert_eq!(p.edit.inline_chat, pc && !hidden, "pc={pc} hidden={hidden}: only a shown chat keeps its inline box");
             assert_eq!(p.mode, 2, "the line stays open: it is typed into the game's own edit box");
         }

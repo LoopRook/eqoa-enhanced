@@ -375,7 +375,7 @@ impl Map {
 
     /// Keeps the detail tiles the mod's held views show (`(centre, scale, picture size)` each): asked of the game's
     /// cache, marked as wanted for the minimap's keeping (`mini.wanted`, which `take_pictures` honours) and not let go
-    /// as least lately used. Called once a step, before the map's frame, from `a13_play::tick`.
+    /// as least lately used. Called once a step, before the map's frame, from `world_map::tick`.
     pub(crate) fn api_terrain_keep(&mut self, views: &[([f32; 2], f32, (u32, u32))]) {
         if self.home.is_some() {
             return;

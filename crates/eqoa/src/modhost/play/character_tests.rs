@@ -23,8 +23,8 @@ fn game() -> Play {
     ws::reset_for_test();
     window_takeover::reset_all_for_test();
     native_a5::reset_for_test();
-    a5::reset_for_test();
-    r6a::forget();
+    character::reset_for_test();
+    quests::forget();
     let mut p = super::super::tests::play();
     let _ = p.loading.wait.take();
     p.hud = Some((
@@ -418,7 +418,7 @@ fn a5_mastery_yes_during_a_pending_request_waits_for_the_answer_then_sends() {
     p.cm.pending = 5;
     // control: carrying the step out at once, as a Yes used to, is refused with the owner's red line
     let act = confirm::Act::Mastery { skill_id: 100, name: "Ironhide".into(), refund: false, class: 1, parent: 0 };
-    assert_eq!(a5::carry_out(&mut p, &act), Err("a class mastery request is still pending".to_string()));
+    assert_eq!(character::carry_out(&mut p, &act), Err("a class mastery request is still pending".to_string()));
     yes(&mut p, &host);
     step(&mut p, &host);
     assert_eq!(mastery_requests(&p).len(), before, "nothing is sent while the last request is awaited");
@@ -544,14 +544,14 @@ fn a5_with_no_mod_window_the_games_class_mastery_is_unchanged() {
     }
     assert_eq!(p.cm.skills.len(), 2, "a list the game holds is left alone");
     assert!(mastery_requests(&p).is_empty(), "no Class Mastery request is sent by the game's steps");
-    assert!(!a5::node_kept(&p) && !a5::mastery_open(&p));
+    assert!(!character::node_kept(&p) && !character::mastery_open(&p));
     p.mode = 40;
-    assert!(a5::mastery_open(&p) && !a5::node_kept(&p), "the game's own window decides for itself");
+    assert!(character::mastery_open(&p) && !character::node_kept(&p), "the game's own window decides for itself");
     // control: a session turns the node seam on, only when the game's window is not up
     host.execute("session = assert(eqoa.windows.open_session('mastery'))").unwrap();
-    assert!(!a5::node_kept(&p), "mode 40: the game's rule");
+    assert!(!character::node_kept(&p), "mode 40: the game's rule");
     p.mode = 0;
-    assert!(a5::node_kept(&p));
+    assert!(character::node_kept(&p));
 }
 
 // ---- factions and the combat record -------------------------------------------------------------------------------

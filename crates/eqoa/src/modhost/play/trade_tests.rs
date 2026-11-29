@@ -55,7 +55,7 @@ struct Baseline;
 impl Drop for Baseline {
     fn drop(&mut self) {
         confirm::cancel_all("test");
-        a9_play::reset_for_test();
+        trade::reset_for_test();
         native_a9::clear_all();
         action_broker::reset_all_for_test();
         ws::reset_for_test();
@@ -75,7 +75,7 @@ fn ready() -> Play {
     window_takeover::reset_all_for_test();
     window_takeover::forget_switch_for_test();
     confirm::cancel_all("test");
-    a9_play::reset_for_test();
+    trade::reset_for_test();
     crate::modhost::controls::reset_in_memory();
     let mut p = super::tests::play();
     let _ = p.loading.wait.take();
@@ -331,10 +331,10 @@ fn a9_trade_request_is_held_hidden_answered_like_the_window_and_times_out() {
     deliver(&mut p, 0x0057, trade_request(77, 77));
     step(&mut p, &host);
     clear_recorded(&mut p);
-    a9_play::age_for_test(Duration::from_secs(44));
+    trade::age_for_test(Duration::from_secs(44));
     step(&mut p, &host);
     assert!(recorded(&p).is_empty(), "at 44 s nothing is refused yet");
-    a9_play::age_for_test(Duration::from_secs(2));
+    trade::age_for_test(Duration::from_secs(2));
     step(&mut p, &host);
     assert_eq!(recorded(&p), native_no, "at 45 s the request is refused with the window's No");
     lua_ok(&host, "assert(eqoa.trade.get() == nil and eqoa.windows.session('trade_ask') == nil and ev[#ev] == 'closed:trade_ask:timeout', ev[#ev])");
@@ -521,7 +521,7 @@ fn a9_trade_offers_follow_the_game_and_accepting_asks_the_player_first() {
     assert!(confirm::current_for_test().is_none(), "a changed offer ends the question");
     lua_ok(&host, "assert(closed[#closed].answer == 'changed', closed[#closed].answer)");
     assert!(recorded(&p).is_empty(), "a changed offer is never accepted: {:?}", recorded(&p));
-    assert!(a9_play::carry_out(&mut p, &confirm::Act::TradeAccept { duel: false, digest: old }).is_err(), "a Yes for the old offer is refused");
+    assert!(trade::carry_out(&mut p, &confirm::Act::TradeAccept { duel: false, digest: old }).is_err(), "a Yes for the old offer is refused");
     assert!(recorded(&p).is_empty());
 
     // unchanged: Yes sends the window's accept bytes
@@ -668,7 +668,7 @@ fn a9_duel_invitation_wager_and_the_queue_behind_it() {
     clear_recorded(&mut p);
     ask(&mut p, &host, "return eqoa.actions.trade_accept()");
     lua_ok(&host, "assert(results[1].ok == false and results[1].code == 'busy')");
-    a9_play::age_pending_for_test(Duration::from_secs(6));
+    trade::age_pending_for_test(Duration::from_secs(6));
     clear_recorded(&mut p);
     ask(&mut p, &host, "return eqoa.actions.trade_accept()");
     assert!(recorded(&p).is_empty());
@@ -702,10 +702,10 @@ fn a9_a_duel_invitation_nobody_answers_is_declined_and_acting_needs_the_hold() {
         part.decline(5, "Hero").into_iter().filter_map(|d| if let crate::duel::Do::Send(m) = d { Some(m) } else { None }).collect()
     };
     clear_recorded(&mut p);
-    a9_play::age_for_test(Duration::from_secs(19));
+    trade::age_for_test(Duration::from_secs(19));
     step(&mut p, &host);
     assert!(recorded(&p).is_empty(), "at 19 s the invitation still waits");
-    a9_play::age_for_test(Duration::from_secs(2));
+    trade::age_for_test(Duration::from_secs(2));
     step(&mut p, &host);
     assert_eq!(recorded(&p), expected, "after its 20 s the invitation is declined with the game's own decline");
     lua_ok(&host, "assert(eqoa.windows.session('duel_invite') == nil and ev[#ev] == 'closed:duel_invite:timeout', ev[#ev])");
@@ -993,11 +993,11 @@ fn a9_h2_a_queued_invitation_is_held_once_and_declined_for_real() {
         assert_eq!(p.mode, 0, "frame {i}: the game's re-show step never leaves the window up");
         assert!(!p.duel.wnd.visible, "frame {i}: nothing drawn");
         assert!(p.duel.part.queue.is_empty(), "frame {i}: the hold took it out of the queue");
-        a9_play::age_for_test(Duration::from_secs(5));
+        trade::age_for_test(Duration::from_secs(5));
     }
     lua_ok(&host, "assert(eqoa.duel.get().state == 'invited' and eqoa.duel.get().invite.id == 7)");
     // 20 s later the clock kept running (it was not restarted by a re-show): past its own 20.35 s it is declined, really
-    a9_play::age_for_test(Duration::from_secs(1));
+    trade::age_for_test(Duration::from_secs(1));
     frame(&mut p, &host);
     let expected: Vec<Vec<u8>> = {
         let mut part = crate::duel::Part::default();
@@ -1135,7 +1135,7 @@ fn a9_the_repair_is_one_at_a_time_and_names_its_item() {
     ask(&mut p, &host, "return eqoa.actions.blacksmith_repair({inventory_key = 1, id = '20'})");
     lua_ok(&host, "assert(results[1].code == 'busy', tostring(results[1].code))");
     // 3 s without an answer: other items may go, this one waits for a fresh read of its condition
-    a9_play::age_repair_for_test(Duration::from_secs(4));
+    trade::age_repair_for_test(Duration::from_secs(4));
     step(&mut p, &host);
     ask(&mut p, &host, "return eqoa.actions.blacksmith_repair({inventory_key = 1, id = '20'})");
     lua_ok(&host, "assert(results[1].code == 'busy', 'uncertain: ' .. tostring(results[1].code))");
@@ -1358,7 +1358,7 @@ fn a9_l_an_unanswered_repair_at_the_games_own_smith_does_not_block_the_item_for_
     step(&mut p, &host);
     ask(&mut p, &host, "return eqoa.actions.blacksmith_repair({inventory_key = 1})");
     lua_ok(&host, "assert(results[1].ok == true)");
-    a9_play::age_repair_for_test(Duration::from_secs(4));
+    trade::age_repair_for_test(Duration::from_secs(4));
     step(&mut p, &host);
     ask(&mut p, &host, "return eqoa.actions.blacksmith_repair({inventory_key = 1})");
     lua_ok(&host, "assert(results[1].code == 'busy', 'control: while that smith stays open the item waits')");

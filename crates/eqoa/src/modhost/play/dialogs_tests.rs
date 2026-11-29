@@ -24,10 +24,10 @@ fn ready(live: bool) -> Play {
     crate::modhost::api::core::fixture_demand(true);
     action_broker::reset_all_for_test();
     ws::reset_for_test();
-    super::super::a2_play::reset_for_test();
+    super::super::dialogs::reset_for_test();
     window_takeover::reset_all_for_test();
     window_takeover::take_log_for_test();
-    r6a::forget();
+    quests::forget();
     let mut p = super::super::tests::play();
     let _ = p.loading.wait.take();
     p.hud = Some((
@@ -139,7 +139,7 @@ fn rig() -> (Play, Host) {
 fn rig_with(live: bool) -> (Play, Host) {
     let mut p = ready(live);
     p.forge_snapshot(None);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     let host = Host::with_test_capabilities(&[
         "eqoa.actions.*",
         "eqoa.windows.session",
@@ -169,7 +169,7 @@ fn vm_of(host: &Host) -> u64 {
 
 /// The mod asks (in a player gesture, as a key press), the game steps, the mod hears.
 fn ask(p: &mut Play, host: &Host, code: &str) {
-    r6a::refresh(p, None);
+    quests::refresh(p, None);
     host.execute(&format!("results = {{}}; closed = {{}}; last_err = nil; last_req = nil; next_fn = function() {code} end")).unwrap();
     CORE.with(|c| {
         c.borrow_mut().emit("input.key", serde_json::json!({"key":"9","down":true,"repeat":false,"synthetic":false,"text":""}))
@@ -269,7 +269,7 @@ fn a2_answering_a_session_sends_what_the_games_own_key_sends() {
         assert_eq!(p2.mode, 0);
         let id = session_of("response_dialog").unwrap().id;
         let got = action_broker::with_dispatch_for_test(VM, "mod", || {
-            super::super::a2_play::dispatch_answer(&mut p2, &id, super::super::a2_play::Choice::Option(pick + 1))
+            super::super::dialogs::dispatch_answer(&mut p2, &id, super::super::dialogs::Choice::Option(pick + 1))
         });
         assert!(matches!(got, action_broker::DispatchOutcome::Completed { .. }), "{}", show(&got));
         assert_eq!(sent(&mut p2), want, "option {}: the same bytes as the game's own key", pick + 1);
@@ -314,7 +314,7 @@ fn a2_a_second_answerable_dialog_is_refused_to_the_server_like_the_game_does() {
     // when the first is answered the second starts
     let id = session_of("response_dialog").unwrap().id;
     action_broker::with_dispatch_for_test(VM, "mod", || {
-        super::super::a2_play::dispatch_answer(&mut p, &id, super::super::a2_play::Choice::Option(1))
+        super::super::dialogs::dispatch_answer(&mut p, &id, super::super::dialogs::Choice::Option(1))
     });
     pump(&mut p);
     assert_eq!(session_of("response_dialog").unwrap().data["text"], "Second");
@@ -449,7 +449,7 @@ fn a2_a_group_invitation_is_a_session_accepted_and_declined_through_the_games_bo
         pump(&mut p);
         assert_eq!(p.mode, 0, "control: a step later the game has still not asked");
         let got = action_broker::with_dispatch_for_test(VM, "mod", || {
-            super::super::a2_play::dispatch_answer(&mut p, &s.id, super::super::a2_play::Choice::Option(if accept { 1 } else { 2 }))
+            super::super::dialogs::dispatch_answer(&mut p, &s.id, super::super::dialogs::Choice::Option(if accept { 1 } else { 2 }))
         });
         assert!(matches!(got, action_broker::DispatchOutcome::Completed { .. }), "{}", show(&got));
         // a yes/no invitation ends "accepted" or "declined", not "answered" (negative control: the old code said
@@ -508,7 +508,7 @@ fn a2_declining_an_offer_is_always_allowed_and_sent_at_once() {
     deliver(&mut p, Event::SummonPrompt { name: "Mage".into(), kind: 0 });
     let s = session_of("summon_offer").unwrap();
     let got = action_broker::with_dispatch_for_test(vm, "mod", || {
-        super::super::a2_play::dispatch_answer(&mut p, &s.id, super::super::a2_play::Choice::Option(2))
+        super::super::dialogs::dispatch_answer(&mut p, &s.id, super::super::dialogs::Choice::Option(2))
     });
     assert!(matches!(got, action_broker::DispatchOutcome::Completed { .. }), "{}", show(&got));
     let mut no = Writer::op(0x00D4);
@@ -563,7 +563,7 @@ fn a2_an_option_on_a_later_page_is_reached_with_the_games_more_entry() {
     let id = session_of("response_dialog").unwrap().id;
     assert_eq!(session_of("response_dialog").unwrap().data["options"].as_array().unwrap().len(), 14);
     let got = action_broker::with_dispatch_for_test(VM, "mod", || {
-        super::super::a2_play::dispatch_answer(&mut p, &id, super::super::a2_play::Choice::Option(14))
+        super::super::dialogs::dispatch_answer(&mut p, &id, super::super::dialogs::Choice::Option(14))
     });
     assert!(matches!(got, action_broker::DispatchOutcome::Completed { .. }), "{}", show(&got));
     assert_eq!(sent(&mut p), vec![answer_msg(21, 13)], "choice 13 (the fourteenth) through More");
@@ -577,7 +577,7 @@ fn a2_a_dialog_session_that_the_player_cannot_answer_now_is_busy_not_lost() {
     let id = session_of("text_dialog").unwrap().id;
     p.mode = 13;
     let got = action_broker::with_dispatch_for_test(VM, "mod", || {
-        super::super::a2_play::dispatch_answer(&mut p, &id, super::super::a2_play::Choice::Option(1))
+        super::super::dialogs::dispatch_answer(&mut p, &id, super::super::dialogs::Choice::Option(1))
     });
     assert!(matches!(got, action_broker::DispatchOutcome::Refused { code: "not_ready", .. }), "{}", show(&got));
     assert!(session_of("text_dialog").is_some());
@@ -610,7 +610,7 @@ fn a2_death_closes_held_dialogs_as_the_game_does_and_a_dead_character_answers_no
     // dead, before the step that notices: an answer is refused (negative control: it was sent, bypassing the dead check)
     die(&mut p);
     let got = action_broker::with_dispatch_for_test(VM, "mod", || {
-        super::super::a2_play::dispatch_answer(&mut p, &id, super::super::a2_play::Choice::Option(1))
+        super::super::dialogs::dispatch_answer(&mut p, &id, super::super::dialogs::Choice::Option(1))
     });
     assert!(matches!(got, action_broker::DispatchOutcome::Refused { code: "not_ready", .. }), "{}", show(&got));
     assert!(sent(&mut p).is_empty(), "nothing went to the server for a dead character");
@@ -701,7 +701,7 @@ fn a2_the_real_dialog_mod_answers_and_leaves_after_disable_and_enable() {
     crate::modhost::controls::reset_in_memory();
     window_takeover::forget_switch_for_test();
     p.forge_snapshot(None);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     CORE.with(|c| c.borrow_mut().view.in_world = true);
     let mut context = Context::create();
     context.set_ini_filename::<std::path::PathBuf>(None).unwrap();

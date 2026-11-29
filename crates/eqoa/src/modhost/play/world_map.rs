@@ -86,7 +86,7 @@ pub(crate) fn tick(play: &mut Play) {
     }
 }
 
-/// `a1_play::tick` judged this step with the game's map up (play was not plain), and the map was undone just above: judged
+/// `windows::tick` judged this step with the game's map up (play was not plain), and the map was undone just above: judged
 /// again, so a controller's focus and a `pass` the mod asks for as its session opens are not refused (as the Start menu's).
 fn refresh_plain(play: &mut Play) {
     let mut env = window_sessions::env();
@@ -109,7 +109,7 @@ pub(crate) fn open_for_mod(play: &mut Play) -> bool {
     true
 }
 
-/// A `pass` the mod asked for (`a1_play::tick`): the game's own map opens for this one opening and the mod's session
+/// A `pass` the mod asked for (`windows::tick`): the game's own map opens for this one opening and the mod's session
 /// ends. False where the map cannot open now (a window of the game is up).
 pub(crate) fn pass(play: &mut Play, vm: u64) -> bool {
     if play.mode != 0 || !crate::settings::map() {

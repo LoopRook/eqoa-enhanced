@@ -463,7 +463,7 @@ fn a6_chat_mod_has_all_and_a_tab_per_style_and_sends_on_the_picked_channel() {
     let logs = host.drain_logs().unwrap();
     assert!(vertices > 0, "the chat window is always drawn: {logs:?}");
     assert!(logs.is_empty(), "{logs:?}");
-    // the player presses Enter: the client opens the mod's line (what `a6_play::chat_entry` does)
+    // the player presses Enter: the client opens the mod's line (what `start_chat::chat_entry` does)
     ws::open_client(vm, "eqoa_chat", "chat_entry", "key", json!({"text": "", "channel": "group", "links": []}));
     crate::modhost::api::core::flush_deferred();
     frames(&host, &bridge, &mut context, 2);

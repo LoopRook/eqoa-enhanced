@@ -158,7 +158,7 @@ fn engaged() -> bool {
 }
 
 /// Whether a mod currently holds a hidden trade request, trade window, duel invitation, duel wager, or blacksmith
-/// window (leaving `play.mode == 0`). Checked by `a11_play::hidden_held()` so server windows do not open over them.
+/// window (leaving `play.mode == 0`). Checked by `merc_dye_fishing::hidden_held()` so server windows do not open over them.
 pub(crate) fn hidden_active() -> bool {
     LOCAL.with(|l| {
         let l = l.borrow();
@@ -1258,7 +1258,7 @@ fn smith_settle(play: &Play) {
     }
 }
 
-/// A pass: the game's own window for a held session, at the next step (`a1_play::tick`).
+/// A pass: the game's own window for a held session, at the next step (`windows::tick`).
 pub(crate) fn pass(play: &mut Play, vm: u64, kind: TakeoverKind) -> bool {
     match kind {
         TakeoverKind::TradeAsk => {

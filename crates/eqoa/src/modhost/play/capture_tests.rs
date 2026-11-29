@@ -162,7 +162,7 @@ fn round7c_play_records_match_declared_fields() {
 #[test]
 fn round7c_world_events_come_from_play_changes() {
     crate::modhost::big_stack(|| {
-        use super::api_capture::updates::{Kind, capture};
+        use super::capture::updates::{Kind, capture};
         use crate::modhost::ui::input;
         use crate::modhost::api::core as native_core;
 
@@ -365,7 +365,7 @@ fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
 impl Play {
     pub(crate) fn replay_ui_fixture() -> Self {
         let mut p = ready();
-        super::api_capture::updates::inactive();
+        super::capture::updates::inactive();
         p.session.drdp = drdp::Drdp::create_client(
             drdp::Addr {
                 ip: [127, 0, 0, 1],
@@ -398,7 +398,7 @@ impl Play {
 
     /// Tells the API that entity slot `slot` changed, as the session's packet handling does.
     pub(crate) fn entity_slot_changed(&self, slot: usize) {
-        api_capture::updates::capture(self, &api_capture::updates::Kind::Entity(slot), None);
+        capture::updates::capture(self, &capture::updates::Kind::Entity(slot), None);
     }
     pub(crate) fn bundled_ui_walker() -> crate::walker::Walker {
         perf_review_walker()
@@ -432,7 +432,7 @@ impl Play {
     }
     pub(crate) fn bundled_ui_fixture() -> Self {
         let mut p = ready();
-        super::api_capture::updates::inactive();
+        super::capture::updates::inactive();
         crate::modhost::api::core::fixture_demand(false);
         crate::modhost::api::core::manager_demand(true);
         p.player.name = "Wereoxx".into();
@@ -775,16 +775,16 @@ fn review_fix_h3_entity_names_match_case_insensitive_literal_utf8_and_optional_s
 #[test]
 fn review_fix_m6_iteration_readiness_does_not_build_a_native_view() {
     let mut p = ready();
-    super::api_capture::take_view_builds();
+    super::capture::take_view_builds();
     begin_iteration(&mut p, true);
     assert_eq!(
-        super::api_capture::take_view_builds(),
+        super::capture::take_view_builds(),
         0,
         "readiness must not serialize state"
     );
     p.session.self_id = None;
     begin_iteration(&mut p, true);
-    assert_eq!(super::api_capture::take_view_builds(), 0);
+    assert_eq!(super::capture::take_view_builds(), 0);
 }
 
 #[test]
@@ -842,7 +842,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     std::hint::black_box(health_hidden(&p));
     std::hint::black_box(p.forge_snapshot(None));
     input::observe_report(&mut report, true, true);
-    super::api_capture::take_view_builds();
+    super::capture::take_view_builds();
     let (_, frame_time, frame_allocs, frame_bytes) = measure(|| {
         for _ in 0..300 {
             begin_iteration(&mut p, true);
@@ -941,7 +941,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     assert_eq!(event_allocs, 0, "zero-addon entity packet allocations");
     assert_eq!(chat_allocs, 0, "zero-addon chat allocations");
     assert_eq!(
-        super::api_capture::take_view_builds(),
+        super::capture::take_view_builds(),
         0,
         "no full native view"
     );
@@ -999,7 +999,7 @@ fn performance_busy_world_enabled_uses_incremental_typed_packet_updates() {
     let h = Host::new().unwrap();
     p.forge_snapshot(None);
     h.execute("seen=0;last=-1;eqoa.events.on('entity.changed',function(e) seen=seen+1;last=e.data.after.position.x end)").unwrap();
-    super::api_capture::take_view_builds();
+    super::capture::take_view_builds();
     let (_, frames, allocs, bytes) = measure(|| {
         for _ in 0..300 {
             std::hint::black_box(p.forge_snapshot(None));
@@ -1017,7 +1017,7 @@ fn performance_busy_world_enabled_uses_incremental_typed_packet_updates() {
         }
     });
     assert_eq!(
-        super::api_capture::take_view_builds(),
+        super::capture::take_view_builds(),
         0,
         "unchanged frames and packet updates must never rebuild a complete view"
     );
@@ -1392,7 +1392,7 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
     p.forge_snapshot(Some(&w));
     h.execute("eqoa.events.on('player.changed',function() end)")
         .unwrap();
-    super::api_capture::take_view_builds();
+    super::capture::take_view_builds();
     let (_, elapsed, allocs, bytes) = measure(|| {
         for frame in 1..=300 {
             native_core::iteration(frame % 4 == 0);
@@ -1408,7 +1408,7 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
         allocs as f64 / 300.,
         bytes as f64 / 300.
     );
-    assert_eq!(super::api_capture::take_view_builds(), 0);
+    assert_eq!(super::capture::take_view_builds(), 0);
     assert!(allocs <= 300 * 256, "moving path allocated {allocs}");
     assert!(
         bytes <= 300 * 32 * 1024,
@@ -1623,7 +1623,7 @@ fn round4b_gate_group_excludes_player_and_keeps_inactive_members_unpositioned() 
     let host = Host::new().unwrap();
     host.execute("local m=eqoa.group.get().members;assert(#m==2 and m[1].id==0x200 and m[2].id==0x300);assert(m[1].position.x==1);assert(m[2].position==nil and not m[2].active);assert(eqoa.player.get().position==nil)").unwrap();
     p.group.in_group = false;
-    super::api_capture::updates::inactive();
+    super::capture::updates::inactive();
     p.forge_snapshot(None);
     host.execute("assert(#eqoa.group.get().members==0)")
         .unwrap();
@@ -1769,7 +1769,7 @@ fn tot_mod_follows_the_targets_native_channels_including_the_player() {
     host.execute(include_str!("../../../../../bundled-mods/eqoa_target_of_target/main.lua"))
     .unwrap();
     let render = |p: &mut Play| {
-        super::api_capture::updates::inactive();
+        super::capture::updates::inactive();
         p.forge_snapshot(None);
         begin_iteration(p, false);
         hud_layer::clear_all();
@@ -2496,7 +2496,7 @@ fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
     let h = Host::new().unwrap();
     h.execute("changes=0;eqoa.events.on('map.changed',function() changes=changes+1 end)")
         .unwrap();
-    api_capture::updates::refresh(&p, Some(&w));
+    capture::updates::refresh(&p, Some(&w));
     native_events::dispatch(&h).unwrap();
     h.execute(
         "v=assert(eqoa.map.view{size=200});revision=eqoa.map.get().revision;assert(changes==1)",
@@ -2519,7 +2519,7 @@ fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
     p.map.mini.scale = 12.0;
     w.cam.walk.phys.position.x.0 = 500.0;
     crate::modhost::ui::hud_layout::set_window_size(1920, 1080);
-    api_capture::updates::refresh(&p, Some(&w));
+    capture::updates::refresh(&p, Some(&w));
     native_events::dispatch(&h).unwrap();
     h.execute("local x,z=v.unproject(100,100);assert(math.abs(x-500)<0.01 and math.abs(z-200)<0.01);local found=false;for _,m in ipairs(eqoa.map.markers(0)) do found=found or m.name=='Live quest' end;assert(found)").unwrap();
     h.execute("local x,y=v.project(836,200);assert(math.abs(x-150)<0.01 and math.abs(y-100)<0.01,'live zoom uses the new scale')").unwrap();
@@ -2527,7 +2527,7 @@ fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
     assert_eq!(before.window, (1920, 1080));
     crate::settings::save_hud_layout("minimap r -30 t 20\n");
     crate::hudlayout::testing_reset();
-    api_capture::updates::refresh(&p, Some(&w));
+    capture::updates::refresh(&p, Some(&w));
     let after = CORE.with(|c| c.borrow().view.minimap.unwrap());
     assert_ne!(
         before.outer, after.outer,
@@ -2538,13 +2538,13 @@ fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
     p.map.open = true;
     assert!(p.map.click([320., 224.], false));
     p.map.open = false;
-    api_capture::updates::refresh(&p, Some(&w));
+    capture::updates::refresh(&p, Some(&w));
     native_events::dispatch(&h).unwrap();
     h.execute(
         "assert(eqoa.map.get().waypoint~=nil and eqoa.map.get().revision>revision);before=changes",
     )
     .unwrap();
-    api_capture::updates::refresh(&p, Some(&w));
+    capture::updates::refresh(&p, Some(&w));
     native_events::dispatch(&h).unwrap();
     h.execute("assert(changes==before)").unwrap();
     crate::modhost::ui::hud_layout::set_window_size(640, 448);
@@ -2555,14 +2555,14 @@ fn round4_guide_follows_live_entity_and_lost_is_owner_scoped() {
     let mut p = Play::bundled_ui_fixture();
     let h = Host::new().unwrap();
     let other = Host::new().unwrap();
-    api_capture::updates::refresh(&p, None);
+    capture::updates::refresh(&p, None);
     h.execute("lost=0;eqoa.events.on('guide.lost',function(e) lost=lost+1;assert(e.data.entity_id==2002) end);assert(eqoa.map.set_guide{world_id=0,entity_id=2002,dots={{x=10,z=20}},label='snake'})").unwrap();
     other
         .execute("lost=0;eqoa.events.on('guide.lost',function() lost=lost+1 end)")
         .unwrap();
     p.entities.slots[1].as_mut().unwrap().pos = [300.0, 0.0, 400.0];
-    api_capture::updates::capture(&p, &api_capture::updates::Kind::Entity(1), None);
-    api_capture::updates::refresh(&p, None);
+    capture::updates::capture(&p, &capture::updates::Kind::Entity(1), None);
+    capture::updates::refresh(&p, None);
     assert_eq!(
         crate::modhost::api::guides::target_for(
             crate::modhost::api::events::bus(&h.lua)
@@ -2574,8 +2574,8 @@ fn round4_guide_follows_live_entity_and_lost_is_owner_scoped() {
     native_events::dispatch(&h).unwrap();
     h.execute("assert(lost==0)").unwrap();
     p.entities.slots[1] = None;
-    api_capture::updates::capture(&p, &api_capture::updates::Kind::Entity(1), None);
-    api_capture::updates::refresh(&p, None);
+    capture::updates::capture(&p, &capture::updates::Kind::Entity(1), None);
+    capture::updates::refresh(&p, None);
     native_events::dispatch(&h).unwrap();
     native_events::dispatch(&other).unwrap();
     h.execute("assert(lost==1);assert(eqoa.map.clear_guide())")
@@ -2738,7 +2738,7 @@ fn round4_entity_dots_are_plain_columns_of_the_creatures_the_native_minimap_draw
     p.entities.slots[6] = None;
     // Motion can advance without rebuilding the frozen entity snapshot. The per-frame
     // refresh must update the compact dots even while that snapshot is reused.
-    api_capture::updates::refresh(&p, None);
+    capture::updates::refresh(&p, None);
     h.execute(
         r#"
         local d = eqoa.entities.dots()
@@ -3083,7 +3083,7 @@ fn round7w_window_capture_names_mercenary_and_dye_modes() {
         (63, "dye_picker"),
     ] {
         p.mode = mode;
-        let view = api_capture::r6a::windows_json(&p);
+        let view = capture::quests::windows_json(&p);
         assert_eq!(view["mode"], name, "mode {mode}");
         assert_eq!(view["windows"][0]["kind"], name, "mode {mode}");
     }
@@ -3091,7 +3091,7 @@ fn round7w_window_capture_names_mercenary_and_dye_modes() {
 
 fn round7w_prompt(p: &Play, expected: &str) {
     assert_eq!(p.mode, 14);
-    let view = api_capture::r6a::windows_json(p);
+    let view = capture::quests::windows_json(p);
     let dialog = &view["windows"][0]["dialog"];
     assert_eq!(dialog["kind"], "confirm");
     assert_eq!(dialog["style"], "yes_no");
@@ -3559,9 +3559,9 @@ fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
     let first = p.forge_snapshot(None);
     assert!(first.in_game);
     h.execute("assert(eqoa.player.get().hp.current == 2500); assert(#eqoa.abilities.list() == 5); assert(eqoa.entities.find(2002) ~= nil); assert(#eqoa.group.get().members == 2)").unwrap();
-    super::api_capture::take_view_builds();
+    super::capture::take_view_builds();
     p.forge_snapshot(None);
-    assert_eq!(super::api_capture::take_view_builds(), 0, "second frame must use cache");
+    assert_eq!(super::capture::take_view_builds(), 0, "second frame must use cache");
     h.execute("name_before = eqoa.entities.find(2002).name").unwrap();
     // Negative control: a cached old frame must fail after a real entity packet.
     let event = net::session::Event::State { channel: 1, data: vec![] };

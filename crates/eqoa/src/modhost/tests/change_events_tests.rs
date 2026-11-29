@@ -479,7 +479,7 @@ fn raid_ready_check_is_a_session_with_its_data_and_its_end_reasons() {
     step(&h);
     assert_eq!(sessions(&h), "raid_ready:opened:nil:request raid_ready:closed:released:request");
     // `mod_window_up` is not touched by a strip: the game does not hold its other windows for it
-    // (what `a11_play::mod_window_up` counts: no hidden game window, dialog, offer or client window)
+    // (what `merc_dye_fishing::mod_window_up` counts: no hidden game window, dialog, offer or client window)
     assert!(!crate::modhost::api::dialog_sessions::any_up() && !ws::client_window_up());
     assert!(!window_takeover::is_hidden_active(TakeoverKind::Loot));
 }

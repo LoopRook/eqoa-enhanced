@@ -382,7 +382,7 @@ fn show_native_guild_invite(play: &mut Play, inviter_id: u32, inviter: &str, gui
     play.mode = 20;
 }
 
-/// Called from `a1_play::tick` when a mod calls `eqoa.windows.pass` on a held `friend_request` or `guild_invite`.
+/// Called from `windows::tick` when a mod calls `eqoa.windows.pass` on a held `friend_request` or `guild_invite`.
 pub(crate) fn pass_request(play: &mut Play, vm: u64, kind: TakeoverKind) -> bool {
     match kind {
         TakeoverKind::FriendRequest => {
@@ -872,7 +872,7 @@ pub(crate) fn dispatch(play: &mut Play, action: &A7Action) -> DispatchOutcome {
     }
 }
 
-/// Carries out a player-confirmed A7 action from `a1_play::carry_out`.
+/// Carries out a player-confirmed A7 action from `windows::carry_out`.
 pub(crate) fn carry_out(play: &mut Play, act: &Act) -> Result<(), String> {
     match act {
         Act::GuildKick { member_id, .. } => {

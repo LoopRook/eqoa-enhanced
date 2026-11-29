@@ -11,52 +11,52 @@ macro_rules! tlog {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/capture.rs"]
-mod api_capture;
+mod capture;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/windows.rs"]
-mod a1_play;
+mod windows;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/start_chat.rs"]
-mod a6_play;
+mod start_chat;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/plain_blockers.rs"]
 mod plain_blockers;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/world_map.rs"]
-mod a13_play;
+mod world_map;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/social.rs"]
-mod a7_play;
+mod social;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "play/social_tests.rs"]
-mod a7_play_tests;
+mod social_tests;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/trade.rs"]
-mod a9_play;
+mod trade;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "play/trade_tests.rs"]
-mod a9_play_tests;
+mod trade_tests;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/dialogs.rs"]
-mod a2_play;
+mod dialogs;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/craft.rs"]
-mod a8_play;
+mod craft;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/mail_auction.rs"]
-mod a10_play;
+mod mail_auction;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "play/merc_dye_fishing.rs"]
-mod a11_play;
+mod merc_dye_fishing;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "play/map_mod_tests.rs"]
@@ -149,8 +149,8 @@ pub(crate) enum BrokerReply {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct GameEventCapture {
-    api: api_capture::ChangeCapture,
-    a7: a7_play::EventNote,
+    api: capture::ChangeCapture,
+    a7: social::EventNote,
     broker_reply: Option<BrokerReply>,
     loot_inv_add: Option<(i64, i64)>,
 }
@@ -166,23 +166,23 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Game
         crate::modhost::api::start_chat::event_boundary();
     }
     // round A2: what a dialog or offer this packet brings looks like before the game handles it
-    a2_play::pre_event(play, event);
+    dialogs::pre_event(play, event);
     // round A9: what a held trade, duel or blacksmith looks like before the packet
-    a9_play::pre_event(play, event);
-    a11_play::pre_event(play, event);
-    let api = api_capture::begin_game_event(play, event);
+    trade::pre_event(play, event);
+    merc_dye_fishing::pre_event(play, event);
+    let api = capture::begin_game_event(play, event);
     if matches!(
         event,
         net::session::Event::WorldEntry { .. }
             | net::session::Event::Teleport { .. }
             | net::session::Event::Disconnected(_)
     ) {
-        // round A11: clear `a11_play::LOCAL` right after `api_capture` / `window_takeover::release_all` has ended any
+        // round A11: clear `merc_dye_fishing::LOCAL` right after `api_capture` / `window_takeover::release_all` has ended any
         // held sessions (same-world teleports and respawns never set `play.world_change`); on world entry / teleport,
         // queue Cancel for any held dye picker just as the native picker cancels when mode becomes 0
-        a11_play::world_changed(!matches!(event, net::session::Event::Disconnected(_)));
+        merc_dye_fishing::world_changed(!matches!(event, net::session::Event::Disconnected(_)));
     }
-    let a7 = a7_play::begin_event(play, event);
+    let a7 = social::begin_event(play, event);
     if let net::session::Event::MasterLoot(m) = event {
         crate::modhost::api::broker::set_master_loot(m.is_some());
         crate::modhost::api::raid::set_master_loot_detail(m.clone());
@@ -328,9 +328,9 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Game
 /// offer the packet opened or queued is taken for the mod that holds its kind. The one upstream line for A2.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn divert_event(play: &mut Play) {
-    a2_play::post_event(play);
-    a9_play::post_event(play);
-    a11_play::post_event(play);
+    dialogs::post_event(play);
+    trade::post_event(play);
+    merc_dye_fishing::post_event(play);
 }
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn divert_event(_: &mut Play) {}
@@ -365,10 +365,10 @@ pub(crate) fn stat_figures_wanted() -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn end_game_event(play: &Play, capture: GameEventCapture) {
     MODE_BEFORE_EVENT.with(|m| m.set(-1));
-    api_capture::end_game_event(play, capture.api);
-    a7_play::end_event(play, capture.a7);
+    capture::end_game_event(play, capture.api);
+    social::end_event(play, capture.a7);
     if let Some((item_id, qty)) = capture.loot_inv_add {
-        api_capture::items::note_loot_inv_add(item_id, qty);
+        capture::items::note_loot_inv_add(item_id, qty);
     }
     match capture.broker_reply {
         Some(BrokerReply::Assist(id)) => {
@@ -487,7 +487,7 @@ pub(crate) fn end_game_event(play: &Play, capture: GameEventCapture) {
             );
         }
         Some(BrokerReply::LootOpen { .. }) => {
-            crate::modhost::loot_open::note_list_reply(api_capture::items::loot_source_named(), open_waits);
+            crate::modhost::loot_open::note_list_reply(capture::items::loot_source_named(), open_waits);
             crate::modhost::api::window_takeover::touch_hidden_session(
                 crate::modhost::api::window_takeover::TakeoverKind::Loot,
             );
@@ -496,7 +496,7 @@ pub(crate) fn end_game_event(play: &Play, capture: GameEventCapture) {
                 .corpse
                 .as_ref()
                 .is_none_or(|c| c.items.is_empty());
-            let opened_corpse_id = api_capture::items::current_loot_source_id(play);
+            let opened_corpse_id = capture::items::current_loot_source_id(play);
             crate::modhost::api::broker::resolve_server_loot_open(
                 opened_corpse_id,
                 is_empty,
@@ -910,17 +910,17 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         sync_hidden_sessions(_play);
-        a7_play::hide_taken_requests(_play);
-        a1_play::tick(_play);
-        a6_play::tick(_play);
-        a13_play::tick(_play);
-        a7_play::tick(_play);
-        a9_play::tick(_play);
-        a2_play::tick(_play);
-        a8_play::tick(_play, _game_step);
-        a11_play::tick(_play, _game_step);
-        a10_play::tick(_play, _game_step);
-        api_capture::a5::tick(_play);
+        social::hide_taken_requests(_play);
+        windows::tick(_play);
+        start_chat::tick(_play);
+        world_map::tick(_play);
+        social::tick(_play);
+        trade::tick(_play);
+        dialogs::tick(_play);
+        craft::tick(_play, _game_step);
+        merc_dye_fishing::tick(_play, _game_step);
+        mail_auction::tick(_play, _game_step);
+        capture::character::tick(_play);
         if crate::modhost::api::core::capture_requested()
             || crate::modhost::api::window_takeover::has_activity()
         {
@@ -931,7 +931,7 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
         net::fork_record::drain(&mut _play.session);
         // a mod's text box takes the character's stops (an attack, autorun, a follow); the chat line is not one: the
         // game's own chat box keeps them going, so a mod's line does too
-        if crate::modhost::ui::input::is_text_capture_active() && !a6_play::chat_line_open() {
+        if crate::modhost::ui::input::is_text_capture_active() && !start_chat::chat_line_open() {
             _play.attack_release();
             _play.info_up = false;
             _play.aim_hold = false;
@@ -1104,7 +1104,7 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
             drain_released_waypoints(_play);
             if ready {
                 if reqs.map && crate::settings::map() && _play.addon_input_available() {
-                    if !a13_play::open_for_mod(_play) {
+                    if !world_map::open_for_mod(_play) {
                         _play.map.show();
                     }
                 }
@@ -1155,19 +1155,19 @@ pub(super) fn dropped(_play: &mut Play) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let leaving = _play.quit || _play.disconnected.is_some();
-        a7_play::play_dropped(_play, leaving);
-        a9_play::play_dropped(_play, leaving);
-        a1_play::play_dropped(leaving);
+        social::play_dropped(_play, leaving);
+        trade::play_dropped(_play, leaving);
+        windows::play_dropped(leaving);
     }
     // round A8: nothing of a mod's crafting window is left to read
     #[cfg(not(target_arch = "wasm32"))]
-    a8_play::dropped();
+    craft::dropped();
     // round A10: nothing of a mod's mail or auction window is left to read
     #[cfg(not(target_arch = "wasm32"))]
-    a10_play::dropped();
+    mail_auction::dropped();
     // round A11: nor of a mercenary, dye or fishing window
     #[cfg(not(target_arch = "wasm32"))]
-    a11_play::dropped();
+    merc_dye_fishing::dropped();
     // the clears above tell a mod's `changed` events (`open = false`); the world they belong to is gone, so none
     // is left for the next one
     #[cfg(not(target_arch = "wasm32"))]
@@ -1175,10 +1175,10 @@ pub(super) fn dropped(_play: &mut Play) {
 }
 
 /// Round A11: whether a window the server opens (a mercenary's, the dye picker, a fishing session) must act as the game
-/// acts with a window up, because a hidden session of a mod holds the game while its mode reads 0 (`a11_play::blocked`).
+/// acts with a window up, because a hidden session of a mod holds the game while its mode reads 0 (`merc_dye_fishing::blocked`).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn server_window_blocked(what: &'static str) -> bool {
-    a11_play::blocked(what)
+    merc_dye_fishing::blocked(what)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1187,10 +1187,10 @@ pub(crate) fn server_window_blocked(_: &'static str) -> bool {
 }
 
 /// Round A11: the server asked to open a mercenary window (`mode` 61 inventory, 62 spells) while a hidden session holds
-/// the game: true means "do not open it now"; it opens when the hidden session ends (`a11_play::tick`).
+/// the game: true means "do not open it now"; it opens when the hidden session ends (`merc_dye_fishing::tick`).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn merc_open_waits(_play: &mut Play, mode: i32) -> bool {
-    a11_play::merc_waits(mode)
+    merc_dye_fishing::merc_waits(mode)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1202,7 +1202,7 @@ pub(crate) fn merc_open_waits(_: &mut Play, _: i32) -> bool {
 /// line in `fishing_frame`).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn fishing_hidden_frame(play: &mut Play, walker: &crate::walker::Walker) {
-    a11_play::hidden_fishing_frame(play, walker);
+    merc_dye_fishing::hidden_fishing_frame(play, walker);
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1212,7 +1212,7 @@ pub(crate) fn fishing_hidden_frame(_: &mut Play, _: &crate::walker::Walker) {}
 /// the player is told why in one chat line.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn fishing_start_blocked(play: &mut Play) -> bool {
-    a11_play::fishing_blocked(play)
+    merc_dye_fishing::fishing_blocked(play)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1224,7 +1224,7 @@ pub(crate) fn fishing_start_blocked(_: &mut Play) -> bool {
 /// `bankplay.rs`: the game keeps a page only while its own search window, mode 39, is up).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn auction_reading() -> bool {
-    a10_play::auction_reading()
+    mail_auction::auction_reading()
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1233,11 +1233,11 @@ pub(crate) fn auction_reading() -> bool {
 }
 
 /// Round A8: the server's crafting reply (0x1102), offered to a mod's crafting window before the game's own
-/// reading, which takes it only while the game's recipe book or experiment is up (`a8_play::reply`). True when a
+/// reading, which takes it only while the game's recipe book or experiment is up (`craft::reply`). True when a
 /// mod's window took it.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn craft_reply(play: &mut Play, data: &[u8]) -> bool {
-    a8_play::reply(play, data)
+    craft::reply(play, data)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1325,13 +1325,13 @@ pub(crate) fn npcw_requests(
                         // this list holds only what the player's own use of the game's window asked for: the mod's
                         // staged requests are added after it
                         crate::modhost::loot_open::mark_close("player");
-                        api_capture::items::clear_pending_loot()
+                        capture::items::clear_pending_loot()
                     }
                     crate::loot::LootOut::One(key, n) => {
-                        api_capture::items::note_loot_send(_play, Some(key as u32), n as i64, false);
+                        capture::items::note_loot_send(_play, Some(key as u32), n as i64, false);
                     }
                     crate::loot::LootOut::All => {
-                        api_capture::items::note_loot_send(_play, None, 0, true);
+                        capture::items::note_loot_send(_play, None, 0, true);
                     }
                     _ => {}
                 }
@@ -1371,7 +1371,7 @@ pub(crate) fn npcw_requests(
                     .is_some_and(|c| c.items.iter().any(|it| it.inv_index == key))
                 {
                     LOOT_BUSY.with(|b| b.set(true));
-                    api_capture::items::note_loot_send(_play, Some(key), count as i64, false);
+                    capture::items::note_loot_send(_play, Some(key), count as i64, false);
                     _loot_out.push(crate::loot::LootOut::One(key as i32, count));
                     mark_deferred_sent("loot");
                 } else {
@@ -1404,7 +1404,7 @@ pub(crate) fn npcw_requests(
                     .is_some_and(|c| !c.items.is_empty())
                 {
                     LOOT_BUSY.with(|b| b.set(true));
-                    api_capture::items::note_loot_send(_play, None, 0, true);
+                    capture::items::note_loot_send(_play, None, 0, true);
                     _loot_out.push(crate::loot::LootOut::All);
                     mark_deferred_sent("loot_all");
                 } else {
@@ -1549,7 +1549,7 @@ pub(crate) fn bank_money_out(dir: u8, amount: i32) -> crate::bank::BankOut {
 pub(crate) fn mastery_node_kept(_play: &Play) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        api_capture::a5::node_kept(_play)
+        capture::character::node_kept(_play)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -1561,7 +1561,7 @@ pub(crate) fn mastery_node_kept(_play: &Play) -> bool {
 pub(crate) fn apply_camera(_play: &mut Play, _walker: &mut crate::walker::Walker) {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        api_capture::a3::apply_jump(_play, _walker);
+        capture::frames::apply_jump(_play, _walker);
         let Some(req) = PENDING_CAMERA.with(|c| c.take()) else {
             return;
         };
@@ -2561,7 +2561,7 @@ fn dispatch_broker_action(
                             reason: "map is disabled in settings".into(),
                         };
                     }
-                    if !a13_play::open_for_mod(play) {
+                    if !world_map::open_for_mod(play) {
                         play.map.show();
                     }
                 }
@@ -3186,7 +3186,7 @@ fn dispatch_broker_action(
             }
             // the game's own window asks "Assign <item> to <name>?" first, so the client does (`a1_play`)
             let member = ml.members.iter().find(|(id, _)| *id == *member_id).map(|(_, n)| n.clone()).unwrap_or_default();
-            a1_play::loot_assign_question(play, it.inv_index, &it.item.name, *member_id, &member)
+            windows::loot_assign_question(play, it.inv_index, &it.item.name, *member_id, &member)
         }
         ActionKind::LootAbandon { item } => {
             if !loot_session_open(play) {
@@ -3229,7 +3229,7 @@ fn dispatch_broker_action(
                 }
             }
             // the game's own window asks before abandoning, so the client does (`a1_play`)
-            a1_play::loot_abandon_question(play)
+            windows::loot_abandon_question(play)
         }
         ActionKind::Buy { ware, count } => {
             if !merchant_session_open(play) {
@@ -3357,8 +3357,8 @@ fn dispatch_broker_action(
                 };
             }
             // where the game's own window asks before it sells (quick slot, no-trade, not a misc item), so does the
-            // client: the question goes to the player and only their Yes sells (`a1_play::sell_question`)
-            if let Some(asked) = a1_play::sell_question(play, it.inv_index, *count) {
+            // client: the question goes to the player and only their Yes sells (`windows::sell_question`)
+            if let Some(asked) = windows::sell_question(play, it.inv_index, *count) {
                 return asked;
             }
             let unit_price = crate::merchant::sell_price(it, play.npcw.shop.sell_rate) as i64;
@@ -3522,15 +3522,15 @@ fn dispatch_broker_action(
                 detail: None,
             }
         }
-        ActionKind::Frame(action) => api_capture::a3::dispatch(play, action),
-        ActionKind::A1(action) => a1_play::dispatch(play, action),
-        ActionKind::A6(action) => a6_play::dispatch(play, action),
-        ActionKind::A8(action) => a8_play::dispatch(play, action),
-        ActionKind::A11(action) => a11_play::dispatch(play, action),
-        ActionKind::A10(action) => a10_play::dispatch(play, action),
-        ActionKind::A7(action) => a7_play::dispatch(play, action),
-        ActionKind::A9(action) => a9_play::dispatch(play, action),
-        ActionKind::A5(action) => api_capture::a5::dispatch(play, action),
+        ActionKind::Frame(action) => capture::frames::dispatch(play, action),
+        ActionKind::A1(action) => windows::dispatch(play, action),
+        ActionKind::A6(action) => start_chat::dispatch(play, action),
+        ActionKind::A8(action) => craft::dispatch(play, action),
+        ActionKind::A11(action) => merc_dye_fishing::dispatch(play, action),
+        ActionKind::A10(action) => mail_auction::dispatch(play, action),
+        ActionKind::A7(action) => social::dispatch(play, action),
+        ActionKind::A9(action) => trade::dispatch(play, action),
+        ActionKind::A5(action) => capture::character::dispatch(play, action),
         ActionKind::DropQuest { .. }
         | ActionKind::MasteryShare { .. }
         | ActionKind::MasteryBrowse { .. }
@@ -3579,7 +3579,7 @@ fn dispatch_window_action(
         if !win.key.starts_with("mode:") || win.key.starts_with("mode:other") {
             return Err(refuse("unsupported", "only mode windows take window actions"));
         }
-        let state = api_capture::r6a::windows_json(play);
+        let state = capture::quests::windows_json(play);
         let Some(w) = state["windows"]
             .as_array()
             .and_then(|l| l.iter().find(|w| w["_key"].as_str() == Some(win.key.as_str())))
@@ -3649,8 +3649,8 @@ fn dispatch_window_action(
             if current != *revision || play.quests.stamp != *stamp || now_title.as_deref() != Some(title.as_str()) {
                 return refuse("stale_handle", "the quest journal changed since the handle was taken");
             }
-            // round A1: never at once. The question goes to the player; their own Yes sends it (`a1_play::tick`)
-            a1_play::ask_drop_quest(*index, title, *stamp, *revision)
+            // round A1: never at once. The question goes to the player; their own Yes sends it (`windows::tick`)
+            windows::ask_drop_quest(*index, title, *stamp, *revision)
         }
         ActionKind::MasteryShare { percent } => {
             let ready = crate::modhost::api::core::CORE.with(|c| c.borrow().mastery_flags.share);
@@ -3668,7 +3668,7 @@ fn dispatch_window_action(
         ActionKind::MasteryBrowse { skill_id } | ActionKind::MasteryBuy { skill_id } | ActionKind::MasteryRefund { skill_id } => {
             let ready = crate::modhost::api::core::CORE.with(|c| c.borrow().mastery_flags.skills);
             // round A5: the game's window, or a mod's "mastery" window session, which has its list fetched
-            if !api_capture::a5::mastery_open(play) || !ready {
+            if !capture::character::mastery_open(play) || !ready {
                 return refuse("not_ready", "the class mastery window (the game's, or a mod's window session of kind 'mastery') must be open with its list loaded");
             }
             if play.cm.pending != 0 {
@@ -3694,7 +3694,7 @@ fn dispatch_window_action(
                             return refuse("not_ready", "the skill is not owned");
                         }
                         // round A5: never at once. The question goes to the player; their own Yes sends it
-                        return api_capture::a5::ask_mastery(play, node.x08, true, node.x10, node.x0c);
+                        return capture::character::ask_mastery(play, node.x08, true, node.x10, node.x0c);
                     } else {
                         if skill.on || skill.known == 0 {
                             return refuse("not_ready", "the skill is owned or not yet buyable");
@@ -3703,7 +3703,7 @@ fn dispatch_window_action(
                             play.warn(1840);
                             return refuse("not_ready", "another Master Class is already owned");
                         }
-                        return api_capture::a5::ask_mastery(play, node.x08, false, node.x10, node.x0c);
+                        return capture::character::ask_mastery(play, node.x08, false, node.x10, node.x0c);
                     }
                 }
             };
@@ -3946,7 +3946,7 @@ impl Play {
         walker: Option<&crate::walker::Walker>,
     ) -> crate::modhost::vm::host::Snapshot {
         if !crate::modhost::api::core::capture_requested() {
-            api_capture::updates::inactive();
+            capture::updates::inactive();
             let connected =
                 self.session.self_id.is_some() && self.disconnected.is_none() && !self.quit;
             let ready = self.in_world_now();
@@ -3985,17 +3985,17 @@ impl Play {
                 ..Default::default()
             };
         }
-        api_capture::updates::refresh(self, walker);
+        capture::updates::refresh(self, walker);
         let timed_build = crate::modhost::perf::section("snapshot.build");
         // Between two of the game's 30 Hz steps the last snapshot is reused.
-        if !api_capture::updates::stepped()
-            && let Some(snapshot) = api_capture::updates::latest()
+        if !capture::updates::stepped()
+            && let Some(snapshot) = capture::updates::latest()
         {
             drop(timed_build);
             return snapshot;
         }
-        let key = api_capture::updates::key(self, walker);
-        if let Some(snapshot) = api_capture::updates::cached(key) {
+        let key = capture::updates::key(self, walker);
+        if let Some(snapshot) = capture::updates::cached(key) {
             drop(timed_build);
             return snapshot;
         }
@@ -4055,8 +4055,8 @@ impl Play {
                 in_game && self.mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat),
             ),
         };
-        api_capture::updates::cache(key, snapshot);
-        api_capture::updates::note_build();
+        capture::updates::cache(key, snapshot);
+        capture::updates::note_build();
         snapshot
     }
 }
@@ -4136,8 +4136,8 @@ fn weapon_sets_requests(play: &mut Play, ready: bool) {
 pub(super) fn hud_stale(play: &mut Play) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        a7_play::hide_taken_requests(play);
-        a9_play::hide_taken(play);
+        social::hide_taken_requests(play);
+        trade::hide_taken(play);
         let options_closed =
             if crate::modhost::take_close_options_on_open() && play.mode == 34 {
                 play.mode = 0;

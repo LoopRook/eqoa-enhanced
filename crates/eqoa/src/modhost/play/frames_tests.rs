@@ -214,7 +214,7 @@ fn a3_a_melee_round_is_not_a_cast_but_a_spell_of_the_same_length_is() {
 
 #[test]
 fn a3_the_swing_effects_are_exactly_the_clients_swing_effects() {
-    use super::a3::is_melee_swing;
+    use super::frames::is_melee_swing;
     for name in ["Attack1", "Attack2", "Attack3", "Attack4", "Range1", "Range2", "Range3", "Range4"] {
         assert!(is_melee_swing(vi::hash::hash_resource_id(name)), "{name}");
     }
@@ -391,19 +391,19 @@ fn a3_a_frame_where_nothing_changed_builds_and_allocates_nothing() {
     // steady frames: the same buffs, goals, target, raid and a cast running
     let (_, _, allocations, _) = measure(|| {
         for _ in 0..20 {
-            a3::refresh(&p, None);
+            frames::refresh(&p, None);
         }
     });
     assert_eq!(allocations, 0, "twenty frames of nothing new allocate nothing");
     // control: the meter sees the rebuilds when the source changes (the target's title, a goal, a buff set)
     p.target_title = "Champion".into();
-    let (_, _, rebuilt, _) = measure(|| a3::refresh(&p, None));
+    let (_, _, rebuilt, _) = measure(|| frames::refresh(&p, None));
     assert!(rebuilt > 0, "a changed target is rebuilt");
     p.session.quest_progress[0].goals[0].have = 2;
-    let (_, _, rebuilt, _) = measure(|| a3::refresh(&p, None));
+    let (_, _, rebuilt, _) = measure(|| frames::refresh(&p, None));
     assert!(rebuilt > 0, "a changed goal is rebuilt");
     p.session.buffs_at += 1;
-    let (_, _, rebuilt, _) = measure(|| a3::refresh(&p, None));
+    let (_, _, rebuilt, _) = measure(|| frames::refresh(&p, None));
     assert!(rebuilt > 0, "a re-sent set is read again");
 }
 
@@ -709,7 +709,7 @@ fn a3_nothing_is_captured_or_sent_while_no_mod_is_enabled() {
         assert!(s.buffs.is_none() && s.pet.is_none() && s.goals.is_none() && s.casts.is_empty() && s.raid.is_empty());
     });
     assert_eq!(sent(&p).len(), before, "the frames code sends nothing of its own");
-    assert!(!a3::jump_pending());
+    assert!(!frames::jump_pending());
     crate::modhost::api::core::fixture_demand(true);
 }
 
@@ -916,19 +916,19 @@ fn a3_jump_asks_the_walk_where_the_server_offers_it_and_is_unsupported_elsewhere
     // control: a server that never offered the jump
     act(&mut p, &h, "eqoa.actions.jump()");
     h.execute("local r = results[#results]; assert(r.state == 'refused' and r.code == 'unsupported', tostring(r.code))").unwrap();
-    assert!(!a3::jump_pending());
+    assert!(!frames::jump_pending());
 
     p.session.jumps = true;
     act(&mut p, &h, "eqoa.actions.jump()");
     h.execute("local r = results[#results]; assert(r.kind == 'jump' and r.state == 'completed' and r.detail.confirmed == false)").unwrap();
     // P3: `requested`, never `asked` (a mod that waits for `confirm.closed` on `asked` would wait forever on a jump)
     h.execute("local r = results[#results]; assert(r.detail.requested == true and r.detail.asked == nil and r.detail.confirm == nil)").unwrap();
-    assert!(a3::jump_pending(), "the walk is asked at the next frame that has it");
+    assert!(frames::jump_pending(), "the walk is asked at the next frame that has it");
     let mut w = Play::bundled_ui_walker();
-    a3::apply_jump(&mut p, &mut w);
-    assert!(!a3::jump_pending(), "the request was taken once");
-    a3::apply_jump(&mut p, &mut w);
-    assert!(!a3::jump_pending());
+    frames::apply_jump(&mut p, &mut w);
+    assert!(!frames::jump_pending(), "the request was taken once");
+    frames::apply_jump(&mut p, &mut w);
+    assert!(!frames::jump_pending());
 }
 
 #[test]

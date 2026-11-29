@@ -5,7 +5,7 @@
 use super::Play;
 
 impl Play {
-    /// Each term of `addon_input_available`, and of the `plain` built on it (`a1_play::tick`), that is failing now, as a
+    /// Each term of `addon_input_available`, and of the `plain` built on it (`windows::tick`), that is failing now, as a
     /// short name (`mode 2`, `info_window`, ...). Empty when the game is plain play.
     pub(crate) fn plain_blockers(&mut self) -> Vec<String> {
         let mut why = Vec::new();

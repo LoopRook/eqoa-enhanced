@@ -34,10 +34,10 @@ fn fresh() {
     confirm::reset_for_test();
     crate::modhost::api::dialog_sessions::reset_for_test();
     crate::modhost::controls::reset_in_memory();
-    super::a9_play::reset_for_test();
-    super::a11_play::reset_for_test();
-    super::a8_play::dropped();
-    super::a10_play::dropped();
+    super::trade::reset_for_test();
+    super::merc_dye_fishing::reset_for_test();
+    super::craft::dropped();
+    super::mail_auction::dropped();
     CORE.with(|c| c.borrow_mut().view.in_world = true);
 }
 
@@ -71,19 +71,19 @@ fn as_vm<R>(f: impl FnOnce() -> R) -> R {
 #[test]
 fn codes_window_not_open_is_window_closed_in_every_round() {
     let mut p = ready();
-    assert_eq!(code(super::a8_play::dispatch(&mut p, &A8Action::List { skill: 1 })), "window_closed", "A8: no crafting window");
-    assert_eq!(code(super::a9_play::dispatch(&mut p, &A9Action::TradeAnswer { accept: true })), "window_closed", "A9: no request held");
+    assert_eq!(code(super::craft::dispatch(&mut p, &A8Action::List { skill: 1 })), "window_closed", "A8: no crafting window");
+    assert_eq!(code(super::trade::dispatch(&mut p, &A9Action::TradeAnswer { accept: true })), "window_closed", "A9: no request held");
     assert_eq!(
-        code(super::a9_play::dispatch(&mut p, &A9Action::BlacksmithRepair { slot: 0, id: 1, key: None })),
+        code(super::trade::dispatch(&mut p, &A9Action::BlacksmithRepair { slot: 0, id: 1, key: None })),
         "window_closed",
         "A9: no smith open"
     );
-    assert_eq!(code(super::a10_play::dispatch(&mut p, &A10Action::MailRefresh)), "window_closed", "A10: no mail window");
-    assert_eq!(code(super::a11_play::dispatch(&mut p, &A11Action::FishCast)), "window_closed", "A11: no fishing window");
+    assert_eq!(code(super::mail_auction::dispatch(&mut p, &A10Action::MailRefresh)), "window_closed", "A10: no mail window");
+    assert_eq!(code(super::merc_dye_fishing::dispatch(&mut p, &A11Action::FishCast)), "window_closed", "A11: no fishing window");
     // the control: with the fishing window up the same call is carried out
     assert!(p.fishing_opcode(crate::fishing::OP_IN, &[1]));
     p.fish.part.state = crate::fishing::state::WAITING;
-    assert!(matches!(super::a11_play::dispatch(&mut p, &A11Action::FishCast), DispatchOutcome::Completed { .. }));
+    assert!(matches!(super::merc_dye_fishing::dispatch(&mut p, &A11Action::FishCast), DispatchOutcome::Completed { .. }));
 }
 
 /// Row "the server does not offer this feature": `unsupported` (0.7.0's `weapon_set` and `open_window("search")`).
@@ -91,15 +91,15 @@ fn codes_window_not_open_is_window_closed_in_every_round() {
 fn codes_server_without_the_feature_is_unsupported() {
     let mut p = ready();
     assert!(!p.session.jumps && !p.session.merc_windows, "the fixture's server offers neither");
-    assert_eq!(code(super::api_capture::a3::dispatch(&mut p, &FrameAction::Jump)), "unsupported", "A3: no jumping");
-    assert_eq!(code(super::a7_play::dispatch(&mut p, &A7Action::LfgRegister)), "unsupported", "A7: no group search");
-    assert_eq!(code(super::a11_play::dispatch(&mut p, &A11Action::MercEquip { id: 9 })), "unsupported", "A11: no mercenary windows");
+    assert_eq!(code(super::capture::frames::dispatch(&mut p, &FrameAction::Jump)), "unsupported", "A3: no jumping");
+    assert_eq!(code(super::social::dispatch(&mut p, &A7Action::LfgRegister)), "unsupported", "A7: no group search");
+    assert_eq!(code(super::merc_dye_fishing::dispatch(&mut p, &A11Action::MercEquip { id: 9 })), "unsupported", "A11: no mercenary windows");
     // A10: the bank offers no auction (the fixture's bank flag is off and it is not the live server)
     ws::open(VM, "codes_test", "auction_search", "mod").unwrap();
-    assert_eq!(code(as_vm(|| super::a10_play::dispatch(&mut p, &A10Action::AuctionMyLots))), "unsupported", "A10: no auction");
+    assert_eq!(code(as_vm(|| super::mail_auction::dispatch(&mut p, &A10Action::AuctionMyLots))), "unsupported", "A10: no auction");
     // the control: where the server offers the mercenary windows the refusal is another one (nothing sent yet)
     p.session.merc_windows = true;
-    assert_ne!(code(super::a11_play::dispatch(&mut p, &A11Action::MercEquip { id: 9 })), "unsupported");
+    assert_ne!(code(super::merc_dye_fishing::dispatch(&mut p, &A11Action::MercEquip { id: 9 })), "unsupported");
 }
 
 /// Row "a game window or box is in the way": `not_ready` (section 1's `not_ready`, "a window is up", from 0.7.0).
@@ -109,12 +109,12 @@ fn codes_a_game_window_in_the_way_is_not_ready() {
     ws::open(VM, "codes_test", "recipe_book", "mod").unwrap();
     ws::open(VM, "codes_test", "auction_search", "mod").unwrap();
     p.mode = 37; // the game's own experiment
-    assert_eq!(code(as_vm(|| super::a8_play::dispatch(&mut p, &A8Action::List { skill: 1 }))), "not_ready", "A8");
+    assert_eq!(code(as_vm(|| super::craft::dispatch(&mut p, &A8Action::List { skill: 1 }))), "not_ready", "A8");
     p.mode = 39; // the game's own auction search
-    assert_eq!(code(as_vm(|| super::a10_play::dispatch(&mut p, &A10Action::AuctionMyLots))), "not_ready", "A10");
+    assert_eq!(code(as_vm(|| super::mail_auction::dispatch(&mut p, &A10Action::AuctionMyLots))), "not_ready", "A10");
     // the control: with the game's window gone the A10 call gets past that check (to the auction this server lacks)
     p.mode = 0;
-    assert_eq!(code(as_vm(|| super::a10_play::dispatch(&mut p, &A10Action::AuctionMyLots))), "unsupported");
+    assert_eq!(code(as_vm(|| super::mail_auction::dispatch(&mut p, &A10Action::AuctionMyLots))), "unsupported");
 }
 
 /// Row "a bad argument": `invalid_argument`. Here the integration review's P1: an item or ability id is the `Id` string
@@ -163,9 +163,9 @@ fn codes_policy_refusal_is_permission_denied() {
     let mut p = ready();
     let s = ws::open_client(VM, "codes_test", "start_menu", "key", serde_json::json!({"entries": []}));
     let menu = |command: &str| A6Action::StartMenuCommand { vm: VM, session: s.id.clone(), command: command.into() };
-    assert_eq!(code(super::a6_play::dispatch(&mut p, &menu("0xb0b1000:0"))), "permission_denied", "A6: a report route in the Start menu");
+    assert_eq!(code(super::start_chat::dispatch(&mut p, &menu("0xb0b1000:0"))), "permission_denied", "A6: a report route in the Start menu");
     // the control: a command the menu does not have is the "not offered" row, not this one
-    assert_eq!(code(super::a6_play::dispatch(&mut p, &menu("0xdead:0"))), "unsupported");
+    assert_eq!(code(super::start_chat::dispatch(&mut p, &menu("0xdead:0"))), "unsupported");
     let h = Host::with_test_capabilities(&["eqoa.actions.command"]).unwrap();
     h.execute("local r, e = eqoa.actions.command('/bug it broke'); assert(r == nil and e.code == 'permission_denied', tostring(e and e.code))")
         .unwrap();
@@ -202,7 +202,7 @@ fn codes_a_gone_handle_is_stale_handle() {
     assert_eq!(ws::pass(VM, "ws-999").unwrap_err().0, "stale_handle", "A1: a session ref that is not open");
     assert_eq!(ws::focus(VM, "ws-999", true).unwrap_err().0, "stale_handle");
     ws::open(VM, "codes_test", "mail_inbox", "mod").unwrap();
-    assert_eq!(code(as_vm(|| super::a10_play::dispatch(&mut p, &A10Action::MailRead { id: 99 }))), "stale_handle", "A10: no such mail");
+    assert_eq!(code(as_vm(|| super::mail_auction::dispatch(&mut p, &A10Action::MailRead { id: 99 }))), "stale_handle", "A10: no such mail");
 }
 
 /// Row "something else holds what is needed for now": `busy`, for A1's one question (every asks-first action) and A11.
@@ -215,7 +215,7 @@ fn codes_held_for_now_is_busy() {
     confirm::reset_for_test();
     assert!(p.fishing_opcode(crate::fishing::OP_IN, &[1]));
     p.fish.part.state = crate::fishing::state::WAITING;
-    assert!(matches!(super::a11_play::dispatch(&mut p, &A11Action::FishCast), DispatchOutcome::Completed { .. }), "the control");
+    assert!(matches!(super::merc_dye_fishing::dispatch(&mut p, &A11Action::FishCast), DispatchOutcome::Completed { .. }), "the control");
     p.fish.wnd.cast(0); // the window's own meter starts (its next frame), as in the A11 test
-    assert_eq!(code(super::a11_play::dispatch(&mut p, &A11Action::FishCast)), "busy", "A11: a cast under way");
+    assert_eq!(code(super::merc_dye_fishing::dispatch(&mut p, &A11Action::FishCast)), "busy", "A11: a cast under way");
 }

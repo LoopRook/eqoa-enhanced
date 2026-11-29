@@ -125,7 +125,7 @@ fn up(kind: TakeoverKind) -> bool {
 /// "open natively, or wait" decision asks this, and nothing else.
 pub(crate) fn mod_window_up() -> bool {
     TakeoverKind::ALL.iter().any(|k| window_takeover::is_hidden_active(*k))
-        || super::a9_play::hidden_active()
+        || super::trade::hidden_active()
         || dialog_sessions::any_up()
         || window_sessions::client_window_up()
 }
@@ -782,7 +782,7 @@ fn dispatch_merc(play: &mut Play, action: &A11Action) -> DispatchOutcome {
             if !play.session.mercs.as_ref().is_some_and(|m| m.own) {
                 return refuse("not_ready", "the server says no mercenary of yours is out");
             }
-            super::a1_play::ask(Act::DismissMerc, "Send your mercenary away? It leaves your service.".into(), "")
+            super::windows::ask(Act::DismissMerc, "Send your mercenary away? It leaves your service.".into(), "")
         }
         _ if !play.session.merc_windows => refuse("unsupported", "this server does not offer the mercenary windows"),
         A11Action::MercSpellSet { slot, spell } => {
@@ -911,7 +911,7 @@ fn dispatch_dye(play: &mut Play, action: &A11Action) -> DispatchOutcome {
             // an alpha the player may not choose is FF, as the game's picker sends it
             let rgba = if o.alpha { *rgba } else { (*rgba & 0xFFFF_FF00) | 0xFF };
             let text = format!("Dye with #{:06X}? The dyer may charge for it.", rgba >> 8);
-            super::a1_play::ask(Act::DyeAnswer { token: *token, rgba: Some(rgba) }, text, "dye_picker")
+            super::windows::ask(Act::DyeAnswer { token: *token, rgba: Some(rgba) }, text, "dye_picker")
         }
         A11Action::DyeNoDye { token } => {
             let o = match picker_open(play, *token) {
@@ -921,7 +921,7 @@ fn dispatch_dye(play: &mut Play, action: &A11Action) -> DispatchOutcome {
             if !(play.session.dye_picker_version >= 2 && o.target != net::dyepick::Target::Aura) {
                 return refuse("unsupported", "this picker offers no 'No dye' (the game's has none either)");
             }
-            super::a1_play::ask(Act::DyeAnswer { token: *token, rgba: None }, "Take the dye off? The dyer may charge to put it on again.".into(), "dye_picker")
+            super::windows::ask(Act::DyeAnswer { token: *token, rgba: None }, "Take the dye off? The dyer may charge to put it on again.".into(), "dye_picker")
         }
         A11Action::DyeCancel { token } => {
             if let Err(e) = picker_open(play, *token) {
@@ -1021,7 +1021,7 @@ fn dispatch_fishing(play: &mut Play, action: &A11Action) -> DispatchOutcome {
     }
 }
 
-/// What a Yes does for the two steps the player is asked about (`a1_play::carry_out`): the game's own steps, once the
+/// What a Yes does for the two steps the player is asked about (`windows::carry_out`): the game's own steps, once the
 /// state is checked to be what the question named.
 pub(crate) fn carry_out(play: &mut Play, act: &Act) -> Result<(), String> {
     match act {

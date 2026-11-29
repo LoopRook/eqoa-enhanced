@@ -547,7 +547,7 @@ fn mail_inbox_action(play: &mut Play, action: &A10Action) -> DispatchOutcome {
             let carries = carries.or_else(|| play.mail.grams.attach.marked(*id).then(|| "something".to_string()));
             let text = confirm::mail_delete_text(&bytes8(&h.from), &utf16(&h.subject), carries.as_deref());
             let act = Act::MailDelete { id: *id, subject: utf16(&h.subject) };
-            super::a1_play::ask(act, text, "mail_inbox")
+            super::windows::ask(act, text, "mail_inbox")
         }
         _ => refuse("unsupported", "not an inbox action"),
     }
@@ -646,7 +646,7 @@ fn mail_send(play: &mut Play, action: &A10Action) -> DispatchOutcome {
         offer.postage,
     );
     let act = Act::MailSend { to: to.clone(), subject: subject.clone(), body: body.clone(), tunar: *tunar, item: picked };
-    super::a1_play::ask(act, text, "mail_compose")
+    super::windows::ask(act, text, "mail_compose")
 }
 
 // ---- auction actions ----
@@ -838,7 +838,7 @@ fn ask_bid(play: &mut Play, lot: i64, price: i32, count: i32, buyout: bool) -> D
     let name = lot_in_results(play, lot).map(|l| l.item.name.clone()).unwrap_or_default();
     let lot_buyout = lot_in_results(play, lot).map_or(0, |l| l.p2f8);
     let text = confirm::auction_bid_text(&name, price, count, buyout, lot_buyout);
-    super::a1_play::ask(Act::AuctionBid { lot, price, count, buyout, name }, text, AUCTION_KIND)
+    super::windows::ask(Act::AuctionBid { lot, price, count, buyout, name }, text, AUCTION_KIND)
 }
 
 /// The game's own sell form's limits (`auction.rs` `SellWnd::draw_sell`): a starting price from the item's value up
@@ -916,7 +916,7 @@ fn auction_sell(play: &mut Play, action: &A10Action) -> DispatchOutcome {
         buyout: *buyout,
         minutes,
     };
-    super::a1_play::ask(act, text, "bank")
+    super::windows::ask(act, text, "bank")
 }
 
 /// What a Yes does, after checking again that the mail, lot or item is what the question named.

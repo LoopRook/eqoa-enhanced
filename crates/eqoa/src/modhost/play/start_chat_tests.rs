@@ -641,8 +641,8 @@ fn a6_get_channel_names_the_channel_the_line_goes_to() {
         host.execute(&format!("local c = eqoa.chat.get_channel(); assert(c == '{name}', 'channel {code}: ' .. tostring(c))")).unwrap();
     }
     // the path that follows the player each frame (`api_updates`) uses the same table, not a copy of the old one
-    for file in ["api_capture.rs", "api_updates.rs"] {
-        let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/fork_ext").join(file)).unwrap();
+    for file in ["capture.rs", "updates.rs"] {
+        let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/modhost/play").join(file)).unwrap();
         assert!(!src.contains("2 => \"shout\""), "{file} still names channel 2 shout");
     }
     // the line's own channels: what `set_channel` sets is what is read back

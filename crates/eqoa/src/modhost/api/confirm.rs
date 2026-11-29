@@ -142,7 +142,7 @@ struct State {
     next_id: u64,
     /// Yes answers waiting for the client to carry them out.
     answered: Vec<Pending>,
-    /// Group destroys the player said Yes to, being carried out one stack at a time (`a1_play::step_runs`).
+    /// Group destroys the player said Yes to, being carried out one stack at a time (`windows::step_runs`).
     runs: Vec<Run>,
 }
 

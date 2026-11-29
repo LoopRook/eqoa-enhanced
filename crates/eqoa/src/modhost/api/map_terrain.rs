@@ -5,7 +5,7 @@
 //! - a view (`center`, `scale`, `width`, `height`): what the game's own map shows for that view, the same way: the
 //!   overview first, and over it the 512-texel detail tiles the game's map uses at that zoom (`scale` at or below
 //!   `TILE_SCALE`), for the zones the game's map has built. The client asks the game's cache for the tiles of each
-//!   held view (`Map::api_terrain_keep`, from `a13_play::tick`), so they are kept on the GPU as the game's map keeps
+//!   held view (`Map::api_terrain_keep`, from `world_map::tick`), so they are kept on the GPU as the game's map keeps
 //!   its own.
 //!
 //! Nothing here builds terrain: the game's map builds it (behind play, a few seconds after a world is entered); a

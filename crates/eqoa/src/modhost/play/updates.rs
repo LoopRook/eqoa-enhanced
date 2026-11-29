@@ -393,7 +393,7 @@ pub(crate) fn inactive() {
     LIVE.with(|l| l.set(false));
     KEY.with(|k| k.set(None));
     super::items::forget();
-    super::r6a::forget();
+    super::quests::forget();
     crate::modhost::api::frames::forget();
     crate::modhost::api::character::forget();
     SNAPSHOT.with(|s| *s.borrow_mut() = None);
@@ -528,8 +528,8 @@ pub(crate) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
         });
         KEY.with(|k| k.set(Some(key(play, walker))));
         MAP_KEY.with(|k| k.set(None));
-        super::a3::refresh(play, walker);
-        super::a5::refresh(play);
+        super::frames::refresh(play, walker);
+        super::character::refresh(play);
         super::items::note(play);
         dirty();
         return;
@@ -542,9 +542,9 @@ pub(crate) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
     crate::modhost::api::core::flush_deferred();
     if step {
         super::items::refresh(play);
-        super::r6a::refresh(play, walker);
-        super::a3::refresh(play, walker);
-        super::a5::refresh(play);
+        super::quests::refresh(play, walker);
+        super::frames::refresh(play, walker);
+        super::character::refresh(play);
         crate::modhost::api::core::flush_deferred();
     } else {
         // Between steps only the camera, the packets' deltas and the item windows run. The item lists are read every
@@ -556,14 +556,14 @@ pub(crate) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
         // If the camera, the packets' deltas or the item lists produced an event about the game's state (a target, a
         // window, a quest, an item), the state those events describe is rebuilt now, so a handler never reads a
         // snapshot older than the event it was told about.
-        super::r6a::refresh(play, walker);
+        super::quests::refresh(play, walker);
         crate::modhost::api::core::flush_deferred();
         if crate::modhost::api::core::state_event_since(seq_at_start) && !no_upgrade() {
             step = true;
             STEP.with(|s| s.set(true));
             super::items::refresh(play);
-            super::a3::refresh(play, walker);
-            super::a5::refresh(play);
+            super::frames::refresh(play, walker);
+            super::character::refresh(play);
             crate::modhost::api::core::flush_deferred();
         }
     }
@@ -834,7 +834,7 @@ pub(crate) fn capture(play: &Play, event: &Kind, cooldown: Option<(i64, f64)>) {
             });
         }
         Kind::Quests => {
-            super::r6a::capture_quests(play);
+            super::quests::capture_quests(play);
         }
         _ => {}
     }

@@ -99,7 +99,7 @@ impl A6Action {
     }
 }
 
-/// What the client says about chat each step (`a6_play::tick`): the tabs and their kinds as the player set them, who
+/// What the client says about chat each step (`start_chat::tick`): the tabs and their kinds as the player set them, who
 /// last sent a tell, the channel plain text goes to.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ChatInfo {
@@ -129,7 +129,7 @@ thread_local! {
     static KNOWN: RefCell<std::collections::VecDeque<u32>> = const { RefCell::new(std::collections::VecDeque::new()) };
 }
 
-/// One game step (`a6_play::tick`).
+/// One game step (`start_chat::tick`).
 pub(crate) fn next_frame() {
     FRAME.with(|f| f.set(f.get() + 1));
 }

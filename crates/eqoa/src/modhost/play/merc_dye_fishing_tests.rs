@@ -27,7 +27,7 @@ fn ready() -> Play {
     confirm::reset_for_test();
     crate::modhost::api::dialog_sessions::reset_for_test();
     crate::modhost::controls::reset_in_memory();
-    super::super::a9_play::reset_for_test();
+    super::super::trade::reset_for_test();
     reset_for_test();
     let mut p = super::super::tests::play();
     let _ = p.loading.wait.take();
@@ -971,7 +971,7 @@ fn a11_r2_small_things() {
 // ---- fix round 3 ---------------------------------------------------------------------------------------------------------
 
 /// HIGH 1: `Drop for Play` (`modplay::dropped`) must clear both A10 and A11 state on native (a bad merge had moved
-/// `a10_play::dropped()` out of `dropped()` into a wasm stub). Negative control: without `a10_play::dropped()` in
+/// `mail_auction::dropped()` out of `dropped()` into a wasm stub). Negative control: without `mail_auction::dropped()` in
 /// `dropped()`, `native_a10::current_mail()` and `current_auction()` remain `Some` after `drop(p)`.
 #[test]
 fn a11_r3_play_drop_clears_a10_and_a11_snapshots() {
@@ -1075,7 +1075,7 @@ fn a11_r3_world_entry_teleport_and_disconnect_clear_local_and_reads() {
                     "world2".to_string(),
                     crate::play::Spawn { pos: [0.0; 3], heading: 0.0, placing: crate::play::Placing::AsGiven },
                 ));
-                // `viewer.rs:6543` takes `world_change` before `Play::frame` calls `begin_iteration` -> `a11_play::tick`.
+                // `viewer.rs:6543` takes `world_change` before `Play::frame` calls `begin_iteration` -> `merc_dye_fishing::tick`.
                 let taken = p.take_world_change();
                 assert!(taken.is_some(), "{label}: viewer took world_change");
                 assert!(p.world_change.is_none());
@@ -1103,7 +1103,7 @@ fn a11_r3_world_entry_teleport_and_disconnect_clear_local_and_reads() {
             crate::modhost::api::core::fixture_demand(true);
         }
 
-        // Next frame: `a2_play::tick` and `a11_play::tick` must NOT refill waiting lists or reopen old windows.
+        // Next frame: `dialogs::tick` and `merc_dye_fishing::tick` must NOT refill waiting lists or reopen old windows.
         step(&mut p, &host);
         if kind != "disconnect" {
             assert_eq!(p.mode, 0, "{label}: old waiting merc/fishing windows must not open in the new zone");
@@ -1344,7 +1344,7 @@ fn open_hidden_a9(p: &mut Play, which: &str) {
         other => panic!("unknown A9 window {other}"),
     }
     assert_eq!(p.mode, 0, "{which}: hidden A9 window leaves play.mode at 0");
-    assert!(super::super::a9_play::hidden_active(), "{which}: A9 reports hidden window active");
+    assert!(super::super::trade::hidden_active(), "{which}: A9 reports hidden window active");
 }
 
 fn close_hidden_a9(p: &mut Play, which: &str) {
@@ -1366,12 +1366,12 @@ fn close_hidden_a9(p: &mut Play, which: &str) {
         }
         other => panic!("unknown A9 window {other}"),
     }
-    assert!(!super::super::a9_play::hidden_active(), "{which}: hidden A9 window ended");
+    assert!(!super::super::trade::hidden_active(), "{which}: hidden A9 window ended");
 }
 
-/// M1: A9's hidden trade, duel, and blacksmith windows count in `a11_play::hidden_held()`: while one is hidden,
+/// M1: A9's hidden trade, duel, and blacksmith windows count in `merc_dye_fishing::hidden_held()`: while one is hidden,
 /// mercenary windows wait (and open when it closes), the dye picker waits (and opens when it closes), and a fishing
-/// start is cancelled with the game's cancel bytes and chat notice. Negative control: without `a9_play::hidden_active()`
+/// start is cancelled with the game's cancel bytes and chat notice. Negative control: without `trade::hidden_active()`
 /// in `hidden_held()`, all three open natively over the hidden trade/duel/blacksmith.
 #[test]
 fn a11_m1_merc_dye_and_fishing_respect_hidden_trade_duel_and_blacksmith() {
@@ -1470,7 +1470,7 @@ fn a11_r4_low1_zoning_with_held_dye_picker_sends_same_cancel_bytes_as_native() {
 }
 
 /// LOW 2: if the mod goes away (disable/error) in the same step the character dies, `dialog_sessions::death()` wipes
-/// `give_back` before `give_window` runs; `a11_play::tick` cancels and clears the orphaned `LOCAL.dye` token so
+/// `give_back` before `give_window` runs; `merc_dye_fishing::tick` cancels and clears the orphaned `LOCAL.dye` token so
 /// `eqoa.dye.get()` clears and a later native picker is not refused `stale_handle`. Negative control: without the
 /// orphan check in `tick`, `LOCAL.dye` stays `Some(0xDEAD_BEEF)`.
 #[test]

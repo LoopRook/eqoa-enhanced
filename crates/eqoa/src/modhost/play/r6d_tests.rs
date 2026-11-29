@@ -10,7 +10,7 @@ fn ready() -> Play {
     crate::modhost::api::core::fixture_demand(true);
     action_broker::reset_all_for_test();
     crate::modhost::api::window_sessions::reset_for_test();
-    r6a::forget();
+    quests::forget();
     let mut p = super::super::tests::play();
     let _ = p.loading.wait.take();
     p.hud = Some((
@@ -72,7 +72,7 @@ fn press_k(host: &Host) {
 
 /// Refresh the captured state, queue the action in a player gesture and dispatch it.
 fn gesture(p: &mut Play, host: &Host, code: &str) {
-    r6a::refresh(p, None);
+    quests::refresh(p, None);
     host.execute(&format!("results = {{}}; last_err = nil; last_req = nil; called = false; next_fn = function() {code} end")).unwrap();
     press_k(host);
     super::super::begin_iteration(p, true);
@@ -81,7 +81,7 @@ fn gesture(p: &mut Play, host: &Host, code: &str) {
 
 /// Queue in a gesture but dispatch only after `mutate` changed the game.
 fn gesture_then(p: &mut Play, host: &Host, code: &str, mutate: impl FnOnce(&mut Play)) {
-    r6a::refresh(p, None);
+    quests::refresh(p, None);
     host.execute(&format!("results = {{}}; last_err = nil; last_req = nil; called = false; next_fn = function() {code} end")).unwrap();
     press_k(host);
     mutate(p);
@@ -139,7 +139,7 @@ fn round6d_drop_quest_sends_native_remove_and_refuses_stale_or_ungestured() {
 
     // outside a gesture the call succeeds autonomously when not stale
     quests(&mut p, &["Bat Eyes", "The Militia"]);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     host.execute("e1, e2 = eqoa.actions.drop_quest(eqoa.quests.list()[1].ref)").unwrap();
     host.execute("assert(e1 ~= nil and e2 == nil)").unwrap();
 }
@@ -149,7 +149,7 @@ fn round6d_mastery_actions_use_native_requests_and_gates() {
     let (mut p, host) = rig_confirm_gated();
     p.cm.m.x08 = 50;
     p.cm.skills = vec![crate::classmastery::Skill { id: 100, x00: 1, known: 1, ..Default::default() }];
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
 
     // the share: exact steps only; one request at a time (the part's pending lock)
     gesture(&mut p, &host, "return eqoa.actions.mastery_share(0.555)");
@@ -338,7 +338,7 @@ fn round6d_review_d_mastery_buy_refund_use_the_live_skill_list() {
     p.mode = 40;
     // the inspected node still says "not owned" after the purchase: the live list says owned
     p.cm.node = Some(crate::classmastery::Node { x08: 100, x05: 1, x04: 0, ..Default::default() });
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     gesture(&mut p, &host, "return eqoa.actions.mastery_buy(100)");
     expect_code(&host, "not_ready");
     assert_eq!(p.cm.pending, 0, "no duplicate purchase request");

@@ -4,7 +4,7 @@
 //!
 //! Incoming friend requests (`friend_request`) and guild invitations (`guild_invite`) time out after 45 seconds in the
 //! game only while their native box is drawn. When a mod holds one hidden via `eqoa.windows.takeover(..., {scope="all"})`,
-//! the fork tracks the 45-second deadline here and `a7_play::tick` refuses it with the game's own refusal bytes if it
+//! the fork tracks the 45-second deadline here and `social::tick` refuses it with the game's own refusal bytes if it
 //! expires or cannot be handed back, so a request is never left hanging. Accepting a friend request or guild invitation,
 //! and kicking a guild member, always go through A1's client-drawn "Are you sure?" confirm (`confirm.rs`), starting on
 //! No, so only the player's own click or key press can accept or kick.

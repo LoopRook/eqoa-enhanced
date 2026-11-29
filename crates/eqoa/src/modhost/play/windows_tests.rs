@@ -1,6 +1,6 @@
 //! Round A1 from Play-shaped state: the question that `drop_quest` and `destroy` always ask, and what the player's
 //! Yes then really sends; the item actions Bags needs (`link_item`, `hide_look`); the game's own window opening
-//! again when a mod passes a corpse, merchant or bank back; the per-step work (`a1_play::tick`).
+//! again when a mod passes a corpse, merchant or bank back; the per-step work (`windows::tick`).
 //!
 //! Each test says what its negative control is: the behaviour without the change would fail the assertion named.
 use super::*;
@@ -20,7 +20,7 @@ fn ready() -> Play {
     action_broker::reset_all_for_test();
     ws::reset_for_test();
     window_takeover::reset_all_for_test();
-    r6a::forget();
+    quests::forget();
     let mut p = super::super::tests::play();
     let _ = p.loading.wait.take();
     p.hud = Some((
@@ -53,7 +53,7 @@ fn rig() -> (Play, Host) {
     p.quests.titles = ["Bat Eyes", "The Militia"].iter().map(|t| crate::ui::wide(t)).collect();
     p.quests.stamp = 7;
     p.forge_snapshot(None);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     let host = Host::with_test_capabilities(&[
         "eqoa.actions.*",
         "eqoa.windows.session",
@@ -84,7 +84,7 @@ fn press_9(host: &Host) {
 
 /// The mod asks (in a player gesture, as a key press), the game steps, the mod hears.
 fn ask(p: &mut Play, host: &Host, code: &str) {
-    r6a::refresh(p, None);
+    quests::refresh(p, None);
     host.execute(&format!("results = {{}}; closed = {{}}; last_err = nil; last_req = nil; next_fn = function() {code} end")).unwrap();
     press_9(host);
     super::super::begin_iteration(p, true);
@@ -146,7 +146,7 @@ fn a1_drop_quest_is_dropped_only_if_the_quest_is_still_the_one_asked_about() {
     assert_eq!(p.session.sends_lost, sent, "the quest is not the one the player was asked about");
     host.execute("assert(closed[1].answer == 'yes' and closed[1].detail.sent == false)").unwrap();
     // a stale handle never even gets to ask
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     host.execute("old = eqoa.quests.list()[1].ref").unwrap();
     p.quests.titles = vec![crate::ui::wide("The Militia")];
     ask(&mut p, &host, "return eqoa.actions.drop_quest(old)");
@@ -211,7 +211,7 @@ fn rig3() -> (Play, Host) {
     let (mut p, host) = rig();
     p.dump.inventory.items.push(item(900_003, "Rat Pelt", 13, 3, -1, -1));
     p.forge_snapshot(None);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     (p, host)
 }
 
@@ -333,7 +333,7 @@ fn a1_destroy_many_with_a_full_pack_names_twelve_stacks_and_counts_the_rest_so_y
         p.dump.inventory.items.push(item(901_000 + n, &format!("Pebble {n:02}"), 100 + n as u32, 1, -1, -1));
     }
     p.forge_snapshot(None);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     ask(&mut p, &host, "local t = {} for _, it in ipairs(eqoa.inventory.get().items) do t[#t + 1] = it.ref end return eqoa.actions.destroy_many(t)");
     host.execute("assert(results[1].ok == true and results[1].detail.asked == true, tostring(last_err and last_err.message))").unwrap();
     let q = confirm::current_for_test().expect("the question is up");
@@ -356,11 +356,11 @@ fn a1_destroy_many_refuses_what_cannot_be_asked() {
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.destroy_many({inv.items[2].ref, inv.items[2].ref})");
     host.execute("assert(last_err ~= nil and last_err.code == 'invalid_argument', 'the same item twice')").unwrap();
     // a gone item never gets as far as the question
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     host.execute("old = eqoa.inventory.get().items[3].ref").unwrap();
     p.dump.inventory.items.retain(|it| it.item.name != "Rat Pelt");
     p.forge_snapshot(None);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.destroy_many({inv.items[2].ref, old})");
     host.execute("assert((last_err and last_err.code) == 'stale_handle' or (results[1] and results[1].code == 'stale_handle'))").unwrap();
     assert!(!confirm::is_open());
@@ -656,7 +656,7 @@ fn rig_sell() -> (Play, Host) {
     crate::play::npcw::held::merchant_mut(&mut p.npcw).visible = true;
     p.mode = 10;
     p.forge_snapshot(None);
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     (p, host)
 }
 

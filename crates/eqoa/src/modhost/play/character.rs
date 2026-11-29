@@ -14,7 +14,7 @@
 use super::Play;
 use crate::modhost::api::broker::DispatchOutcome;
 use crate::modhost::api::confirm::{self, Act};
-use crate::modhost::api::character::{self as a5, A5Action};
+use crate::modhost::api::character::{self, A5Action};
 use crate::modhost::api::window_sessions;
 use serde_json::json;
 use std::cell::Cell;
@@ -32,16 +32,16 @@ fn hashed(f: impl FnOnce(&mut std::collections::hash_map::DefaultHasher)) -> u64
 
 /// Brings the A5 reads up to this frame. Called once a frame from `updates::refresh` while a mod wants the state.
 pub(super) fn refresh(play: &Play) {
-    a5::enter_generation();
+    character::enter_generation();
     if !play.in_world_now() {
         return;
     }
     let f = &play.factions;
     let key = hashed(|h| (f.ready, f.page, f.pages, &f.list).hash(h));
-    a5::set_factions(key, || {
+    character::set_factions(key, || {
         f.ready.then(|| {
             let entries = f.list.iter().map(|(name, standing)| (String::from_utf16_lossy(name), *standing)).collect();
-            a5::page_json(f.page, f.pages, entries)
+            character::page_json(f.page, f.pages, entries)
         })
     });
     let record = play.combat_record();
@@ -54,7 +54,7 @@ pub(super) fn refresh(play: &Play) {
         }
         record.is_some().hash(h);
     });
-    a5::set_record(key, play.session.combat_record, || {
+    character::set_record(key, play.session.combat_record, || {
         record.map(|r| {
             json!({
                 "name": r.name,
@@ -84,7 +84,7 @@ fn train_refusal(play: &Play, points: &[i32; 7]) -> Option<(&'static str, String
         if *p > 0 && play.stats.base[i] + p > stat_cap(play, i) {
             return Some((
                 "out_of_range",
-                format!("{} cannot go past {} (it is {} now)", a5::STAT_NAMES[i], stat_cap(play, i), play.stats.base[i]),
+                format!("{} cannot go past {} (it is {} now)", character::STAT_NAMES[i], stat_cap(play, i), play.stats.base[i]),
             ));
         }
     }
@@ -101,7 +101,7 @@ pub(crate) fn dispatch(play: &mut Play, action: &A5Action) -> DispatchOutcome {
                 return refuse(code, why);
             }
             // never at once: the question goes to the player; their own Yes sends it (`carry_out`)
-            super::super::a1_play::ask(Act::TrainStats { points: *points }, confirm::train_text(points), "trainer")
+            super::super::windows::ask(Act::TrainStats { points: *points }, confirm::train_text(points), "trainer")
         }
         A5Action::RequestFactions { page } => {
             let pages = play.factions.pages;
@@ -142,7 +142,7 @@ pub(crate) fn ask_mastery(play: &Play, skill_id: i32, refund: bool, class: u8, p
     let skill = &play.cm.skills[k];
     let name = String::from_utf16_lossy(&skill.name);
     let text = confirm::mastery_text(&name, skill.cost, refund, class == crate::classmastery::MASTER_CLASS);
-    super::super::a1_play::ask(Act::Mastery { skill_id, name, refund, class, parent }, text, "mastery")
+    super::super::windows::ask(Act::Mastery { skill_id, name, refund, class, parent }, text, "mastery")
 }
 
 /// What a Yes does, as the game's own windows do: after checking again that what the question named still holds.

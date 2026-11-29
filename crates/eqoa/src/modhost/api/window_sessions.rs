@@ -176,7 +176,7 @@ pub(crate) fn take_outbox() -> Vec<(&'static str, serde_json::Value)> {
     OUTBOX.with(|o| std::mem::take(&mut *o.borrow_mut()))
 }
 
-/// A mod is showing the Start menu (`a11_play::mod_window_up`): the one client-side window that stands in for a game
+/// A mod is showing the Start menu (`merc_dye_fishing::mod_window_up`): the one client-side window that stands in for a game
 /// window the game itself counts as up (its own Start menu, mode 13). The chat line and the full map are not counted:
 /// the game leaves fishing, the mercenary and dye windows alone while they are open (a World Map kept in a corner,
 /// or a chat bar kept open, must not cancel a cast). Matched by kind: client-opened sessions carry no `held`.
@@ -681,7 +681,7 @@ pub(crate) fn pass(vm: u64, id: &str) -> std::result::Result<(), (&'static str, 
         return crate::modhost::api::dialog_sessions::request_pass(&session.id);
     }
     if session.kind == "map" {
-        // round A13: the game's own map opens for the mod's map session (`a13_play::pass`)
+        // round A13: the game's own map opens for the mod's map session (`world_map::pass`)
         return with(|s| {
             if !s.env.plain || !s.env.passable {
                 return Err(("not_ready", "the game's map cannot open now: another window or box is up, or the camera is manual".into()));

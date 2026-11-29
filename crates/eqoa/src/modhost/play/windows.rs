@@ -37,7 +37,7 @@ fn item_index(play: &Play, item: &ResolvedItemSpec) -> Result<usize, DispatchOut
 pub(crate) fn dispatch(play: &mut Play, action: &A1Action) -> DispatchOutcome {
     // round A2: a dialog or offer is answered whatever the character's state (a resurrection is offered to the dead)
     if let A1Action::SessionAnswer { session, option } = action {
-        use super::a2_play::{Choice, dispatch_answer};
+        use super::dialogs::{Choice, dispatch_answer};
         return dispatch_answer(play, session, option.map_or(Choice::Close, Choice::Option));
     }
     if play.is_dead() {
@@ -86,12 +86,12 @@ pub(crate) fn dispatch(play: &mut Play, action: &A1Action) -> DispatchOutcome {
                 Err(e) => return e,
             };
             // round A6: a mod that holds the chat line is offered the link instead (its session's `offer`)
-            if let Some(done) = super::a6_play::offer_link(play, idx) {
+            if let Some(done) = super::start_chat::offer_link(play, idx) {
                 return done;
             }
             // the game's own Link Item: the item's link goes into the chat line (opened if it is not). It goes
             // nowhere where the server offers no links, the line is full or already holds four
-            if let Some(no) = super::a6_play::links_unavailable(play) {
+            if let Some(no) = super::start_chat::links_unavailable(play) {
                 return no;
             }
             if !play.link_item(0, idx as i32) {
@@ -235,7 +235,7 @@ pub(super) fn loot_assign_question(play: &Play, key: u32, item: &str, member_id:
     if crate::modhost::api::broker::dispatching_batch_step() {
         return refuse("not_ready", "the game asks before assigning loot, and a batch step cannot ask: use eqoa.actions.loot_assign itself");
     }
-    let corpse = super::api_capture::items::current_loot_source_id(play);
+    let corpse = super::capture::items::current_loot_source_id(play);
     let act = Act::LootAssign { key, item: item.to_string(), member_id, member: member.to_string(), corpse };
     ask(act, confirm::loot_assign_text(item, member), "loot")
 }
@@ -245,7 +245,7 @@ pub(super) fn loot_abandon_question(play: &Play) -> DispatchOutcome {
     if crate::modhost::api::broker::dispatching_batch_step() {
         return refuse("not_ready", "the game asks before abandoning a corpse's loot, and a batch step cannot ask: use eqoa.actions.loot_abandon itself");
     }
-    let corpse = super::api_capture::items::current_loot_source_id(play);
+    let corpse = super::capture::items::current_loot_source_id(play);
     ask(Act::LootAbandon { corpse }, confirm::loot_abandon_text(), "loot")
 }
 
@@ -276,7 +276,7 @@ fn carry_out(play: &mut Play, p: &Pending) -> Result<(), String> {
         return Err("not in the world".into());
     }
     match &p.act {
-        Act::AcceptOffer { session, .. } => super::a2_play::accept_offer(play, session),
+        Act::AcceptOffer { session, .. } => super::dialogs::accept_offer(play, session),
         Act::Destroy { inv_index, name, count } => {
             let Some(idx) = play.dump.inventory.items.iter().position(|it| it.inv_index == *inv_index) else {
                 return Err("the item is no longer in the inventory".into());
@@ -298,7 +298,7 @@ fn carry_out(play: &mut Play, p: &Pending) -> Result<(), String> {
         Act::DestroyMany { .. } => Err("a group destroy runs stack by stack".into()),
         Act::SellMany { .. } => Err("a group sale runs stack by stack".into()),
         Act::LootAssign { key, item, member_id, corpse, .. } => {
-            if super::api_capture::items::current_loot_source_id(play) != *corpse {
+            if super::capture::items::current_loot_source_id(play) != *corpse {
                 return Err("the corpse window is another corpse's now".into());
             }
             // still the master looter of this corpse, the item still on it, the member still eligible
@@ -321,7 +321,7 @@ fn carry_out(play: &mut Play, p: &Pending) -> Result<(), String> {
             Ok(())
         }
         Act::LootAbandon { corpse } => {
-            if super::api_capture::items::current_loot_source_id(play) != *corpse {
+            if super::capture::items::current_loot_source_id(play) != *corpse {
                 return Err("the corpse window is another corpse's now".into());
             }
             if crate::modhost::api::raid::master_loot_detail().is_none() {
@@ -379,18 +379,18 @@ fn carry_out(play: &mut Play, p: &Pending) -> Result<(), String> {
             Ok(())
         }
         Act::GuildKick { .. } | Act::FriendAccept { .. } | Act::GuildAccept { .. } => {
-            super::a7_play::carry_out(play, &p.act)
+            super::social::carry_out(play, &p.act)
         }
         // round A9: a trade or a duel's wager accepted, after re-checking what the question showed
-        Act::TradeAccept { .. } => super::a9_play::carry_out(play, &p.act),
+        Act::TradeAccept { .. } => super::trade::carry_out(play, &p.act),
         // round A10: mail and the auction
         Act::MailDelete { .. } | Act::MailSend { .. } | Act::AuctionBid { .. } | Act::AuctionSell { .. } => {
-            super::a10_play::carry_out(play, &p.act)
+            super::mail_auction::carry_out(play, &p.act)
         }
         // round A5: the character window's steps are carried out where they are judged (`a5_capture`)
-        Act::TrainStats { .. } | Act::Mastery { .. } => super::api_capture::a5::carry_out(play, &p.act),
+        Act::TrainStats { .. } | Act::Mastery { .. } => super::capture::character::carry_out(play, &p.act),
         // round A11: the mercenary's dismissal and the dye picker's colour
-        Act::DismissMerc | Act::DyeAnswer { .. } => super::a11_play::carry_out(play, &p.act),
+        Act::DismissMerc | Act::DyeAnswer { .. } => super::merc_dye_fishing::carry_out(play, &p.act),
     }
 }
 
@@ -433,7 +433,7 @@ pub(crate) fn tick(play: &mut Play) {
         crate::say(&line);
     }
     // a Yes to a Class Mastery step that waited for the server's last answer (`a5_capture::hold`)
-    for p in super::api_capture::a5::take_released(play) {
+    for p in super::capture::character::take_released(play) {
         finish_answer(play, &p);
     }
     if !window_sessions::is_active() && !confirm::has_work() && !window_takeover::has_activity() {
@@ -448,12 +448,12 @@ pub(crate) fn tick(play: &mut Play) {
     for (vm, kind) in window_sessions::take_passes() {
         if kind == TakeoverKind::Map {
             // round A13: the game's own map for the mod's map session; a map that cannot open now leaves the session
-            let _ = super::a13_play::pass(play, vm);
+            let _ = super::world_map::pass(play, vm);
             window_sessions::cancel_pass(vm, kind);
             continue;
         }
         if matches!(kind, TakeoverKind::FriendRequest | TakeoverKind::GuildInvite) {
-            if play.mode != 0 || !super::a7_play::pass_request(play, vm, kind) {
+            if play.mode != 0 || !super::social::pass_request(play, vm, kind) {
                 window_sessions::cancel_pass(vm, kind);
                 continue;
             }
@@ -461,7 +461,7 @@ pub(crate) fn tick(play: &mut Play) {
             continue;
         }
         if TakeoverKind::A9.contains(&kind) {
-            if play.mode != 0 || !super::a9_play::pass(play, vm, kind) {
+            if play.mode != 0 || !super::trade::pass(play, vm, kind) {
                 window_sessions::cancel_pass(vm, kind);
                 continue;
             }
@@ -487,7 +487,7 @@ pub(crate) fn tick(play: &mut Play) {
         // the game's window waits behind its box for one request at a time: a Yes that comes while the last answer
         // is awaited waits for it (or the 10 s give-up) instead of being refused
         if matches!(p.act, Act::Mastery { .. }) && play.cm.pending != 0 {
-            super::api_capture::a5::hold(p);
+            super::capture::character::hold(p);
             continue;
         }
         if matches!(p.act, Act::DestroyMany { .. } | Act::SellMany { .. }) {

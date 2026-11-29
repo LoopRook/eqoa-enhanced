@@ -281,7 +281,7 @@ impl Play {
             // the channel the line goes to: the game's own numbering (`/g` is 2, `/s` is 3)
             channel: crate::modhost::api::start_chat::channel_name(self.channel).unwrap_or("other"),
         };
-        r6a::populate_view(self, walker, &mut view);
+        quests::populate_view(self, walker, &mut view);
         view
     }
 }
@@ -338,7 +338,7 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Chan
                         c.mastery_flags.from_dump();
                     }
                     items::forget();
-                    r6a::forget();
+                    quests::forget();
                     crate::modhost::api::window_takeover::release_all();
                     c.cooldown_edges.clear();
                     c.unknown_lockouts.clear();
@@ -367,7 +367,7 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Chan
             item_cause: None,
         };
     }
-    a3::note_event(play, event);
+    frames::note_event(play, event);
     let kind = updates::kind(play, event);
     let before = updates::fingerprint(play, kind);
     CORE.with(|c| {
@@ -478,14 +478,14 @@ pub(super) mod updates;
 #[path = "items.rs"]
 pub(super) mod items;
 #[path = "quests.rs"]
-pub(super) mod r6a;
+pub(super) mod quests;
 #[path = "frames.rs"]
-pub(crate) mod a3;
+pub(crate) mod frames;
 #[path = "character.rs"]
-pub(crate) mod a5;
+pub(crate) mod character;
 #[cfg(test)]
 #[path = "frames_tests.rs"]
-mod a3_tests;
+mod frames_tests;
 #[cfg(test)]
 #[path = "perf_core_step_tests.rs"]
 mod perf_core_step_tests;
@@ -494,7 +494,7 @@ mod perf_core_step_tests;
 mod items_tests;
 #[cfg(test)]
 #[path = "quests_tests.rs"]
-mod r6a_tests;
+mod quests_tests;
 #[cfg(test)]
 #[path = "r6d_tests.rs"]
 mod r6d_tests;
@@ -503,10 +503,10 @@ mod r6d_tests;
 mod round7h_play_tests;
 #[cfg(test)]
 #[path = "windows_tests.rs"]
-mod a1_play_tests;
+mod windows_tests;
 #[cfg(test)]
 #[path = "dialogs_tests.rs"]
-mod a2_play_tests;
+mod dialogs_tests;
 #[cfg(test)]
 #[path = "character_tests.rs"]
-mod a5_tests;
+mod character_tests;

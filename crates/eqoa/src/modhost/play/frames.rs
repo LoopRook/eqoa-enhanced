@@ -4,7 +4,7 @@
 use super::Play;
 use crate::modhost::api::broker::DispatchOutcome;
 use crate::modhost::api::frame_actions::{EMOTES, FrameAction};
-use crate::modhost::api::frames::{self as a3, BuffLine, Goal, PetLine, RaidRole, TrackedQuest};
+use crate::modhost::api::frames::{self, BuffLine, Goal, PetLine, RaidRole, TrackedQuest};
 use serde_json::{Value as Json, json};
 use std::cell::Cell;
 use std::hash::{Hash, Hasher};
@@ -82,16 +82,16 @@ fn raid_roles(play: &Play) -> Vec<RaidRole> {
 
 /// Brings the A3 state up to this frame. Called once a frame from `updates::refresh` while a mod wants the state.
 pub(super) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
-    a3::enter_generation();
+    frames::enter_generation();
     if !play.in_world_now() {
         return;
     }
-    let now = a3::now_tick();
+    let now = frames::now_tick();
     let session = &play.session;
 
-    let ends = |left_ms: u32| a3::ticks_of_ms(u64::from(left_ms));
-    let buffs_available = a3::set_arrived(false, play.buff_window_on(), session.buffs_at);
-    a3::sync_buffs(buffs_available, session.buffs_at, || {
+    let ends = |left_ms: u32| frames::ticks_of_ms(u64::from(left_ms));
+    let buffs_available = frames::set_arrived(false, play.buff_window_on(), session.buffs_at);
+    frames::sync_buffs(buffs_available, session.buffs_at, || {
         // what is left of each line now, as the game's own window counts it (the set may have come frames ago)
         session
             .buffs_left(session.now())
@@ -107,12 +107,12 @@ pub(super) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
             })
             .collect()
     });
-    let pet_available = a3::set_arrived(
+    let pet_available = frames::set_arrived(
         true,
         session.pet_effects_offer && crate::settings::pet_effects(),
         session.pet_effects_at,
     );
-    a3::sync_pet(pet_available, session.pet_effects_at, || {
+    frames::sync_pet(pet_available, session.pet_effects_at, || {
         let gone = session.now().wrapping_sub(session.pet_effects_at);
         let gone = if (gone as i32) < 0 { 0 } else { gone };
         session
@@ -130,7 +130,7 @@ pub(super) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
             }
         }
     });
-    a3::sync_goals(session.quest_progress_offer && crate::settings::quest_tracker(), goals_hash, || {
+    frames::sync_goals(session.quest_progress_offer && crate::settings::quest_tracker(), goals_hash, || {
         session
             .quest_progress
             .iter()
@@ -141,25 +141,25 @@ pub(super) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
             })
             .collect()
     });
-    a3::set_training(Some((
+    frames::set_training(Some((
         play.dump.player.p40,
         play.dump.player.p44,
         std::array::from_fn(|i| i64::from(crate::trainer::stat_cap(play.dump.player.p44 as i32, &play.cm.m.bonuses, i as i32))),
     )));
-    a3::set_breath(Some((
+    frames::set_breath(Some((
         f64::from(ee::div(play.dump.player.p30 as f32, 255.0)),
         walker.map(|w| w.cam.walk.is_under_liquid()),
     )));
     let target_hash = hashed(|h| (play.target, play.target_info, play.rings.con, &play.target_title, &play.target_guild).hash(h));
-    a3::set_target(target_hash, || target_json(play));
+    frames::set_target(target_hash, || target_json(play));
     let raid_hash = hashed(|h| {
         for m in &play.group.raid {
             (m.id, &m.name, m.group, m.class, m.merc, play.raid_marks(m.id)).hash(h);
         }
     });
-    a3::set_raid(raid_hash, || raid_roles(play));
-    a3::set_watched(play.target);
-    a3::expire_casts(
+    frames::set_raid(raid_hash, || raid_roles(play));
+    frames::set_watched(play.target);
+    frames::expire_casts(
         |id| !play.entities.slots.iter().flatten().any(|e| e.id == id),
         play.death.is_some(),
     );
@@ -188,7 +188,7 @@ pub(super) fn note_event(play: &Play, event: &net::session::Event) {
         }
         return;
     }
-    a3::cast_started(c.caster, c.target, c.targets, c.effect, u32::try_from(c.time.max(0)).unwrap_or(0), own);
+    frames::cast_started(c.caster, c.target, c.targets, c.effect, u32::try_from(c.time.max(0)).unwrap_or(0), own);
 }
 
 /// The walk is asked for the jump a mod queued (the game's own jump key does this, `Play::jump_key`). Called from the

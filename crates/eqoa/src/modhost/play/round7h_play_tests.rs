@@ -11,7 +11,7 @@ fn ready() -> Play {
     crate::modhost::api::core::fixture_demand(true);
     action_broker::reset_all_for_test();
     crate::modhost::controls::reset_in_memory();
-    r6a::forget();
+    quests::forget();
     let mut p = super::super::tests::play();
     let _ = p.loading.wait.take();
     p.hud = Some((
@@ -42,7 +42,7 @@ fn rig() -> (Play, Host) {
 
 /// The player's key press that runs `next_fn` (a gesture), then one client iteration that dispatches.
 fn gesture(p: &mut Play, host: &Host, code: &str) {
-    r6a::refresh(p, None);
+    quests::refresh(p, None);
     host.execute(&format!("results = {{}}; last_err = nil; last_req = nil; next_fn = function() {code} end"))
         .unwrap();
     CORE.with(|c| {
@@ -82,7 +82,7 @@ fn other_player(p: &mut Play, id: u32) {
 fn round7h_1_windows_active_is_the_focused_window() {
     let (mut p, host) = rig();
     p.mode = 22; // the quest journal
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     host.execute(
         r#"
         local g = eqoa.windows.get()
@@ -93,7 +93,7 @@ fn round7h_1_windows_active_is_the_focused_window() {
     )
     .unwrap();
     p.mode = 0;
-    r6a::refresh(&p, None);
+    quests::refresh(&p, None);
     host.execute("local g = eqoa.windows.get(); assert(#g.windows == 0 and g.active == nil)").unwrap();
     done(&host);
 }
