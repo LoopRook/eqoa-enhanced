@@ -169,10 +169,21 @@ the next waits until the server has answered the last. A line at the end says ho
 **Asks you first: put an item up at the auction**. The **Auction** button on the title row opens the EQOA Auction
 window when that mod is on.
 
-## Merchants and bankers in this window (option, off by default)
+## Corpses in this window (option, on by default)
 
-In Mods & Addons, the game's options list the mod's switch **Merchants in Bag Viewer**. It is **off**: the
-game's own merchant and bank windows open as always, and nothing here changes. Turned **on**, the mod holds those two
+In Mods & Addons the mod's second switch is **Corpses in Bag Viewer**. It is **on** by default. Turned **off**, a corpse you
+open by hand shows the game's own corpse window, as always. While it is on, the mod holds the game's loot window whole
+(`eqoa.windows.takeover("loot", {scope = "all"})`; `loot` is in `replaces`, and **Use the game's windows** still overrides it)
+and a corpse you open the game's way (click it, or the game's loot key) opens this window on the **Corpse** tab, already filled
+with what the server listed; the game's own corpse window stays shut. If the window was shut it opens by itself and goes
+again when the corpse is closed; if it was open it stays. Take, Take all and closing the corpse work as on the tab always
+did. The tab's own **Look at corpse**, Take all and Auto-loot ask for corpses as before and are not "opened by hand".
+A corpse's list exists only once the server answers an open, so the tab cannot list the loot of corpses nobody has opened.
+
+## Merchants and bankers in this window (option, on by default)
+
+In Mods & Addons, the game's options list the mod's switch **Merchants in Bag Viewer**. It is **on** by default.
+Turned **off**, the game's own merchant and bank windows open as always, and nothing here changes. While it is on, the mod holds those two
 windows whole (`eqoa.windows.takeover(kind, {scope = "all"})`; the manifest lists `merchant` and `bank` in `replaces`, and the
 player's **Use the game's windows** switch still overrides it) and a merchant or banker you talk to opens this window instead.
 If the window was shut it opens by itself; if the window cannot open the game's own window is shown (`eqoa.windows.pass`).

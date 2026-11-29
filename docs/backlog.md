@@ -17,6 +17,19 @@ that was fixed (a re-enabled mod's actions were never dispatched; 8e1d09ce) and 
 the same cause: confirm at one travel NPC in the next ordinary session; if it still fails, find what their dialogue
 does differently.
 
+## H (Hide UI) should also hide mod windows (owner, 2026-11-28)
+
+H hides the game's HUD but has never hidden ImGui mod windows (our chat, the EQOA frames and other mods'
+windows): `hud_layer.rs`/`hud_layout.rs` honour `hideui::hidden()`, the mod windows do not. The owner wants
+H to hide them too. After the pull requests.
+
+## Bag Viewer Auto-loot reach seems short (owner, 2026-11-29)
+
+Auto-loot opens corpses only within the server's loot reach, which it learns from the server's answers (it starts
+at 7 units; "Out of range." means walk closer). The owner finds it a bit low. Matters most for a player who stands
+still (a caster killing from range: the corpse falls out of reach). Check what reach the server really allows before
+changing anything. Low; can wait.
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.

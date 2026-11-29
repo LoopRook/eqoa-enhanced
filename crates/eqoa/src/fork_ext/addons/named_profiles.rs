@@ -12,12 +12,9 @@ use std::{
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_LAYOUT: usize = 1024 * 1024;
 pub(super) const DEFAULT: &str = "Default";
-/// A mod that ships inside this client (`fork_ext::bundled::PACKAGES`).
+/// A mod that ships inside this client (the build says which: `build_slots`).
 pub(super) fn is_bundled(addon: &DiscoveredAddon) -> bool {
-    let dir = addon.package_root.file_name().and_then(|n| n.to_str());
-    crate::fork_ext::bundled::PACKAGES
-        .iter()
-        .any(|p| dir == Some(*p) && addon.id == *p)
+    super::build_slots::is_bundled(addon)
 }
 pub(super) const ROLES: [&str; 4] = ["Tank", "Healer", "Melee", "Caster"];
 pub(super) fn class_role(class: u8) -> &'static str {

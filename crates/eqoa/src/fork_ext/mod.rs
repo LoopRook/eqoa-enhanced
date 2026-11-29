@@ -8,8 +8,14 @@ pub(crate) use addons::sound_mix::mix_into_stream as mix_mod_sound;
 /// Windows plays mod sound through its own path (MCI), the web has none: nothing to mix there.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn mix_mod_sound(_: &mut [i16]) {}
+/// The mod-author commands (`eqoa mod-api`): the host's, run as this build's (its slots set first).
 #[cfg(not(target_arch = "wasm32"))]
-pub use addons::modtools;
+pub mod modtools {
+    pub fn run(args: &[String]) -> Option<crate::Result<()>> {
+        super::host_slots::slots();
+        super::addons::modtools::run(args)
+    }
+}
 #[cfg(target_arch = "wasm32")]
 pub mod modtools {
     pub fn run(_: &[String]) -> Option<crate::Result<()>> {
@@ -25,6 +31,11 @@ pub(crate) mod loot_source;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod loot_by_id;
 pub mod chat_history;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod host_slots;
+pub(crate) mod option_rows;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod saved;
 pub mod mods;
 pub mod player_stats;
 pub mod release;
@@ -71,6 +82,8 @@ pub(crate) fn loot_requested(_id: u32) {
 
 /// The layer this build puts over the game's frame (`App::overlay`): the mods'.
 pub fn overlay() -> Option<Box<dyn crate::hooks::Overlay>> {
+    #[cfg(not(target_arch = "wasm32"))]
+    host_slots::install();
     #[cfg(not(target_arch = "wasm32"))]
     return Some(Box::new(addons::layer::Layer::from_env()));
     #[cfg(target_arch = "wasm32")]

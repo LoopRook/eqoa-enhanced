@@ -917,6 +917,8 @@ pub(crate) fn install_bundled_mods_saying(
     config_dir: Option<&Path>,
     say: &mut dyn FnMut(&str),
 ) -> Result<InstallResult, String> {
+    // a host that has these mods has the slots that say so
+    super::host_slots::slots();
     if mods_dir.file_name().and_then(|n| n.to_str()) == Some("eqoa-mods-unavailable") {
         return Err("cannot install bundled mods into unavailable mods folder fallback".into());
     }

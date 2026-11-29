@@ -1613,6 +1613,11 @@ mod mods {
             p.dump.bank.items.items[1].item.value = 80;
         });
         r.settle();
+        // "Merchants in Bag Viewer" and "Corpses in Bag Viewer" are on by default (the owner, 2026-11-28): they would hold the
+        // bank for the viewer's own tab. These sessions are about the game's own bank and the claim the listing takes and
+        // lets go; the options on have their own tests (`bag_trade_tests`, `bag_viewer_tests`)
+        r.host.execute("eqoa.options.set('open_npc', false); eqoa.options.set('open_corpse', false); require('trade').poll(true)").unwrap();
+        r.settle();
         r.host.execute("local B = require('bags'); B.select(6); local H = require('helpers'); H.bank_near_seen, H.bank_refresh_wanted = true, false").unwrap();
         for _ in 0..6 {
             r.settle();

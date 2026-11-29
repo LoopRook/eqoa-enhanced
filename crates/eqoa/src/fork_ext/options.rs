@@ -108,30 +108,25 @@ impl Drop for ForkPages {
         FORK_PAGES.with(|enabled| enabled.set(false));
     }
 }
-pub(super) const ITEMS: &[(i32, &str)] = &[
-    (1051, "Open Mods Folder"),
-    (1052, "Combat Parser"),
-    #[cfg(not(target_arch = "wasm32"))]
-    (1053, "Addon Manager"),
+/// The build's rows ahead of the host's, and after them (the Enhanced HUD rows): the menu lists the host's
+/// (`option_rows`) between.
+const OWN_FIRST: &[(i32, &str)] = &[(1051, "Open Mods Folder"), (1052, "Combat Parser")];
+const OWN_HUD: &[(i32, &str)] = &[
     (2001, "Target of Target"),
     (2002, "Mana Bars"),
     (2003, "HUD Numbers"),
     (2004, "Target HP %"),
     (2005, "XP Details"),
 ];
+const OWN_HUD_IDS: &[i32] = &[2001, 2002, 2003, 2004, 2005, 1051, 1052];
+const ROW_COUNT: usize = OWN_FIRST.len() + crate::fork_ext::option_rows::ROWS.len() + OWN_HUD.len();
+const ITEM_ARRAY: [(i32, &str); ROW_COUNT] = crate::fork_ext::option_rows::join_rows(OWN_FIRST, crate::fork_ext::option_rows::ROWS, OWN_HUD);
+const ID_COUNT: usize = OWN_HUD_IDS.len() + crate::fork_ext::option_rows::IDS.len();
+const ID_ARRAY: [i32; ID_COUNT] = crate::fork_ext::option_rows::join_ids(OWN_HUD_IDS, crate::fork_ext::option_rows::IDS);
+pub(super) const ITEMS: &[(i32, &str)] = &ITEM_ARRAY;
 pub(super) const CATEGORY: Category = Category {
     name: "Enhanced",
-    items: &[
-        2001,
-        2002,
-        2003,
-        2004,
-        2005,
-        1051,
-        1052,
-        #[cfg(not(target_arch = "wasm32"))]
-        1053,
-    ],
+    items: &ID_ARRAY,
     note: Note::None,
     // listed in upstream's Other menu (Extended's groups): its UI menu holds `MENU_MOST` categories since
     // sync 2026-11-26, so Options > Other > Enhanced
@@ -164,6 +159,7 @@ pub(super) fn change(c: &mut ClientOptions, item: i32) -> bool {
 pub(super) fn activate(item: i32) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     if crate::fork_ext::addons::options::activate_button(item) { return true; }
+    if crate::fork_ext::option_rows::activate(item) { return true; }
     match item {
         1051 => crate::fork_ext::mods::open_mods_folder(),
         1052 => {
@@ -171,8 +167,6 @@ pub(super) fn activate(item: i32) -> bool {
                 crate::say(&format!("Combat parser: {error}"));
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        1053 => crate::fork_ext::addons::request_open(),
         _ => return false,
     }
     true
@@ -181,10 +175,9 @@ pub(super) fn value_text(vui: &Vui, item: i32, c: &ClientOptions) -> Option<Vec<
     #[cfg(not(target_arch = "wasm32"))]
     if crate::fork_ext::addons::options::is_button(item) { return Some(wide("Open")); }
     let on_off = |on| wide(vui.words.get(if on { 551 } else { 552 }, vui.language));
+    if let Some(text) = crate::fork_ext::option_rows::value_text(item) { return Some(wide(text)); }
     Some(match item {
         1051 => wide("Open"),
-        #[cfg(not(target_arch = "wasm32"))]
-        1053 => wide("Open"),
         1052 => wide(if crate::fork_ext::mods::is_parser_running() {
             "Running"
         } else {
@@ -205,6 +198,40 @@ mod tests {
     use crate::pointer::testing::{NullRaster, vui};
     use crate::settings::{self, testing};
 
+    /// The menu is the build's rows and the host's joined: the same ids in the same order as before the two
+    /// were listed apart. The control: with the host's rows left out the list is shorter by exactly them.
+    #[test]
+    fn the_joined_rows_are_todays_rows_in_todays_order() {
+        let host: usize = crate::fork_ext::option_rows::ROWS.len();
+        let mut want_items = vec![1051, 1052];
+        let mut want_page = vec![2001, 2002, 2003, 2004, 2005, 1051, 1052];
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            want_items.push(1053);
+            want_page.push(1053);
+        }
+        want_items.extend([2001, 2002, 2003, 2004, 2005]);
+        assert_eq!(ITEMS.iter().map(|r| r.0).collect::<Vec<_>>(), want_items);
+        assert_eq!(CATEGORY.items, &want_page[..]);
+        let without: [(i32, &str); 7] = crate::fork_ext::option_rows::join_rows(OWN_FIRST, &[], OWN_HUD);
+        assert_eq!(without.len() + host, ITEMS.len(), "control: the host's rows are the difference");
+        assert!(!without.iter().any(|r| r.0 == 1053));
+    }
+    /// A host given no rows of the build's own still has a menu: the page lists the host's rows alone, and
+    /// the menus' fit checks hold for it. The control: the same page, joined to the build's rows, is longer.
+    #[test]
+    fn a_host_with_no_enhanced_rows_still_builds_a_menu() {
+        const ALONE: [i32; crate::fork_ext::option_rows::IDS.len()] = crate::fork_ext::option_rows::join_ids(&[], crate::fork_ext::option_rows::IDS);
+        let page = Category { name: "Mods", items: &ALONE, note: Note::None, group: super::super::Group::Other };
+        let with_own = Category { items: CATEGORY.items, ..page };
+        assert!(with_own.items.len() > page.items.len(), "control: the build's rows are more");
+        let mut pages = super::super::CATEGORIES.to_vec();
+        pages.push(page);
+        assert!(super::super::pages_fit(&pages));
+        assert!(super::super::menus_fit(&pages));
+        #[cfg(not(target_arch = "wasm32"))]
+        assert_eq!(page.items, &[1053]);
+    }
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn addon_manager_action_requests_open_without_changing_settings_or_companion_rows() {
