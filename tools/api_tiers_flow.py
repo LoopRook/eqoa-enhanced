@@ -20,7 +20,7 @@ from pathlib import Path
 import api_tiers as T
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_DIR = ROOT / "crates/eqoa/src/fork_ext/addons"
+RUST_DIR = ROOT / "crates/eqoa/src/modhost/api"
 
 # ---------------------------------------------------------------------------------------------------------
 # What a function returns. The spec's function tables are prose, and the Rust builds most records through
@@ -197,7 +197,7 @@ def load_nested(rust_dir=RUST_DIR):
         r'\(\s*((?:"[^"]+"|_)(?:\s*\|\s*"[^"]+")*)\s*,\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)\s*,?\s*\)\s*=>\s*Some\("([^"]+)"\)',
         re.S)
     found = 0
-    for name in ("native.rs", "native_a11.rs"):
+    for name in ("mod.rs", "merc_dye_fishing.rs"):
         text = (Path(rust_dir) / name).read_text(encoding="utf-8", errors="replace")
         start = text.index("fn nested_type")
         brace = text.index("{", start)

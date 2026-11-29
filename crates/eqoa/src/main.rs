@@ -203,7 +203,7 @@ mod openurl;
 mod settings;
 mod texcache;
 mod fork_ext;
-pub(crate) use fork_ext as modhost;
+mod modhost;
 mod texpack;
 mod social;
 mod wholist;

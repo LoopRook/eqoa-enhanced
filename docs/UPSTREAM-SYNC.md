@@ -509,7 +509,7 @@ click and the PC Equipment Bar click in play.rs, and the PC gem press in viewer.
 visibility question as the piece's drawing.
 
 Independent review: 3 HIGH, 3 MEDIUM, 3 LOW, all fixed or listed in the fixes report. In short: a
-hidden stock chat and its panes took no click, wheel or inline typing; `fork_ext/bindpage.rs` uses the
+hidden stock chat and its panes took no click, wheel or inline typing; `modhost/controls.rs` uses the
 interface's own keyboard profile; HUD Scale reaches `eqoa.hud.layout()` and the round minimap; a held loot-roll
 strip takes no wheel; touch long-presses honour mod-hidden effects and bars. Owner decisions of 2026-11-25:
 Mods & Addons is Shift+F10 (F10 is Settings; a saved F10 moves once), Map Search's Clear map guide has no
@@ -533,7 +533,7 @@ upstream's `self.cinder_pool = None;` and the fork's `self.forge_health.reset();
 both are kept, upstream's line unchanged. The script merged one `Play { ... }` literal field by field. Upstream's
 CLAUDE.md did not change.
 
-Follow-up: `fork_ext/a4_hud_tests.rs` built upstream's `dpsmeter::Shown` field by field at two places and did not
+Follow-up: `modhost/play/a4_hud_tests.rs` built upstream's `dpsmeter::Shown` field by field at two places and did not
 compile against its new fourth rate and `most_rows`; the two fixtures now take the meter's defaults for the fields
 they do not set (tests only).
 

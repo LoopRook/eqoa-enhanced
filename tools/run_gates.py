@@ -694,7 +694,7 @@ def build_steps(*, root, filters=None, extra_skips=None, release=False):
     # 2. addons
     steps.append((
         "addons",
-        ["cargo", "test", "--locked", "-p", "eqoa", "--bin", "eqoa", "fork_ext::addons::", "--", "--test-threads=1", "--nocapture"],
+        ["cargo", "test", "--locked", "-p", "eqoa", "--bin", "eqoa", "modhost::", "--", "--test-threads=1", "--nocapture"],
         True,
         True,
     ))

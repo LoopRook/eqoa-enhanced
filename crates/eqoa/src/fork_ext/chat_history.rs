@@ -39,9 +39,9 @@ fn step(back: bool) {
     TOTAL.with(|t| t.set(t.get().saturating_add(if back { 1 } else { -1 })));
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let active = crate::fork_ext::addons::native_core::CORE.with(|c| c.borrow().view.in_world)
+        let active = crate::modhost::api::core::CORE.with(|c| c.borrow().view.in_world)
             && !crate::hideui::shows(crate::hideui::Part::Chat);
-        crate::fork_ext::addons::native_core::defer(256, move |c| {
+        crate::modhost::api::core::defer(256, move |c| {
             c.emit(
                 "chat.history_scroll",
                 serde_json::json!({"active":active,"steps":if active{if back{1}else{-1}}else{0}}),

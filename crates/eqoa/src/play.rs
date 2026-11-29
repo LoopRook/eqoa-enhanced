@@ -50,7 +50,7 @@ mod autoplay;
 mod spellgems;
 pub use mercplay::{ENTRY as MERC_ENTRY, MSG_DISMISS_MERC};
 
-#[path = "fork_ext/play.rs"]
+#[path = "modhost/play.rs"]
 mod modplay;
 use crate::walker::{Placing, Spawn, Walker};
 use esf::Library;
@@ -17594,4 +17594,4 @@ mod hooks_test;
 #[cfg(test)]
 #[path = "hideui_test.rs"]
 mod hideui_test;
-#[cfg(all(test, not(target_arch = "wasm32")))] #[path = "fork_ext/number_tags_tests.rs"] mod number_tags_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))] #[path = "modhost/play/number_tags_tests.rs"] mod number_tags_tests;

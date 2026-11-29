@@ -47,7 +47,7 @@ thread_local! {
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn dynamic_hud_tables() -> (&'static [Category], &'static [(i32, &'static str)]) {
-    let active = crate::fork_ext::addons::options::active_mod_items();
+    let active = crate::modhost::ui::toggles::active_mod_items();
     let is_default = active.len() == HUD_ROWS
         && active
             .iter()
@@ -119,10 +119,10 @@ const OWN_HUD: &[(i32, &str)] = &[
     (2005, "XP Details"),
 ];
 const OWN_HUD_IDS: &[i32] = &[2001, 2002, 2003, 2004, 2005, 1051, 1052];
-const ROW_COUNT: usize = OWN_FIRST.len() + crate::fork_ext::option_rows::ROWS.len() + OWN_HUD.len();
-const ITEM_ARRAY: [(i32, &str); ROW_COUNT] = crate::fork_ext::option_rows::join_rows(OWN_FIRST, crate::fork_ext::option_rows::ROWS, OWN_HUD);
-const ID_COUNT: usize = OWN_HUD_IDS.len() + crate::fork_ext::option_rows::IDS.len();
-const ID_ARRAY: [i32; ID_COUNT] = crate::fork_ext::option_rows::join_ids(OWN_HUD_IDS, crate::fork_ext::option_rows::IDS);
+const ROW_COUNT: usize = OWN_FIRST.len() + crate::modhost::option_rows::ROWS.len() + OWN_HUD.len();
+const ITEM_ARRAY: [(i32, &str); ROW_COUNT] = crate::modhost::option_rows::join_rows(OWN_FIRST, crate::modhost::option_rows::ROWS, OWN_HUD);
+const ID_COUNT: usize = OWN_HUD_IDS.len() + crate::modhost::option_rows::IDS.len();
+const ID_ARRAY: [i32; ID_COUNT] = crate::modhost::option_rows::join_ids(OWN_HUD_IDS, crate::modhost::option_rows::IDS);
 pub(super) const ITEMS: &[(i32, &str)] = &ITEM_ARRAY;
 pub(super) const CATEGORY: Category = Category {
     name: "Enhanced",
@@ -144,11 +144,11 @@ pub(super) fn items() -> impl Iterator<Item = &'static (i32, &'static str)> {
 /// frame follow their setting as upstream's rows do.
 pub(super) fn change(c: &mut ClientOptions, item: i32) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
-    if crate::fork_ext::addons::options::is_button(item) { return false; }
+    if crate::modhost::ui::toggles::is_button(item) { return false; }
     match item {
         #[cfg(not(target_arch = "wasm32"))]
-        item if item >= crate::fork_ext::addons::options::MOD_OPTION_BASE => {
-            return crate::fork_ext::addons::options::toggle_by_item(item);
+        item if item >= crate::modhost::ui::toggles::MOD_OPTION_BASE => {
+            return crate::modhost::ui::toggles::toggle_by_item(item);
         }
         // An action row (Open Mods Folder, Combat Parser, Addon Manager) acts
         // on ✕ (`activate`), not on left or right.
@@ -158,8 +158,8 @@ pub(super) fn change(c: &mut ClientOptions, item: i32) -> bool {
 }
 pub(super) fn activate(item: i32) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
-    if crate::fork_ext::addons::options::activate_button(item) { return true; }
-    if crate::fork_ext::option_rows::activate(item) { return true; }
+    if crate::modhost::ui::toggles::activate_button(item) { return true; }
+    if crate::modhost::option_rows::activate(item) { return true; }
     match item {
         1051 => crate::fork_ext::mods::open_mods_folder(),
         1052 => {
@@ -173,9 +173,9 @@ pub(super) fn activate(item: i32) -> bool {
 }
 pub(super) fn value_text(vui: &Vui, item: i32, c: &ClientOptions) -> Option<Vec<u16>> {
     #[cfg(not(target_arch = "wasm32"))]
-    if crate::fork_ext::addons::options::is_button(item) { return Some(wide("Open")); }
+    if crate::modhost::ui::toggles::is_button(item) { return Some(wide("Open")); }
     let on_off = |on| wide(vui.words.get(if on { 551 } else { 552 }, vui.language));
-    if let Some(text) = crate::fork_ext::option_rows::value_text(item) { return Some(wide(text)); }
+    if let Some(text) = crate::modhost::option_rows::value_text(item) { return Some(wide(text)); }
     Some(match item {
         1051 => wide("Open"),
         1052 => wide(if crate::fork_ext::mods::is_parser_running() {
@@ -184,8 +184,8 @@ pub(super) fn value_text(vui: &Vui, item: i32, c: &ClientOptions) -> Option<Vec<
             "Launch"
         }),
         #[cfg(not(target_arch = "wasm32"))]
-        item if item >= crate::fork_ext::addons::options::MOD_OPTION_BASE => {
-            crate::fork_ext::addons::options::value_by_item(item).map(on_off)?
+        item if item >= crate::modhost::ui::toggles::MOD_OPTION_BASE => {
+            crate::modhost::ui::toggles::value_by_item(item).map(on_off)?
         }
         _ => return None,
     })
@@ -212,7 +212,7 @@ mod tests {
     /// were listed apart. The control: with the host's rows left out the list is shorter by exactly them.
     #[test]
     fn the_joined_rows_are_todays_rows_in_todays_order() {
-        let host: usize = crate::fork_ext::option_rows::ROWS.len();
+        let host: usize = crate::modhost::option_rows::ROWS.len();
         let mut want_items = vec![1051, 1052];
         let mut want_page = vec![2001, 2002, 2003, 2004, 2005, 1051, 1052];
         #[cfg(not(target_arch = "wasm32"))]
@@ -223,7 +223,7 @@ mod tests {
         want_items.extend([2001, 2002, 2003, 2004, 2005]);
         assert_eq!(ITEMS.iter().map(|r| r.0).collect::<Vec<_>>(), want_items);
         assert_eq!(CATEGORY.items, &want_page[..]);
-        let without: [(i32, &str); 7] = crate::fork_ext::option_rows::join_rows(OWN_FIRST, &[], OWN_HUD);
+        let without: [(i32, &str); 7] = crate::modhost::option_rows::join_rows(OWN_FIRST, &[], OWN_HUD);
         assert_eq!(without.len() + host, ITEMS.len(), "control: the host's rows are the difference");
         assert!(!without.iter().any(|r| r.0 == 1053));
     }
@@ -231,7 +231,7 @@ mod tests {
     /// the menus' fit checks hold for it. The control: the same page, joined to the build's rows, is longer.
     #[test]
     fn a_host_with_no_enhanced_rows_still_builds_a_menu() {
-        const ALONE: [i32; crate::fork_ext::option_rows::IDS.len()] = crate::fork_ext::option_rows::join_ids(&[], crate::fork_ext::option_rows::IDS);
+        const ALONE: [i32; crate::modhost::option_rows::IDS.len()] = crate::modhost::option_rows::join_ids(&[], crate::modhost::option_rows::IDS);
         let page = Category { name: "Mods", items: &ALONE, note: Note::None, group: super::super::Group::Other };
         let with_own = Category { items: CATEGORY.items, ..page };
         assert!(with_own.items.len() > page.items.len(), "control: the build's rows are more");
@@ -245,10 +245,10 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn addon_manager_action_requests_open_without_changing_settings_or_companion_rows() {
-        crate::fork_ext::addons::take_open_request();
+        crate::modhost::take_open_request();
         assert!(activate(1053));
-        assert!(crate::fork_ext::addons::take_open_request());
-        assert!(!crate::fork_ext::addons::take_open_request());
+        assert!(crate::modhost::take_open_request());
+        assert!(!crate::modhost::take_open_request());
         assert!(ITEMS.iter().any(|(id, _)| *id == 1052));
         assert!(CATEGORY.items.contains(&1053));
     }
@@ -258,13 +258,13 @@ mod tests {
     #[test]
     fn left_and_right_do_not_run_the_action_rows() {
         let mut c = ClientOptions::default();
-        crate::fork_ext::addons::take_open_request();
+        crate::modhost::take_open_request();
         assert!(
             !change(&mut c, 1053),
             "the Addon Manager acts on ✕, not on a step"
         );
         assert!(
-            !crate::fork_ext::addons::take_open_request(),
+            !crate::modhost::take_open_request(),
             "no open requested by a step"
         );
         assert!(
@@ -275,15 +275,15 @@ mod tests {
     #[test]
     fn number_toggles_change_only_their_own_saved_setting() {
         #[cfg(not(target_arch = "wasm32"))]
-        crate::fork_ext::addons::options::reset_in_memory();
+        crate::modhost::ui::toggles::reset_in_memory();
         let defaults = ClientOptions::default();
         let mut c = defaults;
         assert!(change(&mut c, 2004));
         assert_eq!(
             (
-                crate::fork_ext::addons::options::value_by_item(2004),
-                crate::fork_ext::addons::options::value_by_item(2005),
-                crate::fork_ext::addons::options::value_by_item(2003)
+                crate::modhost::ui::toggles::value_by_item(2004),
+                crate::modhost::ui::toggles::value_by_item(2005),
+                crate::modhost::ui::toggles::value_by_item(2003)
             ),
             (Some(false), Some(true), Some(true))
         );
@@ -291,9 +291,9 @@ mod tests {
         assert!(change(&mut c, 2003));
         assert_eq!(
             (
-                crate::fork_ext::addons::options::value_by_item(2004),
-                crate::fork_ext::addons::options::value_by_item(2005),
-                crate::fork_ext::addons::options::value_by_item(2003)
+                crate::modhost::ui::toggles::value_by_item(2004),
+                crate::modhost::ui::toggles::value_by_item(2005),
+                crate::modhost::ui::toggles::value_by_item(2003)
             ),
             (Some(false), Some(false), Some(false))
         );
@@ -303,20 +303,20 @@ mod tests {
         assert!(!activate(9999));
         assert_eq!(
             (
-                crate::fork_ext::addons::options::value_by_item(2004),
-                crate::fork_ext::addons::options::value_by_item(2005),
-                crate::fork_ext::addons::options::value_by_item(2003)
+                crate::modhost::ui::toggles::value_by_item(2004),
+                crate::modhost::ui::toggles::value_by_item(2005),
+                crate::modhost::ui::toggles::value_by_item(2003)
             ),
             (Some(false), Some(false), Some(false)),
             "activating an unknown item does not alter existing toggles"
         );
         #[cfg(not(target_arch = "wasm32"))]
-        crate::fork_ext::addons::options::reset_in_memory();
+        crate::modhost::ui::toggles::reset_in_memory();
     }
     #[test]
     fn number_values_use_game_words_and_unknown_rows_have_no_value() {
         #[cfg(not(target_arch = "wasm32"))]
-        crate::fork_ext::addons::options::reset_in_memory();
+        crate::modhost::ui::toggles::reset_in_memory();
         let words = (1..=552)
             .map(|i| match i {
                 551 => "Localized On",
@@ -332,18 +332,18 @@ mod tests {
         );
         let c = ClientOptions::default();
         assert_eq!(value_text(&vui, 2004, &c), Some(wide("Localized On")));
-        crate::fork_ext::addons::options::set_toggle("eqoa_hud_numbers", "xp_details", false);
+        crate::modhost::ui::toggles::set_toggle("eqoa_hud_numbers", "xp_details", false);
         assert_eq!(value_text(&vui, 2005, &c), Some(wide("Localized Off")));
         assert_eq!(value_text(&vui, 1051, &c), Some(wide("Open")));
         assert_eq!(value_text(&vui, 9999, &c), None);
         #[cfg(not(target_arch = "wasm32"))]
-        crate::fork_ext::addons::options::reset_in_memory();
+        crate::modhost::ui::toggles::reset_in_memory();
     }
 
     #[test]
     fn combined_tables_preserve_the_upstream_prefix_and_own_every_row_once() {
         #[cfg(not(target_arch = "wasm32"))]
-        crate::fork_ext::addons::options::reset_in_memory();
+        crate::modhost::ui::toggles::reset_in_memory();
         let _pages = ForkPages::enter();
         let upstream = super::super::CATEGORIES;
         for (actual, original) in pages().iter().zip(upstream) {
@@ -410,7 +410,7 @@ mod tests {
     fn the_fork_pages_and_rows() {
         testing::reset(false);
         #[cfg(not(target_arch = "wasm32"))]
-        crate::fork_ext::addons::options::reset_in_memory();
+        crate::modhost::ui::toggles::reset_in_memory();
         let _pages = ForkPages::enter();
         let vui = vui();
         let mut w = WndOptions::default();
@@ -475,7 +475,7 @@ mod tests {
                 assert!(item >= super::super::OUTSIDE);
                 let before = settings::client();
                 #[cfg(not(target_arch = "wasm32"))]
-                let mod_before = crate::fork_ext::addons::options::value_by_item(item);
+                let mod_before = crate::modhost::ui::toggles::value_by_item(item);
                 w.key(
                     &vui,
                     &mut NullRaster,
@@ -501,7 +501,7 @@ mod tests {
                 } else if item >= 2000 {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
-                        let mod_after = crate::fork_ext::addons::options::value_by_item(item);
+                        let mod_after = crate::modhost::ui::toggles::value_by_item(item);
                         assert_ne!(mod_after, mod_before, "mod toggle {item}");
                         w.key(
                             &vui,
@@ -513,7 +513,7 @@ mod tests {
                             &mut ups,
                         );
                         assert_eq!(
-                            crate::fork_ext::addons::options::value_by_item(item),
+                            crate::modhost::ui::toggles::value_by_item(item),
                             mod_before
                         );
                     }

@@ -241,7 +241,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", self.WORKFLOW)
 
     def test_workflow_runs_every_named_gate_and_the_summary_names_match(self):
-        for gate in ("fork_ext::addons::", "cargo +1.99.1 test --locked --workspace", "check_fork_footprint.py",
+        for gate in ("modhost::", "cargo +1.99.1 test --locked --workspace", "check_fork_footprint.py",
                      "check_no_local_paths.py", "test_player_release.py", "--target wasm32-unknown-unknown",
                      "cargo +1.99.1 check --locked -p eqoa 2>&1"):
             self.assertIn(gate, self.WORKFLOW)

@@ -60,7 +60,7 @@ EVENT_FUNCTIONS = {"on", "off", "after"}
 # Capitalised names that are functions, not record types.
 FUNCTION_MODULES = {"eqoa.imgui", "eqoa.WeaponSets"}
 # One table registered under two names (docs/modding/EQOA-API-SPEC.md, "the global `ImGui` (also reachable as
-# `eqoa.imgui`; the two are the same object)"; crates/eqoa/src/fork_ext/addons/bridge.rs sets the global and
+# `eqoa.imgui`; the two are the same object)"; crates/eqoa/src/modhost/ui/imgui.rs sets the global and
 # native_media.rs `imgui()` registers that same table as `eqoa.imgui`): a call through either spelling runs the same
 # function, so a mod's use of one proves the other. Only names with a twin in the frozen record are helped.
 SAME_OBJECT = (("eqoa.imgui", "ImGui"),)

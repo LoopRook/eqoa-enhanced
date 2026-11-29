@@ -9,7 +9,7 @@ use crate::loot::{AutoLoot, Loot, LootOut};
 use crate::merchant::{Merchant, MerchantOut, Shop};
 use crate::trade::{Trade, TradeMsg, TradeOut, TradeState};
 use net::dump::ItemList;
-#[path = "fork_ext/a1_pass_npcw.rs"] pub(in crate::play) mod held;
+#[path = "modhost/play/held_npcw.rs"] pub(in crate::play) mod held;
 
 /// The three windows and what they read.
 #[derive(Default)]
