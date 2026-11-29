@@ -4,6 +4,24 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 ## Unreleased
 
+### FrontiersForge UIs and add-ons retired
+
+- **Wereoxxs UI, ARPG UI and Avoids' Modern UI are no longer included, and add-ons written for FrontiersForge no longer
+  load.** The client has its own mod system now, and those three were made for another program: FrontiersForge, the
+  PCSX2 tool. They still work there (github.com/mmvest/FrontiersForge), and our last copies are kept in this project's
+  archive (tag `archive-forge-layer-2026-11`).
+- **What takes their place:** EQOA Frames (player, target, group and pet frames), EQOA Chat, Bag Viewer, the round
+  minimap, the world map, Mana Bars, HUD Numbers and the other EQOA mods in Mods & Addons. More mods are being built
+  toward a full replacement of the game's interface, piece by piece.
+- **On your PC:** an untouched copy of one of the three is removed when the game starts. A copy you changed is kept in
+  your mods folder but doesn't run. Your settings for them stay on disk.
+- **Make your own:** the client's mod API, `eqoa/1`, is documented with a getting-started guide and a template mod in
+  `docs/modding/` (start with GETTING-STARTED.md). A mod is a folder with a `mod.json` and Lua files; drop it in the
+  mods folder and press Rescan folder in Mods & Addons.
+- **For mod authors:** the names `frontiers_forge.*` and `UiForge.*` are gone. `eqoa/1` itself is unchanged: those
+  names were never part of it. This is the one planned exception to the rule that supported names never disappear, and
+  the frozen record says so in the open.
+
 - **Dialog window mod: Speed through hand-ins** (a new option, off until you turn it on; it replaces "Auto-answer hand-ins", which fitted almost no real quest). Talk to someone your journal sends you to (the one with a "?" for you, with Map Markers on) and the window steps through the talk by itself: it presses Done and picks the only answer. It stops at the first real choice and shows where it stopped; everything said stays readable in the window. Esc or the x stops it at once and it stays stopped for that talk; anyone without a "?" for you is talked to as before. It also goes through a quest offered with a single answer.
 - **A plain message when two mods want the same window.** Only the first mod gets a game window; before, only the log said so. Now a small box says once which mod has the window and which one is not shown, with **OK** and **Open Mods & Addons**; Mods & Addons shows a yellow line under the mod that lost, and turning the other mod off gives it the window at once. The client never turns a mod off by itself.
 - **The round minimap is one piece under your mod windows.** A mod window in front of the Round Minimap (the Frames mod's Casting window, for one) was hidden behind the minimap's picture but drawn over its ring; it now covers both, as a window does over the game's own minimap.
