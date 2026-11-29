@@ -882,7 +882,7 @@ pub fn log_icon_error(hash: u32, reason: &str) {
     }
     drop(guard);
 
-    let log_dir = crate::fork_ext::mods::mods_dir();
+    let log_dir = super::mods_folder::mods_dir();
     let _ = std::fs::create_dir_all(&log_dir);
     let log_path = log_dir.join("addons_error.log");
     let line = format!(

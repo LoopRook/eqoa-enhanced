@@ -459,7 +459,7 @@ fn desktop(lua: &Lua) -> Option<PathBuf> {
     #[cfg(not(test))]
     {
         let _ = lua;
-        crate::fork_ext::report::desktop_dir()
+        super::desktop_dir::desktop_dir()
     }
 }
 pub(crate) fn install(host: &Host) -> Result<()> {

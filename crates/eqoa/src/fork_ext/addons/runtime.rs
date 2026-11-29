@@ -222,11 +222,10 @@ struct KeyRoute<'a> {
 impl Runtime {
     pub fn from_env() -> Self {
         let _ = super::native_core::time();
-        crate::fork_ext::mods::auto_create_mods_dir();
-        crate::fork_ext::bundled::install_bundled_mods_if_needed();
+        super::mods_folder::create();
         crate::fork_ext::bindpage::register_manager_row();
         let mut runtime = Self::new(Paths::select(
-            crate::fork_ext::mods::mods_dir(),
+            super::mods_folder::mods_dir(),
             std::env::var_os("EQOA_FORGE_MODS").map(PathBuf::from),
             std::env::var_os("EQOA_CONFIG")
                 .map(PathBuf::from)

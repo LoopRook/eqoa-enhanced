@@ -1,0 +1,111 @@
+//! What a build can set beside the host. Each slot starts neutral: a build that sets nothing ships no mod,
+//! draws no search toolbar, and names its update notes `UPDATE-NOTES.md`. A build sets them once, before the
+//! host starts (`set`); the host only reads them.
+use super::discovery::DiscoveredAddon;
+use std::path::Path;
+use std::sync::RwLock;
+
+pub(crate) struct Slots {
+    /// Whether the package at `root` is exactly as this build installed it: its id, its root, the folder the
+    /// build installs into, and the entry discovery chose.
+    pub shipped: fn(&str, &Path, &Path, &Path) -> bool,
+    /// Whether a discovered package is one this build ships.
+    pub bundled: fn(&DiscoveredAddon) -> bool,
+    /// The map's search toolbar, where the last frame put it: x, y, width, height.
+    pub search_anchor: fn() -> Option<[f32; 4]>,
+    /// The build's version for the support table.
+    pub client_version: fn() -> String,
+    /// The file the build's player notes are kept in, beside `Cargo.toml`'s workspace.
+    #[cfg(test)]
+    pub update_notes: &'static str,
+}
+
+fn none_shipped(_: &str, _: &Path, _: &Path, _: &Path) -> bool {
+    false
+}
+
+fn none_bundled(_: &DiscoveredAddon) -> bool {
+    false
+}
+
+fn no_anchor() -> Option<[f32; 4]> {
+    None
+}
+
+fn package_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+pub(crate) const NEUTRAL: Slots = Slots {
+    shipped: none_shipped,
+    bundled: none_bundled,
+    search_anchor: no_anchor,
+    client_version: package_version,
+    #[cfg(test)]
+    update_notes: "UPDATE-NOTES.md",
+};
+
+static SLOTS: RwLock<Slots> = RwLock::new(NEUTRAL);
+
+/// A build's slots, in place of the neutral ones.
+pub(crate) fn set(slots: Slots) {
+    *SLOTS.write().unwrap_or_else(|e| e.into_inner()) = slots;
+}
+
+/// A test's host as this build makes it: the slots the build sets (the one place a host test names the build).
+#[cfg(test)]
+pub(crate) fn use_test_build() {
+    crate::fork_ext::host_slots::slots();
+}
+
+/// For one test's thread, the slots are `slots` until the guard drops: no other thread sees them.
+#[cfg(test)]
+pub(crate) struct Scoped(());
+
+#[cfg(test)]
+thread_local! { static OVERRIDE: std::cell::RefCell<Option<Slots>> = const { std::cell::RefCell::new(None) }; }
+
+#[cfg(test)]
+impl Scoped {
+    pub(crate) fn new(slots: Slots) -> Self {
+        OVERRIDE.with(|o| *o.borrow_mut() = Some(slots));
+        Scoped(())
+    }
+}
+
+#[cfg(test)]
+impl Drop for Scoped {
+    fn drop(&mut self) {
+        OVERRIDE.with(|o| *o.borrow_mut() = None);
+    }
+}
+
+/// The slot `pick` reads: this thread's scoped one in a test, else the build's.
+fn read<T>(pick: impl Fn(&Slots) -> T) -> T {
+    #[cfg(test)]
+    if let Some(v) = OVERRIDE.with(|o| o.borrow().as_ref().map(&pick)) {
+        return v;
+    }
+    pick(&SLOTS.read().unwrap_or_else(|e| e.into_inner()))
+}
+
+pub(crate) fn is_shipped(id: &str, root: &Path, install_root: &Path, entry: &Path) -> bool {
+    read(|s| (s.shipped)(id, root, install_root, entry))
+}
+
+pub(crate) fn is_bundled(addon: &DiscoveredAddon) -> bool {
+    read(|s| (s.bundled)(addon))
+}
+
+pub(crate) fn search_anchor() -> Option<[f32; 4]> {
+    read(|s| (s.search_anchor)())
+}
+
+pub(crate) fn client_version() -> String {
+    read(|s| (s.client_version)())
+}
+
+#[cfg(test)]
+pub(crate) fn update_notes() -> &'static str {
+    read(|s| s.update_notes)
+}

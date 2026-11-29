@@ -31,35 +31,13 @@ static RUNNING_PARSER: Mutex<Option<Child>> = Mutex::new(None);
 /// Native mods always live beside the executable, even before the folder exists.
 pub fn mods_dir() -> PathBuf {
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        match std::env::current_exe()
-            .map_err(|e| e.to_string())
-            .and_then(|exe| native_mods_dir(&exe))
-        {
-            Ok(path) => path,
-            Err(error) => {
-                crate::say(&format!("Cannot locate the client mods folder: {error}"));
-                // An exceptional executable lookup failure must not select cwd
-                // assets. Use an explicit private fallback and show the error.
-                std::env::temp_dir().join("eqoa-mods-unavailable")
-            }
-        }
-    }
+    return super::addons::mods_folder::mods_dir();
     #[cfg(target_arch = "wasm32")]
     PathBuf::from("mods")
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn native_mods_dir(executable: &Path) -> Result<PathBuf, String> {
-    if !executable.is_absolute() {
-        return Err("executable path must be absolute".into());
-    }
-    let beside = executable
-        .parent()
-        .ok_or("executable has no parent")?
-        .join("mods");
-    Ok(beside)
-}
+#[cfg(all(test, not(target_arch = "wasm32")))]
+use super::addons::mods_folder::native_mods_dir;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod portable_root_tests {
