@@ -276,7 +276,7 @@ fn round4_seven_mods_in_a_real_shaped_scene_body() {
     crate::map::extension::use_real_ui(false);
 }
 
-/// What one Forge adapter call pays to read the snapshot: the cell hands out a copy of the whole struct.
+/// What one read of the host's snapshot costs: the cell hands out a copy of the whole struct.
 #[test]
 fn round4_snapshot_read_cost_micro() {
     big_stack(round4_snapshot_read_cost_micro_body)
@@ -291,4 +291,38 @@ fn round4_snapshot_read_cost_micro_body() {
         acc += snap.ui_mode as u64;
     }
     eprintln!("R4P Snapshot is {} bytes; Cell::get + one field: {:.2} us ({acc})", std::mem::size_of::<Snapshot>(), t.elapsed().as_secs_f64() * 1e6 / n as f64);
+}
+
+/// The replacement for the Wereoxxs recorded-session budgets: native HUD mods in the busy 200-creature zone add only a
+/// small, bounded cost to a drawn frame. Four of the bundled HUD mods against no mod, the same scene, the same frames;
+/// the mean frame time over no mods stays under a generous bound for a debug build (it is the regression the Forge
+/// budgets caught, a mod that costs a frame each, not a measurement: `round4_seven_mods_in_a_real_shaped_scene` prints those).
+/// Control: the bound is checked against the measured no-mod frames of the same run, so a slow machine moves both.
+#[test]
+fn native_hud_mods_busy_zone_frame_cost_stays_in_budget() {
+    big_stack(native_hud_mods_busy_zone_frame_cost_stays_in_budget_body)
+}
+fn native_hud_mods_busy_zone_frame_cost_stays_in_budget_body() {
+    const MODS: [&str; 4] = ["eqoa_chat", "eqoa_frames", "eqoa_hud_numbers", "eqoa_mana_bars"];
+    const SAMPLES: usize = 120;
+    let mut means = Vec::new();
+    for mods in [&[][..], &MODS[..]] {
+        let Some(rm) = Rm::with(|p| mods.contains(&p), 200) else {
+            eprintln!("SKIP native_hud_mods_busy_zone_frame_cost_stays_in_budget: no GPU available");
+            return;
+        };
+        let mut rm = rm.with_hud();
+        rm.frames(40);
+        if !mods.is_empty() {
+            let enabled = rm.manager.entries.iter().filter(|e| e.status == Status::Enabled).count();
+            assert_eq!(enabled, rm.manager.entries.len(), "every mod runs: {:?}", rm.manager.diagnostics());
+            assert_eq!(enabled, mods.len(), "the four mods are the ones loaded");
+        }
+        let (mean, p95, cpu) = rm.timed_frames(SAMPLES);
+        eprintln!("R4P native HUD mods {:?}: mean={mean:.3} ms (CPU {cpu:.3}) p95={p95:.3}", mods.len());
+        means.push(mean);
+        rm.manager.shutdown();
+    }
+    let over = means[1] - means[0];
+    assert!(over < 8.0, "four native HUD mods add {over:.3} ms to a drawn frame in the busy zone (bound 8 ms)");
 }

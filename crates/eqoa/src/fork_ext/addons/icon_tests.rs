@@ -1,5 +1,8 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
-//! Unit and GPU integration tests for FrontiersForge ability & effect icons.
+//! Unit and GPU integration tests for the icon cache behind `eqoa.icons` (ability, effect and UI icons).
+//!
+//! The cache is reached through `eqoa.icons.resource` / `eqoa.icons.ui`; `ICON_SHIM` gives the tests the short
+//! `GetTexture(id, options)` / `GetUITexture(id)` calls (texture, width, height) over them.
 
 use super::{
     bridge::Bridge,
@@ -11,6 +14,35 @@ use dear_imgui_rs::Context;
 use dear_imgui_wgpu::{FramebufferExtent, WgpuInitInfo, WgpuRenderer};
 use render::wgpu;
 use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc};
+
+/// `GetTexture` / `GetUITexture` over `eqoa.icons`: the texture, its width and height, or three nils.
+const ICON_SHIM: &str = r#"
+    local function triple(r)
+        if r then return r.texture, r.width, r.height end
+        return nil, nil, nil
+    end
+    IconShim = {
+        GetTexture = function(id, options)
+            if type(id) ~= 'number' then return nil, nil, nil end
+            return triple(eqoa.icons.resource(id, options))
+        end,
+        GetUITexture = function(id, options)
+            if type(id) ~= 'number' then return nil, nil, nil end
+            return triple(eqoa.icons.ui(id, options))
+        end,
+        Acquire = function() end,
+        Release = function() end,
+    }
+"#;
+
+/// Attaches the icon cache to the test host, puts the host in a loaded world (`eqoa.icons` refuses outside one) and
+/// gives its Lua the `IconShim` calls.
+fn attach(host: &Host, textures: Rc<RefCell<Textures>>) -> Rc<RefCell<icons::IconCache>> {
+    let cache = attach(&host, textures);
+    super::native_core::CORE.with(|c| c.borrow_mut().view.in_world = true);
+    host.lua.load(ICON_SHIM).exec().unwrap();
+    cache
+}
 
 struct TestGpu {
     device: wgpu::Device,
@@ -223,7 +255,7 @@ fn make_test_icon_surface() -> (u32, u32, Vec<u8>) {
 }
 
 #[test]
-fn forge_icon_synthetic_surface_pixel_match() {
+fn icon_cache_synthetic_surface_pixel_match() {
     let mut gpu = match TestGpu::new() {
         Some(g) => g,
         None => {
@@ -235,7 +267,7 @@ fn forge_icon_synthetic_surface_pixel_match() {
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures.clone()).unwrap();
+    attach(&host, textures.clone());
 
     let mut provider = SyntheticProvider::new();
     let (w, h, rgba) = make_test_icon_surface();
@@ -246,7 +278,7 @@ fn forge_icon_synthetic_surface_pixel_match() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(1001, { trim_transparent = true, trim_color = true })
             assert(tex ~= nil, "tex must not be nil")
             assert(w == 22, "width must be 22")
@@ -281,7 +313,7 @@ fn forge_icon_synthetic_surface_pixel_match() {
 }
 
 #[test]
-fn forge_icon_trim_options_change_dimensions() {
+fn icon_cache_trim_options_change_dimensions() {
     let mut provider = SyntheticProvider::new();
     let (w, h, rgba) = make_test_icon_surface();
     provider.add(2001, w, h, rgba);
@@ -293,13 +325,13 @@ fn forge_icon_trim_options_change_dimensions() {
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     let (w_untrimmed, h_untrimmed): (u32, u32) = host
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(2001)
             return w, h
             "#,
@@ -312,7 +344,7 @@ fn forge_icon_trim_options_change_dimensions() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(2001, { trim_color = true })
             return w, h
             "#,
@@ -325,7 +357,7 @@ fn forge_icon_trim_options_change_dimensions() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(2001, { trim = true })
             return w, h
             "#,
@@ -338,20 +370,20 @@ fn forge_icon_trim_options_change_dimensions() {
 }
 
 #[test]
-fn forge_icon_miss_returns_nil_tuple_with_no_allocation() {
+fn icon_cache_miss_returns_nil_tuple_with_no_allocation() {
     let gpu = match TestGpu::new() {
         Some(g) => g,
         None => return,
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures.clone()).unwrap();
+    attach(&host, textures.clone());
 
     let is_nil: bool = host
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(999999)
             return tex == nil and w == nil and h == nil
             "#,
@@ -364,7 +396,7 @@ fn forge_icon_miss_returns_nil_tuple_with_no_allocation() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local t1 = Icon.GetTexture(0)
             local t2 = Icon.GetTexture(nil)
             return t1 == nil and t2 == nil
@@ -379,7 +411,7 @@ fn forge_icon_miss_returns_nil_tuple_with_no_allocation() {
 }
 
 #[test]
-fn forge_icon_cache_reuse() {
+fn icon_cache_cache_reuse() {
     let mut provider = SyntheticProvider::new();
     let (w, h, rgba) = make_test_icon_surface();
     provider.add(3001, w, h, rgba);
@@ -391,13 +423,13 @@ fn forge_icon_cache_reuse() {
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures.clone()).unwrap();
+    attach(&host, textures.clone());
 
     let same: bool = host
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local t1 = Icon.GetTexture(3001, { trim_color = true })
             local t2 = Icon.GetTexture(3001, { trim_color = true })
             return t1 ~= nil and t1 == t2
@@ -412,7 +444,7 @@ fn forge_icon_cache_reuse() {
 }
 
 #[test]
-fn forge_icon_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels() {
+fn icon_cache_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels() {
     let mut gpu = match TestGpu::new() {
         Some(g) => g,
         None => return,
@@ -424,7 +456,7 @@ fn forge_icon_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
     textures
         .borrow_mut()
         .set_budget(super::textures::ADDON_BUDGET);
-    let cache = icons::attach_icon_cache(&host.lua, textures.clone()).unwrap();
+    let cache = attach(&host, textures.clone());
 
     let mut provider = SyntheticProvider::new();
     // ID 1: 10x10 RED box [255, 0, 0, 255]
@@ -439,7 +471,7 @@ fn forge_icon_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             Icon.Acquire("wereoxxs_ui")
             local h1, w, h = Icon.GetTexture(1)
             assert(h1 ~= nil)
@@ -453,7 +485,7 @@ fn forge_icon_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             for i = 2, 75 do
                 Icon.GetTexture(i)
             end
@@ -478,7 +510,7 @@ fn forge_icon_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local h1_new = Icon.GetTexture(1)
             assert(h1_new ~= nil)
             _G.h1_new = h1_new
@@ -529,7 +561,7 @@ fn forge_icon_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
 }
 
 #[test]
-fn forge_icon_disable_and_reenable_preserves_held_handle() {
+fn icon_cache_disable_and_reenable_preserves_held_handle() {
     let mut gpu = match TestGpu::new() {
         Some(g) => g,
         None => return,
@@ -541,7 +573,7 @@ fn forge_icon_disable_and_reenable_preserves_held_handle() {
     textures
         .borrow_mut()
         .set_budget(super::textures::ADDON_BUDGET);
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     let mut provider = SyntheticProvider::new();
     provider.add(100, 10, 10, vec![255, 128, 0, 255].repeat(100));
@@ -550,7 +582,7 @@ fn forge_icon_disable_and_reenable_preserves_held_handle() {
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             Icon.Acquire("wereoxxs_ui")
             local tex = Icon.GetTexture(100)
             assert(tex ~= nil)
@@ -585,7 +617,7 @@ fn forge_icon_disable_and_reenable_preserves_held_handle() {
 }
 
 #[test]
-fn forge_icon_shutdown_and_reload_releases_all_textures() {
+fn icon_cache_shutdown_and_reload_releases_all_textures() {
     let mut provider = SyntheticProvider::new();
     let (w, h, rgba) = make_test_icon_surface();
     provider.add(4001, w, h, rgba);
@@ -600,12 +632,12 @@ fn forge_icon_shutdown_and_reload_releases_all_textures() {
     textures
         .borrow_mut()
         .set_budget(super::textures::ADDON_BUDGET);
-    let cache = icons::attach_icon_cache(&host.lua, textures.clone()).unwrap();
+    let cache = attach(&host, textures.clone());
 
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             Icon.Acquire("wereoxxs_ui")
             _G.temp = Icon.GetTexture(4001, { trim_color = true })
             "#,
@@ -619,7 +651,7 @@ fn forge_icon_shutdown_and_reload_releases_all_textures() {
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             _G.temp = nil
             Icon.Release("wereoxxs_ui")
             "#,
@@ -638,7 +670,7 @@ fn forge_icon_shutdown_and_reload_releases_all_textures() {
 }
 
 #[test]
-fn forge_icon_budget_exhaustion_diagnostic() {
+fn icon_cache_budget_exhaustion_diagnostic() {
     let mut provider = SyntheticProvider::new();
     for id in 1..=70 {
         provider.add(id, 10, 10, vec![255, 255, 255, 255].repeat(100));
@@ -654,14 +686,14 @@ fn forge_icon_budget_exhaustion_diagnostic() {
     textures
         .borrow_mut()
         .set_budget(super::textures::ADDON_BUDGET);
-    let cache = icons::attach_icon_cache(&host.lua, textures).unwrap();
+    let cache = attach(&host, textures);
 
     // Hold all 64 icons in Lua table
     let count: usize = host
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             Icon.Acquire("test_mod")
             _G.held_table = {}
             for id = 1, 64 do
@@ -682,7 +714,7 @@ fn forge_icon_budget_exhaustion_diagnostic() {
 }
 
 #[test]
-fn forge_icon_get_ui_texture() {
+fn icon_cache_get_ui_texture() {
     let mut provider = SyntheticProvider::new();
     // Synthetic UI texture 10: 16x16 YELLOW box [255, 255, 0, 255]
     provider.add_ui_tex(10, 16, 16, vec![255, 255, 0, 255].repeat(256));
@@ -694,13 +726,13 @@ fn forge_icon_get_ui_texture() {
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     let (w, h): (u32, u32) = host
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetUITexture(10)
             assert(tex ~= nil, "GetUITexture must return texture")
             return w, h
@@ -715,7 +747,7 @@ fn forge_icon_get_ui_texture() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetUITexture(9999)
             return tex == nil and w == nil and h == nil
             "#,
@@ -728,7 +760,7 @@ fn forge_icon_get_ui_texture() {
 }
 
 #[test]
-fn forge_icon_real_disc_ui_and_item_icon_pixel_match() {
+fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
     let Some(path) = std::env::var("EQOA_ISO").ok().filter(|p| !p.is_empty()) else {
         eprintln!("SKIP forge_icon: EQOA_ISO not set");
         return;
@@ -815,14 +847,14 @@ fn forge_icon_real_disc_ui_and_item_icon_pixel_match() {
 
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     // Query ability icon via Lua
     let (ab_w, ab_h): (u32, u32) = host
         .lua
         .load(&format!(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture({})
             assert(tex ~= nil, "ability icon texture must not be nil")
             return w, h
@@ -850,7 +882,7 @@ fn forge_icon_real_disc_ui_and_item_icon_pixel_match() {
         .lua
         .load(&format!(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture({})
             assert(tex ~= nil, "item icon texture must not be nil")
             return w, h
@@ -920,7 +952,7 @@ fn make_test_container_with_surface(dict_id: i32, w: i32, h: i32) -> esf::Contai
 }
 
 #[test]
-fn forge_icon_zone_streaming_does_not_trigger_resnapshot() {
+fn icon_cache_zone_streaming_does_not_trigger_resnapshot() {
     let mut lib = esf::Library::new();
     lib.add("UI.CSF", make_test_container_with_surface(100, 32, 32));
 
@@ -954,7 +986,7 @@ fn forge_icon_zone_streaming_does_not_trigger_resnapshot() {
 }
 
 #[test]
-fn forge_icon_server_art_outside_ui_resolves_after_prefetch() {
+fn icon_cache_server_art_outside_ui_resolves_after_prefetch() {
     let mut lib = esf::Library::new();
     lib.add("UI.CSF", make_test_container_with_surface(1001, 32, 32));
     lib.add(
@@ -975,13 +1007,13 @@ fn forge_icon_server_art_outside_ui_resolves_after_prefetch() {
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     let (loaded, w, h): (bool, u32, u32) = host
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(77777)
             return tex ~= nil, w or 0, h or 0
             "#,
@@ -997,7 +1029,7 @@ fn forge_icon_server_art_outside_ui_resolves_after_prefetch() {
 }
 
 #[test]
-fn forge_icon_prefetch_set_follows_game_state_lists() {
+fn icon_cache_prefetch_set_follows_game_state_lists() {
     use std::collections::BTreeMap;
     let mut abilities = BTreeMap::new();
     let mut ab1 = net::dump::Ability::default();
@@ -1040,7 +1072,7 @@ fn forge_icon_prefetch_set_follows_game_state_lists() {
 }
 
 #[test]
-fn forge_icon_lazy_fallback_queues_and_resolves_on_next_frame() {
+fn icon_cache_lazy_fallback_queues_and_resolves_on_next_frame() {
     let mut lib = esf::Library::new();
     lib.add("UI.CSF", make_test_container_with_surface(1001, 32, 32));
     lib.add(
@@ -1061,14 +1093,14 @@ fn forge_icon_lazy_fallback_queues_and_resolves_on_next_frame() {
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     // Frame 1 Lua call: not in snapshot -> returns nil, queues for next frame
     let frame1_loaded: bool = host
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(88888)
             return tex ~= nil
             "#,
@@ -1092,7 +1124,7 @@ fn forge_icon_lazy_fallback_queues_and_resolves_on_next_frame() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(88888)
             return tex ~= nil, w or 0, h or 0
             "#,
@@ -1104,7 +1136,7 @@ fn forge_icon_lazy_fallback_queues_and_resolves_on_next_frame() {
 }
 
 #[test]
-fn forge_icon_real_disc_enumerated_ability_icons_resolve() {
+fn icon_cache_real_disc_enumerated_ability_icons_resolve() {
     let Ok(iso_path) = std::env::var("EQOA_ISO") else {
         eprintln!("SKIP forge_icon: EQOA_ISO not set");
         return;
@@ -1198,7 +1230,7 @@ fn forge_icon_real_disc_enumerated_ability_icons_resolve() {
 }
 
 #[test]
-fn forge_icon_ui_texture_budget_does_not_starve_get_texture() {
+fn icon_cache_ui_texture_budget_does_not_starve_get_texture() {
     let mut provider = SyntheticProvider::new();
     // 64 distinct UI textures
     for id in 0..64 {
@@ -1218,12 +1250,12 @@ fn forge_icon_ui_texture_budget_does_not_starve_get_texture() {
     textures
         .borrow_mut()
         .set_budget(super::textures::ADDON_BUDGET);
-    let cache = icons::attach_icon_cache(&host.lua, textures).unwrap();
+    let cache = attach(&host, textures);
 
     // Fill all 64 UI texture slots (host.execute resets the instruction budget to 200,000)
     host.execute(
         r#"
-        local Icon = require("frontiers_forge.icon")
+        local Icon = _G.IconShim
         Icon.Acquire("ui_test")
         _G.ui_held = {}
         for id = 0, 63 do
@@ -1240,7 +1272,7 @@ fn forge_icon_ui_texture_budget_does_not_starve_get_texture() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(9001, { trim_color = true })
             return tex ~= nil, w, h
             "#,
@@ -1257,7 +1289,7 @@ fn forge_icon_ui_texture_budget_does_not_starve_get_texture() {
 }
 
 #[test]
-fn forge_icon_after_render_cleans_unreferenced_stale_textures() {
+fn icon_cache_after_render_cleans_unreferenced_stale_textures() {
     let mut provider = SyntheticProvider::new();
     provider.add(1001, 10, 10, vec![255, 0, 0, 255].repeat(100));
     icons::set_custom_icon_provider(Some(Box::new(provider)));
@@ -1271,12 +1303,12 @@ fn forge_icon_after_render_cleans_unreferenced_stale_textures() {
     textures
         .borrow_mut()
         .set_budget(super::textures::ADDON_BUDGET);
-    let cache = icons::attach_icon_cache(&host.lua, textures.clone()).unwrap();
+    let cache = attach(&host, textures.clone());
 
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             Icon.Acquire("stale_test")
             _G.stale_held = Icon.GetTexture(1001)
             assert(_G.stale_held ~= nil)
@@ -1298,7 +1330,7 @@ fn forge_icon_after_render_cleans_unreferenced_stale_textures() {
     host.lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             _G.fresh_held = Icon.GetTexture(1001)
             assert(_G.fresh_held ~= nil)
             "#,
@@ -1332,7 +1364,7 @@ fn forge_icon_after_render_cleans_unreferenced_stale_textures() {
 }
 
 #[test]
-fn forge_icon_steady_frames_zero_atlas_and_safelibrary_clones() {
+fn icon_cache_steady_frames_zero_atlas_and_safelibrary_clones() {
     let mut lib = esf::Library::new();
     lib.add("UI.CSF", make_test_container_with_surface(1001, 32, 32));
 
@@ -1399,7 +1431,7 @@ fn forge_icon_steady_frames_zero_atlas_and_safelibrary_clones() {
 }
 
 #[test]
-fn forge_icon_newly_learned_ability_resolves_on_next_frame() {
+fn icon_cache_newly_learned_ability_resolves_on_next_frame() {
     let mut lib = esf::Library::new();
     lib.add("UI.CSF", make_test_container_with_surface(1001, 32, 32));
     lib.add(
@@ -1429,7 +1461,7 @@ fn forge_icon_newly_learned_ability_resolves_on_next_frame() {
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     // Player learns new ability with icon 77777
     let mut ab2 = net::dump::Ability::default();
@@ -1456,7 +1488,7 @@ fn forge_icon_newly_learned_ability_resolves_on_next_frame() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(77777)
             return tex ~= nil, w or 0, h or 0
             "#,
@@ -1468,7 +1500,7 @@ fn forge_icon_newly_learned_ability_resolves_on_next_frame() {
 }
 
 #[test]
-fn forge_icon_unresolvable_id_looked_up_once_not_every_frame() {
+fn icon_cache_unresolvable_id_looked_up_once_not_every_frame() {
     let mut lib = esf::Library::new();
     lib.add("UI.CSF", make_test_container_with_surface(1001, 32, 32));
 
@@ -1509,7 +1541,7 @@ fn forge_icon_unresolvable_id_looked_up_once_not_every_frame() {
 }
 
 #[test]
-fn forge_icon_negative_signed_hash_resolves_and_lua_negative_control() {
+fn icon_cache_negative_signed_hash_resolves_and_lua_negative_control() {
     let mut lib = esf::Library::new();
     let negative_id = -1000i32; // 0xFFFFFC18 as u32
     let expected_u32 = negative_id as u32;
@@ -1530,14 +1562,14 @@ fn forge_icon_negative_signed_hash_resolves_and_lua_negative_control() {
     };
     let host = Host::new().unwrap();
     let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
-    icons::attach_icon_cache(&host.lua, textures).unwrap();
+    attach(&host, textures);
 
     // 1. Positive 32-bit representation (as unsigned integer in Lua)
     let (loaded_pos, w1, h1): (bool, u32, u32) = host
         .lua
         .load(format!(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture({expected_u32})
             return tex ~= nil, w or 0, h or 0
             "#
@@ -1552,7 +1584,7 @@ fn forge_icon_negative_signed_hash_resolves_and_lua_negative_control() {
         .lua
         .load(format!(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture({negative_id})
             return tex ~= nil, w or 0, h or 0
             "#
@@ -1570,7 +1602,7 @@ fn forge_icon_negative_signed_hash_resolves_and_lua_negative_control() {
         .lua
         .load(
             r#"
-            local Icon = require("frontiers_forge.icon")
+            local Icon = _G.IconShim
             local tex, w, h = Icon.GetTexture(0)
             return tex ~= nil, w or 0, h or 0
             "#,
