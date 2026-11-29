@@ -53,6 +53,11 @@ never diverts it and our Dialog window cannot hold it (spec, dialog sessions "Kn
 host change: divert that path into a dialog session too. Small but a Rust build; after the host pull requests.
 The Camp mod closes it while camping (local).
 
+## Camp mod: a priority order for slots (owner, 2026-11-29)
+
+Today slots are tried in hotbar order, Pull first on a fresh creature. The owner sees a use for Camp's own order
+(with Keep up, Chain and the rest competing); not needed yet. Discuss the shape with him first.
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
