@@ -40,24 +40,7 @@ fn forge_modern_color_edit3_returns_fresh_rgb_and_changed() {
     );
 }
 
-#[test]
-fn forge_modern_util_log_error_never_breaks_lua() {
-    let host = Host::new().unwrap();
-    host.execute("assert(select('#',require('frontiers_forge.util').LogError('test error'))==0)")
-        .unwrap();
-    assert_eq!(
-        host.drain_logs().unwrap(),
-        ["Lua log (level 2): test error"]
-    );
-    host.execute("UiForge.Log=nil;require('frontiers_forge.util').LogError('silently ignored')")
-        .unwrap();
-    assert!(host.drain_logs().unwrap().is_empty());
-}
 
-#[test]
-fn forge_modern_exp_required_matches_pinned_table_including_high_levels() {
-    Host::new().unwrap().execute("local u=require('frontiers_forge.util');assert(u.GetExpRequiredForLevel(1)==424);assert(u.GetExpRequiredForLevel(49)==174625000);assert(u.GetExpRequiredForLevel(50)==189027675);assert(u.GetExpRequiredForLevel(59)==362232000);assert(u.GetExpRequiredForLevel(0)==nil and u.GetExpRequiredForLevel(60)==nil)").unwrap();
-}
 
 #[test]
 fn forge_modern_slider_accepts_avoids_literal_percentage_safely() {

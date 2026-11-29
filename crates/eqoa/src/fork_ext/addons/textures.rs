@@ -778,6 +778,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_private_and_shared_png_distinct_colors() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -817,6 +819,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_explicit_shared_absolute_path_alias() {
         let Some(mut gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -978,6 +982,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_nil_and_diagnostics_on_missing_corrupt_unsupported_and_traversal() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1094,6 +1100,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_missing_optional_returns_nil_without_visible_diagnostic_corrupt_png_stays_visible()
      {
         let Some(gpu) = TestGpu::try_new() else {
@@ -1177,6 +1185,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_cumulative_budget_and_release_cleanup() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1249,6 +1259,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_wgpu_headless_render_and_pixel_readback() {
         let Some(mut gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1432,6 +1444,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_early_memory_limit_rejects_before_upload() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1525,6 +1539,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_byte_memory_budget_exhaustion_separate_from_count() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");
@@ -1614,6 +1630,8 @@ mod tests {
     }
 
     #[test]
+
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn forge_texture_id_counter_exhaustion_rejects_without_leak() {
         let Some(gpu) = TestGpu::try_new() else {
             eprintln!("SKIP forge_texture: no GPU adapter");

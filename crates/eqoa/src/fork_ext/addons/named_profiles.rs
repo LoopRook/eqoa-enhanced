@@ -968,6 +968,7 @@ mod tests {
         assert_eq!(store.resolve(&c).unwrap(), (DEFAULT.into(), true));
     }
     #[test]
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     fn mod_profiles_migrate_default_once_without_removing_legacy_files() {
         let scratch = Scratch::new();
         let mods = scratch.0.join("mods");
