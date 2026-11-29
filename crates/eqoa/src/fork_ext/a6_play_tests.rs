@@ -1489,3 +1489,79 @@ fn a6_open_chat_line_opens_the_line_with_the_text_and_sends_nothing() {
     assert!(matches!(dispatch(&mut p, &A6Action::OpenChatLine { text: "/tell Ann ".into() }), DispatchOutcome::Refused { code: "not_ready", .. }));
     p.hud = hud;
 }
+
+// ---- "Use the game's windows" on and then off (owner log 2026-11-29, run 20261129-064110, lines 1772-1835): the switch
+// lets go of every `all` claim, so the Chat mod's line and the Start Menu mod's key are the game's until each mod takes
+// its claim again. Bag Viewer and Dialogs did within seconds; whether Chat and the Start Menu do is this test.
+
+impl Running {
+    /// One frame of this mod: the game's step, then its events and its `render` (where the mods' poll re-takes a claim).
+    fn frame(&self, p: &mut Play) {
+        super::super::begin_iteration(p, true);
+        native_core::flush_deferred();
+        self._bridge
+            .invoke(|| {
+                native_events::dispatch(&self.host)?;
+                // the mod draws with no GPU here: what its drawing says does not matter, its first lines (the poll) ran
+                let _ = native_events::render(&self.host);
+                Ok(())
+            })
+            .unwrap();
+    }
+}
+
+/// The poll that re-takes the claims runs in `render` every `RECLAIM_FRAMES` (120) frames; a run of this many frames
+/// is certain to include one.
+const RECLAIM_RUN: usize = 130;
+
+fn after_the_switch_goes_on_and_off(chat: &Running, menu: &Running, p: &mut Play) {
+    window_takeover::set_use_game_windows(true);
+    chat.frame(p);
+    menu.frame(p);
+    assert!(!window_takeover::is_taken(TakeoverKind::ChatEntry), "the switch released the Chat mod's line");
+    assert!(!window_takeover::is_taken(TakeoverKind::StartMenu), "the switch released the Start Menu mod's key");
+    window_takeover::set_use_game_windows(false);
+    for _ in 0..RECLAIM_RUN {
+        chat.frame(p);
+        menu.frame(p);
+    }
+}
+
+#[test]
+fn a6_the_chat_and_start_menu_mods_hold_again_after_the_games_windows_switch_goes_on_and_off() {
+    let mut p = ready();
+    crate::fork_ext::bindpage::reset_in_memory();
+    window_takeover::forget_switch_for_test();
+    let chat = start_mod(&bundled_edited("eqoa_chat", None));
+    let menu = start_mod(&bundled_edited("eqoa_start_menu", None));
+    assert!(window_takeover::is_taken(TakeoverKind::ChatEntry) && window_takeover::is_taken(TakeoverKind::StartMenu), "control: both hold at load");
+    after_the_switch_goes_on_and_off(&chat, &menu, &mut p);
+    assert!(window_takeover::is_taken(TakeoverKind::ChatEntry), "the Chat mod holds its line again");
+    assert!(window_takeover::is_taken(TakeoverKind::StartMenu), "the Start Menu mod holds its key again");
+    // and Enter opens the mod's line, not the game's box
+    p.chat_key("", true);
+    super::super::begin_iteration(&mut p, true);
+    chat.frame(&mut p);
+    assert_eq!(p.mode, 0, "the game's own chat box did not stay open (mode {})", p.mode);
+    assert!(ws::get(chat.vm, "chat_entry").is_some(), "Enter opened the Chat mod's line");
+    window_takeover::set_use_game_windows(false);
+}
+
+/// The negative control: the same run with the poll taken out of the Chat mod and the Start Menu mod (the old Lua that
+/// claimed once at load): both stay the game's and Enter opens the game's box.
+#[test]
+fn a6_without_the_poll_the_switch_leaves_the_chat_line_and_the_start_key_the_games() {
+    let mut p = ready();
+    crate::fork_ext::bindpage::reset_in_memory();
+    window_takeover::forget_switch_for_test();
+    let chat = start_mod(&bundled_edited("eqoa_chat", Some(&|t| t.replace("if frames % RECLAIM_FRAMES == 0 then claim() end", ""))));
+    let menu = start_mod(&bundled_edited("eqoa_start_menu", Some(&|t| t.replace("if frames % RECLAIM_FRAMES == 0 then claim() end", ""))));
+    after_the_switch_goes_on_and_off(&chat, &menu, &mut p);
+    assert!(!window_takeover::is_taken(TakeoverKind::ChatEntry), "without the poll the Chat mod never holds its line again");
+    assert!(!window_takeover::is_taken(TakeoverKind::StartMenu), "without the poll the Start Menu mod never holds its key again");
+    p.chat_key("", true);
+    super::super::begin_iteration(&mut p, true);
+    chat.frame(&mut p);
+    assert_eq!(p.mode, 2, "Enter opened the game's own box");
+    window_takeover::set_use_game_windows(false);
+}
