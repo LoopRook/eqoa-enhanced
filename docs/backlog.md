@@ -58,6 +58,14 @@ The Camp mod closes it while camping (local).
 Today slots are tried in hotbar order, Pull first on a fresh creature. The owner sees a use for Camp's own order
 (with Keep up, Chain and the rest competing); not needed yet. Discuss the shape with him first.
 
+## A line-of-sight read for mods (owner, 2026-11-29)
+
+`eqoa.abilities.in_range` is geometry only. The Camp mod (local) skips a creature after the server's "You cannot
+see your target." refusal, but it cannot know beforehand. A proactive check needs an `eqoa/1` addition: the client
+would have to test sight against the zone's geometry the way the server does (go-eqoa-server `sight.go`,
+`seesCreatureLocked`: the creature's body, as big as it is). Size it first: the client may not hold the server's
+collision data. After the host pull requests.
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
