@@ -43,7 +43,7 @@ client falls back to targeting the corpse, which ends an auto-attack, and Auto-l
 the end of a fight (the game's combat flag, auto-attack on a live creature, or a hostile within 30
 units that has you targeted; your pet, group members such as a mercenary, and merchants or bankers
 do not count). It opens corpses within the server's loot reach, which it learns from the server's
-answers (it starts at 7 units; "Out of range." only means walk closer). A corpse you opened
+answers (it starts at 9.5 units, just under the server's 10; "Out of range." only means walk closer). A corpse you opened
 yourself (the attack key on a dead target loots it) is taken from that window. A corpse the
 server does not answer is asked again 2 units closer or after 5 seconds, three tries in all (half
 a second when the game could not open it just then, as while you cast). A take that ends early

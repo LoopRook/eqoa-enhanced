@@ -4791,7 +4791,7 @@ fn round65_fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail_body() {
 }
 
 /// Item A, owner log eqoa.log 980-1146: the server opened corpses at 3 and 6 units and said "Out of range." at 11, 12,
-/// 13 and 15; Auto-loot (reach 15) gave up after three refusals. The reach now starts at 7 and is learned from the
+/// 13 and 15; Auto-loot (reach 15) gave up after three refusals. The reach now starts at 9.5 (just under the server's 10) and is learned from the
 /// answers: a kill 12 units off waits ("walk closer"), and opens once the player is within reach.
 #[test]
 fn round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer() {
@@ -4804,9 +4804,9 @@ fn round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body() {
     r65fix5_kill(&mut bv, 9050, [12.0, 0.0, 0.0]);
     r65fix5_tick(&mut bv);
     let log = super::super::window_takeover::take_log_for_test();
-    assert!(!r65fix5_asked(&log, 9050), "12 units is beyond the reach not yet learned (7): {log:#?}");
+    assert!(!r65fix5_asked(&log, 9050), "12 units is beyond the reach not yet learned (9.5): {log:#?}");
     let alog = r65fix5_auto_log(&bv);
-    assert!(alog.iter().any(|l| l.contains("0x235a: waiting: walk closer (12 units; server reach ~7 units)")), "{alog:#?}");
+    assert!(alog.iter().any(|l| l.contains("0x235a: waiting: walk closer (12 units; server reach ~10 units)")), "{alog:#?}");
     bv.play.bags_player_at([6.0, 0.0, 0.0]); // 6 units: what the owner's server opened
     r65fix5_tick(&mut bv);
     let log = super::super::window_takeover::take_log_for_test();

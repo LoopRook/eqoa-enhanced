@@ -759,3 +759,21 @@ fn recheck_m2_closing_or_zoning_with_a_question_open_leaves_nothing_held_for_the
     run(&lua, "sale_closed('no', nil)");
     assert_eq!(int(&lua, "released('merchant')"), 1);
 }
+
+#[test]
+fn a_corpse_at_nine_units_is_asked_for_before_any_answer_has_been_learned() {
+    // nothing learned yet: the reach is the starting one, just under the server's 10
+    let lua = world();
+    run(&lua, "kill(9300); ENT[9300].position = {x = 9, y = 0, z = 0}; LIST = {ENT[9300]}; poll()");
+    assert_eq!(int(&lua, "#OPENS"), 1, "9 units is within the starting reach");
+    assert!(boolean(&lua, "B.loot_reach.ok == nil and B.loot_reach.fail == nil"), "no answer has been learned");
+    // control: 10.5 units is not asked for, and the log says it waits for the player
+    let lua = world();
+    run(&lua, "kill(9300); ENT[9300].position = {x = 10.5, y = 0, z = 0}; LIST = {ENT[9300]}; poll()");
+    assert_eq!(int(&lua, "#OPENS"), 0, "10.5 units is not asked for");
+    assert!(boolean(&lua, "logged('walk closer')"), "it waits for the player to come closer");
+    // control: the old starting reach of 7 would have refused the corpse at 9
+    let lua = world();
+    run(&lua, "B.LOOT_DEFAULT_REACH = 7.0; kill(9300); ENT[9300].position = {x = 9, y = 0, z = 0}; LIST = {ENT[9300]}; poll()");
+    assert_eq!(int(&lua, "#OPENS"), 0, "with 7 as the start, 9 units waited");
+}
