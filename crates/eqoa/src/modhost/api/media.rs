@@ -144,8 +144,8 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
         "textures",
         "rgba",
         lua.create_function(move |lua, (bytes, w, h): (Value, Value, Value)| {
-            let Some((w, h)) = crate::modhost::api::state::uint(&w, 2048)
-                .zip(crate::modhost::api::state::uint(&h, 2048))
+            let Some((w, h)) = crate::modhost::api::base::uint(&w, 2048)
+                .zip(crate::modhost::api::base::uint(&h, 2048))
                 .filter(|(w, h)| *w > 0 && *h > 0)
             else {
                 return error(
@@ -342,7 +342,7 @@ pub(crate) fn sound(lua: &Lua, owner: &Rc<RefCell<crate::modhost::ui::sound::Sou
                     "set_volume" => {
                         let Some(volume) = option
                             .as_ref()
-                            .and_then(crate::modhost::api::state::number)
+                            .and_then(crate::modhost::api::base::number)
                             .filter(|v| (0.0..=1.0).contains(v))
                         else {
                             return error(
@@ -362,7 +362,7 @@ pub(crate) fn sound(lua: &Lua, owner: &Rc<RefCell<crate::modhost::ui::sound::Sou
                                 let volume = if v.is_nil() {
                                     1.0
                                 } else {
-                                    let Some(v) = crate::modhost::api::state::number(&v)
+                                    let Some(v) = crate::modhost::api::base::number(&v)
                                         .filter(|v| (0.0..=1.0).contains(v))
                                     else {
                                         return error(

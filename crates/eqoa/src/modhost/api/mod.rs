@@ -36,6 +36,7 @@ pub(crate) mod window_sessions;
 pub(crate) mod dialog_sessions;
 pub(crate) mod confirm;
 pub(crate) mod settings;
+pub(crate) mod base;
 pub(crate) mod state;
 pub(crate) mod weapon_sets;
 use crate::modhost::vm::host::Host;

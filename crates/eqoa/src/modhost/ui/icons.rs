@@ -1167,7 +1167,7 @@ fn install_native(
                 if name == "resource" {
                     RESOURCE_CALL_COUNT.fetch_add(1, Ordering::Relaxed);
                 }
-                let Some(hash) = crate::modhost::api::state::uint(&hash, u32::MAX as u64) else {
+                let Some(hash) = crate::modhost::api::base::uint(&hash, u32::MAX as u64) else {
                     return error(
                         lua,
                         &format!("eqoa.icons.{name}"),
@@ -1201,7 +1201,7 @@ fn install_native(
                             let mut rgba = [0; 4];
                             for (i, key) in ["r", "g", "b", "a"].into_iter().enumerate() {
                                 let Some(v) =
-                                    crate::modhost::api::state::number(&color.get::<Value>(key)?)
+                                    crate::modhost::api::base::number(&color.get::<Value>(key)?)
                                         .filter(|v| (0.0..=1.0).contains(v))
                                 else {
                                     return error(
@@ -1263,7 +1263,7 @@ fn install_native(
         "icons",
         "info",
         lua.create_function(|lua, hash: Value| {
-            let Some(hash) = crate::modhost::api::state::uint(&hash, u32::MAX as u64) else {
+            let Some(hash) = crate::modhost::api::base::uint(&hash, u32::MAX as u64) else {
                 return error(
                     lua,
                     "eqoa.icons.info",
@@ -1297,7 +1297,7 @@ fn install_native(
             let cache = cache.clone();
             let textures = textures.clone();
             move |lua, class_id: Value| {
-                let Some(id) = crate::modhost::api::state::uint(&class_id, 14) else {
+                let Some(id) = crate::modhost::api::base::uint(&class_id, 14) else {
                     return error(
                         lua,
                         "eqoa.icons.class",

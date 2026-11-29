@@ -448,7 +448,7 @@ impl FontBank {
                     }
                     let size = size
                         .as_ref()
-                        .map_or(Some(16.0), crate::modhost::api::state::number)
+                        .map_or(Some(16.0), crate::modhost::api::base::number)
                         .filter(|n| *n > 0.0 && *n <= 256.0);
                     let Some(size) = size else {
                         return error(
