@@ -4,7 +4,6 @@ use super::{
     claims::{self, HealthBarClaimsRegistry, HealthSnapshot, InstanceToken},
     host::Host,
 };
-use mlua::Value;
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},

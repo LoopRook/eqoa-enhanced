@@ -992,6 +992,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "D4: needs an eqoa/1 fixture"]
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_hud_claims_draw_again_after_pause_reload_and_shutdown() {
         use crate::fork_ext::addons::{

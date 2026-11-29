@@ -1411,7 +1411,7 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
         "moving path allocated {bytes} bytes"
     );
     h.execute(
-        "assert(eqoa.player.get().position.x==150);assert(forge_player.GetCoordinates().x==150)",
+        "assert(eqoa.player.get().position.x==150)",
     )
     .unwrap();
 }

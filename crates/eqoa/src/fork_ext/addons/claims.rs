@@ -8,12 +8,8 @@
 //! - A nonpositive `max_hp` is treated as unavailable (0 / 0; never a fabricated maxHP of 1).
 //! - No real client fields are read in this module (the app supplies the snapshot).
 
-use super::host::Host;
-use mlua::Value;
 use std::{
-    cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
-    rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
 };
 
