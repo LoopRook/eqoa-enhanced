@@ -531,7 +531,6 @@ mod tests {
 
     #[test]
 
-    #[ignore = "D5: the frozen record, the support table and the tiers drop the frontiers_forge and UiForge names"]
     #[cfg(windows)]
     fn round7b_support_table_matches_the_running_client() {
         const REGENERATE: &str = "Rebuild eqoa, then run: eqoa mod-api --format md --out docs/modding/SUPPORT-TABLE.md AND eqoa mod-api --format json --out docs/modding/eqoa-1-surface.json";
@@ -939,7 +938,6 @@ mod tests {
     /// The same final rule against the live surface (needs a GPU, like `eqoa1_frozen_surface_only_grows`):
     /// with no corrections it reports exactly what the live guard reports, which is nothing today.
     #[test]
-    #[ignore = "D5: the frozen record, the support table and the tiers drop the frontiers_forge and UiForge names"]
     #[cfg(windows)]
     fn eqoa1_final_rule_agrees_with_the_live_surface() {
         let Some(current) = with_graphics(reference()) else {
@@ -955,7 +953,6 @@ mod tests {
 
     #[test]
 
-    #[ignore = "D5: the frozen record, the support table and the tiers drop the frontiers_forge and UiForge names"]
     #[cfg(windows)]
     fn eqoa1_frozen_surface_only_grows() {
         let Some(current) = with_graphics(reference()) else {
