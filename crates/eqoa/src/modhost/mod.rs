@@ -206,10 +206,8 @@ pub(crate) use ui::sound_mix::mix_into_stream as mix_mod_sound;
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn mix_mod_sound(_: &mut [i16]) {}
 #[cfg(desktop)]
-#[cfg(desktop)]
 #[path = "play/loot_source.rs"]
 pub(crate) mod loot_source;
-#[cfg(desktop)]
 #[cfg(desktop)]
 #[path = "play/loot_open.rs"]
 pub(crate) mod loot_open;
@@ -233,7 +231,10 @@ pub mod tools {
 /// The layer the host puts over the game's frame (`App::overlay`): the mods'.
 pub fn overlay() -> Option<Box<dyn crate::hooks::Overlay>> {
     #[cfg(desktop)]
-    return Some(Box::new(ui::layer::Layer::from_env()));
+    {
+        build_slots::before_start();
+        return Some(Box::new(ui::layer::Layer::from_env()));
+    }
     #[cfg(not(desktop))]
     None
 }

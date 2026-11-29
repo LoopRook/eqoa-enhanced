@@ -13,6 +13,9 @@ pub(crate) struct Slots {
     pub bundled: fn(&DiscoveredAddon) -> bool,
     /// The map's search toolbar, where the last frame put it: x, y, width, height.
     pub search_anchor: fn() -> Option<[f32; 4]>,
+    /// What the build does once, as the game starts and before the host does (`overlay`): the mods folder and the
+    /// mods it ships. Not run for the command-line tools.
+    pub before_start: fn(),
     /// The build's version for the support table.
     pub client_version: fn() -> String,
     /// The file the build's player notes are kept in, beside `Cargo.toml`'s workspace.
@@ -32,6 +35,8 @@ fn no_anchor() -> Option<[f32; 4]> {
     None
 }
 
+fn nothing() {}
+
 fn package_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
@@ -40,6 +45,7 @@ pub(crate) const NEUTRAL: Slots = Slots {
     shipped: none_shipped,
     bundled: none_bundled,
     search_anchor: no_anchor,
+    before_start: nothing,
     client_version: package_version,
     #[cfg(test)]
     update_notes: "UPDATE-NOTES.md",
@@ -49,6 +55,7 @@ pub(crate) const NEUTRAL: Slots = Slots {
 pub(crate) static SLOTS: RwLock<Slots> = RwLock::new(NEUTRAL);
 
 /// A test's host as this build makes it: the slots the build sets (the one place a host test names the build).
+/// (PR 4a's cut on a tree without the fork drops this function and the host tests that call it.)
 #[cfg(test)]
 pub(crate) fn use_test_build() {
     crate::fork_ext::host_slots::slots();
@@ -95,6 +102,13 @@ pub(crate) fn is_bundled(addon: &DiscoveredAddon) -> bool {
 
 pub(crate) fn search_anchor() -> Option<[f32; 4]> {
     read(|s| (s.search_anchor)())
+}
+
+/// The build's one-time preparation as the game starts; runs once however often it is asked.
+pub(crate) fn before_start() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let run = read(|s| s.before_start);
+    ONCE.call_once(run);
 }
 
 pub(crate) fn client_version() -> String {

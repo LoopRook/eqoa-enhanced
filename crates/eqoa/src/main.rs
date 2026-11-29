@@ -485,8 +485,6 @@ fn run(args: &[String]) -> Result<()> {
     #[cfg(desktop)]
     fork_ext::host_slots::slots();
     if let Some(r) = modhost::tools::run(args) { return r; }
-    #[cfg(desktop)]
-    fork_ext::host_slots::install();
     // a server's own worlds are built off the player's disc (`serverworlds`)
     #[cfg(not(target_arch = "wasm32"))]
     serverworlds::install();
