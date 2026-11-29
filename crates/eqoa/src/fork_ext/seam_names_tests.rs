@@ -1,41 +1,75 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
 //! The host's lines in the game's own files name what they call for what it is (`modplay`, `modhost`, `held`), not
 //! the fork. The lines that belong to the observer, the overlay, the held-back HUD parts and the map's layer are the
-//! ones a pull request to the game's own repository carries; none of them may name the fork.
+//! ones a pull request to the game's own repository carries; none of them may name the fork, its layers or the product.
 //!
-//! The scan is by words on a line (the check, the files, the words), so a hook added later that names the fork fails
-//! here without anyone having to remember this list. Control: a planted line that does name it is caught.
+//! Two scans. Whole files that only a pull request owns (`hooks.rs`, `hideui.rs` and their tests, the overlay tests)
+//! are read line by line, comments included. The game's own files are read on the lines that carry a hook word, so a
+//! hook added later that names the fork fails here without anyone having to remember a list. A licence line (the
+//! notice at the top of a file) and an attach line (`#[path = ...]`, which says where a file is) are not lines of a
+//! pull request. Control: a planted line that uses any of the words is caught.
+
+/// The words no line of a pull request may use, in any case, as whole words of an identifier or a sentence: `fork_ext`
+/// holds the words `fork` and `ext`, `evaluate` holds none.
+const FORBIDDEN: [&str; 6] = ["fork", "forge", "addon", "addons", "lua", "enhanced"];
 
 /// The words that put a line in the observer, overlay, HUD-part or map-layer hooks.
-const HOOK_WORDS: [&str; 10] =
-    ["modplay::", "modhost::", "hideui::", ".observers", "Observer", "overlay", "crate::hooks::", "Part::", "hud_stale", "held::"];
+const HOOK_WORDS: [&str; 12] =
+    ["modplay::", "modhost::", "modhud::", "hideui::", ".observers", "Observer", "overlay", "crate::hooks::", "Part::", "hud_stale", "held::", "held ="];
 
-/// The lines of `source` that carry a hook word and name the fork (`fork`, any case). An attach line (`#[path = ...]`)
-/// says where a file is, which is not a hook: it is left out.
-fn hook_lines_naming_the_fork(source: &str) -> Vec<(usize, String)> {
+/// Whether `line` uses one of the forbidden words.
+fn names_the_fork(line: &str) -> bool {
+    line.split(|c: char| !c.is_ascii_alphabetic()).any(|word| FORBIDDEN.iter().any(|f| word.eq_ignore_ascii_case(f)))
+}
+
+fn is_licence_or_attach(line: &str) -> bool {
+    let t = line.trim_start();
+    t.starts_with("// Code in this file published") || t.starts_with("#[path")
+}
+
+/// Every line of `source` that names the fork or its layers (the whole-file scan).
+fn lines_naming_the_fork(source: &str) -> Vec<(usize, String)> {
     source
         .replace("\r\n", "\n")
         .lines()
         .enumerate()
-        .filter(|(_, line)| {
-            let low = line.to_ascii_lowercase();
-            low.contains("fork") && !line.trim_start().starts_with("#[path") && !line.contains("#[path =")
-                && HOOK_WORDS.iter().any(|w| line.contains(w))
-        })
+        .filter(|(_, line)| !is_licence_or_attach(line) && names_the_fork(line))
         .map(|(i, l)| (i + 1, l.trim().to_string()))
         .collect()
 }
 
+/// The lines of `source` that carry a hook word and name the fork or its layers (the scan of the game's own files).
+fn hook_lines_naming_the_fork(source: &str) -> Vec<(usize, String)> {
+    lines_naming_the_fork(source).into_iter().filter(|(_, line)| HOOK_WORDS.iter().any(|w| line.contains(w))).collect()
+}
+
+#[test]
+fn no_line_of_a_pull_requests_own_files_names_the_fork() {
+    let files: [(&str, &str); 6] = [
+        ("hooks.rs", include_str!("../hooks.rs")),
+        ("hooks_test.rs", include_str!("../hooks_test.rs")),
+        ("overlay_test.rs", include_str!("../overlay_test.rs")),
+        ("hideui.rs", include_str!("../hideui.rs")),
+        ("hideui_test.rs", include_str!("../hideui_test.rs")),
+        ("map/overlay_test.rs", include_str!("../map/overlay_test.rs")),
+    ];
+    let mut found = Vec::new();
+    for (name, source) in files {
+        for (line, text) in lines_naming_the_fork(source) {
+            found.push(format!("{name}:{line}: {text}"));
+        }
+    }
+    assert!(found.is_empty(), "lines of a pull request's own files that name the fork:\n{}", found.join("\n"));
+}
+
 #[test]
 fn no_hook_line_in_the_games_own_files_names_the_fork() {
-    let files: [(&str, &str); 14] = [
+    let files: [(&str, &str); 23] = [
         ("play.rs", include_str!("../play.rs")),
         ("viewer.rs", include_str!("../viewer.rs")),
         ("hud.rs", include_str!("../hud.rs")),
         ("hudlayout.rs", include_str!("../hudlayout.rs")),
         ("hudmenu.rs", include_str!("../hudmenu.rs")),
-        ("hideui.rs", include_str!("../hideui.rs")),
-        ("hooks.rs", include_str!("../hooks.rs")),
         ("statplay.rs", include_str!("../statplay.rs")),
         ("bankplay.rs", include_str!("../bankplay.rs")),
         ("npcw.rs", include_str!("../npcw.rs")),
@@ -43,6 +77,17 @@ fn no_hook_line_in_the_games_own_files_names_the_fork() {
         ("map/mini.rs", include_str!("../map/mini.rs")),
         ("map/mod.rs", include_str!("../map/mod.rs")),
         ("main.rs", include_str!("../main.rs")),
+        ("chat.rs", include_str!("../chat.rs")),
+        ("options.rs", include_str!("../options.rs")),
+        ("settings.rs", include_str!("../settings.rs")),
+        ("bindpage.rs", include_str!("../bindpage.rs")),
+        ("audio.rs", include_str!("../audio.rs")),
+        ("mercplay.rs", include_str!("../mercplay.rs")),
+        ("dyeplay.rs", include_str!("../dyeplay.rs")),
+        ("fishplay.rs", include_str!("../fishplay.rs")),
+        ("duelplay.rs", include_str!("../duelplay.rs")),
+        ("support.rs", include_str!("../support.rs")),
+        ("ui.rs", include_str!("../ui.rs")),
     ];
     let mut found = Vec::new();
     for (name, source) in files {
@@ -51,18 +96,41 @@ fn no_hook_line_in_the_games_own_files_names_the_fork() {
         }
     }
     assert!(found.is_empty(), "hook lines that name the fork:\n{}", found.join("\n"));
+}
 
-    // control: the words and the scan do catch a hook line that names it, and an attach line is not one
-    let planted = "        p.observers.push(crate::fork_ext::play::observer());\n    let held = hideui::hold(parts); // fork\n";
-    assert_eq!(hook_lines_naming_the_fork(planted).len(), 2, "the planted lines are caught");
+/// The control for both scans: each forbidden word, in any case and inside an identifier, is caught; a licence line, an
+/// attach line and a neutral line are not.
+#[test]
+fn the_scans_catch_each_forbidden_word_and_leave_the_neutral_lines() {
+    for word in ["fork_ext", "Fork", "forge_health", "FORGE", "addon", "Addons", "Lua", "lua", "Enhanced", "ENHANCED"] {
+        let planted = format!("        p.observers.push(crate::{word}::observer()); // held");
+        assert!(names_the_fork(&planted), "{word} is caught");
+        assert_eq!(hook_lines_naming_the_fork(&planted).len(), 1, "{word} on a hook line is caught");
+        assert_eq!(lines_naming_the_fork(&format!("/// {word}\n")).len(), 1, "{word} in a comment is caught");
+    }
+    assert!(hook_lines_naming_the_fork("// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT; observers").is_empty(), "a licence line is left out");
     assert!(hook_lines_naming_the_fork("#[path = \"fork_ext/play.rs\"] mod modplay; // observers").is_empty(), "an attach line is left out");
     assert!(hook_lines_naming_the_fork("        p.observers.push(modplay::observer());").is_empty(), "a neutral hook line is not caught");
+    assert!(lines_naming_the_fork("// the evaluation of valuables, a fortress, an effort").is_empty(), "words that only contain a forbidden one are not");
+}
+
+/// The added lines of a diff (`git diff -U0`) that name the fork or its layers, licence lines left out.
+fn added_lines_naming_the_fork(diff: &str) -> Vec<String> {
+    diff.lines()
+        .filter(|l| l.starts_with('+') && !l.starts_with("+++"))
+        .map(|l| &l[1..])
+        .filter(|l| !is_licence_or_attach(l) && names_the_fork(l))
+        .map(str::to_string)
+        .collect()
 }
 
 /// Upstream's own diff for the two pull requests that exist (`master...upstream-pr/hud-parts-map-overlay`) names the
-/// fork nowhere in an added line: the same rule over the commits themselves, run where those refs are.
+/// fork, its layers or the product nowhere in an added line: the same rule over the commits themselves, run where those
+/// refs are. The filter itself is checked against a planted diff even where they are not.
 #[test]
 fn the_open_pull_requests_added_lines_do_not_name_the_fork() {
+    let planted = "+++ b/crates/eqoa/src/x.rs\n+let a = 1;\n+// the Lua addon of the fork\n-forge_old\n+let b = fork_thing();\n";
+    assert_eq!(added_lines_naming_the_fork(planted).len(), 2, "a planted added line is caught; a removed one and the file header are not");
     let run = |args: &[&str]| std::process::Command::new("git").args(["-c", "safe.directory=*"]).args(args).output();
     let have = |r: &str| run(&["rev-parse", "--verify", "--quiet", r]).is_ok_and(|o| o.status.success());
     if !have("master") || !have("upstream-pr/hud-parts-map-overlay") {
@@ -72,11 +140,6 @@ fn the_open_pull_requests_added_lines_do_not_name_the_fork() {
     }
     let diff = run(&["diff", "-U0", "master...upstream-pr/hud-parts-map-overlay", "--", "crates"]).unwrap();
     assert!(diff.status.success());
-    let text = String::from_utf8_lossy(&diff.stdout);
-    let added: Vec<&str> = text
-        .lines()
-        .filter(|l| l.starts_with('+') && !l.starts_with("+++"))
-        .filter(|l| l.to_ascii_lowercase().contains("fork"))
-        .collect();
+    let added = added_lines_naming_the_fork(&String::from_utf8_lossy(&diff.stdout));
     assert!(added.is_empty(), "added lines of the open pull requests name the fork: {added:?}");
 }

@@ -108,7 +108,6 @@ pub(crate) use bindpage as keys;
 pub(crate) use map::{capture_without_frame, draw_minimap};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use map::map_overlay;
-pub(crate) use map_toolbar::note as toolbar_note;
 pub(crate) use modtools as tools;
 pub(crate) use prepare_controls as pad;
 pub(crate) fn prepare_controls(

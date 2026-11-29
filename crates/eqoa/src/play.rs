@@ -11464,7 +11464,8 @@ impl Play {
         // the loading screen up or down since the quads kept: made again now
         let stale = modplay::hud_stale(self);
         let held = crate::hideui::hold(self.observers.iter().fold(crate::hideui::Parts::NONE, |a, o| a | o.held(self)));
-        if step || self.loading.kept != self.loading.up() || held || stale {
+        let held = held || stale;
+        if step || self.loading.kept != self.loading.up() || held {
             self.loading.kept = self.loading.up();
             self.draw_hud(ui, walker, time_ms, view_proj, size);
             ui.keep();
