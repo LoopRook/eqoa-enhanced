@@ -2749,23 +2749,14 @@ const fn menus_fit(cats: &[Category]) -> bool {
 
 const _: () = assert!(menus_fit(CATEGORIES), "a group's menu would be empty or too tall");
 
-/// The first id of the rows added from outside the game (`extra`): the game's own rows (`EXTENDED_ITEMS`) all have
-/// one below it, so a row from outside never takes an id of the game's.
+/// Ids from here up are for rows from outside the game (`extra`); the game's own (`EXTENDED_ITEMS`) are all below.
 const OUTSIDE: i32 = 1000;
-
-/// Whether every id in `items` is below `most`.
 const fn items_below(items: &[(i32, &str)], most: i32) -> bool {
     let mut i = 0;
-    while i < items.len() {
-        if items[i].0 >= most {
-            return false;
-        }
-        i += 1;
-    }
-    true
+    while i < items.len() && items[i].0 < most { i += 1; }
+    i == items.len()
 }
-
-const _: () = assert!(items_below(EXTENDED_ITEMS, OUTSIDE), "a game row's id is in the range of the rows from outside");
+const _: () = assert!(items_below(EXTENDED_ITEMS, OUTSIDE), "a game row's id is among the rows from outside");
 
 /// Extended's menus (`draw_groups`, `draw_categories`): the entries from the
 /// first row, the legend two under the last, as the options menu's six and
@@ -4850,9 +4841,6 @@ mod tests {
         let long = [Category { name: "Video", items: &[13; MENU_MOST + 1], note: Note::None, group: Group::Graphics }];
         assert!(!pages_fit(&long), "the control: a page too tall for the window");
         assert!(!menus_fit(&long), "the control: groups with no category");
-        assert!(items_below(EXTENDED_ITEMS, OUTSIDE));
-        assert!(!items_below(&[(5, "ok"), (OUTSIDE, "planted")], OUTSIDE), "the control: an id of 1000 fails the check");
-        assert!(items_below(&[(OUTSIDE - 1, "last game id")], OUTSIDE));
     }
 
     /// A page of `STANDARD_PAGE_ITEMS` items, one row more than the game's

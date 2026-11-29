@@ -203,7 +203,6 @@ mod openurl;
 mod settings;
 mod texcache;
 mod fork_ext;
-/// The host's name for `fork_ext`: the lines it has in the game's own files say `modhost`.
 pub(crate) use fork_ext as modhost;
 mod texpack;
 mod social;

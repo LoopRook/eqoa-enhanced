@@ -198,6 +198,16 @@ mod tests {
     use crate::pointer::testing::{NullRaster, vui};
     use crate::settings::{self, testing};
 
+    /// Game rows all have an id below `OUTSIDE`; a row of 1000 or more is the range of the rows from outside.
+    /// Control: the check fails on a planted id of 1000 and passes on 999.
+    #[test]
+    fn game_row_ids_stay_below_the_rows_from_outside() {
+        use super::super::{EXTENDED_ITEMS, OUTSIDE, items_below};
+        assert!(items_below(EXTENDED_ITEMS, OUTSIDE));
+        assert!(!items_below(&[(5, "ok"), (OUTSIDE, "planted")], OUTSIDE), "the control: an id of 1000 fails");
+        assert!(items_below(&[(OUTSIDE - 1, "last game id")], OUTSIDE));
+    }
+
     /// The menu is the build's rows and the host's joined: the same ids in the same order as before the two
     /// were listed apart. The control: with the host's rows left out the list is shorter by exactly them.
     #[test]
