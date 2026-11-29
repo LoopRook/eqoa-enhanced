@@ -331,14 +331,15 @@ fn native_hud_mods_busy_zone_frame_cost_stays_in_budget_body() {
         let per_frame = commands as f64 / SAMPLES as f64;
         eprintln!("R4P native HUD mods {:?}: mean={mean:.3} ms (CPU {cpu:.3}) p95={p95:.3}; HUD commands/frame {per_frame:.1}", mods.len());
         command_rates.push(per_frame);
-        means.push(mean);
+        means.push(cpu);
         rm.manager.shutdown();
     }
-    // The measured cost is machine-bound (a debug build on a software renderer is several times slower than a
-    // desktop GPU), so the bound is wide: it catches a mod that costs a frame each, not a few milliseconds. The draw
-    // commands the mods issue per frame are the exact part of the budget.
+    // The CPU time to submit a frame is what the mods cost (the whole frame also waits for the GPU, which on a software
+    // renderer is several times slower and noisy: 36 ms against 108 ms on a runner with 2.0 against 8.1 ms of CPU), and
+    // the bound is wide: it catches a mod that costs a frame each, not a few milliseconds. The draw commands the mods
+    // issue per frame are the exact part of the budget.
     let over = means[1] - means[0];
-    assert!(over < 60.0, "four native HUD mods add {over:.3} ms to a drawn frame in the busy zone (bound 60 ms)");
+    assert!(over < 30.0, "four native HUD mods add {over:.3} ms of CPU to a drawn frame in the busy zone (bound 30 ms)");
     assert!(command_rates[0] == 0.0, "control: no mods draw no HUD commands");
     assert!(command_rates[1] < COMMANDS_PER_FRAME_BOUND, "the four mods issue {} HUD commands a frame (bound {COMMANDS_PER_FRAME_BOUND})", command_rates[1]);
 }
