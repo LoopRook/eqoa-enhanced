@@ -1,10 +1,10 @@
--- Bag viewer: merchants, bankers and corpses in the Bags window (two options, off by default).
+-- Bag viewer: merchants, bankers and corpses in the Bags window (two options: merchants off by default, corpses on).
 -- With "Merchants in Bag Viewer" on, the mod holds the game's merchant and bank windows whole
 -- (`eqoa.windows.takeover(kind, {scope = "all"})`): a merchant or banker the player talks to opens this window instead,
 -- on the Merchant tab (wares and prices on the left, the pack on the right) or the Bank tab (the bank on the left, the
 -- pack on the right). A click buys, sells or moves; a stack asks how many first. Leaving the tab, closing the window,
 -- Esc, walking away and zoning end the visit, and the game's session with it. Option off: nothing here runs.
--- With "Corpses in Bag Viewer" on, the mod holds the game's loot window the same way: a corpse the player opens by hand
+-- With "Corpses in Bag Viewer" on (the default), the mod holds the game's loot window the same way: a corpse the player opens by hand
 -- opens this window on the Corpse tab, already filled (the game's own corpse window stays hidden). The mod's own opens
 -- (Look at corpse, Take all, Auto-loot) are not visits.
 -- SPDX-License-Identifier: AGPL-3.0-or-later
@@ -30,7 +30,7 @@ local KINDS = {"merchant", "bank", "loot"}
 local HEAD, ROW, FOOT = 16, 17, 17 -- the panel's header, a row, and the foot (Sell (N))
 
 eqoa.options.toggle({id = OPTION, label = "Merchants in Bag Viewer", default = false})
-eqoa.options.toggle({id = CORPSE_OPTION, label = "Corpses in Bag Viewer", default = false})
+eqoa.options.toggle({id = CORPSE_OPTION, label = "Corpses in Bag Viewer", default = true})
 
 local function inside(x, y, r) return r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
 
