@@ -1,7 +1,7 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
 //! Decodes game icon textures into ImGui textures for Lua addons.
 //! Authoritative contracts:
-//! - Upstream pinned reference: `scripts/modules/frontiers_forge/icon.lua`
+//! - Icon cache behind `eqoa.icons` (ability, effect and UI icons)
 //! - Consumer: `scripts/wereoxxs_ui/wereoxxs_ui.lua`, `modules/ability_bars.lua`,
 //!   `modules/casting_bar.lua`, `modules/party_frames.lua`, `modules/paint.lua`.
 
@@ -451,7 +451,7 @@ impl IconCache {
                 if !self.budget_diag_logged {
                     self.budget_diag_logged = true;
                     eprintln!(
-                        "frontiers_forge.icon: icon texture budget exceeded ({}/{} live handles held)",
+                        "eqoa.icons: icon texture budget exceeded ({}/{} live handles held)",
                         current_count, MAX_CACHED_ICONS
                     );
                 }
@@ -532,7 +532,7 @@ impl IconCache {
                 if !self.ui_tex_diag_logged {
                     self.ui_tex_diag_logged = true;
                     eprintln!(
-                        "frontiers_forge.icon: GetUITexture: HUD atlas or UI surface is unavailable"
+                        "eqoa.icons.ui: HUD atlas or UI surface is unavailable"
                     );
                 }
                 return None;
@@ -560,7 +560,7 @@ impl IconCache {
                 if !self.ui_tex_budget_diag_logged {
                     self.ui_tex_budget_diag_logged = true;
                     eprintln!(
-                        "frontiers_forge.icon: UI texture budget exceeded (64/64 live handles held)"
+                        "eqoa.icons: UI texture budget exceeded (64/64 live handles held)"
                     );
                 }
                 return None;
@@ -1426,7 +1426,7 @@ pub(crate) fn install_test_gpu_for_host(
 mod round7a_tests {
     use super::*;
     #[test]
-    fn round7a_real_addon_texture_install_replaces_placeholders() {
+    fn round7a_real_addon_texture_install_serves_icon_textures() {
         let root =
             std::env::temp_dir().join(format!("eqoa_round7a_texture_{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -1457,18 +1457,7 @@ mod round7a_tests {
             .unwrap(),
         ));
         let textures = Textures::new(&device, &queue, renderer);
-        let icon: Table = host.lua.named_registry_value("__forge_icon_mod").unwrap();
-        let before: mlua::Function = icon.get("GetTexture").unwrap();
-        let before_ui: mlua::Function = icon.get("GetUITexture").unwrap();
         Textures::install_for_addon(&textures, &host.lua, &addon).unwrap();
-        let after: mlua::Function = icon.get("GetTexture").unwrap();
-        let after_ui: mlua::Function = icon.get("GetUITexture").unwrap();
-        assert_ne!(before_ui.to_pointer(), after_ui.to_pointer());
-        assert_ne!(
-            before.to_pointer(),
-            after.to_pointer(),
-            "production installer must replace base binding"
-        );
         struct Provider;
         impl IconProvider for Provider {
             fn decode_icon(&self, _: u32) -> Option<DecodedIcon> {
@@ -1481,10 +1470,10 @@ mod round7a_tests {
         }
         super::super::native_tests::install_field_check(&host).unwrap();
         set_custom_icon_provider(Some(Box::new(Provider)));
+        super::super::native_core::CORE.with(|c| c.borrow_mut().view.in_world = true);
         let result = host.execute(r#"
-            local i = require('frontiers_forge.icon')
-            local t, w, h = i.GetTexture(1)
-            assert(t ~= nil and w == 1 and h == 1)
+            local r = eqoa.icons.resource(1)
+            assert(r ~= nil and r.texture ~= nil and r.width == 1 and r.height == 1)
             fields('icons.SurfaceInfo', eqoa.icons.info(1))
         "#);
         set_custom_icon_provider(None);
