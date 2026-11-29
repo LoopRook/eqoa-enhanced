@@ -8,9 +8,9 @@ pub(crate) mod hud_claims;
 pub(crate) mod hud_parts;
 pub(crate) mod gesture;
 pub(crate) mod option_buttons;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) mod fonts;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) mod claims;
 pub(crate) mod hud_layer;
 pub(crate) mod hud_layout;

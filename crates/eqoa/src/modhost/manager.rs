@@ -457,7 +457,7 @@ impl Manager {
     }
     pub fn flush_pending_fonts(&mut self, context: &mut dear_imgui_rs::Context) {
         let _probe = crate::modhost::probe::scope("mod fonts built");
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         {
             let epoch = crate::modhost::ui::fonts::current_context_epoch();
             let mut diags = Vec::new();

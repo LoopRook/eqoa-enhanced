@@ -1,11 +1,11 @@
 //! What this build gives the mod host: the mods it ships, the search toolbar's place, its version and its
 //! notes file, and the mods folder with those mods in it. The host reads `crate::modhost::build_slots` and knows
 //! none of this.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 use crate::modhost::build_slots::{self, Slots};
 
 /// This build's slots set (every thread's tests may ask again).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn slots() {
     set(Slots {
         shipped: super::bundled::is_shipped_package,
@@ -21,20 +21,20 @@ pub(crate) fn slots() {
 }
 
 /// A build's slots, in place of the neutral ones.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn set(slots: Slots) {
     *build_slots::SLOTS.write().unwrap_or_else(|e| e.into_inner()) = slots;
 }
 
 /// Before the host starts: the slots, then the mods folder with the mods this build ships in it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn install() {
     slots();
     super::mods::auto_create_mods_dir();
     super::bundled::install_bundled_mods_if_needed();
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 mod tests {
     use crate::modhost::build_slots::{self, NEUTRAL, Scoped};
     use std::fs;

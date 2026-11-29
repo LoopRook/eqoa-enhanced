@@ -9,74 +9,74 @@ macro_rules! tlog {
     };
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/capture.rs"]
 mod capture;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/windows.rs"]
 mod windows;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/start_chat.rs"]
 mod start_chat;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/plain_blockers.rs"]
 mod plain_blockers;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/world_map.rs"]
 mod world_map;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/social.rs"]
 mod social;
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/social_tests.rs"]
 mod social_tests;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/trade.rs"]
 mod trade;
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/trade_tests.rs"]
 mod trade_tests;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/dialogs.rs"]
 mod dialogs;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/craft.rs"]
 mod craft;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/mail_auction.rs"]
 mod mail_auction;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "play/merc_dye_fishing.rs"]
 mod merc_dye_fishing;
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/map_mod_tests.rs"]
 mod map_mod_tests;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/capture_tests.rs"]
 mod native_tests;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/a4_hud_tests.rs"]
 mod a4_hud_tests;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/sync_fix_tests.rs"]
 mod sync_fix_tests;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/api_codes_tests.rs"]
 mod api_codes_tests;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 #[path = "play/stat_window_hide_tests.rs"]
 mod stat_window_hide_tests;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[derive(Clone, Copy)]
 struct CachedCycleView {
     eye: glam::Vec3,
@@ -84,7 +84,7 @@ struct CachedCycleView {
     vp: glam::Mat4,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[derive(Clone, Copy, Debug)]
 enum PendingNpcwTx {
     LootOne { key: u32, count: i32 },
@@ -93,14 +93,14 @@ enum PendingNpcwTx {
     Sell { item_key: u32, count: i32 },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[derive(Clone, Copy, Debug)]
 enum PendingBankTx {
     Move { from_bank: bool, item_key: u32, count: i32 },
     Money { dir: u8, amount: i32 },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[derive(Clone, Copy, Debug)]
 struct PendingCameraReq {
     mode: Option<i32>,
@@ -109,7 +109,7 @@ struct PendingCameraReq {
     distance: Option<f32>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 thread_local! {
     static CACHED_CYCLE_VIEW: std::cell::Cell<Option<CachedCycleView>> = const { std::cell::Cell::new(None) };
     static LOOT_BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -121,7 +121,7 @@ thread_local! {
     static MODE_BEFORE_EVENT: std::cell::Cell<i32> = const { std::cell::Cell::new(-1) };
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) enum BrokerReply {
     Assist(u32),
     AbilitySlot { index: u8, slot: u8 },
@@ -147,7 +147,7 @@ pub(crate) enum BrokerReply {
     BankMoney,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) struct GameEventCapture {
     api: capture::ChangeCapture,
     a7: social::EventNote,
@@ -155,7 +155,7 @@ pub(crate) struct GameEventCapture {
     loot_inv_add: Option<(i64, i64)>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> GameEventCapture {
     MODE_BEFORE_EVENT.with(|m| m.set(play.mode));
     // round A6: the item links a chat line carries are told with the event before it
@@ -326,24 +326,24 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Game
 
 /// Round A2: right after the game handled a packet and before its window state is read (`end_game_event`), a dialog or
 /// offer the packet opened or queued is taken for the mod that holds its kind. The one upstream line for A2.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn divert_event(play: &mut Play) {
     dialogs::post_event(play);
     trade::post_event(play);
     merc_dye_fishing::post_event(play);
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn divert_event(_: &mut Play) {}
 
 /// Number Colors' tags (`Session::agree_number_tags`) are asked for while an enabled mod listens to `combat.hit`, whatever
 /// the player's Number Colors rows say: the tag is the only thing that tells a pet's or mercenary's hit from the player's
 /// (`combat.hit.by_player`). Asking changes only what the server appends to each figure (one byte); the colour a figure
 /// is drawn in stays the row's (`numcolor::rgb`: Default is the game's own). The one upstream line for it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn number_tags_wanted() -> bool {
     crate::modhost::api::events::interested("combat.hit")
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn number_tags_wanted() -> bool {
     false
 }
@@ -353,16 +353,16 @@ pub(crate) fn number_tags_wanted() -> bool {
 /// its own and reads `eqoa.player.stats().figures`, and F4 and `/stats` do nothing while it holds the window, so the
 /// setting cannot be turned on from the game. A server that turns the window off (`qol::STAT_CAPS`) is not asked, and
 /// the player's "Use the game's windows" gives the game's window back (`stat_window_visible`). The one upstream line for it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn stat_figures_wanted() -> bool {
     !crate::settings::qol::off(crate::settings::qol::STAT_CAPS) && !crate::hud::modhud::stat_window_visible()
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn stat_figures_wanted() -> bool {
     false
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn end_game_event(play: &Play, capture: GameEventCapture) {
     MODE_BEFORE_EVENT.with(|m| m.set(-1));
     capture::end_game_event(play, capture.api);
@@ -582,13 +582,13 @@ pub(crate) fn end_game_event(play: &Play, capture: GameEventCapture) {
         None => {}
     }
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn begin_game_event(_: &Play, _: &net::session::Event) {}
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn end_game_event(_: &Play, _: ()) {}
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 struct NoopRaster;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 impl vi::ui::Raster for NoopRaster {
     fn blit(&mut self, _: u32, _: u32, _: [i32; 2], _: [i32; 2], _: [i32; 2], _: i32, _: f32) {}
     fn stretch_blit(&mut self, _: u32, _: u32, _: [i32; 2], _: [i32; 2], _: [i32; 2], _: [i32; 2], _: i32, _: f32) {}
@@ -603,7 +603,7 @@ impl vi::ui::Raster for NoopRaster {
 }
 
 pub(crate) fn window_taken(play: &Play, mode: i32) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         use crate::modhost::api::window_takeover::{self, TakeoverKind};
         if !window_takeover::has_activity() {
@@ -646,7 +646,7 @@ pub(crate) fn window_taken(play: &Play, mode: i32) -> bool {
         }
         decision.accepted()
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         let _ = (play, mode);
         false
@@ -654,7 +654,7 @@ pub(crate) fn window_taken(play: &Play, mode: i32) -> bool {
 }
 
 pub(crate) fn bank_taken_tick(play: &mut Play, vui: &crate::ui::Vui) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         use crate::modhost::api::window_takeover;
         if play.mode != 0 || !window_takeover::has_activity() {
@@ -676,7 +676,7 @@ pub(crate) fn bank_taken_tick(play: &mut Play, vui: &crate::ui::Vui) -> bool {
         }
         true
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         let _ = (play, vui);
         false
@@ -684,7 +684,7 @@ pub(crate) fn bank_taken_tick(play: &mut Play, vui: &crate::ui::Vui) -> bool {
 }
 
 pub(crate) fn loot_session_open(play: &Play) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         (play.mode == 1
             || crate::modhost::api::window_takeover::is_hidden_active(
@@ -692,14 +692,14 @@ pub(crate) fn loot_session_open(play: &Play) -> bool {
             ))
             && play.npcw.corpse.is_some()
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         play.mode == 1 && play.npcw.corpse.is_some()
     }
 }
 
 pub(crate) fn merchant_session_open(play: &Play) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         (play.mode == 10
             || crate::modhost::api::window_takeover::is_hidden_active(
@@ -707,27 +707,27 @@ pub(crate) fn merchant_session_open(play: &Play) -> bool {
             ))
             && play.npcw.shop.id.is_some()
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         play.mode == 10 && play.npcw.shop.id.is_some()
     }
 }
 
 pub(crate) fn bank_session_open(play: &Play) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         play.mode == 11
             || crate::modhost::api::window_takeover::is_hidden_active(
                 crate::modhost::api::window_takeover::TakeoverKind::Bank,
             )
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         play.mode == 11
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn close_hidden_session(
     play: &mut Play,
     kind: crate::modhost::api::window_takeover::TakeoverKind,
@@ -781,7 +781,7 @@ fn close_hidden_session(
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn sync_hidden_sessions(play: &mut Play) {
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     if !window_takeover::has_activity() {
@@ -850,14 +850,14 @@ fn sync_hidden_sessions(play: &mut Play) {
 }
 
 /// Whether the mod's `open_loot` for `corpse` is still waiting for the server (what a by-id probe may be judged by).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn open_waits(vm: u64, corpse: u32) -> bool {
     crate::modhost::api::broker::open_loot_waiting(vm, corpse)
 }
 
 /// The loot request (0x0015) for `corpse_id` itself, with no target set first: what `Play::attack_press` sends for a
 /// targeted corpse, minus the target (`loot_by_id`). The request is noted as the client's own, as `attack_press` notes it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn send_loot_request_by_id(play: &mut Play, corpse_id: u32) {
     crate::modhost::loot_requested(corpse_id);
     let mut w = net::stream::Writer::op(0x0015);
@@ -866,7 +866,7 @@ pub(crate) fn send_loot_request_by_id(play: &mut Play, corpse_id: u32) {
 }
 
 /// The by-id open got no usable answer: ask again the old way (target the corpse, loot, the target comes back later).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn retry_open_the_old_way(play: &mut Play, fb: crate::modhost::loot_open::Fallback) {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover;
@@ -907,7 +907,7 @@ fn retry_open_the_old_way(play: &mut Play, fb: crate::modhost::loot_open::Fallba
 pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
     // others' power is asked for by upstream's Power Bars row alone (`settings::power_bars`);
     // a second request here would contradict it every frame
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         sync_hidden_sessions(_play);
         social::hide_taken_requests(_play);
@@ -1146,13 +1146,13 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
 /// Called from upstream's `impl Drop for Play`: the session recorder writes
 /// what is still queued before the world goes.
 pub(super) fn dropped(_play: &mut Play) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     net::fork_record::drain(&mut _play.session);
     // a mod disabled since the last game step: its pins go before the world does (a logout)
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     drain_released_waypoints(_play);
     // round A1 / A7: no mod window, held request, question or controller focus outlives the world
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         let leaving = _play.quit || _play.disconnected.is_some();
         social::play_dropped(_play, leaving);
@@ -1160,74 +1160,74 @@ pub(super) fn dropped(_play: &mut Play) {
         windows::play_dropped(leaving);
     }
     // round A8: nothing of a mod's crafting window is left to read
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     craft::dropped();
     // round A10: nothing of a mod's mail or auction window is left to read
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     mail_auction::dropped();
     // round A11: nor of a mercenary, dye or fishing window
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     merc_dye_fishing::dropped();
     // the clears above tell a mod's `changed` events (`open = false`); the world they belong to is gone, so none
     // is left for the next one
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     crate::modhost::api::change_events::world_changed();
 }
 
 /// Round A11: whether a window the server opens (a mercenary's, the dye picker, a fishing session) must act as the game
 /// acts with a window up, because a hidden session of a mod holds the game while its mode reads 0 (`merc_dye_fishing::blocked`).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn server_window_blocked(what: &'static str) -> bool {
     merc_dye_fishing::blocked(what)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn server_window_blocked(_: &'static str) -> bool {
     false
 }
 
 /// Round A11: the server asked to open a mercenary window (`mode` 61 inventory, 62 spells) while a hidden session holds
 /// the game: true means "do not open it now"; it opens when the hidden session ends (`merc_dye_fishing::tick`).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn merc_open_waits(_play: &mut Play, mode: i32) -> bool {
     merc_dye_fishing::merc_waits(mode)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn merc_open_waits(_: &mut Play, _: i32) -> bool {
     false
 }
 
 /// Round A11: a fishing window a mod holds has no drawing; its cast logic runs here, once a frame (the one upstream
 /// line in `fishing_frame`).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn fishing_hidden_frame(play: &mut Play, walker: &crate::walker::Walker) {
     merc_dye_fishing::hidden_fishing_frame(play, walker);
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn fishing_hidden_frame(_: &mut Play, _: &crate::walker::Walker) {}
 
 /// Round A11: a fishing session starting while a hidden session holds the game is cancelled as under any window, and
 /// the player is told why in one chat line.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn fishing_start_blocked(play: &mut Play) -> bool {
     merc_dye_fishing::fishing_blocked(play)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn fishing_start_blocked(_: &mut Play) -> bool {
     false
 }
 
 /// Round A10: a mod holds its own auction window, so the auction's search pages are kept (the one line in
 /// `bankplay.rs`: the game keeps a page only while its own search window, mode 39, is up).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn auction_reading() -> bool {
     mail_auction::auction_reading()
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn auction_reading() -> bool {
     false
 }
@@ -1235,19 +1235,19 @@ pub(crate) fn auction_reading() -> bool {
 /// Round A8: the server's crafting reply (0x1102), offered to a mod's crafting window before the game's own
 /// reading, which takes it only while the game's recipe book or experiment is up (`craft::reply`). True when a
 /// mod's window took it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn craft_reply(play: &mut Play, data: &[u8]) -> bool {
     craft::reply(play, data)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub(crate) fn craft_reply(_: &mut Play, _: &[u8]) -> bool {
     false
 }
 
 /// Clears the pins disabled mods still own, once the map has read the window's pins; until then the
 /// released records wait (for this map's first frame, or the next login's).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn drain_released_waypoints(play: &mut Play) {
     if !play.map.api_waypoints_loaded() {
         return;
@@ -1260,14 +1260,14 @@ fn drain_released_waypoints(play: &mut Play) {
 /// Drops staged native sends whose broker request already ended (cancelled, timed out, its batch stopped).
 /// Runs each step and again right before the merchant, loot and bank send hooks, so a stop that lands
 /// between the step and the native window's frame is not sent anyway.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn discard_expired_staged() {
     for expired_kind in crate::modhost::api::broker::take_expired_staged_kinds() {
         clear_staged_for_kind(expired_kind);
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn clear_staged_for_kind(kind_name: &'static str) {
     match kind_name {
         "loot" => PENDING_NPCW_TX.with(|p| {
@@ -1311,7 +1311,7 @@ pub(crate) fn npcw_requests(
     _loot_out: &mut Vec<crate::loot::LootOut>,
     _merch_out: &mut Vec<crate::merchant::MerchantOut>,
 ) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         use crate::modhost::api::broker::{
             Subsystem, is_master_loot_active, mark_deferred_sent, mark_player_activity,
@@ -1476,7 +1476,7 @@ pub(crate) fn npcw_requests(
 
 /// Pushes staged broker bank requests immediately before `bankplay.rs`'s native loop.
 pub(crate) fn bank_requests(_play: &Play, _out: &mut Vec<crate::bank::BankOut>) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         use crate::modhost::api::broker::{
             Subsystem, mark_deferred_sent, mark_player_activity,
@@ -1539,7 +1539,7 @@ pub(crate) fn bank_requests(_play: &Play, _out: &mut Vec<crate::bank::BankOut>) 
 /// The game's own request for a tunar move. The broker's `dir` is 1 for a deposit and 2 for a withdraw; the wire byte
 /// is the game's `fromBank` (`VIBankControl::MoveMoney`): 0 puts tunar into the bank, 1 takes it out (the deposit form
 /// sends 0 and the withdraw form 1, `trade.rs`). Sending the broker's `dir` as it stood made a deposit a withdraw.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn bank_money_out(dir: u8, amount: i32) -> crate::bank::BankOut {
     crate::bank::BankOut::MoveMoney(u8::from(dir == 2), amount)
 }
@@ -1547,11 +1547,11 @@ pub(crate) fn bank_money_out(dir: u8, amount: i32) -> crate::bank::BankOut {
 /// A skill the Class Mastery list's reply opened is kept (not dropped for want of the game's window) while a mod
 /// holds a Class Mastery window session (round A5; `play.rs` calls this where it drops the node).
 pub(crate) fn mastery_node_kept(_play: &Play) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         capture::character::node_kept(_play)
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         false
     }
@@ -1559,7 +1559,7 @@ pub(crate) fn mastery_node_kept(_play: &Play) -> bool {
 
 /// Applies a one-shot broker camera request through native WalkCamera/camstyle setters.
 pub(crate) fn apply_camera(_play: &mut Play, _walker: &mut crate::walker::Walker) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         capture::frames::apply_jump(_play, _walker);
         let Some(req) = PENDING_CAMERA.with(|c| c.take()) else {
@@ -1606,34 +1606,34 @@ pub(crate) fn apply_camera(_play: &mut Play, _walker: &mut crate::walker::Walker
     }
 }
 pub(crate) fn observe_text(_text: &str, _color: [f32; 4], _speaker: Option<(u16, u16)>) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     crate::modhost::api::core::observe_text_from(_text, _color, _speaker);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "../fork_ext/report_state.rs"]
 mod report_state;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[path = "../fork_ext/fork_observer.rs"]
 mod fork_observer;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn extra_observer() -> Box<dyn crate::hooks::Observer> {
     fork_observer::observer()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static ATLAS_REBUILD_COUNT: AtomicU64 = AtomicU64::new(0);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn atlas_rebuild_count() -> u64 {
     ATLAS_REBUILD_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AtlasKey {
     None,
@@ -1641,7 +1641,7 @@ enum AtlasKey {
     UiData(usize),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 thread_local! {
     static CACHED_ATLAS_KEY: std::cell::Cell<AtlasKey> = const { std::cell::Cell::new(AtlasKey::None) };
     static CACHED_ATLAS: std::cell::RefCell<Option<std::sync::Arc<crate::modhost::ui::icons::SafeAtlas>>> = const { std::cell::RefCell::new(None) };
@@ -1652,7 +1652,7 @@ pub(crate) fn frame_library(
     _lib: &esf::Library,
     _walker: Option<&crate::walker::Walker>,
 ) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         crate::modhost::api::core::CORE.with(|c| {
             let mut c = c.borrow_mut();
@@ -1734,19 +1734,19 @@ pub(crate) fn frame_library(
 /// The host's part of the observer list: what it does at each of the game's
 /// moments (`hooks::Observer`), and the state that belongs to one `Play`'s
 /// lifetime: the health receipt, and the change one event began.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[derive(Default)]
 pub(crate) struct HostObserver {
     health: std::cell::RefCell<crate::modhost::ui::game_health::GameHealth>,
     capture: std::cell::RefCell<Option<GameEventCapture>>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn observer() -> Box<dyn crate::hooks::Observer> {
     Box::new(HostObserver::default())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 impl crate::hooks::Observer for HostObserver {
     fn frame(&self, play: &Play, walker: &crate::walker::Walker, lib: &esf::Library, _game_frame: bool) {
         frame_library(play, lib, Some(walker));
@@ -1784,12 +1784,12 @@ impl crate::hooks::Observer for HostObserver {
 
 /// The host's observer in `list`, found by upcasting each (`Observer: Any`); `None` when the list has none. The cast is
 /// of the observer itself (`&**o`), not of the `Box` that holds it: a `Box<dyn Observer>` is its own `Any`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn find_host_observer(list: &[Box<dyn crate::hooks::Observer>]) -> Option<&HostObserver> {
     list.iter().find_map(|o| (&**o as &dyn std::any::Any).downcast_ref::<HostObserver>())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 impl Play {
     fn host_observer(&self) -> &HostObserver {
         find_host_observer(&self.observers).expect("the host's observer is in every play's list")
@@ -1818,13 +1818,13 @@ pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, dt: f32) {
 }
 
 pub(crate) fn art_changed() {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     crate::modhost::api::core::CORE.with(|c| c.borrow_mut().words = None);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     crate::modhost::ui::icons::notify_art_changed();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn native_action_snapshot(play: &Play) -> crate::modhost::api::broker::NativeSnapshot {
     let loot_open = loot_session_open(play);
     if !loot_open {
@@ -1844,7 +1844,7 @@ fn native_action_snapshot(play: &Play) -> crate::modhost::api::broker::NativeSna
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn lookup_ability<'a>(
     play: &'a Play,
     spec: &crate::modhost::api::broker::AbilityLookup,
@@ -1870,7 +1870,7 @@ fn lookup_ability<'a>(
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn ee_dist_sq(a: [f32; 3], b: [f32; 3]) -> f32 {
     let dx = ee::sub(a[0], b[0]);
     let dy = ee::sub(a[1], b[1]);
@@ -1878,7 +1878,7 @@ fn ee_dist_sq(a: [f32; 3], b: [f32; 3]) -> f32 {
     ee::add(ee::add(ee::mul(dx, dx), ee::mul(dy, dy)), ee::mul(dz, dz))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn dispatch_broker_action(
     play: &mut Play,
     kind: &crate::modhost::api::broker::ActionKind,
@@ -3549,7 +3549,7 @@ fn dispatch_broker_action(
 /// quest-journal paths. Windows are revalidated against the live window list (key, incarnation,
 /// row/dialog signature) and must hold the input focus; no packet is built here except the
 /// game's own `Quests::send_remove` and `Part::{select,browse,send02,send03}` requests.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn dispatch_window_action(
     play: &mut Play,
     kind: &crate::modhost::api::broker::ActionKind,
@@ -3889,7 +3889,7 @@ fn dispatch_window_action(
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn cannot_use_reason(it: &net::dump::NetItem, pl: &net::dump::Player) -> String {
     let c = 1i64 << pl.class.clamp(0, 31);
     let r = 1i64 << pl.race.clamp(0, 31);
@@ -3904,7 +3904,7 @@ fn cannot_use_reason(it: &net::dump::NetItem, pl: &net::dump::Player) -> String 
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn has_list_room(
     list: &net::dump::ItemList,
     item: &net::dump::NetItem,
@@ -3922,7 +3922,7 @@ fn has_list_room(
     list.items.len() < cap
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 impl Play {
     // Same dispatch target as hud_key's gear::MSG arm. Navigation remains native.
     fn forge_use_weapon_set(&mut self, set: i64) -> bool {
@@ -4102,7 +4102,7 @@ fn is_menu_mode(mode: i32) -> bool {
 }
 
 pub(super) fn health_hidden(play: &Play) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         play.forge_health()
             .snapshot(
@@ -4112,13 +4112,13 @@ pub(super) fn health_hidden(play: &Play) -> bool {
             .is_available()
             && crate::modhost::ui::hud_claims::published_health_hidden()
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         let _ = play;
         false
     }
 }
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn weapon_sets_requests(play: &mut Play, ready: bool) {
     let pending = crate::modhost::api::weapon_sets::take_pending();
     if ready {
@@ -4134,7 +4134,7 @@ fn weapon_sets_requests(play: &mut Play, ready: bool) {
 /// that can skip it. The game's own terms (a game step, the loading screen up or down) are not in it: `play.rs` adds
 /// them to its own condition.
 pub(super) fn hud_stale(play: &mut Play) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         social::hide_taken_requests(play);
         trade::hide_taken(play);
@@ -4166,7 +4166,7 @@ pub(super) fn hud_stale(play: &mut Play) -> bool {
         let layer_dirty = crate::modhost::ui::hud_layer::take_dirty();
         hud_changed || vis_changed || layer_dirty || options_closed
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         let _ = play;
         false
@@ -4245,7 +4245,7 @@ impl Play {
         _color: Option<[u8; 3]>,
         _tag: Option<net::session::NumberTag>,
     ) {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         // the tag byte is read only where the game's own number colours read it (`number_rgb`): never on a server whose
         // client patch carries the colour itself (S2 `damage_rgb`)
         crate::modhost::api::core::observe_hit_numbered(
@@ -4264,7 +4264,7 @@ mod tests {
     /// and the cast of the `Box` instead of what it holds answers for the `Box`, never for the observer: the form
     /// that is easy to get wrong.
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn the_host_finds_its_observer_by_upcasting_in_either_order_and_not_by_the_box() {
         use std::any::{Any, TypeId};
         struct Recorder;
@@ -4288,7 +4288,7 @@ mod tests {
     /// A play made takes what its observers hold, not what the last play left held: a part held for a
     /// play that is gone is shown again in the next. Control: the line in `Play::new` removed fails this.
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn a_new_play_does_not_inherit_the_parts_held_before_it() {
         use crate::hideui::{Part, Parts, hold, shows};
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish_claims};
@@ -4301,7 +4301,7 @@ mod tests {
     /// The host's observer answers each frame with the parts a mod holds, and the Stat Window is given
     /// back by the "Use the game's windows" switch. Control: with nothing held it holds nothing.
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn the_hosts_observer_holds_what_is_published() {
         use crate::hideui::Part;
         use crate::hooks::Observer;
@@ -4320,7 +4320,7 @@ mod tests {
         publish_claims(&HudClaimsRegistry::new());
     }
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn weapon_sets_use_matches_native_carousel_and_preserves_input() {
         let mut native = play();
         let mut addon = play();
@@ -4371,7 +4371,7 @@ mod tests {
     /// the snapshot reports the lines and the HUD carousel keeps its ability
     /// bar on screen. Without a claim both stay stock.
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_chat_history_r2_scrolls_claimed_chat_and_keeps_ability_bar() {
         use crate::modhost::ui::claims::InstanceToken;
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish_claims};
@@ -4543,7 +4543,7 @@ mod tests {
     pub(super) fn play() -> Play {
         play_as("test")
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn play_as(account: &str) -> Play {
         crate::modhost::api::core::fixture_demand(true);
         struct Nowhere;
@@ -4568,7 +4568,7 @@ mod tests {
     /// reports sends the note first, and it names EQOA Enhanced. The control:
     /// a server that offered none gets no note at all.
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn the_note_on_the_wire_is_labelled() {
         let mut p = play();
         p.session.record = Some(Vec::new());
@@ -4601,7 +4601,7 @@ mod tests {
         );
     }
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn mod_profiles_world_entry_uses_character_not_account_and_survives_loading() {
         use crate::modhost::profiles::{Character, Document, Store};
         let account = "ACCOUNT_CANARY_NOT_A_CHARACTER";
@@ -4630,7 +4630,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_health_play_snapshot_and_actual_hud_cache_predicate_follow_publication() {
         use crate::modhost::ui::hud_claims::{publish, published_health_hidden};
         struct Reset;
@@ -4718,7 +4718,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_play_click_gates_hidden_compass_ability_bar_and_chat_while_keys_and_typing_work() {
         use crate::modhost::ui::claims::InstanceToken;
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish, publish_claims};
@@ -4911,7 +4911,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_addon_manager_open_from_options_exits_mode_34_and_restores_all_hud_elements_and_connect_gap_cache()
      {
         use crate::modhost::ui::claims::InstanceToken;
@@ -5094,7 +5094,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_play_steady_frame_does_not_rebuild_atlas() {
         let mut p = play();
         let vui = crate::ui::Vui::new(
@@ -5121,7 +5121,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_snapshot_menu_mode_semantics_match_reference() {
         let mut p = play();
         let _ = p.loading.wait.take();
@@ -5320,7 +5320,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_minimap_stays_up_in_chat_history_mode() {
         use crate::modhost::ui::claims::InstanceToken;
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish_claims};
@@ -5431,7 +5431,7 @@ mod tests {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 impl Play {
     /// The Mods & Addons key works only where its window would be shown and usable: not on the
     /// loading screen, not with the full map up (the window would open unseen behind it), not
@@ -5475,7 +5475,7 @@ impl Play {
         (mark, e.creature.as_ref().and_then(|c| self.merc_tag(c)))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     pub(crate) fn fork_plate_points(&self) -> Vec<(u32, [f32; 3])> {
         if self.loading.up() {
             return Vec::new();

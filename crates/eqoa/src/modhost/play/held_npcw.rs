@@ -40,14 +40,14 @@ pub(in crate::play) fn show_merchant(play: &mut Play) {
 // helpers (`trade_cancel`, `trade_send`, `chat_mode`, `coin`) are `npcw`'s, so they are reached from here. ----
 
 /// The trade window's two accept marks, as the game's own window shows them.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn trade_marks(play: &Play) -> (bool, bool) {
     (play.npcw.trade.i_accepted, play.npcw.trade.they_accepted)
 }
 
 /// The window a trade request or an open trade would show is put away before it draws (`mode` is the caller's):
 /// its opening flags dropped, the window hidden, and the chat box let go of as `trade_done` does.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn hide_trade_window(play: &mut Play, chat_fixed: bool) {
     play.npcw.trade_ask = false;
     play.npcw.trade_start = false;
@@ -58,14 +58,14 @@ pub(in crate::play) fn hide_trade_window(play: &mut Play, chat_fixed: bool) {
 }
 
 /// The request's own window opens (a pass of a held `trade_ask`): as `trade_offered` leaves it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn show_trade_ask(play: &mut Play) {
     play.mode = 16;
     play.npcw.trade_ask = true;
 }
 
 /// The open trade's window opens (a pass of a held `trade`): as `Trade02` leaves it, the offers kept.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn show_trade(play: &mut Play) {
     // `Trade02`: whatever was up is put away first (the start menu and its inventory stayed beside the trade, and an
     // item picked looked doubled), then the window
@@ -77,43 +77,43 @@ pub(in crate::play) fn show_trade(play: &mut Play) {
 
 /// Both accept marks cleared, as the window's `start` clears them: a held trade never runs `start`, so the last trade's
 /// marks would carry over (and lock the next trade).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn clear_marks(play: &mut Play) {
     play.npcw.trade.clear_accepted();
 }
 
 /// The player's own accept, as the window's accept key marks it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn mark_my_accept(play: &mut Play) {
     play.npcw.trade.i_accepted = true;
 }
 
 /// The partner's accept, put back after a window's `start` cleared it.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn mark_their_accept(play: &mut Play) {
     play.npcw.trade.they_accepted = true;
 }
 
 /// Whether the window has been opened for the next frame (`trade_start`/`trade_ask` still to be taken).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn trade_opening(play: &Play) -> bool {
     play.npcw.trade_start || play.npcw.trade_ask
 }
 
 /// `TradeCancel`: sub 1 to the partner, then `Trade16`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn trade_cancel(play: &mut Play) {
     play.trade_cancel();
 }
 
 /// `TradeSend2`/`6`/`7`: a sub-opcode to the partner.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn trade_send(play: &mut Play, sub: u8) {
     play.trade_send(sub);
 }
 
 /// `TradeOut::Agree` without the window: `TradeSetup`, then `TradeSend2`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn trade_agree(play: &mut Play) {
     let coin = play.coin();
     play.npcw.trade_state.setup(&play.dump.inventory, coin);
@@ -121,13 +121,13 @@ pub(in crate::play) fn trade_agree(play: &mut Play) {
 }
 
 /// The answerer's own trade window is running (mode 16 after the game's Yes: the window started, no question up).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn window_started(play: &Play) -> bool {
     play.npcw.trade.visible && play.npcw.trade.focus >= 0
 }
 
 /// The player's accept taken back, as the window's cancel key does before it sends sub 7.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(in crate::play) fn unmark_my_accept(play: &mut Play) {
     play.npcw.trade.i_accepted = false;
 }

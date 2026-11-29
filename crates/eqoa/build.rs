@@ -30,6 +30,8 @@ fn main() {
     println!("cargo:rerun-if-changed=src/fork_ext/app_icon_ico.rs");
     println!("cargo:rerun-if-changed=resources/app-icon/eqoa-dev.ico");
     println!("cargo:rerun-if-changed=resources/app-icon/eqoa-standard.ico");
+    println!("cargo:rustc-check-cfg=cfg(desktop)");
+    if matches!(std::env::var("CARGO_CFG_TARGET_OS").as_deref(), Ok("windows" | "linux" | "macos")) { println!("cargo:rustc-cfg=desktop"); }
     app_icon_ico::stage();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         match std::env::var("CARGO_CFG_TARGET_ENV").as_deref() {

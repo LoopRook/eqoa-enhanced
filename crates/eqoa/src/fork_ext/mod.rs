@@ -5,12 +5,12 @@ pub mod app_icon;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bundled;
 pub mod chat_history;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) mod host_slots;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[cfg(test)]
 pub(crate) mod example_mods;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) mod map_migration;
 #[cfg(test)]
 pub(crate) mod perf_alloc;

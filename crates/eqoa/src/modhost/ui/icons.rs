@@ -600,43 +600,43 @@ impl IconCache {
 // Safe library & atlas representation (100% safe Rust, zero raw pointers)
 // -----------------------------------------------------------------------------
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 use std::sync::atomic::AtomicU64;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static ATLAS_CLONE_COUNT: AtomicU64 = AtomicU64::new(0);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static SAFE_LIBRARY_CLONE_COUNT: AtomicU64 = AtomicU64::new(0);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static LOOKUP_ATTEMPT_COUNT: AtomicU64 = AtomicU64::new(0);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static RESOURCE_CALL_COUNT: AtomicU64 = AtomicU64::new(0);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn atlas_clone_count() -> u64 {
     ATLAS_CLONE_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn safe_library_clone_count() -> u64 {
     SAFE_LIBRARY_CLONE_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn lookup_attempt_count() -> u64 {
     LOOKUP_ATTEMPT_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn resource_call_count() -> u64 {
     RESOURCE_CALL_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn reset_test_counters() {
     ATLAS_CLONE_COUNT.store(0, Ordering::Relaxed);
@@ -653,7 +653,7 @@ pub struct SafeAtlas {
 
 impl Clone for SafeAtlas {
     fn clone(&self) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         ATLAS_CLONE_COUNT.fetch_add(1, Ordering::Relaxed);
         Self {
             entries: self.entries.clone(),
@@ -671,7 +671,7 @@ pub struct SafeLibrary {
 
 impl Clone for SafeLibrary {
     fn clone(&self) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         SAFE_LIBRARY_CLONE_COUNT.fetch_add(1, Ordering::Relaxed);
         Self {
             surfaces: self.surfaces.clone(),
@@ -928,7 +928,7 @@ pub fn snapshot_size_bytes() -> usize {
 }
 
 #[allow(dead_code)]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn clone_snapshot_arc() -> Option<Arc<SafeLibrary>> {
     SAFE_LIBRARY.with(|sl| sl.borrow().clone())
@@ -1049,7 +1049,7 @@ pub fn update_live_data(lib: &esf::Library, atlas: Option<Arc<SafeAtlas>>, prefe
                     // Look up surfaces first WITHOUT calling make_mut
                     let mut newly_decoded = Vec::new();
                     for id in needed {
-                        #[cfg(not(target_arch = "wasm32"))]
+                        #[cfg(desktop)]
                         LOOKUP_ATTEMPT_COUNT.fetch_add(1, Ordering::Relaxed);
                         let dict_id = id as i32;
                         if let Some((c, s)) = lib.surface(dict_id) {
@@ -1163,7 +1163,7 @@ fn install_native(
                         "enter a loaded world first",
                     );
                 }
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(desktop)]
                 if name == "resource" {
                     RESOURCE_CALL_COUNT.fetch_add(1, Ordering::Relaxed);
                 }

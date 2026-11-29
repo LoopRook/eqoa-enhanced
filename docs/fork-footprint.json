@@ -105,9 +105,9 @@
       "reason": "Reviewed native-only mlua and Dear ImGui spike dependencies, Win32_System_Com for Shell known-folder CoTaskMemFree, plus existing fork/release settings; license metadata follows upstream (AGPL-3.0-or-later since ab32f96)."
     },
     "crates/eqoa/build.rs": {
-      "added": 11,
+      "added": 13,
       "deleted": 3,
-      "reason": "One hook into fork_ext/app_icon_ico for the owner-supplied program icon: stage the chosen .ico in OUT_DIR and feed its images to the unchanged SIZES/dib/ico/resources path. Stack and linker behavior unchanged."
+      "reason": "One hook into fork_ext/app_icon_ico for the owner-supplied program icon: stage the chosen .ico in OUT_DIR and feed its images to the unchanged SIZES/dib/ico/resources path. Stack and linker behavior unchanged. 4a prep item 8 (2026-11-29): the host's one cfg name, `desktop` (windows, linux, macos), is set by two lines here and replaces 'not wasm32' for the host, so Android, which has no Lua or Dear ImGui window code, builds without it."
     },
     "crates/eqoa/src/bindpage.rs": {
       "added": 7,
