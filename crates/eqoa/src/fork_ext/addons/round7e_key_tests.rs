@@ -379,7 +379,7 @@ const CTRL: (bool, bool, bool) = (true, false, false);
 const ALT: (bool, bool, bool) = (false, true, false);
 
 fn runtime() -> Runtime {
-    Runtime::new(Paths::select(std::path::PathBuf::new(), None, None, None))
+    Runtime::new(Paths::select(std::path::PathBuf::new(), None, None))
 }
 
 fn press_key(rt: &mut Runtime, mods: (bool, bool, bool), key: &Key, hosts: &[&Host]) {

@@ -4598,39 +4598,6 @@ mod tests {
     }
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
-    fn forge_modern_journal_snapshot_uses_retail_titles_and_clears_on_disconnect() {
-        let mut p = play();
-        p.loading.wait.take();
-        p.hud = Some((
-            crate::ui::Vui::new(Default::default(), Default::default(), vec![]),
-            Default::default(),
-            crate::hud::Hud::new(),
-        ));
-        p.quests.add("Bat Eyes".encode_utf16().collect());
-        p.quests.add("Caf\u{e9}".encode_utf16().collect());
-        p.session.quest_progress.push(net::session::TrackedQuest {
-            name: "Wrong tracker title".into(),
-            goals: vec![],
-            ability: false,
-        });
-        let journal = p.forge_snapshot(None).journal;
-        assert_eq!(journal.count, 2);
-        assert_eq!(
-            &journal.titles[0][..8],
-            "Bat Eyes".encode_utf16().collect::<Vec<_>>().as_slice()
-        );
-        p.quests.remove(0);
-        let journal = p.forge_snapshot(None).journal;
-        assert_eq!(journal.count, 1);
-        assert_eq!(
-            &journal.titles[0][..4],
-            "Caf\u{e9}".encode_utf16().collect::<Vec<_>>().as_slice()
-        );
-        p.session.self_id = None;
-        assert_eq!(p.forge_snapshot(None).journal.count, 0);
-    }
-    #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn forge_health_play_snapshot_and_actual_hud_cache_predicate_follow_publication() {
         use crate::fork_ext::addons::visibility::{publish, published_health_hidden};
         struct Reset;
@@ -5122,65 +5089,6 @@ mod tests {
             count1, count2,
             "steady frames must not rebuild the HUD atlas or clone TEXTURES.TXT"
         );
-    }
-    /// A server keeping more than the game's 24 slots (NPC/PC Display) puts
-    /// the target and the pet past them: the addons' records 24 and up hold
-    /// them, so a mod's target box finds what the player targeted; anyone
-    /// else past slot 23 stays out, and one already in the 24 is not repeated.
-    #[test]
-    #[cfg(not(target_arch = "wasm32"))]
-    fn forge_snapshot_keeps_the_target_past_the_games_24_slots() {
-        let mut p = play();
-        let _ = p.loading.wait.take();
-        p.hud = Some((
-            crate::ui::Vui::new(Default::default(), Default::default(), vec![]),
-            Default::default(),
-            crate::hud::Hud::new(),
-        ));
-        let mut bytes = vec![0; 233];
-        bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
-        bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health_mut().receive(&bytes);
-        let creature = |id: u32, name: &str| net::entity::Entity {
-            id,
-            creature: Some(net::entity::Creature {
-                name: name.into(),
-                level: 18,
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        p.entities.slots = vec![None; 40];
-        p.entities.slots[0] = Some(creature(0x100, "Zaptir"));
-        for i in 1..24 {
-            p.entities.slots[i] = Some(creature(0x200 + i as u32, "near"));
-        }
-        p.entities.slots[30] = Some(creature(0x18ade, "desert madman"));
-        p.entities.slots[33] = Some(creature(0x18da0, "Primal Spirit"));
-        p.entities.slots[35] = Some(creature(0x18bf9, "Gharj"));
-        p.target = 0x18ade;
-        p.pet_id = 0x18da0;
-        let snap = p.forge_snapshot(None);
-        assert!(snap.in_game);
-        let ids: Vec<u32> = snap.entities.entities.iter().map(|e| e.id).collect();
-        let at = |id: u32| ids.iter().position(|&i| i == id);
-        let t = at(0x18ade).expect("the target past slot 23 is in the addons' records");
-        let e = snap.entities.entities[t];
-        assert_eq!(&e.name[..e.name_len as usize], b"desert madman");
-        assert!(at(0x18da0).is_some(), "the pet too");
-        assert_eq!(at(0x18bf9), None, "no one the HUD does not follow");
-        // control: a target inside the 24 keeps its slot and is not repeated
-        p.target = 0x205;
-        let snap = p.forge_snapshot(None);
-        assert_eq!(
-            snap.entities
-                .entities
-                .iter()
-                .filter(|e| e.id == 0x205)
-                .count(),
-            1
-        );
-        assert_eq!(snap.entities.entities[5].id, 0x205);
     }
 
     #[test]

@@ -288,7 +288,7 @@ fn round4_snapshot_read_cost_micro_body() {
     let mut acc = 0u64;
     for _ in 0..n {
         let snap = cell.get();
-        acc += snap.abilities.ability_count as u64;
+        acc += snap.ui_mode as u64;
     }
     eprintln!("R4P Snapshot is {} bytes; Cell::get + one field: {:.2} us ({acc})", std::mem::size_of::<Snapshot>(), t.elapsed().as_secs_f64() * 1e6 / n as f64);
 }

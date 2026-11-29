@@ -31,7 +31,7 @@ fn keys_setup() -> Context {
 }
 
 fn keys_runtime() -> KeysRuntime {
-    KeysRuntime::new(KeysPaths::select(PathBuf::new(), None, None, None))
+    KeysRuntime::new(KeysPaths::select(PathBuf::new(), None, None))
 }
 
 /// One key down and up through the runtime, as the window gives it; `true` when the press was kept from the game.

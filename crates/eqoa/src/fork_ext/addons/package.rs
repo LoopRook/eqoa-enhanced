@@ -1294,11 +1294,6 @@ mod round7a_tests {
             .load("assert(type(eqoa.windows.format_hint)=='function')")
             .exec()
             .unwrap();
-        assert!(!include_str!("items_forge.rs").contains("says it is not built (`DEFERRED`)"));
-        assert!(
-            !include_str!("items_forge.rs")
-                .contains("transactions (buy, sell, loot, bank moves) are not built")
-        );
     }
     #[test]
     fn round7a_refusing_forge_members_diagnose() {

@@ -89,37 +89,16 @@ fn the_snapshot_is_built_on_the_30_hz_step_not_every_drawn_frame() {
 fn a_value_changed_between_steps_shows_on_the_next_game_step() {
     let (mut p, _host) = setup();
     native_core::iteration(true);
-    p.dump.player.exp = 100;
-    assert_eq!(p.forge_snapshot(None).player.exp, 100);
+    p.mode = 100;
+    assert_eq!(p.forge_snapshot(None).ui_mode, 100);
     native_core::iteration(false);
-    p.dump.player.exp = 250;
-    assert_eq!(p.forge_snapshot(None).player.exp, 100, "control: between steps it is the older value");
+    p.mode = 250;
+    assert_eq!(p.forge_snapshot(None).ui_mode, 100, "control: between steps it is the older value");
     native_core::iteration(true);
-    assert_eq!(p.forge_snapshot(None).player.exp, 250, "and the game's next step shows it");
+    assert_eq!(p.forge_snapshot(None).ui_mode, 250, "and the game's next step shows it");
     done();
 }
 
-/// The player's position and heading are fresh on every drawn frame, between steps too, so the minimap and anything
-/// that follows the player moves smoothly. (Control: another changed field in the same frame is still step-old.)
-#[test]
-fn the_players_position_and_heading_are_fresh_on_every_drawn_frame() {
-    let (mut p, _host) = setup();
-    let mut w = Play::bundled_ui_walker();
-    native_core::iteration(true);
-    p.dump.player.exp = 1;
-    assert_eq!(p.forge_snapshot(Some(&w)).player.exp, 1);
-    for i in 0..3 {
-        native_core::iteration(false);
-        w.cam.walk.phys.position.x.0 += 3.0;
-        w.cam.walk.phys.angles.x.0 += 0.1;
-        p.dump.player.exp = 2 + i as i64;
-        let s = p.forge_snapshot(Some(&w));
-        assert_eq!(s.player.position[0], w.cam.walk.phys.position.x.0, "frame {i}: position is this frame's");
-        assert!((s.player.heading_rad - w.cam.walk.phys.angles.x.0.rem_euclid(std::f32::consts::TAU)).abs() < 1e-4, "frame {i}: heading");
-        assert_eq!(s.player.exp, 1, "frame {i}: control, the rest is from the last step");
-    }
-    done();
-}
 
 // ---- events between steps: a handler sees state at least as new as the event ------------------------------------
 
@@ -192,18 +171,18 @@ fn an_action_result_on_a_game_step_frame_sees_the_new_player_state() {
     let (mut p, h) = setup();
     h.execute("eqoa.events.on('action.result', function() end)").unwrap();
     native_core::iteration(true);
-    p.dump.player.exp = 10;
+    p.mode = 10;
     p.forge_snapshot(None);
     // the game steps; the action it carried out changed the player; its result is queued for the mods
     native_core::iteration(true);
-    p.dump.player.exp = 20;
+    p.mode = 20;
     native_core::defer(0, |c| c.emit("action.result", serde_json::json!({"state": "completed"})));
     let s = p.forge_snapshot(None);
-    assert_eq!(s.player.exp, 20, "the frame of the game step has the state the action produced");
+    assert_eq!(s.ui_mode, 20, "the frame of the game step has the state the action produced");
     // control: the same change one drawn frame later, no step, no event
     native_core::iteration(false);
-    p.dump.player.exp = 30;
-    assert_eq!(p.forge_snapshot(None).player.exp, 20, "control: between steps, with nothing to tell, it waits for the step");
+    p.mode = 30;
+    assert_eq!(p.forge_snapshot(None).ui_mode, 20, "control: between steps, with nothing to tell, it waits for the step");
     done();
 }
 

@@ -2158,7 +2158,7 @@ mod tests {
             health: super::super::claims::HealthSnapshot::new(true, 1, 1),
             ..Default::default()
         };
-        full.player.level = 77;
+        full.ui_mode = 77;
         for disabled in [false, true] {
             if disabled {
                 manager.queue(Command::Enable(
@@ -2187,8 +2187,7 @@ mod tests {
                 .host
                 .snapshot
                 .get()
-                .player
-                .level,
+                .ui_mode,
             77
         );
     }
