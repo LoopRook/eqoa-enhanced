@@ -71,6 +71,14 @@ collision data. After the host pull requests.
 Bag Viewer does not show how many of an item a stack can hold. `Item.max_stack` is already in `eqoa/1`, so this
 is the mod's Lua only (for example "12 / 20" on a stack, or in its tooltip; ask the owner where). Low.
 
+## Bag Viewer: a "destroy" mark for looted items (owner, 2026-11-29)
+
+Like the junk mark, but for items to get rid of rather than sell: junk you never want to sell, or a Lore item you
+already have, that must still be looted so the corpse goes away. Auto-loot takes them and they are destroyed. The catch:
+`eqoa.actions.destroy` always asks the player first (the game's own "Destroy ...?" question, spec §8), so a hands-off
+version needs the owner's ruling on a standing "yes" for marked items (an API change, or a confirm the mark itself
+gives). Also check how a Lore duplicate behaves: the server may refuse to loot it at all.
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
