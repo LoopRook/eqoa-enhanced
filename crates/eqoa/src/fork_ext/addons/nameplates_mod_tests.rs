@@ -129,7 +129,7 @@ fn attach(host: &Host) -> Hud {
 }
 
 fn flags() -> (bool, bool, bool) {
-    (crate::hud::fork_hud::plates_hidden(), crate::hud::fork_hud::damage_hidden(), crate::hud::fork_hud::rings_hidden())
+    (crate::hud::modhud::plates_hidden(), crate::hud::modhud::damage_hidden(), crate::hud::modhud::rings_hidden())
 }
 
 fn bounds(v: &[[f32; 2]]) -> ([f32; 2], [f32; 2]) {

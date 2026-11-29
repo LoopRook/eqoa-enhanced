@@ -185,7 +185,7 @@ fn combat_hit_with_the_players_id_not_known_is_unknown_not_id() {
 /// Window back, though the player's own Stat Window setting is off (F4 and `/stats` do nothing then, so it cannot be
 /// turned on); asked to stop when the mod lets go. The controls: with no mod the server is told 0; a server that turns the
 /// Stat Window off (`qol::STAT_CAPS`) is told 0 whatever a mod holds. The line in `Play::frame` is
-/// `settings::stat_window() || fork_hooks::stat_figures_wanted()`, which is what `agree` repeats here (`frame` needs a
+/// `settings::stat_window() || modplay::stat_figures_wanted()`, which is what `agree` repeats here (`frame` needs a
 /// graphics adapter).
 #[test]
 fn stat_figures_are_asked_for_while_a_mod_holds_the_stat_window_whatever_the_setting_says() {
@@ -193,7 +193,7 @@ fn stat_figures_are_asked_for_while_a_mod_holds_the_stat_window_whatever_the_set
     let (mut p, sent) = play_with_recorder();
     p.session.stat_figures_offer = true;
     assert!(!crate::settings::stat_window(), "the player's setting is off");
-    let agree = |p: &mut Play| p.session.agree_stat_figures(crate::settings::stat_window() || super::fork_hooks::stat_figures_wanted());
+    let agree = |p: &mut Play| p.session.agree_stat_figures(crate::settings::stat_window() || super::modplay::stat_figures_wanted());
     let asked = |p: &mut Play| {
         p.session.flush();
         let m: Vec<Vec<u8>> = super::commands::guaranteed(&sent.borrow()).into_iter().filter(|m| m.starts_with(&[0x84, 0x7E])).collect();

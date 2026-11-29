@@ -323,9 +323,9 @@ fn compass_patches(p: &mut Play) -> Option<Vec<(u32, Option<[f32; 3]>)>> {
     let walker = crate::walker::Walker::new(world, x, z, 0.0);
     let _ = p.loading.wait.take();
     p.hud = Some((crate::ui::Vui::new(Default::default(), Default::default(), vec![]), Default::default(), crate::hud::Hud::new()));
-    crate::hud::fork_hud::PATCHES_DRAWN.with(|d| *d.borrow_mut() = None);
+    crate::hud::modhud::PATCHES_DRAWN.with(|d| *d.borrow_mut() = None);
     p.draw_hud(&mut ui, &walker, 1000, glam::Mat4::IDENTITY, (640, 448));
-    Some(crate::hud::fork_hud::PATCHES_DRAWN.with(|d| d.borrow().clone()).expect("the HUD frame was drawn"))
+    Some(crate::hud::modhud::PATCHES_DRAWN.with(|d| d.borrow().clone()).expect("the HUD frame was drawn"))
 }
 
 /// Review of sync 2026-11-26, upstream's bug at both plotting sites: a roster member that no Channel 0x40 record has

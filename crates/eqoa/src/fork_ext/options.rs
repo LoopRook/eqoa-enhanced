@@ -462,7 +462,7 @@ mod tests {
             for &item in category.items {
                 w.draw(&vui, &mut NullRaster, &o, &mut ups);
                 assert_eq!(w.item, item);
-                assert!(item >= 1000);
+                assert!(item >= super::super::OUTSIDE);
                 let before = settings::client();
                 #[cfg(not(target_arch = "wasm32"))]
                 let mod_before = crate::fork_ext::addons::options::value_by_item(item);

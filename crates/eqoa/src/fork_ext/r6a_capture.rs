@@ -194,8 +194,8 @@ pub(super) fn windows_fingerprint(play: &Play, generation: u64) -> WindowsFinger
         mbox_hash: mh.finish(),
         detail_hash: dh.finish(),
         words_present: play.words.is_some(),
-        merchant_mode: crate::play::npcw::fork_pass::merchant(&play.npcw).mode,
-        merchant_visible: crate::play::npcw::fork_pass::merchant(&play.npcw).visible,
+        merchant_mode: crate::play::npcw::held::merchant(&play.npcw).mode,
+        merchant_visible: crate::play::npcw::held::merchant(&play.npcw).visible,
     }
 }
 
@@ -222,7 +222,7 @@ fn mode_hints(play: &Play, mode: i32) -> Vec<Json> {
             }
             out
         }
-        10 if crate::play::npcw::fork_pass::merchant(&play.npcw).visible => word(161)
+        10 if crate::play::npcw::held::merchant(&play.npcw).visible => word(161)
             .map(|e| vec![hint_entry("triangle", e)])
             .unwrap_or_default(),
         _ => Vec::new(),

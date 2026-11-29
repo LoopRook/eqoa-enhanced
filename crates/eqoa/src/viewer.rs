@@ -3443,7 +3443,7 @@ impl App {
         // a macro set up: the pad is there from then on, controller or none
         connected |= self.macro_run.connects();
         let dead = self.play.as_ref().is_some_and(|p| p.is_dead());
-        crate::fork_ext::prepare_controls(&mut report, connected, true);
+        crate::modhost::pad(&mut report, connected, true);
         let keys = self.console.poll(report, connected, motors, dead);
         #[cfg(not(target_arch = "wasm32"))]
         let keys = self.offer_pad(keys);
@@ -4056,7 +4056,7 @@ impl App {
         }
         let depth = render::depth_view(&device, config.width, config.height);
         let offscreen = surface.is_none().then(|| offscreen_target(&device, &config));
-        self.overlay = crate::fork_ext::overlay();
+        self.overlay = crate::modhost::overlay();
         self.gfx = Some(Gfx { window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title: "EQOA".into(), present_modes: Vec::new(), resized: false, whole: None, surface_state: crate::surface::State::Ready, surface_retry: None, instance: self.instance.clone() });
         // before the world there is nothing to load: the pregame draws
         if self.host.is_some() {
@@ -4287,7 +4287,7 @@ impl App {
             report.merge(&self.touch.report());
             connected = true;
         }
-        crate::fork_ext::prepare_controls(&mut report, connected, false);
+        crate::modhost::pad(&mut report, connected, false);
         let keys = self.console.poll(report, connected, motors, false);
         #[cfg(not(target_arch = "wasm32"))]
         let keys = self.offer_pad(keys);
@@ -7396,14 +7396,14 @@ impl App {
                 if let (Some(p), Some(w)) = (self.play.as_mut(), self.walker.as_mut()) {
                     p.indoor_probe(w, self.frame_s);
                 }
-                crate::fork_ext::hud_stage("hud: mods");
+                crate::modhost::hud_stage("hud: mods");
                 let over = self.overlay.as_mut().and_then(|o| o.frame(crate::hooks::OverlayFrame { window: Some(&g.window), device: &g.device, queue: &g.queue, format: g.config.format, size: (g.config.width, g.config.height), target: &frame.as_ref().map(|f| &f.texture).or(g.offscreen.as_ref())?.create_view(&Default::default()), depth: &g.depth, ui: g.renderer.ui.as_mut(), view_proj: Some(view.view_proj), play: self.play.as_ref(), walker: self.walker.as_ref(), server: self.booted.as_ref().and_then(|s| s.server.as_deref()) }));
                 if let (Some(p), Some(w)) = (&mut self.play, &self.walker) {
                     // Hide UI (`hideui`): a window up or the update's question
                     // shows it all again; the loading screen is never hidden
                     let boxed = crate::update::offer_shown() || crate::report::is_open_local();
                     let hide = crate::hideui::frame(p.wants_ui() || boxed) && !p.loading_up();
-                    crate::fork_ext::hud_stage("hud: Play::hud");
+                    crate::modhost::hud_stage("hud: Play::hud");
                     if let Some(u) = g.renderer.ui.as_mut() {
                         p.hud(u, w, self.clock.elapsed().as_millis() as i64, view.view_proj, (g.config.width, g.config.height), game_frame);
                         // the HUD's quads (the damage numbers under them) made,
@@ -7435,10 +7435,10 @@ impl App {
                             crate::report::draw(vui, &mut r);
                         }
                     }
-                    crate::fork_ext::hud_stage("hud: rings");
+                    crate::modhost::hud_stage("hud: rings");
                     p.draw_rings(&mut g.renderer, &g.device, &g.queue, w, view.view_proj, &self.lib, game_frame);
                     // the map (`map.rs`): its build behind the game, and its view while up
-                    crate::fork_ext::hud_stage("hud: map");
+                    crate::modhost::hud_stage("hud: map");
                     p.map_frame(w, &self.lib, &g.device, &g.queue, g.config.format, (g.config.width, g.config.height), self.frame_s, self.console.sticks());
                     // and the minimap's picture inside, when it is due: the
                     // zones in the game's renderer, before the frame's draw
@@ -7446,7 +7446,7 @@ impl App {
                         let zones: Vec<render::Draw> = self.streamer.iter().flat_map(|s| s.draws()).collect();
                         p.indoor_draw(w, &g.renderer, &g.device, &g.queue, g.config.format, &zones);
                     }
-                    crate::fork_ext::hud_stage("hud: plates and chat labels");
+                    crate::modhost::hud_stage("hud: plates and chat labels");
                     let plates = p.plates();
                     if let Some(t) = g.renderer.text.as_mut() {
                         let mut pv = crate::play::PlateView::of(&w.cam, &w.eye.position, (g.config.width, g.config.height));
@@ -7465,10 +7465,10 @@ impl App {
                         }
                     }
                     // the frame's sends leave at its end (`Play::flush`)
-                    crate::fork_ext::hud_stage("hud: sends");
+                    crate::modhost::hud_stage("hud: sends");
                     p.flush();
                 }
-                crate::fork_ext::hud_stage_end();
+                crate::modhost::hud_stage_end();
                 mark(&mut self.perf, 10);
                 let target = match (&frame, &g.offscreen) {
                     (Some(f), _) => f.texture.create_view(&Default::default()),
@@ -7556,7 +7556,7 @@ impl App {
                 let play = self.play.as_ref();
                 g.renderer.draw_text_around(&g.device, &mut enc, &f.color, &f.depth, f.size, |enc| {
                     if let Some(p) = play {
-                        crate::fork_ext::map::draw_minimap(&p.map, &g.device, enc, &f.color, &f.depth, window, f.size, g.config.format);
+                        crate::modhost::draw_minimap(&p.map, &g.device, enc, &f.color, &f.depth, window, f.size, g.config.format);
                     }
                 });
                 // the map up, over the whole frame (laid out on the window

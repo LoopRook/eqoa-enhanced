@@ -202,13 +202,13 @@ pub(super) fn build(play: &Play) -> [Json; 4] {
     let bank = container(
         "bank",
         &play.dump.bank.items,
-        crate::play::fork_hooks::bank_session_open(play),
+        crate::play::modplay::bank_session_open(play),
         Some(crate::inventory::bank_cap()),
         Some(play.dump.player.p38),
         Json::Null,
         &ctx,
     );
-    let loot = match (crate::play::fork_hooks::loot_session_open(play), play.npcw.corpse.as_ref()) {
+    let loot = match (crate::play::modplay::loot_session_open(play), play.npcw.corpse.as_ref()) {
         (true, Some(corpse)) => {
             let mut loot = container("loot", corpse, true, Some(LOOT_CAPACITY), None, Json::Null, &ctx);
             loot["source"] = SOURCE.with(|s| s.borrow().clone()).map_or(Json::Null, |(id, name)| json!({"entity_id":id,"name":name}));
@@ -221,7 +221,7 @@ pub(super) fn build(play: &Play) -> [Json; 4] {
         _ => Json::Null,
     };
     let shop = &play.npcw.shop;
-    let merchant = match (crate::play::fork_hooks::merchant_session_open(play), shop.id) {
+    let merchant = match (crate::play::modplay::merchant_session_open(play), shop.id) {
         (true, Some(id)) => {
             let (mut state, view) = merchant_window(play, &shop.wares);
             let fields = json!({"entity_id":id,"greeting":greeting(&shop.greeting),"pending":shop.pending,"sell_rate":shop.sell_rate,"buy_rate":shop.buy_rate});
@@ -242,7 +242,7 @@ pub(super) fn build(play: &Play) -> [Json; 4] {
 fn windows_raw(play: &Play) -> Json {
     let (tab, _, lit) = play.items.read_state();
     let (mode, option, row) = play.npcw.merchant_state();
-    let merchant = crate::play::fork_hooks::merchant_session_open(play) && play.npcw.shop.id.is_some();
+    let merchant = crate::play::modplay::merchant_session_open(play) && play.npcw.shop.id.is_some();
     json!({
         "page": {
             "allocated": play.start.is_some(),
@@ -261,9 +261,9 @@ fn windows_raw(play: &Play) -> Json {
 fn key(play: &Play) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (
-        crate::play::fork_hooks::loot_session_open(play),
-        crate::play::fork_hooks::merchant_session_open(play),
-        crate::play::fork_hooks::bank_session_open(play),
+        crate::play::modplay::loot_session_open(play),
+        crate::play::modplay::merchant_session_open(play),
+        crate::play::modplay::bank_session_open(play),
         play.npcw.shop.id,
         play.npcw.shop.pending,
     )

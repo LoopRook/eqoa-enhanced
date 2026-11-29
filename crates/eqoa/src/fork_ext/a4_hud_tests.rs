@@ -679,7 +679,7 @@ fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
     assert_eq!(hud.pick(mini_pt), None, "hidden minimap must have no click area");
     assert_eq!(hud.pick(meter_view_pt), None, "hidden meter must have no click area");
     assert!(
-        !crate::hud::fork_hud::skip_pick(Pick::Report),
+        !crate::hud::modhud::skip_pick(Pick::Report),
         "Report button must never be suppressed"
     );
 
@@ -705,22 +705,22 @@ fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
     let mut menus = crate::hudmenu::HudMenus::default();
     menus.stacked = true;
     publish_claims(&HudClaimsRegistry::new());
-    assert!(crate::hud::fork_hud::hud_menu_visible(&menus));
-    assert!(crate::hud::fork_hud::utility_bar_visible());
+    assert!(crate::hud::modhud::hud_menu_visible(&menus));
+    assert!(crate::hud::modhud::utility_bar_visible());
 
     let mut sp_reg = HudClaimsRegistry::new();
     sp_reg.disable("spell_bars", owner, "bars_mod");
     publish_claims(&sp_reg);
-    assert!(!crate::hud::fork_hud::hud_menu_visible(&menus), "spell_bars hides stacked spell bars");
-    assert!(crate::hud::fork_hud::utility_bar_visible(), "spell_bars leaves utility_bars visible");
+    assert!(!crate::hud::modhud::hud_menu_visible(&menus), "spell_bars hides stacked spell bars");
+    assert!(crate::hud::modhud::utility_bar_visible(), "spell_bars leaves utility_bars visible");
 
     let mut ut_reg = HudClaimsRegistry::new();
     ut_reg.disable("utility_bars", owner, "bars_mod");
     publish_claims(&ut_reg);
-    assert!(crate::hud::fork_hud::hud_menu_visible(&menus), "utility_bars leaves stacked spell bars visible");
-    assert!(!crate::hud::fork_hud::utility_bar_visible(), "utility_bars hides utility bars");
+    assert!(crate::hud::modhud::hud_menu_visible(&menus), "utility_bars leaves stacked spell bars visible");
+    assert!(!crate::hud::modhud::utility_bar_visible(), "utility_bars hides utility bars");
     assert_eq!(
-        crate::hud::fork_hud::utility_point(&mut menus, [50.0, 50.0]),
+        crate::hud::modhud::utility_point(&mut menus, [50.0, 50.0]),
         None,
         "hidden utility bars take no clicks"
     );
@@ -1841,10 +1841,10 @@ fn a4_spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
     for sel in [0, 1, 2, 3, 4, 5] {
         menus.sel = sel;
         let mut r = CountingRaster::default();
-        crate::hud::fork_hud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
+        crate::hud::modhud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
         assert!(r.total() > 0, "carousel sel={sel}: negative control must draw");
         assert!(
-            crate::hud::fork_hud::hud_menu_visible(&menus),
+            crate::hud::modhud::hud_menu_visible(&menus),
             "carousel sel={sel}: negative control must be visible"
         );
         let pt = carousel_click_pt(&menus);
@@ -1862,20 +1862,20 @@ fn a4_spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
     for sel in [0, 1, 4, 5] {
         menus.sel = sel;
         let mut r = CountingRaster::default();
-        crate::hud::fork_hud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
+        crate::hud::modhud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
         assert_eq!(r.total(), 0, "carousel sel={sel}: spell_bars must suppress drawing");
         assert!(
-            !crate::hud::fork_hud::hud_menu_visible(&menus),
+            !crate::hud::modhud::hud_menu_visible(&menus),
             "carousel sel={sel}: spell_bars must gate clicks & right-click autocast off"
         );
     }
     for sel in [2, 3] {
         menus.sel = sel;
         let mut r = CountingRaster::default();
-        crate::hud::fork_hud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
+        crate::hud::modhud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
         assert!(r.total() > 0, "carousel sel={sel}: spell_bars must leave utility menu drawn");
         assert!(
-            crate::hud::fork_hud::hud_menu_visible(&menus),
+            crate::hud::modhud::hud_menu_visible(&menus),
             "carousel sel={sel}: spell_bars must leave utility menu clickable"
         );
     }
@@ -1888,20 +1888,20 @@ fn a4_spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
     for sel in [2, 3] {
         menus.sel = sel;
         let mut r = CountingRaster::default();
-        crate::hud::fork_hud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
+        crate::hud::modhud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
         assert_eq!(r.total(), 0, "carousel sel={sel}: utility_bars must suppress drawing");
         assert!(
-            !crate::hud::fork_hud::hud_menu_visible(&menus),
+            !crate::hud::modhud::hud_menu_visible(&menus),
             "carousel sel={sel}: utility_bars must gate clicks off"
         );
     }
     for sel in [0, 1, 4, 5] {
         menus.sel = sel;
         let mut r = CountingRaster::default();
-        crate::hud::fork_hud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
+        crate::hud::modhud::draw_hud_menus(&mut menus, &vui, &mut r, 0, &no_name);
         assert!(r.total() > 0, "carousel sel={sel}: utility_bars must leave spell menu drawn");
         assert!(
-            crate::hud::fork_hud::hud_menu_visible(&menus),
+            crate::hud::modhud::hud_menu_visible(&menus),
             "carousel sel={sel}: utility_bars must leave spell menu clickable"
         );
     }
@@ -1926,21 +1926,21 @@ fn a4_spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
         crate::hudmenu::UPPER_LEFT_AT[1] as f32 + 10.0,
     ];
     assert!(
-        crate::hud::fork_hud::utility_point(&mut menus, ut_pt).is_some(),
+        crate::hud::modhud::utility_point(&mut menus, ut_pt).is_some(),
         "stacked negative control: utility_point must hit when visible"
     );
 
     // Hide spell_bars in stacked layout: spell bars gated off, utility bars still visible & clickable.
     publish_claims(&sp_reg);
-    assert!(!crate::hud::fork_hud::hud_menu_visible(&menus));
-    assert!(crate::hud::fork_hud::utility_bar_visible());
-    assert!(crate::hud::fork_hud::utility_point(&mut menus, ut_pt).is_some());
+    assert!(!crate::hud::modhud::hud_menu_visible(&menus));
+    assert!(crate::hud::modhud::utility_bar_visible());
+    assert!(crate::hud::modhud::utility_point(&mut menus, ut_pt).is_some());
 
     // Hide utility_bars in stacked layout: utility bars gated off & clicks return None, spell bars visible.
     publish_claims(&ut_reg);
-    assert!(crate::hud::fork_hud::hud_menu_visible(&menus));
-    assert!(!crate::hud::fork_hud::utility_bar_visible());
-    assert_eq!(crate::hud::fork_hud::utility_point(&mut menus, ut_pt), None);
+    assert!(crate::hud::modhud::hud_menu_visible(&menus));
+    assert!(!crate::hud::modhud::utility_bar_visible());
+    assert_eq!(crate::hud::modhud::utility_point(&mut menus, ut_pt), None);
 
     publish_claims(&HudClaimsRegistry::new());
 }

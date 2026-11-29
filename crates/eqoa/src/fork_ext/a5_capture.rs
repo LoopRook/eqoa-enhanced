@@ -7,7 +7,7 @@
 //! - **Class Mastery on a session** (`tick`, `mastery_open`, `node_kept`): a mod that holds a `"mastery"` window
 //!   session gets the list the game's own window gets. The list is fetched when the session opens and cleared when it
 //!   closes (as the game fetches it at open and clears it at close), and an inspected skill survives without the
-//!   game's window (the one upstream line, `fork_hooks::mastery_node_kept`).
+//!   game's window (the one upstream line, `modplay::mastery_node_kept`).
 //! - **The steps that ask first** (`ask_mastery`, `dispatch`, `carry_out`): spending training points, buying a skill
 //!   and switching one off. Each puts the client's own question to the player (`addons::confirm`); only their Yes
 //!   reaches `carry_out`, which sends the request the game's own window sends, after checking again that nothing

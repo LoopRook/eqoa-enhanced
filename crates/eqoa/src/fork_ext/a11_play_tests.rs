@@ -971,7 +971,7 @@ fn a11_r2_small_things() {
 
 // ---- fix round 3 ---------------------------------------------------------------------------------------------------------
 
-/// HIGH 1: `Drop for Play` (`fork_hooks::dropped`) must clear both A10 and A11 state on native (a bad merge had moved
+/// HIGH 1: `Drop for Play` (`modplay::dropped`) must clear both A10 and A11 state on native (a bad merge had moved
 /// `a10_play::dropped()` out of `dropped()` into a wasm stub). Negative control: without `a10_play::dropped()` in
 /// `dropped()`, `native_a10::current_mail()` and `current_auction()` remain `Some` after `drop(p)`.
 #[test]

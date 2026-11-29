@@ -203,6 +203,8 @@ mod openurl;
 mod settings;
 mod texcache;
 mod fork_ext;
+/// The host's name for `fork_ext`: the lines it has in the game's own files say `modhost`.
+pub(crate) use fork_ext as modhost;
 mod texpack;
 mod social;
 mod wholist;
@@ -481,7 +483,7 @@ fn volumes(file: &str) -> Result<()> {
 }
 
 fn run(args: &[String]) -> Result<()> {
-    if let Some(r) = fork_ext::modtools::run(args) { return r; }
+    if let Some(r) = modhost::tools::run(args) { return r; }
     // a server's own worlds are built off the player's disc (`serverworlds`)
     #[cfg(not(target_arch = "wasm32"))]
     serverworlds::install();

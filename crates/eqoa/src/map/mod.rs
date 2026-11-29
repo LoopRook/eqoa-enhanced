@@ -2155,7 +2155,7 @@ impl Map {
         } else if let Some(m) = card {
             markers::draw_card(ui, &l.assets, vui, white, m, f(v.to_window(size, m.at())), win);
         }
-        crate::fork_ext::map_toolbar::note(&footprint, c.corners, size);
+        crate::modhost::toolbar_note(&footprint, c.corners, size);
         if let Some(o) = &self.overlay { o.draw(ui, white, w.index, &|at| f(v.to_window(size, at)), [win[0][0],win[0][1],win[1][0],win[1][1]], false); }
         let mut r = l.assets.raster(ui);
         self.buttons = chrome::draw(&mut r, vui, &c);
