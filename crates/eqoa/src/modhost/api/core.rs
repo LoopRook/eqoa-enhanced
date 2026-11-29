@@ -853,7 +853,8 @@ pub(crate) fn observe_text_from(text: &str, color: [f32; 4], speaker: Option<(u1
     let kind = crate::chat::kind_of(&text, color).key();
     let links = crate::modhost::api::start_chat::take_line_links(&text);
     defer(text.len() + 256, move |c| {
-        let message = json!({"seq":c.seq+1,"time":c.source_time.unwrap_or_else(||time_unborrowed(c)),"text":text,"color":{"r":color[0],"g":color[1],"b":color[2],"a":color[3]},"channel":channel,"sender":sender,"kind":kind,"links":links});
+        let mut message = json!({"seq":c.seq+1,"time":c.source_time.unwrap_or_else(||time_unborrowed(c)),"text":text,"color":{"r":color[0],"g":color[1],"b":color[2],"a":color[3]},"channel":channel,"sender":sender,"kind":kind});
+        message["links"] = json!(links);
         if c.chat.len() == 1000 {
             c.chat.pop_front();
         }
@@ -1022,11 +1023,12 @@ pub(crate) fn flush_deferred() {
     crate::modhost::api::window_sessions::flush_outbox();
     // An empty flush (no queued capture, nothing lost, no guide to check) changes nothing: skip the timer, the
     // CORE borrow and `guides::update`. Runs once per VM per frame, so this is the common case.
-    if DEFERRED.with(|d| {
+    let idle = DEFERRED.with(|d| {
         let d = d.borrow();
         !d.flushing && d.queue.is_empty() && d.lost == 0
-    }) && crate::modhost::api::guides::none_set()
-    {
+    });
+    let idle = idle && crate::modhost::api::guides::none_set();
+    if idle {
         return;
     }
     let _timed = crate::modhost::perf::section("deferred.flush");
