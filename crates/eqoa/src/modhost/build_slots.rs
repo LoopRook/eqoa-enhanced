@@ -45,12 +45,8 @@ pub(crate) const NEUTRAL: Slots = Slots {
     update_notes: "UPDATE-NOTES.md",
 };
 
-static SLOTS: RwLock<Slots> = RwLock::new(NEUTRAL);
-
-/// A build's slots, in place of the neutral ones.
-pub(crate) fn set(slots: Slots) {
-    *SLOTS.write().unwrap_or_else(|e| e.into_inner()) = slots;
-}
+/// The slots of this build: the build writes them once, before the host starts (`*SLOTS.write()`); the host reads.
+pub(crate) static SLOTS: RwLock<Slots> = RwLock::new(NEUTRAL);
 
 /// A test's host as this build makes it: the slots the build sets (the one place a host test names the build).
 #[cfg(test)]

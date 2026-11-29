@@ -7,7 +7,7 @@ use crate::modhost::build_slots::{self, Slots};
 /// This build's slots set (every thread's tests may ask again).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn slots() {
-    build_slots::set(Slots {
+    set(Slots {
         shipped: super::bundled::is_shipped_package,
         bundled: |addon| {
             let dir = addon.package_root.file_name().and_then(|n| n.to_str());
@@ -18,6 +18,12 @@ pub(crate) fn slots() {
         #[cfg(test)]
         update_notes: "FORK-UPDATE-NOTES.md",
     });
+}
+
+/// A build's slots, in place of the neutral ones.
+#[cfg(not(target_arch = "wasm32"))]
+fn set(slots: Slots) {
+    *build_slots::SLOTS.write().unwrap_or_else(|e| e.into_inner()) = slots;
 }
 
 /// Before the host starts: the slots, then the mods folder with the mods this build ships in it.
@@ -75,7 +81,7 @@ mod tests {
             let _ = crate::modhost::tools::run(&["mod-api".into(), "--bad".into()]);
             assert_eq!(build_slots::client_version(), env!("CARGO_PKG_VERSION"), "control: no slots, the crate's version");
         }
-        build_slots::set(build_slots::Slots { client_version: || "stale".into(), ..NEUTRAL });
+        super::set(build_slots::Slots { client_version: || "stale".into(), ..NEUTRAL });
         super::slots();
         let out = crate::modhost::tools::run(&["mod-api".into(), "--bad".into()]);
         assert!(matches!(out, Some(Err(_))), "the usage error, from the host's command");
