@@ -774,6 +774,20 @@ pub(crate) fn set_manager_open(open: bool) {
     }
 }
 
+thread_local! {
+    /// What the build says keeps play from being plain (named in the controller's refusal); empty when nothing is said.
+    static NOT_PLAIN_WHY: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// What keeps play from being plain now, said by the build each step (empty when it is plain or says nothing).
+pub(crate) fn set_not_plain_why(why: String) {
+    NOT_PLAIN_WHY.with(|w| {
+        if *w.borrow() != why {
+            *w.borrow_mut() = why;
+        }
+    });
+}
+
 /// `eqoa.windows.focus(ref, {movement})`.
 pub(crate) fn focus(vm: u64, id: &str, movement: bool) -> std::result::Result<(), (&'static str, String)> {
     let Some(session) = find(vm, id) else {
@@ -781,7 +795,9 @@ pub(crate) fn focus(vm: u64, id: &str, movement: bool) -> std::result::Result<()
     };
     with(|s| {
         if !s.env.plain {
-            return Err(("not_ready", "a window or box of the game is up: the controller is the game's".into()));
+            let why = NOT_PLAIN_WHY.with(|w| w.borrow().clone());
+            let tail = if why.is_empty() { String::new() } else { format!(" ({why})") };
+            return Err(("not_ready", format!("a window or box of the game is up: the controller is the game's{tail}")));
         }
         match &s.focus {
             Some(f) if f.id != session.id => Err((
