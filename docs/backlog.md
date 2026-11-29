@@ -81,12 +81,15 @@ the per-item question; at most one confirmation when the mark (or the rule) is f
 an `eqoa/1` addition (the destroy action taking a player-confirmed standing mark), designed with the usual safeguards
 (the mark is the player's own act, listed and removable). Also check how a Lore duplicate behaves: the server may refuse to loot it at all.
 
-## Idea, later: mods on Android (owner, 2026-11-29)
+## Idea, way down the list: mods on Android (owner, 2026-11-29)
 
 Desktop and laptop are the target. The web client is a stretch (the host's C Lua, `mlua` vendored, does not build for
 `wasm32`; no mods folder in a page). Android is closer: C Lua builds with the NDK, upstream has an Android client, and
 the host is not compiled out there. The work would be touch (mod windows and keys assume mouse and keyboard: Shift+O,
-Esc) and getting mods onto the device. A project of its own; after the pull requests, only if the owner wants it.
+Esc) and getting mods onto the device. WAY DOWN THE LIST (owner). What he would actually like there: Auto-loot working on
+Android, without redesigning anything for touch. Auto-loot needs no window, so a headless mod (or the logic moved into
+the client) could do it; also check first whether upstream's own Auto Loot (Extended > Other > General) already covers
+it on Android, since it is part of the client, not a mod.
 
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
