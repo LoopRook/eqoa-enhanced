@@ -600,7 +600,7 @@ fn canonicalize_best_effort(path: &Path) -> PathBuf {
     normalize_path(path)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub fn mods_folder_key(mods_dir: &Path) -> String {
     use sha2::{Digest, Sha256};
     let canonical = canonicalize_best_effort(mods_dir);
@@ -624,7 +624,7 @@ pub fn mods_folder_key(mods_dir: &Path) -> String {
     format!("{:x}", hasher.finalize())
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(desktop))]
 pub fn mods_folder_key(_mods_dir: &Path) -> String {
     String::new()
 }
@@ -1123,7 +1123,7 @@ pub fn install_bundled_mods_if_needed() {
     if INSTALLED_ONCE.swap(true, Ordering::Relaxed) {
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         let mods_dir = crate::fork_ext::mods::mods_dir();
         let config_dir = std::env::var_os("EQOA_CONFIG")

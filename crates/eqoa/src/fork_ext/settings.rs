@@ -102,7 +102,7 @@ pub(super) fn write(c: &ClientOptions, text: &mut String) {
 }
 
 /// The legacy keys the Enhanced HUD toggles were saved under: each is now one of the bundled mods' toggles.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 const TOGGLE_KEYS: &[(&str, &str, &str)] = &[
     ("target_of_target", "eqoa_target_of_target", "target_of_target"),
     ("mana_bars", "eqoa_mana_bars", "mana_bars"),
@@ -113,16 +113,16 @@ const TOGGLE_KEYS: &[(&str, &str, &str)] = &[
 
 pub(super) fn parse(c: &mut ClientOptions, key: &str, value: &str) {
     host::parse(c, key, value);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     host::toggle_key(TOGGLE_KEYS, key, value);
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         let _ = (key, value);
     }
 }
 
 pub fn migrate_configs() {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         // 1. Every multibox window's client options file: write legacy keys to
         // mod storage FIRST, then strip them only after the write succeeds.

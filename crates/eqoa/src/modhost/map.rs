@@ -4,11 +4,11 @@ use render::wgpu;
 /// Native minimap output routing. The underlying map preparation/draw remains upstream's.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_minimap(map: &crate::map::Map, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, depth: &wgpu::TextureView, window: (u32,u32), size:(u32,u32), _format: wgpu::TextureFormat) {
-    #[cfg(not(target_arch="wasm32"))]
+    #[cfg(desktop)]
     crate::modhost::api::map_views::draw(map,device,enc,target,depth,window,size,_format);
-    #[cfg(not(target_arch="wasm32"))]
+    #[cfg(desktop)]
     crate::modhost::api::map_terrain::draw(map,device,enc);
-    #[cfg(target_arch="wasm32")]
+    #[cfg(not(desktop))]
     map.draw_mini(device,enc,target,depth,window,size);
 }
 

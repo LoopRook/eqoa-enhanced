@@ -137,7 +137,7 @@ mod tests {
         let host: usize = crate::modhost::option_rows::ROWS.len();
         let mut want_items = vec![1051, 1052];
         let mut want_page = vec![2001, 2002, 2003, 2004, 2005, 1051, 1052];
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         {
             want_items.push(1053);
             want_page.push(1053);
@@ -161,10 +161,10 @@ mod tests {
         pages.push(page);
         assert!(super::super::pages_fit(&pages));
         assert!(super::super::menus_fit(&pages));
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         assert_eq!(page.items, &[1053]);
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     #[test]
     fn addon_manager_action_requests_open_without_changing_settings_or_companion_rows() {
         crate::modhost::take_open_request();
@@ -176,7 +176,7 @@ mod tests {
     }
     /// The action rows act on ✕ (`activate`), not on a left or right step:
     /// stepping over "Addon Manager" must not open it.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     #[test]
     fn left_and_right_do_not_run_the_action_rows() {
         let mut c = ClientOptions::default();
@@ -196,7 +196,7 @@ mod tests {
     }
     #[test]
     fn number_toggles_change_only_their_own_saved_setting() {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         crate::modhost::ui::toggles::reset_in_memory();
         let defaults = ClientOptions::default();
         let mut c = defaults;
@@ -232,12 +232,12 @@ mod tests {
             (Some(false), Some(false), Some(false)),
             "activating an unknown item does not alter existing toggles"
         );
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         crate::modhost::ui::toggles::reset_in_memory();
     }
     #[test]
     fn number_values_use_game_words_and_unknown_rows_have_no_value() {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         crate::modhost::ui::toggles::reset_in_memory();
         let words = (1..=552)
             .map(|i| match i {
@@ -258,13 +258,13 @@ mod tests {
         assert_eq!(value_text(&vui, 2005, &c), Some(wide("Localized Off")));
         assert_eq!(value_text(&vui, 1051, &c), Some(wide("Open")));
         assert_eq!(value_text(&vui, 9999, &c), None);
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         crate::modhost::ui::toggles::reset_in_memory();
     }
 
     #[test]
     fn combined_tables_preserve_the_upstream_prefix_and_own_every_row_once() {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         crate::modhost::ui::toggles::reset_in_memory();
         let _pages = ForkPages::enter();
         let upstream = super::super::CATEGORIES;
@@ -312,7 +312,7 @@ mod tests {
         assert!(super::super::pages_fit(upstream_pages) && super::super::pages_fit(pages()));
         assert_eq!(fork.name, "Enhanced");
         // five HUD rows (six until the Stats Box's row left with the mod, 2026-11-27) and the Mods & Addons rows
-        assert_eq!(fork.items.len(), if cfg!(target_arch = "wasm32") { 7 } else { 8 }, "five HUD rows and the Mods & Addons rows");
+        assert_eq!(fork.items.len(), if cfg!(not(desktop)) { 7 } else { 8 }, "five HUD rows and the Mods & Addons rows");
         assert_eq!(pages().iter().filter(|c| c.name == "Enhanced HUD" || c.name == "Mods & Addons").count(), 0, "no second fork page");
         assert!(fork.items.len() > super::super::STANDARD_PAGE_ITEMS, "control: the fork's page is more than a standard page's rows");
         assert!(
@@ -331,7 +331,7 @@ mod tests {
     #[test]
     fn the_fork_pages_and_rows() {
         testing::reset(false);
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         crate::modhost::ui::toggles::reset_in_memory();
         let _pages = ForkPages::enter();
         let vui = vui();
@@ -396,7 +396,7 @@ mod tests {
                 assert_eq!(w.item, item);
                 assert!(item >= super::super::OUTSIDE);
                 let before = settings::client();
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(desktop)]
                 let mod_before = crate::modhost::ui::toggles::value_by_item(item);
                 w.key(
                     &vui,
@@ -421,7 +421,7 @@ mod tests {
                     );
                     assert_eq!(settings::client(), before);
                 } else if item >= 2000 {
-                    #[cfg(not(target_arch = "wasm32"))]
+                    #[cfg(desktop)]
                     {
                         let mod_after = crate::modhost::ui::toggles::value_by_item(item);
                         assert_ne!(mod_after, mod_before, "mod toggle {item}");

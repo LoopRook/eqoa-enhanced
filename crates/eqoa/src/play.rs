@@ -17594,4 +17594,4 @@ mod hooks_test;
 #[cfg(test)]
 #[path = "hideui_test.rs"]
 mod hideui_test;
-#[cfg(all(test, not(target_arch = "wasm32")))] #[path = "modhost/play/number_tags_tests.rs"] mod number_tags_tests;
+#[cfg(all(test, desktop))] #[path = "modhost/play/number_tags_tests.rs"] mod number_tags_tests;

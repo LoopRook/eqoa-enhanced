@@ -2,7 +2,7 @@
 //! Fork-owned services. These modules accept plain data and do not depend on the app.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod app_icon;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub mod bundled;
 pub mod chat_history;
 #[cfg(desktop)]
