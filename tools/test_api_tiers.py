@@ -15,7 +15,7 @@ FROZEN = [
     "eqoa.events.combat.hit.data.source", "eqoa.events.raid.changed", "eqoa.events.raid.changed.data.members",
     "eqoa.events.render", "eqoa.events.world.entered", "eqoa.events.chat.message",
     "eqoa.imgui.Begin", "ImGui.Begin", "ImGui.Text", "ImDrawList.AddLine", "ImDrawList.AddRect",
-    "ImGui.GetWindowDrawList", "frontiers_forge.player", "frontiers_forge.player.get", "UiForge.Log", "bit.band",
+    "ImGui.GetWindowDrawList", "bit.band",
 ]
 
 
@@ -153,15 +153,16 @@ class FunctionsAndAliases(unittest.TestCase):
         self.assertIn("eqoa_stats_box", ids)
         self.assertIn("eqoa_turnin", ids)
 
-    def test_compat_names_are_left_out_of_the_counts(self):
-        doc, tier = tiers_for({"m": {"main.lua": "frontiers_forge = nil\nUiForge.Log('x')\n"}})
-        self.assertEqual(tier["UiForge.Log"], "compat")
-        self.assertEqual(tier["frontiers_forge.player.get"], "compat")
-        self.assertEqual(tier["bit.band"], "compat")
-        self.assertEqual(doc["counts"]["compat"], 4)
-        self.assertEqual(doc["counts"]["total"], doc["counts"]["compat"] + doc["counts"]["proven"]
-                         + doc["counts"]["provisional"])
-        self.assertTrue(set(doc["compat"]).isdisjoint(doc["provisional"]))
+    def test_the_bit_names_are_ordinary_provisional_names_and_there_is_no_compat_tier(self):
+        doc, tier = tiers_for({"m": {"main.lua": "local x = 1\n"}})
+        self.assertEqual(tier["bit.band"], "provisional")
+        self.assertIn("bit.band", doc["provisional"])
+        self.assertNotIn("compat", doc)
+        self.assertNotIn("compat", doc["counts"])
+        self.assertEqual(doc["counts"]["total"], doc["counts"]["proven"] + doc["counts"]["provisional"])
+        # control: a mod that calls bit.band proves it
+        doc2, tier2 = tiers_for({"m": {"main.lua": "local y = bit.band(1, 3)\n"}})
+        self.assertEqual(tier2["bit.band"], "proven")
 
     def test_constants_need_a_direct_reference(self):
         _, tier = tiers_for({"m": {"main.lua": "local x = eqoa.items.slots.head\n"}})
@@ -593,8 +594,6 @@ class Output(unittest.TestCase):
         self.assertTrue(set(doc["provisional"]) <= set(FROZEN))
         self.assertNotIn("eqoa.items.find", doc["provisional"])
         self.assertIn("eqoa.items.get", doc["provisional"])
-        self.assertEqual(doc["compat"], sorted(["UiForge.Log", "bit.band", "frontiers_forge.player",
-                                                "frontiers_forge.player.get"]))
         md = self.md.read_text(encoding="utf-8")
         self.assertIn("## raid", md)
         self.assertNotIn("`eqoa.items.find`", md)

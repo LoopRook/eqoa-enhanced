@@ -26,7 +26,6 @@ At the final freeze every `eqoa/1` name is either proven or provisional. The lis
   to be promised, use it in a mod and tell us.
 - Provisional is a statement about how far a name has been used, not about whether it works. Nothing in
   `eqoa.capabilities` changes: a provisional name still reports `supported`.
-- The FrontiersForge compatibility layer (below) is neither proven nor provisional.
 
 Until the final freeze the list is a forecast: it is regenerated whenever a shipped mod starts or stops
 using a name, and a name only moves toward proven unless the project's owner decides otherwise.
@@ -63,7 +62,6 @@ So your mod must **ignore** event fields it does not know, treat a value or erro
   promised; the exact number is not.
 - **Items listed as "under review" in the reference** (a short list in the actions section).
 - Anything about performance.
-- Forge compatibility (below).
 
 ## `eqoa/2`
 
@@ -92,10 +90,9 @@ local c = eqoa.capabilities.get("eqoa.actions.cast")  -- c.status: supported | p
   and it is required for acting (`eqoa.actions.<name>`, `eqoa.windows.takeover`, `eqoa.map.waypoint`). It
   is not a feature test.
 
-## Forge mods
+## Retired: FrontiersForge compatibility
 
-Mods written for FrontiersForge keep loading, and the compatibility is kept up. It is **not** part of the
-`eqoa/1` promise: Forge names, units and index conventions are its own and follow Forge, not this page.
+Retired in the Enhanced release after 0.7.1 (owner's decision, 2026-11-28). Packages written for FrontiersForge (the PCSX2 tool) and UiForge no longer load: the client has its own mod system, and the layer that ran those packages was not worth keeping up beside it. The `frontiers_forge.*` and `UiForge.*` names were never part of the `eqoa/1` promise; removing them was the one planned exception to "a supported name never disappears", used once, and the frozen record changed in the open (358 names out). The last copy of the layer is kept in the project archive (tag `archive-forge-layer-2026-11`).
 
 ## If a name is marked supported but is not
 

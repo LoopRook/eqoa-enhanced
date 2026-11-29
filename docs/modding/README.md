@@ -20,5 +20,3 @@ ever disagree, the client's own answer wins: ask it with `eqoa.capabilities.get(
 The final freeze comes when the API is offered upstream, after upstream has had its say; from then on it
 only grows ([VERSIONING.md](VERSIONING.md)). Names that no shipped mod uses yet are marked provisional
 ([PROVISIONAL.md](PROVISIONAL.md)): they may still be corrected after the freeze, with a release-notes entry.
-Mods written for FrontiersForge keep running through a
-compatibility layer that is not part of that promise.

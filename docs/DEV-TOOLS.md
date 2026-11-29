@@ -52,7 +52,7 @@ python tools/run_gates.py [options]
 ### Steps
 
 1. `round`: `cargo test --locked -p eqoa --bin eqoa -- <filters> --test-threads=1 --nocapture` (filters from `--filter`; step skipped when no filter is provided).
-2. `addons`: `cargo test --locked -p eqoa --bin eqoa fork_ext::addons:: -- --test-threads=1 --nocapture`.
+2. `addons`: `cargo test --locked -p eqoa --bin eqoa modhost:: -- --test-threads=1 --nocapture`.
 3. `full`: `cargo test --locked -p eqoa --bin eqoa -- --test-threads=1 --nocapture --skip round4_ --skip frame_time --skip benchmark --skip scrollback_10000 --skip measure` (extended via `--extra-skip`).
 4. `wasm`: `cargo check --locked -p eqoa --target wasm32-unknown-unknown`.
 5. `footprint`: `python tools/check_fork_footprint.py --base <reviewed_base>`.
@@ -366,13 +366,13 @@ branch when its work merges (work branches may sit on the public repository only
 
 | Job | Gate | Same as |
 |---|---|---|
-| tests | `addons`: `fork_ext::addons::` tests | `run_gates.py` addons |
+| tests | `addons`: `modhost::` tests | `run_gates.py` addons |
 | tests | `full`: whole workspace, `--test-threads=1`, skipping the GPU-bound upstream AO test | `enhanced-dev.yml` |
 | checks | `wasm`: `cargo check` for `wasm32-unknown-unknown` | `run_gates.py` wasm |
 | checks | `program`: `cargo check -p eqoa`, the client as a program rather than its tests (a test-only function called from normal code passes every test gate) | none: locally `run_gates.py --release` builds it |
 | checks | `footprint`, `paths`, `player-release` | `run_gates.py` |
 | checks | `tools`: the Python tool tests | `enhanced-dev.yml` |
-| unix (linux: `ubuntu-22.04`, macos: `macos-15`) | `unix-program`: `cargo check -p eqoa`; `unix-addons`: the `fork_ext::addons::` tests. The mod host's only proof on those systems (nobody here plays on them); no disc, no GPU, SKIPs counted | upstream `dev.yml` runners |
+| unix (linux: `ubuntu-22.04`, macos: `macos-15`) | `unix-program`: `cargo check -p eqoa`; `unix-addons`: the `modhost::` tests. The mod host's only proof on those systems (nobody here plays on them); no disc, no GPU, SKIPs counted | upstream `dev.yml` runners |
 
 Each gate runs even when an earlier one failed. The job summary and the `gate-summary-*`
 artifact (kept 7 days) give pass/fail/ignored counts, the number of `SKIP` lines and the

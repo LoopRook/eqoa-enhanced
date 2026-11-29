@@ -25,7 +25,7 @@ reference, section 2.
 - Draw only inside `eqoa.events.on("render", ...)` (once mode). Register each handler once per enable.
 - Queries return `value, nil` or `nil, Error`. Handle both; `nil, nil` means "nothing there", not failure.
 - Absent is not zero: no HP data is `nil`, not `0`.
-- Indexes start at 1. Times are seconds, headings radians. Do not use Forge's conventions.
+- Indexes start at 1. Times are seconds, headings radians.
 - References (`ref`) expire on zoning or when the thing is gone. Reacquire after `state.reset`.
 - Pair every `Begin`/`End`. Release every claim (`hud.hide`, input claims) on `disabling`,
   `world.leaving` and `state.reset`.
@@ -41,7 +41,6 @@ reference, section 2.
 - Limits: 8 MiB of Lua memory and 4 million instructions per frame for all of the mod's handlers. No
   network, no processes, no `load`, no FFI; files only through `eqoa.files` (or `io.open`) in the mod's
   private area. Do not loop over everything every frame; cache and use events.
-- Do not use Forge APIs in new work.
 
 ## 4. Check your work
 

@@ -125,7 +125,7 @@ Every field the client reads:
 
 A manifest with a missing or wrong required field, an unknown `entryMode`, or an invalid entry in one of the lists is rejected: the mod does not appear, and Mods & Addons shows why. Unknown extra fields are ignored. If a folder holds both `manifest.json` and `mod.json`, `manifest.json` is read.
 
-A folder or a single `.lua` file without a manifest is loaded as a FrontiersForge package (§11), not as an `eqoa/1` mod.
+A folder or a single `.lua` file without a manifest is not a mod: it does not load, and Mods & Addons lists it with the line "Made for FrontiersForge (no mod.json). This client runs eqoa/1 mods only." and no way to enable it (§11).
 
 ### What the player is shown
 
@@ -133,14 +133,14 @@ Mods & Addons lists each mod with its name and id, its state (Disabled, Enabled,
 
 | Line | Shown when |
 |---|---|
-| `Actions: can act on its own (...)` | The mod declares action capabilities. The list names them: `all actions`, or each action; chat reads `chat (ordinary lines)` and `command (slash lines)`; `eqoa.map.waypoint` reads `map waypoint`; `request_factions` reads `ask for faction standings` and `request_combat_record` reads `ask for the combat record`. Every Forge package shows `chat (ordinary lines), command (slash lines), weapon_set`. |
+| `Actions: can act on its own (...)` | The mod declares action capabilities. The list names them: `all actions`, or each action; chat reads `chat (ordinary lines)` and `command (slash lines)`; `eqoa.map.waypoint` reads `map waypoint`; `request_factions` reads `ask for faction standings` and `request_combat_record` reads `ask for the combat record`. |
 | `Provides: ...` | From `provides` (§2): the windows and keys the mod adds. Shown before `Replaces game windows`. |
 | `Replaces game windows: ...`, `Not replaceable in this version: ...`, `Replaces HUD: ...` | From `replaces` (§7). |
 | `Asks you first: destroy an item, destroy several items, drop a quest, give a corpse item to a raid member (master looter), abandon a corpse's loot (master looter), spend training points, buy a Class Mastery skill, refund a Class Mastery skill` | The mod declares `eqoa.actions.destroy`, `destroy_many`, `drop_quest`, `loot_assign`, `loot_abandon`, `train_stats`, `mastery_buy` or `mastery_refund` (or `eqoa.actions.*`); the line names those it declares, in this order. They never appear in `Actions: can act on its own`: the player's own Yes is asked first (§8). |
 | `Can answer NPC dialogs` | The mod declares `eqoa.actions.dialog_answer` or `eqoa.actions.activate_row`. |
 | `Text boxes: can type into and submit the game's open text boxes` | The mod declares `eqoa.actions.input_text`. |
 
-**A mod that changes what it may do is asked about again.** The client remembers, for each mod the player enabled, its kind (native or Forge) and what it declared. If an update changes the kind or widens the declarations, the mod comes back **disabled** with the line "its permissions changed; enable it again to accept", and stays off until the player enables it again. A mod the player has switched off just shows its new lines. The mods that ship with the client, unmodified and in their shipped place, take up their own new declarations silently.
+**A mod that changes what it may do is asked about again.** The client remembers, for each mod the player enabled, its kind and what it declared. If an update changes the kind or widens the declarations, the mod comes back **disabled** with the line "its permissions changed; enable it again to accept", and stays off until the player enables it again. A mod the player has switched off just shows its new lines. The mods that ship with the client, unmodified and in their shipped place, take up their own new declarations silently.
 
 ### Versions
 
@@ -161,7 +161,7 @@ Mods & Addons lists each mod with its name and id, its state (Disabled, Enabled,
 - `round` is the development round the name came from (§12); it is history, not something to test. Test `status`, or `eqoa.revision`.
 - `reason` says why a name is not supported. `children` lists the names directly below.
 
-Paths are the names on this page: a module (`eqoa.player`), a function (`eqoa.player.get`), a field of a record (`eqoa.player.Player.level`), an event (`eqoa.events.cooldown.started`) and its fields (`eqoa.events.cooldown.started.data.lockout`), an ImGui function (`ImGui.Begin`, also `eqoa.imgui.Begin`), a Forge name (`frontiers_forge.player.GetLevel`).
+Paths are the names on this page: a module (`eqoa.player`), a function (`eqoa.player.get`), a field of a record (`eqoa.player.Player.level`), an event (`eqoa.events.cooldown.started`) and its fields (`eqoa.events.cooldown.started.data.lockout`), an ImGui function (`ImGui.Begin`, also `eqoa.imgui.Begin`).
 
 Asking is free: it never writes a diagnostic. `supported` means the name works; it does not mean there is data right now (no target, a closed window and an unloaded icon still give their ordinary empty answers).
 
@@ -465,7 +465,7 @@ Drawing in the HUD's own style, in the game's HUD pass (under the game's windows
 | Function | Returns |
 |---|---|
 | `eqoa.input.get()` | `InputState = {focused:bool, pad:Pad?, text_capture:bool}`: whether the window has focus, the controller state (nil with no controller) and whether a mod's text editor has the keyboard. Always answers. |
-| `eqoa.input.claim(key:string, suppress:bool=false)` | A `Token` for one key: `"Enter"`, `"Tab"`, `"Backspace"`, `"Escape"`, `"Space"` or a single printable character. With `suppress = true` the game does not see that key in plain play. `busy` if the key is already claimed, except Escape (below). Claims end when the world is left. **Escape is shared by windows** (2026-11-27): a claim of `"Escape"` while another mod's window holds it is granted and holds Escape in front of it; the earlier claims wait in line, and when the holder releases its token (or its mod stops) the claim before it holds Escape again, without being asked for again. A click on a mod's window (a `claim_pointer` area, or a window the mod draws with `ImGui.Begin`) puts its mod's Escape claim in front. **One claim per mod:** `claim("Escape")` again while the mod holds one returns the same claim (an equal token; its place in the line unchanged, its `suppress` as asked now), and one `release` ends it. **Only a mod that can act on Escape holds it:** a claim counts while its mod listens to `input.key`; when the mod's `input.key` or `render` handler fails, its claim of Escape ends (the press the failed handler did not act on is lost; the next goes to the window before it); with no claim that counts, Escape is every mod's and the game's. Escape is kept from the game while any claim that counts asked for `suppress`. Escape is `busy` only while a FrontiersForge package holds it. A mod claims Escape when its window opens and releases it when the window closes. |
+| `eqoa.input.claim(key:string, suppress:bool=false)` | A `Token` for one key: `"Enter"`, `"Tab"`, `"Backspace"`, `"Escape"`, `"Space"` or a single printable character. With `suppress = true` the game does not see that key in plain play. `busy` if the key is already claimed, except Escape (below). Claims end when the world is left. **Escape is shared by windows** (2026-11-27): a claim of `"Escape"` while another mod's window holds it is granted and holds Escape in front of it; the earlier claims wait in line, and when the holder releases its token (or its mod stops) the claim before it holds Escape again, without being asked for again. A click on a mod's window (a `claim_pointer` area, or a window the mod draws with `ImGui.Begin`) puts its mod's Escape claim in front. **One claim per mod:** `claim("Escape")` again while the mod holds one returns the same claim (an equal token; its place in the line unchanged, its `suppress` as asked now), and one `release` ends it. **Only a mod that can act on Escape holds it:** a claim counts while its mod listens to `input.key`; when the mod's `input.key` or `render` handler fails, its claim of Escape ends (the press the failed handler did not act on is lost; the next goes to the window before it); with no claim that counts, Escape is every mod's and the game's. Escape is kept from the game while any claim that counts asked for `suppress`. A mod claims Escape when its window opens and releases it when the window closes. |
 | `eqoa.input.release(token:Token)` | `true` if released, `false` if already gone. |
 | `eqoa.input.capture_text(active:bool)` | Takes the keyboard for a text editor the mod draws: while it holds, plain-play keys do not reach the game, `input.key` also delivers repeats and a `text` field, and the keys go to the mod(s) holding it alone (no other mod hears them; §10). Call it with `true` every frame the editor is open: the hold lapses about a second after the last call (design intent). Returns `true`. |
 | `eqoa.input.rotate_dpad(active:bool)` | Turns the controller's D-pad a quarter turn (up becomes right) for layouts that need it. World only. |
@@ -718,7 +718,7 @@ When `loot.changed` reports a corpse window going (`cause = "close"`) it also ca
 
 | Function | Returns |
 |---|---|
-| `eqoa.quests.list()` | `Quest[]`: the journal's titles in the game's order, at most eight (the game's journal holds eight; were the client ever to hold more, the list stops at eight and the Forge quest log reports itself unavailable). `Quest = {ref:QuestRef, index:uint, title:string}`. |
+| `eqoa.quests.list()` | `Quest[]`: the journal's titles in the game's order, at most eight (the game's journal holds eight). `Quest = {ref:QuestRef, index:uint, title:string}`. |
 | `eqoa.quests.get(ref:QuestRef)` | That `Quest`, or `stale_handle`. |
 
 The journal holds titles only: there are no objective or progress fields in `Quest`. Where the server sends the quest tracker, `eqoa.quests.goals()` (section 4, "Frames") has the goals with how many the player has. Every `QuestRef` goes stale when the journal changes. `quests.changed` carries `{before:Quest[]?, after:Quest[]?, changed:{"records"}}`.
@@ -1327,11 +1327,10 @@ A mod may make the game do things: target, attack, cast, use and move items, loo
 1. **Enabling a mod is the player's permission.** Before enabling, Mods & Addons shows what the mod declares (§2 "What the player is shown").
 2. **Every action needs its capability in `mod.json`.** `eqoa.actions.<name>` grants one action; `eqoa.actions.*` grants them all. A mod whose `mod.json` has no `capabilities` list is refused with `not_declared`; a mod with a list that lacks the capability is refused with `permission_denied`. Either refusal also shows as a diagnostic in Mods & Addons.
 3. `eqoa.actions.*` covers only names under `eqoa.actions.`. Window takeover needs `eqoa.windows.takeover` and moving the map waypoint needs `eqoa.map.waypoint`, each listed by its own name (§7).
-4. **Chat lines are judged by the line that is sent, at every entry point.** A line that starts with `/` needs `eqoa.actions.command`; any other line needs `eqoa.actions.chat`. This holds for `eqoa.actions.chat`, `eqoa.actions.command`, a `chat` or `command` step in a batch, a line typed into the game's chat box with `eqoa.actions.input_text`, and (for a native mod) Forge's `SendChatText`.
-5. **Forge packages** (no `mod.json`) cannot call `eqoa.actions` (`not_declared`). Their own Forge helpers that act (sending chat lines and slash commands, switching weapon sets) are not gated, so every Forge package is labelled in Mods & Addons as able to do those three things.
-6. A native mod that uses the legacy alias `eqoa.WeaponSets.Use` needs `eqoa.actions.weapon_set`.
-7. **Mods act only in the game world.** Outside it (login, character select, loading) every action is refused with `not_in_world`. Mods are not restricted on servers that ask for the game as it was: a player who wants the plain game does not enable mods.
-8. **Reports are never sent by a mod.** A chat or command line whose command is `/bug`, `#bug`, `/feature` or `#feature` (in any letter case, also behind a say, tell, group, guild, shout, reply or similar wrapper) is refused with `permission_denied`, and so is any attempt to operate the game's support and report windows, its report text box or its report confirmation.
+4. **Chat lines are judged by the line that is sent, at every entry point.** A line that starts with `/` needs `eqoa.actions.command`; any other line needs `eqoa.actions.chat`. This holds for `eqoa.actions.chat`, `eqoa.actions.command`, a `chat` or `command` step in a batch, and a line typed into the game's chat box with `eqoa.actions.input_text`.
+5. A native mod that uses the legacy alias `eqoa.WeaponSets.Use` needs `eqoa.actions.weapon_set`.
+6. **Mods act only in the game world.** Outside it (login, character select, loading) every action is refused with `not_in_world`. Mods are not restricted on servers that ask for the game as it was: a player who wants the plain game does not enable mods.
+7. **Reports are never sent by a mod.** A chat or command line whose command is `/bug`, `#bug`, `/feature` or `#feature` (in any letter case, also behind a say, tell, group, guild, shout, reply or similar wrapper) is refused with `permission_denied`, and so is any attempt to operate the game's support and report windows, its report text box or its report confirmation.
 
 The capability is checked before the arguments, except for `chat` and `command`, which check the text first.
 
@@ -1631,16 +1630,12 @@ The `input.key` event carries both: `key` is the plain key, `combo` the full nam
 
 Mod keys are saved by the client per player, separately from the game's own keys.
 
-## 11. FrontiersForge compatibility
+## 11. FrontiersForge compatibility (retired)
 
-The client also runs packages written for FrontiersForge and UiForge (the `frontiers_forge.*` modules, the `UiForge` global, `ImGui`), so that existing UI packages work unchanged. That layer is kept up, and it is **not part of the `eqoa/1` promise** ([VERSIONING.md](VERSIONING.md)): its names, units and index bases are Forge's, not this page's. New mods should use `eqoa`.
+Retired in the Enhanced release after 0.7.1 (owner's decision, 2026-11-28). Packages written for FrontiersForge (the PCSX2 tool) and UiForge no longer load: the client has its own mod system, and the layer that ran those packages was not worth keeping up beside it. The `frontiers_forge.*` and `UiForge.*` names were never part of the `eqoa/1` promise ([VERSIONING.md](VERSIONING.md)); removing them was the one planned exception to "a supported name never disappears", used once, and the frozen record changed in the open (358 names out). The last copy of the layer is kept in the project archive (tag `archive-forge-layer-2026-11`).
 
-What an author needs to know:
-
-- A package without a `mod.json` (a folder with `<name>.lua`, `main.lua` or `init.lua`, or a single `.lua` file) is loaded as a Forge package, always in frame mode. It also sees the `eqoa` global for reading.
-- [SUPPORT-TABLE.md](SUPPORT-TABLE.md) lists every Forge name the client answers and marks the ones that only refuse. Nothing that needs the emulator's memory exists: `frontiers_forge.cave`, `ffi`, raw addresses, window-object memory reads, pointer-based text conversion. Calling one returns nil in Forge's own shape and writes a diagnostic, so a package that probes for them keeps loading.
-- Forge packages are not asked for capabilities. The three things they can do on their own (send chat lines, send slash commands, switch weapon sets) are shown to the player on every Forge package (§2).
-- Forge's conventions stay Forge's: for example its bars and slots count from 0, its health is 0..255, and `Util.IsStartMenuOpen` is true for any game window.
+- A folder or a `.lua` file without a `mod.json` is not a mod. It does not load; Mods & Addons lists it with the line above and no way to enable it.
+- A mod's `entryMode` `"frame"` stays (§3); it is the default, and new mods should set `"once"`.
 
 Two older Enhanced extensions are kept as permanent aliases, with their old shapes: `eqoa.WeaponSets` (`eqoa.WeaponSets.IsAvailable`, `eqoa.WeaponSets.GetCount`, `eqoa.WeaponSets.GetSelected`, `eqoa.WeaponSets.GetIcon`, `eqoa.WeaponSets.GetBadge`, `eqoa.WeaponSets.GetName`, `eqoa.WeaponSets.IsEmpty`, `eqoa.WeaponSets.Use`; sets counted from 0; `Use` returns whether the switch was queued) and `eqoa.ChatHistory()` (returns `{active, steps}`, the polled form of the `chat.history_scroll` event). New mods use `eqoa.actions.weapon_set`, `eqoa.hotbar` and the event instead.
 
