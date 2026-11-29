@@ -4282,9 +4282,13 @@ fn round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_sec
     }
     let scans = bv.eval::<u32>("require('bags').scan_count") - scans_before;
     let per_s = scans as f64 / (cost.secs + 0.001);
+    // The cap is one look every quarter second by the mod's own (wall) clock, so a window of `secs` holds at most
+    // `secs / 0.25` looks and the one that opens it: counted that way, a run that is over in a fraction of a second
+    // (a fast runner) cannot read as a high rate. (`per_s` over so short a window is only the quantisation.)
+    let most = (cost.secs / 0.25).floor() as u32 + 1;
     let state: String = bv.eval("(function() local b = require('bags') return tostring(b.auto_mode) .. ' elig=' .. tostring(next(b.eligible_corpses or {})) .. ' batch=' .. tostring(b.batch_id) .. ' open=' .. tostring(b.pending_open) .. ' last=' .. tostring(b.last_req) .. ' char=' .. tostring(b.character) end)()");
     eprintln!("R65P scans: {scans} in {:.1} s ({per_s:.2} a second); {state}", cost.secs);
-    assert!(per_s <= 4.5, "a flip every frame made {per_s:.1} looks at the zone a second (cap: one every 0.25 s)");
+    assert!(scans <= most, "a flip every frame made {scans} looks at the zone in {:.2} s ({per_s:.1} a second; cap: one every 0.25 s, so {most} here)", cost.secs);
     assert!(per_s > 0.5, "the fight check still looks at the zone ({per_s:.2} a second): {state}");
     if !cfg!(debug_assertions) {
         assert!(cost.mod_ms < RELEASE_AUTO_ON_MS, "Auto-loot on in a crowded zone costs {:.3} ms a frame (budget {RELEASE_AUTO_ON_MS})", cost.mod_ms);
@@ -6387,15 +6391,19 @@ fn owner_h_the_auction_line_goes_away_by_itself() {
 fn owner_h_auction_line_body() {
     let Some(mut bv) = trade_setup("owner h auction line") else { return };
     bv.open();
-    bv.lua().load("require('bags').NOTICE_SECS = 0.05").exec().unwrap();
+    // the line lives NOTICE_SECS of the mod's wall clock: long here, so a slow runner cannot lose it before it is read,
+    // and then made to expire at once instead of waited for, so a fast one cannot see it too early either
+    bv.lua().load("require('bags').NOTICE_SECS = 3600").exec().unwrap();
     let (x, y, _) = bv.action_hit("Auction").expect("the Auction button");
     bv.click((x, y));
     bv.frames(2);
     let (text, _) = bv.result_text().expect("the line is there");
     assert!(text.contains("Auction window is a mod"), "{text}");
-    std::thread::sleep(std::time::Duration::from_millis(150));
     bv.frames(3);
-    assert_eq!(bv.result_text(), None, "the line is gone after a few seconds");
+    assert!(bv.result_text().is_some(), "control: with time left the line stays");
+    bv.lua().load("require('bags').result.expires = os.clock() - 1").exec().unwrap();
+    bv.frames(3);
+    assert_eq!(bv.result_text(), None, "the line is gone once its time is up");
     // an action of any kind replaces it as before, and the viewer is open still
     assert!(bv.is_open());
     bv.clean();
