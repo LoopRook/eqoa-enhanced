@@ -186,6 +186,17 @@ fn create_base_host() -> Result<BaseHost> {
     lua.globals().set("pcall", pcall_fn)?;
 
     #[cfg(test)]
+    {
+        // test-only readers of the host's snapshot, for the tests that check what a callback sees
+        let services = super::services::get(&lua)?;
+        let state = snapshot.clone();
+        services.set("test_in_game", lua.create_function(move |_, ()| Ok(i32::from(state.get().in_game)))?)?;
+        let state = snapshot.clone();
+        services.set("test_start_menu_open", lua.create_function(move |_, ()| Ok(i32::from(state.get().start_menu)))?)?;
+        let state = snapshot.clone();
+        services.set("test_max_hp", lua.create_function(move |_, ()| Ok(state.get().health.max_hp()))?)?;
+    }
+    #[cfg(test)]
     super::services::test_global(&lua)?;
 
     Ok(BaseHost {

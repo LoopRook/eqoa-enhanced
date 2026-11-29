@@ -216,17 +216,10 @@ fn round6a_quests_dump_add_remove_stale_and_zoning() {
 }
 
 #[test]
-
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_mastery_uninitialized_dump_and_reply_subops() {
     let mut p = ready();
     let mut w = Play::bundled_ui_walker();
     let h = forge_host("mastery");
-    let mods = h.registered_modules();
-    h.lua
-        .globals()
-        .set("ff_player", mods.get("frontiers_forge.player").unwrap().clone())
-        .unwrap();
     h.execute(
         r#"
         mlog = {}
@@ -252,7 +245,6 @@ fn round6a_mastery_uninitialized_dump_and_reply_subops() {
         assert(sk == nil and sk_err.code == 'unavailable')
         local node, n_err = eqoa.mastery.selected()
         assert(node == nil and n_err == nil)
-        assert(ff_player.GetCMs() == nil and ff_player.GetCMsSpent() == nil and ff_player.GetCMPct() == nil)
         mlog = {}
         "#,
     )
@@ -279,7 +271,6 @@ fn round6a_mastery_uninitialized_dump_and_reply_subops() {
         local m = eqoa.mastery.get()
         assert(math.abs(m.experience_share - 0.4) < 1e-6)
         assert(m.available == nil and m.spent == nil and m.progress_raw == nil)
-        assert(ff_player.GetCMPct() == 40 and ff_player.GetCMs() == nil)
         mlog = {}
         "#,
     )
@@ -303,7 +294,6 @@ fn round6a_mastery_uninitialized_dump_and_reply_subops() {
         assert(#mlog == 1)
         local m = eqoa.mastery.get()
         assert(m.available == 5 and m.spent == 12 and m.progress_raw == nil)
-        assert(ff_player.GetCMs() == 5 and ff_player.GetCMsSpent() == 12)
         mlog = {}
         "#,
     )
@@ -454,27 +444,18 @@ fn round6a_mastery_uninitialized_dump_and_reply_subops() {
         r#"
         local m = eqoa.mastery.get()
         assert(m.available == 0 and m.spent == 0 and m.experience_share == 0.0 and m.progress_raw == 0)
-        assert(ff_player.GetCMs() == 0 and ff_player.GetCMsSpent() == 0 and ff_player.GetCMPct() == 0)
         "#,
     )
     .unwrap();
 }
 
 #[test]
-
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_camera_third_and_first_person_and_tick_coalescing() {
     let p = ready();
     native_core::fixture_demand(false);
     native_core::manager_demand(true);
     let mut w = Play::bundled_ui_walker();
     let h = forge_host("camera");
-    let mods = h.registered_modules();
-    h.lua
-        .globals()
-        .set("ff_cam", mods.get("frontiers_forge.camera").unwrap().clone())
-        .unwrap();
-    h.execute("ff_util = require('frontiers_forge.util')").unwrap();
 
     // Third person camera state
     w.cam.camera_mode = 3;
@@ -492,16 +473,11 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
         local c, err = eqoa.camera.get()
         assert(err == nil and c.mode == 3 and math.abs(c.distance - 12.0) < 1e-4)
         assert(math.abs(c.position.x - 10.0) < 1e-4 and math.abs(c.position.y - 22.0) < 1e-4 and math.abs(c.position.z - 30.0) < 1e-4)
-        local cpos = ff_cam.GetCoordinates()
-        assert(math.abs(cpos.x - 10.0) < 1e-4 and math.abs(cpos.y - 22.0) < 1e-4 and math.abs(cpos.z - 30.0) < 1e-4)
         assert(c.heading >= 0 and c.heading < 2 * math.pi)
         assert(math.abs(c.pitch - 0.25) < 1e-4)
         local compass, cerr = eqoa.camera.compass()
         assert(cerr == nil and math.abs(compass) < 1e-5)
         -- M4: Util.GetCompassRadians/Degrees match camera.GetFacingRadians/Degrees (raw 0x1FB66AC)
-        assert(math.abs(ff_cam.GetFacingRadians() - (-0.5)) < 1e-4)
-        assert(math.abs(ff_util.GetCompassRadians() - (-0.5)) < 1e-4)
-        assert(math.abs(ff_util.GetCompassDegrees() - ff_cam.GetFacingDegrees()) < 1e-3)
         "#,
     )
     .unwrap();
@@ -536,39 +512,24 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
         assert(c.mode == 0 and c.distance == 0)
         local comp = eqoa.camera.compass()
         assert(math.abs(comp - math.pi / 2) < 1e-4)
-        assert(math.abs(ff_util.GetCompassDegrees() - 90.0) < 1e-2)
         "#,
     )
     .unwrap();
 
-    // M4: without walker/camera, Util.GetCompassRadians returns nil (no player.heading_rad fallback)
+    // M4: without walker/camera there is no compass heading (no player.heading_rad fallback)
     native_core::iteration(true);
     native_core::CORE.with(|c| c.borrow_mut().view.camera_orbit_x = None);
     frame(&p, None, &h);
-    h.execute(
-        r#"
-        assert(ff_cam.GetFacingRadians() == nil)
-        assert(ff_util.GetCompassRadians() == nil)
-        assert(ff_util.GetCompassDegrees() == 0.0)
-        "#,
-    )
-    .unwrap();
+    h.execute("assert(eqoa.camera.compass() == nil)").unwrap();
 }
 
 #[test]
-
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_windows_modes_dialogs_hints_and_outside_world() {
     // Outside world: mode == "none", native_mode == 0, busy == false
     let mut p = super::super::tests::play();
     p.session.self_id = None;
     CORE.with(|c| *c.borrow_mut() = Core::default());
     let h = forge_host("windows");
-    let mods = h.registered_modules();
-    h.lua
-        .globals()
-        .set("ff_wnd", mods.get("frontiers_forge.window").unwrap().clone())
-        .unwrap();
     h.execute(
         r#"
         local w, err = eqoa.windows.get()
@@ -584,18 +545,6 @@ fn round6a_windows_modes_dialogs_hints_and_outside_world() {
         assert(#only_lit == 1 and only_lit[1].button == 'text' and only_lit[1].label == 'Press button')
         local bad_fmt, bad_err = eqoa.windows.format_hint('bogus', 'X')
         assert(bad_fmt == nil and bad_err.code == 'invalid_argument')
-        assert(ff_wnd.FormatButtonHint('triangle', 'Exit') == '|tExit')
-        assert(ff_wnd.FormatButtonHint('dpad_left', 'Prev') == '|-Prev')
-        assert(ff_wnd.FormatButtonHint('dpad_right', 'Next') == '|+Next')
-        assert(ff_wnd.FormatButtonHint('bogus', 'Fallback') == 'Fallback')
-        local pb, pl = ff_wnd.ParseButtonHint('|tExit')
-        assert(pb == 'triangle' and pl == 'Exit')
-        local lb, ll = ff_wnd.ParseButtonHint('|-Prev')
-        assert(lb == 'dpad_left' and ll == 'Prev')
-        local rb, rl = ff_wnd.ParseButtonHint('|+Next')
-        assert(rb == 'dpad_right' and rl == 'Next')
-        local ub, ul = ff_wnd.ParseButtonHint('|zUnknown')
-        assert(ub == nil and ul == 'Unknown')
 
         -- H2: UTF-8 multi-byte / short pipe escapes must never panic parse_hint
         local u1 = eqoa.windows.parse_hint('|é')
@@ -671,7 +620,7 @@ fn round6a_windows_modes_dialogs_hints_and_outside_world() {
     p.mode = 9;
     frame(&p, Some(&w), &h);
     h.execute(
-        "assert(eqoa.windows.get().mode == 'text_dialog' and eqoa.windows.find('text_dialog').dialog.kind == 'text' and ff_wnd.IsTextDialogOpen() == true)",
+        "assert(eqoa.windows.get().mode == 'text_dialog' and eqoa.windows.find('text_dialog').dialog.kind == 'text')",
     )
     .unwrap();
 
@@ -755,8 +704,6 @@ impl IconProvider for TestUiProvider {
 }
 
 #[test]
-
-#[ignore = "D4: needs an eqoa/1 fixture"]
 fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
     let mut p = ready();
     let w = Play::bundled_ui_walker();
@@ -789,15 +736,6 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
 
     set_custom_icon_provider(Some(Box::new(TestUiProvider)));
     let h = forge_host("forge_icons");
-    let mods = h.registered_modules();
-    h.lua
-        .globals()
-        .set("ff_ui", mods.get("frontiers_forge.ui").unwrap().clone())
-        .unwrap();
-    h.lua
-        .globals()
-        .set("ff_merc", mods.get("frontiers_forge.merchant").unwrap().clone())
-        .unwrap();
 
     // Attach GPU texture cache when a wgpu adapter is available (headless CI may skip GPU upload)
     let _gpu_bridge = crate::fork_ext::addons::icons::install_test_gpu_for_host(&h);
@@ -815,15 +753,6 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
             assert(bad_c == nil and bad_cerr.code == 'invalid_argument')
 
             -- Forge UI pinned ui.lua icon helpers (no hallucinated GetDispositionIconTexture)
-            assert(ff_ui.GetDispositionIconTexture == nil)
-            assert(ff_ui.GetDispositionFaceTexId(5) == 0x75)
-            assert(ff_ui.GetClassIconTexId(14) == 0xFB)
-            local t1, w1, h1 = ff_ui.GetClassIconTexture(14)
-            assert(t1 ~= nil and w1 == 32 and h1 == 44)
-            drawn = {}
-            ImGui = { Image = function(tex, w, h) drawn[#drawn + 1] = { tex = tex, w = w, h = h } end }
-            assert(ff_ui.DrawClassIcon(0, 2) == true and drawn[1].w == 64 and drawn[1].h == 88)
-            assert(ff_ui.DrawDispositionIcon(0, 0.5) == true and drawn[2].w == 16 and drawn[2].h == 22)
             "#,
         )
         .unwrap();
@@ -834,7 +763,6 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
     h.execute(
         r#"
         -- Forge merchant GetButtonHint & eqoa MerchantState.button_hint
-        assert(ff_merc.GetButtonHint() == '|tExit')
         assert(eqoa.merchant.get().merchant.button_hint == '|tExit')
 
         -- HotbarSlot.item linked to ItemRef
@@ -856,15 +784,6 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
         assert(eqoa.capabilities.get('eqoa.hotbar.HotbarSlot.item').status == 'supported')
         assert(eqoa.capabilities.get('eqoa.icons.class').status == 'supported')
         assert(eqoa.capabilities.get('eqoa.icons.disposition').status == 'supported')
-        assert(eqoa.capabilities.get('frontiers_forge.player.GetCMs').status == 'supported')
-        assert(ff_ui.GetDispositionIconTexture == nil)
-        assert(eqoa.capabilities.get('frontiers_forge.ui.GetDispositionIconTexture').status == 'unknown')
-        assert(eqoa.capabilities.get('frontiers_forge.ui.GetDispositionFaceTexId').status == 'supported')
-        assert(eqoa.capabilities.get('frontiers_forge.ui.GetClassIconTexId').status == 'supported')
-        assert(eqoa.capabilities.get('frontiers_forge.ui.GetClassIconTexture').status == 'supported')
-        assert(eqoa.capabilities.get('frontiers_forge.merchant.GetButtonHint').status == 'supported')
-        assert(eqoa.capabilities.get('frontiers_forge.camera.GetCoordinates').status == 'supported')
-        assert(eqoa.capabilities.get('frontiers_forge.window.FormatButtonHint').status == 'supported')
         assert(eqoa.capabilities.get('eqoa.windows.Window.rows').status == 'supported')
         assert(eqoa.capabilities.get('eqoa.windows.Window.selected_row').status == 'supported')
         assert(eqoa.capabilities.get('eqoa.windows.Window.scroll_top').status == 'supported')

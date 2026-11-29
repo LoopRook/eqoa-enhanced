@@ -1953,7 +1953,7 @@ mod tests {
         let config = Scratch::new();
         root.native(r#"
             frames=(frames or 0)+1
-            require('frontiers_forge.ui').DisableHealthBar('runtime recovery')
+            SERVICES.test_hold_health('runtime recovery')
             if frames>=2 then
                 ImGui.GetBackgroundDrawList():AddLine(ImVec2.new(128,0),ImVec2.new(128,192),ImGui.GetColorU32(0,1,0,1),4)
             end

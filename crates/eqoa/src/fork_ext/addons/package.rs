@@ -674,12 +674,10 @@ mod tests {
         let temp = TempDir::new("reserved_and_rejections");
         let root = temp.path();
 
-        fs::create_dir_all(root.join("modules").join("frontiers_forge")).unwrap();
+        fs::create_dir_all(root.join("modules").join("hostmod")).unwrap();
         // Deceptive autocomplete/mock files on disk
         fs::write(
-            root.join("modules")
-                .join("frontiers_forge")
-                .join("util.lua"),
+            root.join("modules").join("hostmod").join("util.lua"),
             "error('mock util executed')",
         )
         .unwrap();
@@ -703,19 +701,28 @@ mod tests {
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
 
-        // 1. frontiers_forge.util returns native table, ignoring mock util.lua on disk
+        // 1. a registered host module is returned, ignoring the mock util.lua on disk
+        host.lua
+            .load("registered_util = {IsInGame = function() return 0 end}")
+            .exec()
+            .unwrap();
+        let registered: Table = host.lua.globals().get("registered_util").unwrap();
+        host.register_host_module("hostmod.util", Value::Table(registered)).unwrap();
         let is_in_game: i32 = host
             .lua
-            .load("return require('frontiers_forge.util').IsInGame()")
+            .load("return require('hostmod.util').IsInGame()")
             .eval()
             .unwrap();
         assert_eq!(is_in_game, 0);
 
-        // 2. Known excluded APIs load a guarded table and refuse on use.
-        host.lua
-            .load("local q=require('frontiers_forge.quest'); assert(q.new(0)==nil)")
+        // 2. an unknown FrontiersForge module is refused by name (the layer is gone; its stubs went with it)
+        let quest_err = host
+            .lua
+            .load("require('frontiers_forge.quest')")
             .exec()
-            .unwrap();
+            .unwrap_err()
+            .to_string();
+        assert!(quest_err.contains("unsupported FrontiersForge API: 'frontiers_forge.quest'"), "got: {quest_err}");
 
         // 3. imgui without host module fails naming unsupported reserved module (ignores disk imgui.lua)
         let imgui_err = host
@@ -896,11 +903,9 @@ mod tests {
         let temp = TempDir::new("host_submodules");
         let root = temp.path();
 
-        fs::create_dir_all(root.join("modules").join("frontiers_forge")).unwrap();
+        fs::create_dir_all(root.join("modules").join("hostmod")).unwrap();
         fs::write(
-            root.join("modules")
-                .join("frontiers_forge")
-                .join("player.lua"),
+            root.join("modules").join("hostmod").join("player.lua"),
             "error('deceptive disk player executed')",
         )
         .unwrap();
@@ -911,16 +916,16 @@ mod tests {
         let addon = &disc.addons[0];
         let host = Host::for_addon(addon).unwrap();
 
-        // 1. Register native player table under frontiers_forge.player
+        // 1. Register native player table under hostmod.player
         let player_tbl = host.lua.create_table().unwrap();
         player_tbl.set("name", "NativePlayer").unwrap();
-        host.register_host_module("frontiers_forge.player", Value::Table(player_tbl))
+        host.register_host_module("hostmod.player", Value::Table(player_tbl))
             .unwrap();
 
-        // 2. Requiring frontiers_forge.player returns registered table, beating deceptive disk file
+        // 2. Requiring hostmod.player returns registered table, beating deceptive disk file
         let player_name: String = host
             .lua
-            .load("return require('frontiers_forge.player').name")
+            .load("return require('hostmod.player').name")
             .eval()
             .unwrap();
         assert_eq!(player_name, "NativePlayer");
@@ -1366,15 +1371,5 @@ mod round7a_more_tests {
             .load("local v,e=eqoa.files.list('cap'); assert(v==nil and e.code=='quota')")
             .exec()
             .unwrap();
-    }
-    #[test]
-    fn round7a_chat_native_hook_has_no_emulator_suspension() {
-        let root = std::env::temp_dir().join(format!("eqoa_round7a_chat_{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
-        crate::fork_ext::addons::fixture::eqoa1(&root);
-        let addon = discovery::discover(&root).addons.remove(0);
-        let host = host::Host::for_addon(&addon).unwrap();
-        host.lua.load("local c=require('frontiers_forge.chat'); assert(c.IsSendHookSuspended()==false); c.InstallSendHook(); assert(c.IsSendHookSuspended()==false)").exec().unwrap();
     }
 }
