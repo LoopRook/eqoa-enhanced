@@ -1494,54 +1494,68 @@ fn a6_open_chat_line_opens_the_line_with_the_text_and_sends_nothing() {
 // lets go of every `all` claim, so the Chat mod's line and the Start Menu mod's key are the game's until each mod takes
 // its claim again. Bag Viewer and Dialogs did within seconds; whether Chat and the Start Menu do is this test.
 
-impl Running {
-    /// One frame of this mod: the game's step, then its events and its `render` (where the mods' poll re-takes a claim).
-    fn frame(&self, p: &mut Play) {
-        super::super::begin_iteration(p, true);
-        native_core::flush_deferred();
-        self._bridge
+/// An ImGui context with no GPU behind it, as the bridge's tests make it: the mods' `render` runs inside a frame of it.
+fn bare_context() -> dear_imgui_rs::Context {
+    let mut context = dear_imgui_rs::Context::create();
+    context.set_ini_filename::<std::path::PathBuf>(None).unwrap();
+    context.io_mut().set_display_size([1024.0, 768.0]);
+    context.io_mut().set_delta_time(1.0 / 60.0);
+    context.font_atlas().try_claim_legacy_renderer().unwrap().build();
+    context
+}
+
+/// One frame for each of `mods`: the game's step, then in one ImGui frame each mod's events and its `render` (where the
+/// mods' poll re-takes a claim).
+fn frame_of(context: &mut dear_imgui_rs::Context, p: &mut Play, mods: &[&Running]) {
+    super::super::begin_iteration(p, true);
+    native_core::flush_deferred();
+    context.frame();
+    for m in mods {
+        m._bridge
             .invoke(|| {
-                native_events::dispatch(&self.host)?;
+                native_events::dispatch(&m.host)?;
                 // the mod draws with no GPU here: what its drawing says does not matter, its first lines (the poll) ran
-                let _ = native_events::render(&self.host);
+                let _ = native_events::render(&m.host);
                 Ok(())
             })
             .unwrap();
     }
+    drop(context.render_legacy());
 }
 
 /// The poll that re-takes the claims runs in `render` every `RECLAIM_FRAMES` (120) frames; a run of this many frames
 /// is certain to include one.
 const RECLAIM_RUN: usize = 130;
 
-fn after_the_switch_goes_on_and_off(chat: &Running, menu: &Running, p: &mut Play) {
+fn after_the_switch_goes_on_and_off(context: &mut dear_imgui_rs::Context, chat: &Running, menu: &Running, p: &mut Play) {
     window_takeover::set_use_game_windows(true);
-    chat.frame(p);
-    menu.frame(p);
+    frame_of(context, p, &[chat, menu]);
     assert!(!window_takeover::is_taken(TakeoverKind::ChatEntry), "the switch released the Chat mod's line");
     assert!(!window_takeover::is_taken(TakeoverKind::StartMenu), "the switch released the Start Menu mod's key");
     window_takeover::set_use_game_windows(false);
     for _ in 0..RECLAIM_RUN {
-        chat.frame(p);
-        menu.frame(p);
+        frame_of(context, p, &[chat, menu]);
     }
 }
 
 #[test]
 fn a6_the_chat_and_start_menu_mods_hold_again_after_the_games_windows_switch_goes_on_and_off() {
+    // ImGui keeps one current context for the process: one test at a time makes one
+    let _imgui = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let mut p = ready();
     crate::fork_ext::bindpage::reset_in_memory();
     window_takeover::forget_switch_for_test();
     let chat = start_mod(&bundled_edited("eqoa_chat", None));
     let menu = start_mod(&bundled_edited("eqoa_start_menu", None));
     assert!(window_takeover::is_taken(TakeoverKind::ChatEntry) && window_takeover::is_taken(TakeoverKind::StartMenu), "control: both hold at load");
-    after_the_switch_goes_on_and_off(&chat, &menu, &mut p);
+    let mut context = bare_context();
+    after_the_switch_goes_on_and_off(&mut context, &chat, &menu, &mut p);
     assert!(window_takeover::is_taken(TakeoverKind::ChatEntry), "the Chat mod holds its line again");
     assert!(window_takeover::is_taken(TakeoverKind::StartMenu), "the Start Menu mod holds its key again");
     // and Enter opens the mod's line, not the game's box
     p.chat_key("", true);
     super::super::begin_iteration(&mut p, true);
-    chat.frame(&mut p);
+    frame_of(&mut context, &mut p, &[&chat]);
     assert_eq!(p.mode, 0, "the game's own chat box did not stay open (mode {})", p.mode);
     assert!(ws::get(chat.vm, "chat_entry").is_some(), "Enter opened the Chat mod's line");
     window_takeover::set_use_game_windows(false);
@@ -1551,17 +1565,20 @@ fn a6_the_chat_and_start_menu_mods_hold_again_after_the_games_windows_switch_goe
 /// claimed once at load): both stay the game's and Enter opens the game's box.
 #[test]
 fn a6_without_the_poll_the_switch_leaves_the_chat_line_and_the_start_key_the_games() {
+    // ImGui keeps one current context for the process: one test at a time makes one
+    let _imgui = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let mut p = ready();
     crate::fork_ext::bindpage::reset_in_memory();
     window_takeover::forget_switch_for_test();
     let chat = start_mod(&bundled_edited("eqoa_chat", Some(&|t| t.replace("if frames % RECLAIM_FRAMES == 0 then claim() end", ""))));
     let menu = start_mod(&bundled_edited("eqoa_start_menu", Some(&|t| t.replace("if frames % RECLAIM_FRAMES == 0 then claim() end", ""))));
-    after_the_switch_goes_on_and_off(&chat, &menu, &mut p);
+    let mut context = bare_context();
+    after_the_switch_goes_on_and_off(&mut context, &chat, &menu, &mut p);
     assert!(!window_takeover::is_taken(TakeoverKind::ChatEntry), "without the poll the Chat mod never holds its line again");
     assert!(!window_takeover::is_taken(TakeoverKind::StartMenu), "without the poll the Start Menu mod never holds its key again");
     p.chat_key("", true);
     super::super::begin_iteration(&mut p, true);
-    chat.frame(&mut p);
+    frame_of(&mut context, &mut p, &[&chat]);
     assert_eq!(p.mode, 2, "Enter opened the game's own box");
     window_takeover::set_use_game_windows(false);
 }
