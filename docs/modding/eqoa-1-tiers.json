@@ -1,47 +1,35 @@
 {
  "api": "eqoa/1",
  "schema_version": 1,
- "rule": "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding/examples, uses it (a call or reference, a subscribed event, a field it reads); a name that is the same object under two spellings (`ImGui.X` and `eqoa.imgui.X`) is proven by a use of either; every other frozen name is provisional; the FrontiersForge layer is compat; names not listed are proven.",
+ "rule": "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding/examples, uses it (a call or reference, a subscribed event, a field it reads); a name that is the same object under two spellings (`ImGui.X` and `eqoa.imgui.X`) is proven by a use of either; every other frozen name is provisional; names not listed are proven.",
  "counts": {
   "total": 2246,
-  "proven": 857,
-  "provisional": 1380,
-  "compat": 9,
+  "proven": 858,
+  "provisional": 1388,
   "by_kind": {
    "action": {
     "proven": 88,
-    "provisional": 45,
-    "compat": 0
-   },
-   "compat": {
-    "proven": 0,
-    "provisional": 0,
-    "compat": 9
+    "provisional": 45
    },
    "event": {
     "proven": 47,
-    "provisional": 28,
-    "compat": 0
+    "provisional": 28
    },
    "field": {
     "proven": 379,
-    "provisional": 934,
-    "compat": 0
+    "provisional": 934
    },
    "function": {
-    "proven": 222,
-    "provisional": 280,
-    "compat": 0
+    "proven": 223,
+    "provisional": 288
    },
    "module": {
     "proven": 44,
-    "provisional": 9,
-    "compat": 0
+    "provisional": 9
    },
    "type": {
     "proven": 77,
-    "provisional": 84,
-    "compat": 0
+    "provisional": 84
    }
   }
  },
@@ -120,6 +108,14 @@
   "ImGuiWindowFlags.NoNavInputs",
   "ImGuiWindowFlags.NoScrollWithMouse",
   "ImGuiWindowFlags.None",
+  "bit.arshift",
+  "bit.band",
+  "bit.bnot",
+  "bit.bor",
+  "bit.bxor",
+  "bit.lshift",
+  "bit.rshift",
+  "bit.tobit",
   "eqoa.ChatHistory",
   "eqoa.Error.capability",
   "eqoa.Vec2",
@@ -1426,16 +1422,5 @@
   "eqoa.windows.get_window",
   "eqoa.windows.parse_hint",
   "eqoa.windows.release_focus"
- ],
- "compat": [
-  "bit",
-  "bit.arshift",
-  "bit.band",
-  "bit.bnot",
-  "bit.bor",
-  "bit.bxor",
-  "bit.lshift",
-  "bit.rshift",
-  "bit.tobit"
  ]
 }
