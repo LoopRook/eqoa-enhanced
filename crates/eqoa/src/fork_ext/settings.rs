@@ -2,6 +2,8 @@
 // Upstream portions up to 1e23e80 remain MIT (NOTICE).
 //! Enhanced default migration and HUD-number keys in their existing format.
 use super::ClientOptions;
+#[path = "../modhost/saved.rs"]
+mod host;
 const FILE: &str = "enhanced.opt";
 const DEFAULTS_APPLIED: &str = "first_run_defaults_applied=on";
 
@@ -9,6 +11,7 @@ const DEFAULTS_APPLIED: &str = "first_run_defaults_applied=on";
 /// 64/650; explicit 24/100 was saved and must remain explicit until the
 /// marker is written. Later saves use upstream's serializer and defaults.
 pub(super) fn migrate_defaults() -> Option<ClientOptions> {
+    if let Some(c) = host::migrate_defaults() { return Some(c); }
     migrate_configs();
     let marker = super::store::read(FILE).unwrap_or_default();
     let mut marker = String::from_utf8_lossy(&marker).into_owned();
@@ -87,18 +90,16 @@ pub(super) fn migrate_defaults() -> Option<ClientOptions> {
 #[cfg(test)]
 pub(super) fn reset_test_client() {
     super::testing::put(FILE, DEFAULTS_APPLIED.as_bytes());
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        crate::modhost::ui::toggles::reset_in_memory();
-        crate::modhost::controls::reset_in_memory();
-    }
+    host::reset_test_client();
     // An already-loaded client remains at upstream defaults when this
     // fixture subsequently refuses every read, including the marker.
     if super::store::REFUSE.with(|refuse| refuse.get()) {
         super::set_client(ClientOptions::default());
     }
 }
-pub(super) fn write(_c: &ClientOptions, _text: &mut String) {}
+pub(super) fn write(c: &ClientOptions, text: &mut String) {
+    host::write(c, text);
+}
 
 /// The legacy keys the Enhanced HUD toggles were saved under: each is now one of the bundled mods' toggles.
 #[cfg(not(target_arch = "wasm32"))]
@@ -110,9 +111,10 @@ const TOGGLE_KEYS: &[(&str, &str, &str)] = &[
     ("hud_numbers", "eqoa_hud_numbers", "hud_numbers"),
 ];
 
-pub(super) fn parse(_c: &mut ClientOptions, key: &str, value: &str) {
+pub(super) fn parse(c: &mut ClientOptions, key: &str, value: &str) {
+    host::parse(c, key, value);
     #[cfg(not(target_arch = "wasm32"))]
-    crate::modhost::saved::toggle_key(TOGGLE_KEYS, key, value);
+    host::toggle_key(TOGGLE_KEYS, key, value);
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (key, value);

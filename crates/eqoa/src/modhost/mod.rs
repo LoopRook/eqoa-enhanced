@@ -216,9 +216,6 @@ pub(crate) mod loot_open;
 #[path = "play/stats.rs"]
 pub mod stats;
 pub(crate) mod option_rows;
-#[cfg(desktop)]
-#[cfg(desktop)]
-pub(crate) mod saved;
 pub(crate) mod map;
 pub(crate) mod controls;
 #[cfg(test)]

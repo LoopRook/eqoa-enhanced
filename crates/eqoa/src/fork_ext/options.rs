@@ -2,26 +2,19 @@
 // Upstream portions up to 1e23e80 remain MIT (NOTICE).
 //! The fork's option rows and pages; loaded as an options child.
 //!
-//! Enhanced rows follow all upstream pages. Map and quest rows keep upstream IDs.
+//! Enhanced rows follow all upstream pages. Map and quest rows keep upstream IDs. The page is assembled by the
+//! mod host's page (`host`, the same file upstream's tree attaches as its own child): the toggle rows of the
+//! active mods, the host's rows and their actions are the host's; this file passes in the build's own rows.
 use super::{Category, Note};
 use crate::settings::ClientOptions;
 use vi::ui::{Vui, wide};
 
+#[path = "../modhost/options_page.rs"]
+mod host;
+
 /// The fork's one page, after upstream's last: the Enhanced HUD rows first, then the Mods & Addons
 /// rows (the page was two until 2026-11-13: the Options list ran off the screen).
-const fn categories<const M: usize>(upstream: &[Category]) -> [Category; M] {
-    let n = upstream.len();
-    assert!(M == n + 1);
-    let mut all = [CATEGORY; M];
-    let mut i = 0;
-    while i < n {
-        all[i] = upstream[i];
-        i += 1;
-    }
-    all[n] = CATEGORY;
-    all
-}
-const PAGES: [Category; super::CATEGORIES.len() + 1] = categories(super::CATEGORIES);
+const PAGES: [Category; super::CATEGORIES.len() + 1] = host::categories(super::CATEGORIES, CATEGORY);
 // every page holds its rows (`MENU_MOST`); since upstream's sync 2026-11-25 a page longer than
 // `STANDARD_PAGE_ITEMS` (the Enhanced page) takes the menu's place with its own title
 // (`WndOptions::extended_window`)
@@ -33,79 +26,26 @@ const _: () = assert!(super::menus_fit(&PAGES));
 /// 2000, went with the mod when it left the bundle on 2026-11-27).
 const HUD_ROWS: usize = 5;
 #[cfg(test)]
-thread_local! { static FORK_PAGES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
-#[cfg(not(target_arch = "wasm32"))]
-type DynamicHudEntry = (
-    Vec<(i32, String)>,
-    &'static [Category],
-    &'static [(i32, &'static str)],
-);
-#[cfg(not(target_arch = "wasm32"))]
-thread_local! {
-    static DYNAMIC_HUD_CACHE: std::cell::RefCell<Vec<DynamicHudEntry>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-}
-#[cfg(not(target_arch = "wasm32"))]
-fn dynamic_hud_tables() -> (&'static [Category], &'static [(i32, &'static str)]) {
-    let active = crate::modhost::ui::toggles::active_mod_items();
-    let is_default = active.len() == HUD_ROWS
-        && active
-            .iter()
-            .zip(&ITEMS[ITEMS.len() - HUD_ROWS..])
-            .all(|((id, l), (def_id, def_l))| id == def_id && l == def_l);
-    if is_default {
-        return (&PAGES, ITEMS);
+struct ForkPages(host::EnterPages);
+#[cfg(test)]
+impl ForkPages {
+    fn enter() -> Self {
+        Self(host::EnterPages::enter())
     }
-    DYNAMIC_HUD_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if let Some((_, pages, items)) = cache.iter().find(|(k, _, _)| *k == active) {
-            return (*pages, *items);
-        }
-        let mut pages_vec = PAGES.to_vec();
-        let hud_idx = pages_vec.len() - 1;
-        // the Enhanced HUD rows the active mods offer, then the Mods & Addons rows
-        let page: Vec<i32> = active.iter().map(|(id, _)| *id).chain(CATEGORY.items[HUD_ROWS..].iter().copied()).collect();
-        pages_vec[hud_idx].items = Box::leak(page.into_boxed_slice());
-        let pages_slice: &'static [Category] = Box::leak(pages_vec.into_boxed_slice());
-        let mut items_vec = ITEMS[..ITEMS.len() - HUD_ROWS].to_vec();
-        for (id, label) in &active {
-            let leaked_label: &'static str = Box::leak(label.clone().into_boxed_str());
-            items_vec.push((*id, leaked_label));
-        }
-        let items_slice: &'static [(i32, &'static str)] = Box::leak(items_vec.into_boxed_slice());
-        cache.push((active, pages_slice, items_slice));
-        (pages_slice, items_slice)
-    })
 }
 /// Production always uses appended pages. Upstream fixtures retain their own
 /// tables; the fork's walker explicitly opts into the complete runtime view.
 pub(super) fn pages() -> &'static [Category] {
-    #[cfg(test)]
-    if !FORK_PAGES.with(|enabled| enabled.get()) {
+    if !host::pages_on() {
         return super::CATEGORIES;
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
-        dynamic_hud_tables().0
+        host::dynamic_tables(&PAGES, ITEMS, HUD_ROWS).0
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         &PAGES
-    }
-}
-#[cfg(test)]
-struct ForkPages;
-#[cfg(test)]
-impl ForkPages {
-    fn enter() -> Self {
-        FORK_PAGES.with(|enabled| enabled.set(true));
-        Self
-    }
-}
-#[cfg(test)]
-impl Drop for ForkPages {
-    fn drop(&mut self) {
-        FORK_PAGES.with(|enabled| enabled.set(false));
     }
 }
 /// The build's rows ahead of the host's, and after them (the Enhanced HUD rows): the menu lists the host's
@@ -134,32 +74,21 @@ pub(super) const CATEGORY: Category = Category {
 };
 /// The registered rows: upstream's and the fork's own.
 pub(super) fn items() -> impl Iterator<Item = &'static (i32, &'static str)> {
-    #[cfg(not(target_arch = "wasm32"))]
-    let fork_items = dynamic_hud_tables().1;
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(desktop)]
+    let fork_items = host::dynamic_tables(&PAGES, ITEMS, HUD_ROWS).1;
+    #[cfg(not(desktop))]
     let fork_items = ITEMS;
-    super::EXTENDED_ITEMS.iter().chain(fork_items.iter())
+    host::rows(fork_items)
 }
-/// The fork's toggles: the server and the
+/// The fork's toggles: the host's (the active mods' toggle rows); the server and the
 /// frame follow their setting as upstream's rows do.
 pub(super) fn change(c: &mut ClientOptions, item: i32) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    if crate::modhost::ui::toggles::is_button(item) { return false; }
-    match item {
-        #[cfg(not(target_arch = "wasm32"))]
-        item if item >= crate::modhost::ui::toggles::MOD_OPTION_BASE => {
-            return crate::modhost::ui::toggles::toggle_by_item(item);
-        }
-        // An action row (Open Mods Folder, Combat Parser, Addon Manager) acts
-        // on ✕ (`activate`), not on left or right.
-        _ => return false,
-    }
-    true
+    // An action row (Open Mods Folder, Combat Parser, Addon Manager) acts
+    // on ✕ (`activate`), not on left or right.
+    host::change(c, item)
 }
 pub(super) fn activate(item: i32) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    if crate::modhost::ui::toggles::activate_button(item) { return true; }
-    if crate::modhost::option_rows::activate(item) { return true; }
+    if host::activate(item) { return true; }
     match item {
         1051 => crate::fork_ext::mods::open_mods_folder(),
         1052 => {
@@ -172,10 +101,7 @@ pub(super) fn activate(item: i32) -> bool {
     true
 }
 pub(super) fn value_text(vui: &Vui, item: i32, c: &ClientOptions) -> Option<Vec<u16>> {
-    #[cfg(not(target_arch = "wasm32"))]
-    if crate::modhost::ui::toggles::is_button(item) { return Some(wide("Open")); }
-    let on_off = |on| wide(vui.words.get(if on { 551 } else { 552 }, vui.language));
-    if let Some(text) = crate::modhost::option_rows::value_text(item) { return Some(wide(text)); }
+    if let Some(text) = host::value_text(vui, item, c) { return Some(text); }
     Some(match item {
         1051 => wide("Open"),
         1052 => wide(if crate::fork_ext::mods::is_parser_running() {
@@ -183,10 +109,6 @@ pub(super) fn value_text(vui: &Vui, item: i32, c: &ClientOptions) -> Option<Vec<
         } else {
             "Launch"
         }),
-        #[cfg(not(target_arch = "wasm32"))]
-        item if item >= crate::modhost::ui::toggles::MOD_OPTION_BASE => {
-            crate::modhost::ui::toggles::value_by_item(item).map(on_off)?
-        }
         _ => return None,
     })
 }
