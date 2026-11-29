@@ -256,7 +256,7 @@ fn review1_after_retirement_a_copy_the_player_makes_is_his_own_mod() {
     assert_eq!(lines.iter().filter(|l| l.contains("eqoa_stats_box")).count(), 1, "{lines:?}");
     assert!(!on_record(&i), "taken off the record once taken out");
     // the player copies the example in
-    for file in crate::fork_ext::addons::example_mods::FILES {
+    for file in crate::fork_ext::example_mods::FILES {
         let path = i.mods.join(file.path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, file.data).unwrap();

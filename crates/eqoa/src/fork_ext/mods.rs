@@ -31,13 +31,13 @@ static RUNNING_PARSER: Mutex<Option<Child>> = Mutex::new(None);
 /// Native mods always live beside the executable, even before the folder exists.
 pub fn mods_dir() -> PathBuf {
     #[cfg(not(target_arch = "wasm32"))]
-    return super::addons::mods_folder::mods_dir();
+    return crate::modhost::vm::folder::mods_dir();
     #[cfg(target_arch = "wasm32")]
     PathBuf::from("mods")
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-use super::addons::mods_folder::native_mods_dir;
+use crate::modhost::vm::folder::native_mods_dir;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod portable_root_tests {

@@ -1,7 +1,8 @@
 // Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT (see NOTICE). LoopRook's additions first published in 0.4.6 or later are under the GNU Affero General Public License v3 or later (see LICENSE); upstream and third-party code stays under its own license.
 //! Small diagnostic snapshot; a child of Play's fork adapter, never game logic.
 use super::Play;
-use crate::fork_ext::{addons::visibility, report};
+use crate::fork_ext::report;
+use crate::modhost::ui::hud_claims as visibility;
 use crate::walker::Walker;
 use std::fmt::Write;
 
@@ -242,7 +243,7 @@ mod tests {
 
     #[test]
     fn round4b_gate_report_includes_claimed_hud_elements_and_movement_flags() {
-        use crate::fork_ext::addons::claims::InstanceToken;
+        use crate::modhost::ui::claims::InstanceToken;
         struct Reset;
         impl Drop for Reset {
             fn drop(&mut self) {

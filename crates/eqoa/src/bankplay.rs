@@ -7,7 +7,7 @@
 
 use super::Play;
 use crate::bank::{Bank, BankOut, View};
-#[path = "fork_ext/a1_pass_bank.rs"] pub(in crate::play) mod held;
+#[path = "modhost/play/held_bank.rs"] pub(in crate::play) mod held;
 
 /// `VIBankControl`'s waiting state and the window.
 pub struct BankPlay {

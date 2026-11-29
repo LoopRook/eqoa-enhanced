@@ -25,6 +25,7 @@
     "crates/eqoa/src/hooks_test.rs",
     "crates/eqoa/src/hideui_test.rs",
     "crates/eqoa/src/fork_ext/**",
+    "crates/eqoa/src/modhost/**",
     "crates/eqoa/src/fork_ext/report_core.rs",
     "crates/eqoa/src/report_policy.rs",
     "crates/eqoa/src/report_policy_transport_tests.rs",

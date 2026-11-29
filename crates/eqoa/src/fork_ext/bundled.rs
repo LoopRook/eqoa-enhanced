@@ -664,7 +664,7 @@ struct Registry {
 fn no_links(path: &Path) -> Result<(), String> {
     // Linux and macOS: no link of any owner below the root the path was registered under (`addons/rooted.rs`).
     #[cfg(unix)]
-    return super::addons::rooted::links_below_root(path);
+    return crate::modhost::vm::rooted::links_below_root(path);
     #[cfg(not(unix))]
     {
         for component in path.ancestors() {
@@ -694,7 +694,7 @@ fn no_links(path: &Path) -> Result<(), String> {
 fn read_bounded(path: &Path, limit: usize) -> Result<Option<Vec<u8>>, String> {
     // Linux and macOS: read from the handle opened below the held folders (`addons/rooted.rs`).
     #[cfg(unix)]
-    return match super::addons::rooted::read_file(path, limit) {
+    return match crate::modhost::vm::rooted::read_file(path, limit) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(e) if e == "file not found" => Ok(None),
         Err(e) => Err(format!("cannot read bundle file: {e}")),
@@ -726,7 +726,7 @@ fn read_bounded_by_path(path: &Path, limit: usize) -> Result<Option<Vec<u8>>, St
 
 fn read_registry(config_dir: &Path) -> Result<Registry, String> {
     #[cfg(unix)]
-    super::addons::rooted::register_root(config_dir);
+    crate::modhost::vm::rooted::register_root(config_dir);
     let Some(bytes) = read_bounded(&bundled_registry_path(config_dir), MAX_REGISTRY_BYTES)? else {
         return Ok(Registry::default());
     };
@@ -770,7 +770,7 @@ pub fn load_bundled_registry(config_dir: Option<&Path>, mods_dir: &Path) -> BTre
 
 fn save_bundled_registry(config_dir: &Path, registry: &Registry) -> Result<(), String> {
     #[cfg(unix)]
-    super::addons::rooted::register_root(config_dir);
+    crate::modhost::vm::rooted::register_root(config_dir);
     let path = bundled_registry_path(config_dir);
     no_links(&path)?;
     let bytes = serde_json::to_vec_pretty(
@@ -780,7 +780,7 @@ fn save_bundled_registry(config_dir: &Path, registry: &Registry) -> Result<(), S
     if bytes.len() > MAX_REGISTRY_BYTES {
         return Err("bundled.json exceeds 1 MiB".into());
     }
-    super::addons::storage::atomic_replace(&path, &bytes)
+    crate::modhost::vm::storage::atomic_replace(&path, &bytes)
         .map_err(|e| format!("cannot write bundled.json: {e}"))
 }
 
@@ -826,7 +826,7 @@ fn bootstrap_hashes(path: &str) -> BTreeSet<String> {
 /// (`manifest.json` before `mod.json`) and the entry it chose are among them. Anything else is not.
 pub fn is_shipped_package(package: &str, root: &Path, install_root: &Path, entry: &Path) -> bool {
     #[cfg(unix)]
-    super::addons::rooted::register_root(install_root);
+    crate::modhost::vm::rooted::register_root(install_root);
     if !PACKAGES.contains(&package) {
         return false;
     }
@@ -925,8 +925,8 @@ pub(crate) fn install_bundled_mods_saying(
     let cfg = config_dir.ok_or("config directory unavailable")?;
     #[cfg(unix)]
     {
-        super::addons::rooted::register_root(mods_dir);
-        super::addons::rooted::register_root(cfg);
+        crate::modhost::vm::rooted::register_root(mods_dir);
+        crate::modhost::vm::rooted::register_root(cfg);
     }
     no_links(mods_dir)?;
     let mut registry = read_registry(cfg)?;
@@ -1089,7 +1089,7 @@ fn extract_single_file(
     if file.data.len() > MAX_BUNDLE_FILE_BYTES {
         return Err("embedded bundle file exceeds size limit".into());
     }
-    super::addons::storage::atomic_replace(&path, file.data)
+    crate::modhost::vm::storage::atomic_replace(&path, file.data)
         .map_err(|e| format!("cannot write {}: {e}", file.path))?;
     if existing.is_some() {
         result.files_updated += 1;
@@ -1579,7 +1579,7 @@ mod tests {
             ]
         );
 
-        let discovery = crate::fork_ext::addons::discovery::discover(&mods_dir);
+        let discovery = crate::modhost::vm::discovery::discover(&mods_dir);
         let ids: BTreeSet<String> = discovery.addons.iter().map(|a| a.id.clone()).collect();
         assert!(ids.contains("eqoa_chat"), "eqoa_chat must be discovered on first start");
         for retired in ["wereoxxs_ui", "arpg_ui", "avoids_modern_ui"] {

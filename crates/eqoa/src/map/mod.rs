@@ -86,7 +86,7 @@
 //! does.
 
 #[cfg(not(target_arch = "wasm32"))]
-#[path = "../fork_ext/map_api.rs"]
+#[path = "../modhost/map_api.rs"]
 pub(crate) mod extension;
 pub mod build;
 pub mod cells;

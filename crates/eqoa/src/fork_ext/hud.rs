@@ -13,8 +13,8 @@ use vi::ui::{Raster, Vui};
 pub(crate) fn stat_window_visible() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        crate::fork_ext::addons::window_takeover::use_game_windows()
-            || !crate::fork_ext::addons::visibility::effective_visibility().stat_window
+        crate::modhost::api::window_takeover::use_game_windows()
+            || !crate::modhost::ui::hud_claims::effective_visibility().stat_window
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -49,7 +49,7 @@ fn stat_window_held(ask: StatAsk) -> bool {
         return false;
     }
     #[cfg(not(target_arch = "wasm32"))]
-    crate::fork_ext::addons::window_sessions::queue_event(
+    crate::modhost::api::window_sessions::queue_event(
         "hud.piece_requested",
         serde_json::json!({
             "piece": "stat_window",
@@ -170,7 +170,7 @@ pub(crate) fn draw(vui: &crate::ui::Vui, ui: &mut UiRaster<'_>, _s: &HudState, t
     PATCHES_DRAWN.with(|p| *p.borrow_mut() = Some(_s.patches.iter().map(|m| (m.id, m.pos)).collect()));
     #[cfg(not(target_arch = "wasm32"))]
     {
-        crate::fork_ext::addons::hud_layer::draw_with_target_alpha(vui, ui, target_alpha);
+        crate::modhost::ui::hud_layer::draw_with_target_alpha(vui, ui, target_alpha);
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -236,8 +236,8 @@ pub(crate) use asked::*;
 mod tests {
     use super::*;
     use super::super::{Hud, HudState, MemberState, PatchMember, PetState};
-    use crate::fork_ext::addons::claims::InstanceToken;
-    use crate::fork_ext::addons::visibility::HudClaimsRegistry;
+    use crate::modhost::ui::claims::InstanceToken;
+    use crate::modhost::ui::hud_claims::HudClaimsRegistry;
 
     fn set_claims(elements: &[&str]) {
         let mut reg = HudClaimsRegistry::new();
@@ -245,11 +245,11 @@ mod tests {
         for el in elements {
             reg.disable(el, token, "test");
         }
-        crate::fork_ext::addons::visibility::publish_claims(&reg);
+        crate::modhost::ui::hud_claims::publish_claims(&reg);
     }
 
     fn clear_claims() {
-        crate::fork_ext::addons::visibility::publish_claims(&HudClaimsRegistry::new());
+        crate::modhost::ui::hud_claims::publish_claims(&HudClaimsRegistry::new());
     }
 
     #[derive(Default)]
@@ -936,7 +936,7 @@ mod tests {
         let vui = test_vui();
         let size = (1280, 720);
 
-        crate::fork_ext::addons::visibility::publish(false);
+        crate::modhost::ui::hud_claims::publish(false);
         ui.begin(size);
         let mut hud = Hud::new();
         hud.draw(&vui, &mut assets.raster(&mut ui), &HudState::default());
@@ -974,13 +974,13 @@ mod tests {
         let expected_full = if crate::report_policy::enabled() { 29 } else { 27 };
         assert_eq!(full_quads, expected_full, "stock populated HUD quad count at 1280x720 with no addon");
 
-        set_claims(crate::fork_ext::addons::visibility::ALL_UI_ELEMENTS);
+        set_claims(crate::modhost::ui::hud_claims::ALL_UI_ELEMENTS);
         ui.begin(size);
         let mut hud = Hud::new();
         hud.draw(&vui, &mut assets.raster(&mut ui), &full_state);
         assert!(ui.quads.len() < default_quads, "claiming all elements suppresses stock HUD quads");
 
-        crate::fork_ext::addons::visibility::publish(false);
+        crate::modhost::ui::hud_claims::publish(false);
         ui.begin(size);
         let mut hud = Hud::new();
         hud.draw(&vui, &mut assets.raster(&mut ui), &HudState::default());
@@ -994,11 +994,9 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn forge_hud_claims_draw_again_after_pause_reload_and_shutdown() {
-        use crate::fork_ext::addons::{
-            claims::HealthSnapshot,
-            host::Snapshot,
-            manager::{Command, Manager},
-        };
+        use crate::modhost::ui::claims::HealthSnapshot;
+        use crate::modhost::vm::host::Snapshot;
+        use crate::modhost::manager::{Command, Manager};
         use dear_imgui_rs::{Context, sys};
         use dear_imgui_wgpu::{WgpuInitInfo, WgpuRenderer};
         use std::{
@@ -1142,7 +1140,7 @@ mod tests {
 
         // 2. Pause (suspend_health + publish(false)) -> all draw again
         manager.suspend_health();
-        crate::fork_ext::addons::visibility::publish(false);
+        crate::modhost::ui::hud_claims::publish(false);
         assert_all_drawn(&mut ui, &mut wnd, &mut menus, "after pause");
 
         // 3. Re-step -> claims active again, then Reload -> all draw again on reload boundary
