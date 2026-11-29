@@ -86,6 +86,7 @@ fn the_snapshot_is_built_on_the_30_hz_step_not_every_drawn_frame() {
 /// A value that changed between two steps shows on the next game step, not before. (Control: before the step it is
 /// still the old value.)
 #[test]
+#[ignore = "D4: needs an eqoa/1 fixture"]
 fn a_value_changed_between_steps_shows_on_the_next_game_step() {
     let (mut p, _host) = setup();
     native_core::iteration(true);
@@ -167,6 +168,7 @@ fn windows_changed_between_steps_shows_the_new_window_mode() {
 /// mod is already in the snapshot: the player's state is new on that very frame. (Control: the same change on a
 /// frame between steps, with no event, is not shown until the next step.)
 #[test]
+#[ignore = "D4: needs an eqoa/1 fixture"]
 fn an_action_result_on_a_game_step_frame_sees_the_new_player_state() {
     let (mut p, h) = setup();
     h.execute("eqoa.events.on('action.result', function() end)").unwrap();

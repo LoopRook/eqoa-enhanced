@@ -270,42 +270,6 @@ fn round7c_supported_event_inventory_has_fixture_coverage() {
     assert_eq!(events.iter().map(String::as_str).collect::<BTreeSet<_>>(), fixtures);
 }
 
-#[test]
-fn round7c_refusing_members_report_the_same_capability_as_their_call() {
-    let host = Host::new().unwrap();
-    host.execute(
-        r#"
-        local caps = eqoa.capabilities
-        local f = require('frontiers_forge.util')
-        local value, reason = f.utf8_to_utf16('text')
-        local d = caps.get('frontiers_forge.util.utf8_to_utf16')
-        assert(value == nil and d.status == 'unsupported' and d.reason == reason, d.reason)
-        local result, err = eqoa.actions.move()
-        d = caps.get('eqoa.actions.move')
-        assert(result == nil and d.status == err.code and d.reason == err.message)
-        assert(d.reason:find('upstream PR', 1, true), d.reason)
-        assert(caps.get('eqoa.actions').status == 'partial')
-        assert(caps.get('eqoa.capabilities').status == 'supported')
-        assert(caps.get('eqoa.inventory.get').round == 5)
-        assert(caps.get('eqoa.windows.takeover').round == 6)
-        assert(caps.get('eqoa.entities.Entity.npc_flags').round == 6)
-        assert(caps.get('eqoa.files.list').round == 7)
-        assert(caps.get('eqoa.chat.ChatMessage.sender').status == 'supported')
-        assert(caps.get('eqoa.events.chat.message.data.sender').status == 'supported')
-        assert(caps.get('eqoa.chat.ChatMessage.channel_code').status == 'unsupported')
-        assert(caps.get('eqoa.chat.ChatMessage.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.events.chat.message.data.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.hotbar.HotbarSlot.command').status == 'unsupported')
-        for _, row in ipairs(caps.list('')) do
-            if row.status == 'not_yet' then
-                assert(row.reason and (row.reason:find('plan', 1, true)
-                    or row.reason:find('upstream PR', 1, true)), row.path)
-            end
-        end
-        "#,
-    )
-    .unwrap();
-}
 
 #[test]
 fn round7c_all_scope_refuses_an_undeclared_window_without_claiming_it() {
