@@ -30,6 +30,15 @@ at 7 units; "Out of range." means walk closer). The owner finds it a bit low. Ma
 still (a caster killing from range: the corpse falls out of reach). Check what reach the server really allows before
 changing anything. Low; can wait.
 
+## After the host pull requests: review upstream's recent client features (owner, 2026-11-29)
+
+Go through DabDavis's recent features for what to learn from or reuse. Known so far: his **Auto Loot**
+(Options > Extended > Other > General, 2026-11-25, `loot.rs` `AutoLoot`) takes a corpse's items once it is open
+(skips NO TRADE, carried Lore, no room), while Bag Viewer's Auto-loot also opens the corpses: compare and decide what
+each does. His **Debuff Icons** (petition 2997; `play.rs` `DebuffMark`: the player's debuffs on a creature with ms
+left) are not in `eqoa/1`: an additive read (a creature's debuffs from this player, icon + time left) would let the
+Camp mod recast a DoT as it falls off instead of "every N s". Also **Attack With Abilities** (Extended > Other > Combat).
+
 ## Chat window snaps oddly when not at a screen edge (owner, 2026-11-28)
 
 Moving our chat window to a place away from the edges, it snaps in an odd way. Low priority; after the pull requests.
