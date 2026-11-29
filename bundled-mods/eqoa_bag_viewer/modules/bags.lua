@@ -1799,7 +1799,11 @@ end
 -- 2026-11-19: it opened corpses at 3 and 6 units and refused them at 11, 12, 13 and 15). The mod learns the reach from
 -- real answers: the farthest distance that opened (`ok`) and the nearest that was refused (`fail`); until it knows, it
 -- tries within LOOT_DEFAULT_REACH. A refusal is a firm answer (no second miss needed, unlike a merchant's silence).
-M.LOOT_DEFAULT_REACH = 7.0
+-- The server opens a corpse within InteractRange (10.0, the melee range) of it, plus 3 for a large creature and 5 for a
+-- huge one (eqoa-server loot.go, entity/types.go, reach.go); the mod starts just under the plain 10 so that the two
+-- sides measuring distance a little differently never turn a corpse the server would open into a refusal. The entity
+-- record carries no size, so the extra 3 and 5 are learned from answers like any other reach.
+M.LOOT_DEFAULT_REACH = 9.5
 M.loot_reach = {}
 
 function M.note_loot_reach(dist, opened)
