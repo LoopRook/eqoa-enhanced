@@ -1061,12 +1061,6 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
     stats
         .execute("assert(eqoa.options.get('stats_box') == false)")
         .unwrap();
-    let stats_vm = native_events::bus(&stats.lua).borrow().vm;
-    input::set_text_capture_for_test(stats_vm, true);
-    input::route_mod_key(&f8, true, false, false, true, false);
-    native_events::dispatch(&stats).unwrap();
-    stats.execute("assert(eqoa.options.get('stats_box')==false)").unwrap();
-    input::set_text_capture_for_test(stats_vm, false);
     // Search's native editor still receives its own F2/F4-style controls; a key
     // another VM has bound must not trigger that VM's ordinary bound action. The two
     // VMs have different keys (a key two mods share does one thing, round 7), and

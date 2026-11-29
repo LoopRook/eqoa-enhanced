@@ -312,6 +312,9 @@ fn native_hud_mods_busy_zone_frame_cost_stays_in_budget_body() {
             return;
         };
         let mut rm = rm.with_hud();
+        for m in mods {
+            rm.manager.queue(Command::Enable(m.to_string(), true));
+        }
         rm.frames(40);
         if !mods.is_empty() {
             let enabled = rm.manager.entries.iter().filter(|e| e.status == Status::Enabled).count();

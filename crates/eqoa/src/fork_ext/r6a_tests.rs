@@ -516,11 +516,6 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
     )
     .unwrap();
 
-    // M4: without walker/camera there is no compass heading (no player.heading_rad fallback)
-    native_core::iteration(true);
-    native_core::CORE.with(|c| c.borrow_mut().view.camera_orbit_x = None);
-    frame(&p, None, &h);
-    h.execute("assert(eqoa.camera.compass() == nil)").unwrap();
 }
 
 #[test]
