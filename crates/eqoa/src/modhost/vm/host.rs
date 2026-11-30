@@ -149,7 +149,7 @@ fn create_base_host() -> Result<BaseHost> {
             let next = budget.get().checked_sub(1000).ok_or_else(|| {
                 fatal_hook.set(true);
                 mlua::Error::runtime(format!(
-                    "Legacy instruction budget exceeded: {} instructions (limit: {})",
+                    "script instruction budget exceeded: {} instructions (limit: {})",
                     INSTRUCTION_BUDGET, INSTRUCTION_BUDGET
                 ))
             })?;
@@ -176,7 +176,7 @@ fn create_base_host() -> Result<BaseHost> {
 
         if fatal_pcall.get() {
             return Err(mlua::Error::runtime(format!(
-                "Legacy instruction budget exceeded: {} instructions (limit: {})",
+                "script instruction budget exceeded: {} instructions (limit: {})",
                 INSTRUCTION_BUDGET, INSTRUCTION_BUDGET
             )));
         }
@@ -389,7 +389,7 @@ impl Host {
         }
         self.lua
             .load(source)
-            .set_name("Legacy spike")
+            .set_name("spike")
             .set_mode(ChunkMode::Text)
             .into_function()
     }
@@ -458,7 +458,7 @@ impl Host {
         let res = function.call(());
         if self.fatal.get() {
             return Err(mlua::Error::runtime(format!(
-                "Legacy instruction budget exceeded: {} instructions (limit: {})",
+                "script instruction budget exceeded: {} instructions (limit: {})",
                 budget, budget
             )));
         }
@@ -505,7 +505,7 @@ impl Host {
         };
         if self.fatal.get() {
             return Err(mlua::Error::runtime(format!(
-                "Legacy instruction budget exceeded: {} instructions (limit: {})",
+                "script instruction budget exceeded: {} instructions (limit: {})",
                 Self::INSTRUCTION_BUDGET,
                 Self::INSTRUCTION_BUDGET
             )));
@@ -545,8 +545,8 @@ mod tests {
         // show the room really came back.
         host.execute("y = string.rep('y', 1024 * 1024); y = nil").unwrap();
         host.execute("assert(package.loadlib == nil)").unwrap();
-        // the legacy modules are gone: requiring one is an error
-        assert!(host.execute("require('legacy_api.util')").is_err());
+        // an unknown module is an error
+        assert!(host.execute("require('retired.util')").is_err());
         assert!(host.execute("require('ffi')").is_err());
     }
 

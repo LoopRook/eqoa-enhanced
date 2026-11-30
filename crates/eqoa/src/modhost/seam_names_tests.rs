@@ -144,19 +144,45 @@ fn the_open_pull_requests_added_lines_do_not_name_the_fork() {
 }
 
 /// The names the host's own files (everything under `modhost/`) may not carry: the fork, its layers, the product and the
-/// older addon API it once imported. The words are read whole (`fork_ext` holds `fork`), and the longer forms the pull
-/// request tool refuses (`forge_`, `looprook`, `frontiersforge`, `enhanced`) anywhere in a line.
-const HOST_FORBIDDEN_WORDS: [&str; 5] = ["fork", "forge", "enhanced", "frontiersforge", "looprook"];
-const HOST_FORBIDDEN_PARTS: [&str; 5] = ["fork_", "forge_", "looprook", "frontiersforge", "enhanced"];
+/// older addon API it once imported. A line is read in words (an escape such as `\n` is no part of a word, and a word
+/// breaks at an underscore, a digit and a lower-to-upper step: `forge_snapshot` holds `forge`, `UiForge` holds `forge`);
+/// a word that only contains one of these (`Ironforge`, `Forkwatch`, `forger`, `forged`, `pitchfork`) is the game's own.
+const HOST_FORBIDDEN_WORDS: [&str; 6] = ["fork", "forge", "enhanced", "frontiersforge", "uiforge", "looprook"];
 
-fn host_line_names_the_build(line: &str) -> bool {
-    // `forget` and `forged` are words of their own; every other `forge` or `fork` inside a line is the build's
-    // (`nForge` after an escape, `uiforge`)
-    let low = line.to_ascii_lowercase().replace("forget", "").replace("forgot", "").replace("forged", "");
-    HOST_FORBIDDEN_PARTS.iter().any(|p| low.contains(p)) || low.contains("forge") || low.contains("fork")
-        || line.split(|c: char| !c.is_ascii_alphabetic()).any(|w| HOST_FORBIDDEN_WORDS.iter().any(|f| w.eq_ignore_ascii_case(f)))
+fn host_words(line: &str) -> Vec<String> {
+    let mut plain = String::new();
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\' && chars.peek().is_some_and(|n| n.is_ascii_alphabetic()) {
+            chars.next();
+            plain.push(' ');
+        } else {
+            plain.push(c);
+        }
+    }
+    let mut words = Vec::new();
+    for token in plain.split(|c: char| !c.is_ascii_alphabetic()).filter(|t| !t.is_empty()) {
+        words.push(token.to_ascii_lowercase());
+        let (mut start, bytes) = (0, token.as_bytes());
+        for i in 1..bytes.len() {
+            if bytes[i - 1].is_ascii_lowercase() && bytes[i].is_ascii_uppercase() {
+                words.push(token[start..i].to_ascii_lowercase());
+                start = i;
+            }
+        }
+        if start > 0 {
+            words.push(token[start..].to_ascii_lowercase());
+        }
+    }
+    words
 }
 
+fn host_line_names_the_build(line: &str) -> bool {
+    host_words(line).iter().any(|w| HOST_FORBIDDEN_WORDS.contains(&w.as_str()))
+}
+
+/// The notice at the top of a file is the only line exempt: an attach line (`#[path = ...]`) under `modhost/` may not point
+/// into the build's own folder either.
 fn host_lines_naming_the_build(source: &str) -> Vec<(usize, String)> {
     source
         .replace("\r\n", "\n")
@@ -164,7 +190,7 @@ fn host_lines_naming_the_build(source: &str) -> Vec<(usize, String)> {
         .enumerate()
         .filter(|(_, line)| {
             let t = line.trim_start();
-            !is_licence_or_attach(line) && !t.starts_with("-- Code in this file published") && host_line_names_the_build(line)
+            !t.starts_with("// Code in this file published") && !t.starts_with("-- Code in this file published") && host_line_names_the_build(line)
         })
         .map(|(i, l)| (i + 1, l.trim().to_string()))
         .collect()
@@ -200,17 +226,21 @@ fn no_line_under_modhost_names_the_build() {
     assert!(found.is_empty(), "lines under modhost/ that name the build:\n{}", found.join("\n"));
 }
 
-/// The control for that scan: each word is caught in any case and inside an identifier, a comment or a string; a licence
-/// line, an attach line, a neutral line and the words that only contain one (`forget`, `perform`) are not.
+/// The control for that scan: each name is caught in any case, inside an identifier, a comment, a string, after an escape and in
+/// an attach line; a licence line, a neutral line and the game's own words that contain one (`Ironforge`, `Forkwatch`,
+/// `forger`, `forged`, `forget`, `pitchfork`, `perform`) are not.
 #[test]
 fn the_host_scan_catches_each_name_and_leaves_the_neutral_lines() {
-    for word in ["fork_ext", "Fork", "forge_snapshot", "FORGE", "Forge", "Enhanced", "ENHANCED", "enhanced.opt", "FrontiersForge", "frontiers_forge", "LoopRook", "uiforge_snd", "\\nForge"] {
+    for word in ["fork_ext", "Fork", "forge_snapshot", "FORGE", "Forge", "Enhanced", "ENHANCED", "enhanced.opt", "FrontiersForge", "frontiers_forge", "LoopRook", "uiforge_snd", "UiForge", "ForgeReason", "\nForge"] {
         for line in [format!("    let a = crate::{word}::x();"), format!("/// {word}"), format!("    \"{word}\"")] {
             assert!(host_line_names_the_build(&line), "{line} is caught");
             assert_eq!(host_lines_naming_the_build(&line).len(), 1, "{line} is reported");
         }
     }
+    let attach = "#[path = \"../fork_ext/x.rs\"]";
+    assert_eq!(host_lines_naming_the_build(attach).len(), 1, "an attach line into the build's folder is caught");
     assert!(host_lines_naming_the_build("// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT").is_empty(), "a licence line is left out");
-    assert!(host_lines_naming_the_build("#[path = \"../fork_ext/x.rs\"]").is_empty(), "an attach line is left out");
-    assert!(host_lines_naming_the_build("    forget_switch_for_test(); // perform the build's settings").is_empty(), "words that only contain one are not caught");
+    for neutral in ["Ironforge", "Forkwatch", "forger", "forged", "forget_switch_for_test();", "pitchfork", "perform the settings", "#[path = \"play/x.rs\"]"] {
+        assert!(host_lines_naming_the_build(&format!("    {neutral}")).is_empty(), "{neutral} is not caught");
+    }
 }

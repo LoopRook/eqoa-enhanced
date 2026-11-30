@@ -3520,7 +3520,7 @@ fn live_regression_extended_carousel_keeps_stock_host_and_native_bar_indices() {
 }
 
 /// A chat line accepted for sending stays queued while a window (mode 60) is up, goes out when it closes, and a line
-/// still queued when the world is lost is dropped and said so. (Through the removed `legacy_api.chat` adapter
+/// still queued when the world is lost is dropped and said so. (Through the removed legacy chat adapter
 /// before; now through the queue `eqoa.actions` uses.)
 #[test]
 fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {

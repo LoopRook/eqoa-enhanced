@@ -212,7 +212,7 @@ fn craft_mail_auction_events_arrive_after_a_zone_change() {
 
 /// A world dropped with a crafting, mail or auction window's state still held clears it, and that clear's `open = false`
 /// change is not left to be told in the next world. Negative control: without `change_events::world_changed()` at the end
-/// of `build_ext::play::dropped`, the change is still pending after the drop.
+/// of `play::dropped`, the change is still pending after the drop.
 #[test]
 fn a_dropped_world_leaves_no_change_event_pending() {
     fresh();

@@ -2253,7 +2253,7 @@ mod tests {
             .unwrap();
         host.lua
             .globals()
-            .set("Legacy", normalized(&scripts.join("resources/legacy.cfg")))
+            .set("legacy", normalized(&scripts.join("resources/legacy.cfg")))
             .unwrap();
         (Fixture(root), host, addon)
     }

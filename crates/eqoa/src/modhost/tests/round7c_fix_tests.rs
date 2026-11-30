@@ -303,11 +303,6 @@ fn round7c_no_planned_row_names_a_closed_round_or_part() {
 
 const INSPECT_REFUSALS: &str = r#"
                 local function member(path)
-                    local module, name = path:match('^(legacy_api%.[%w_]+)%.([%w_]+)$')
-                    if module then
-                        local ok, t = pcall(require, module)
-                        return ok and type(t) == 'table' and rawget(t, name) or nil
-                    end
                     -- eqoa's modules are reached through its own lookup; ImGui and the rest are plain tables
                     local get = path:find('^eqoa%.') and function(t, k) return t[k] end or rawget
                     local v = _G
@@ -321,8 +316,7 @@ const INSPECT_REFUSALS: &str = r#"
                 end
                 local function pack(...) return {n = select('#', ...), ...} end
                 -- Every refusing callable's return against the exact shape it was declared with: `native` is
-                -- nil plus an Error whose code is the declared code and whose message is the described reason;
-                -- the legacy shapes are pinned value by value (nil; nil, reason; nil, reason, nil).
+                -- nil plus an Error whose code is the declared code and whose message is the described reason.
                 function inspect_refusals(invoke)
                 local issues, checked, names = {}, 0, {}
                 for _, row in ipairs(eqoa.capabilities.list('')) do
@@ -348,16 +342,6 @@ const INSPECT_REFUSALS: &str = r#"
                                 bad('code ' .. tostring(second.code) .. ' but declared ' .. code)
                             elseif second.message ~= row.reason then
                                 bad('message ' .. tostring(second.message) .. ' but reason ' .. tostring(row.reason))
-                            end
-                        elseif shape == 'legacy_nil' then
-                            if n ~= 1 or value ~= nil then bad(n .. ' values; want one nil') end
-                        elseif shape == 'legacy_reason' then
-                            if n ~= 2 or value ~= nil or second ~= row.reason then
-                                bad(n .. ' values, reason ' .. tostring(second) .. '; want nil, ' .. tostring(row.reason))
-                            end
-                        elseif shape == 'legacy_reason_and_nil' then
-                            if n ~= 3 or value ~= nil or second ~= row.reason or third ~= nil then
-                                bad(n .. ' values, reason ' .. tostring(second) .. '; want nil, reason, nil')
                             end
                         else
                             bad('unknown shape ' .. tostring(shape))

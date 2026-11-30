@@ -1,6 +1,6 @@
 //! `eqoa.inventory`, `eqoa.bank`, `eqoa.loot`, `eqoa.merchant` and `eqoa.items` (spec section 6):
 //! observations and change events only. The containers are the client's own lists, copied by the
-//! source capture (`build_ext::capture::items`) when a game event or a window change touches
+//! source capture (`play::capture`) when a game event or a window change touches
 //! them; this file keeps them in the core view, gives each stack a handle that survives the list
 //! compacting, and answers the Lua calls. No transaction is built here.
 use crate::modhost::vm::host::Host;

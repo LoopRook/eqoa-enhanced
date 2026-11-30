@@ -221,7 +221,6 @@ pub(crate) mod controls;
 mod seam_names_tests;
 #[cfg(test)]
 mod touch_tests;
-// The two the build's build supplies (what it installs before the host starts), under the host's names.
 /// The mod-author commands (`eqoa mod-api`) where the host is not built: none.
 #[cfg(not(desktop))]
 pub mod tools {

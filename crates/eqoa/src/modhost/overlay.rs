@@ -1555,9 +1555,9 @@ mod tests {
                 "empty/diagnostic manager must still open"
             );
         }
-        fs::create_dir_all(root.0.join("Legacy")).unwrap();
+        fs::create_dir_all(root.0.join("legacy")).unwrap();
         fs::write(
-            root.0.join("Legacy").join("Legacy.lua"),
+            root.0.join("legacy").join("legacy.lua"),
             "error('must not execute during discovery')",
         )
         .unwrap();

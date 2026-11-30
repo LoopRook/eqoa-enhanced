@@ -227,7 +227,7 @@ pub(crate) fn wrap_imgui(lua: &mlua::Lua, imgui: &mlua::Table) -> mlua::Result<(
     Ok(())
 }
 
-/// Wraps each function of a legacy host module (`legacy_api.*`, the native adapters) so its time
+/// Wraps each function of a host module so its time
 /// counts as a native call, named `<module>.<function>`.
 pub(crate) fn wrap_module(lua: &mlua::Lua, module: &mlua::Table, name: &str) -> mlua::Result<()> {
     if !enabled() {

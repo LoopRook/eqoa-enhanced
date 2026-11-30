@@ -258,9 +258,6 @@ pub(crate) fn status(lua: &Lua, path: &str) -> Option<&'static str> {
 #[derive(Clone, Copy)]
 pub(crate) enum RefusalShape {
     Native,
-    LegacyNil,
-    LegacyReason,
-    LegacyReasonAndNil,
 }
 
 impl RefusalShape {
@@ -268,9 +265,6 @@ impl RefusalShape {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Native => "native",
-            Self::LegacyNil => "legacy_nil",
-            Self::LegacyReason => "legacy_reason",
-            Self::LegacyReasonAndNil => "legacy_reason_and_nil",
         }
     }
 }
@@ -303,18 +297,7 @@ pub(crate) fn refuse_member(
     let symbol = path.to_owned();
     table.raw_set(
         name,
-        lua.create_function(move |lua, _: MultiValue| {
-            if matches!(shape, RefusalShape::Native) {
-                return error(lua, &symbol, code, reason);
-            }
-            diagnose(lua, &symbol, code, reason);
-            match shape {
-                RefusalShape::LegacyNil => lua.pack_multi(Value::Nil),
-                RefusalShape::LegacyReason => lua.pack_multi((Value::Nil, reason)),
-                RefusalShape::LegacyReasonAndNil => lua.pack_multi((Value::Nil, reason, Value::Nil)),
-                RefusalShape::Native => unreachable!(),
-            }
-        })?,
+        lua.create_function(move |lua, _: MultiValue| error(lua, &symbol, code, reason))?,
     )?;
     let status = if code == "not_yet" {
         "not_yet"

@@ -240,7 +240,7 @@ pub(crate) fn install_package_loader(
         if name == "coroutine" {
             return Err(mlua::Error::runtime("coroutine module is unavailable"));
         }
-        // Consult registered native modules first (e.g. imgui, uihost, legacy_api.player, etc.)
+        // Consult registered native modules first (e.g. imgui)
         if let Some(val) = host_reg.borrow().get(&name) {
             return Ok(val.clone());
         }
@@ -251,14 +251,8 @@ pub(crate) fn install_package_loader(
         if name == "os" {
             return Ok(Value::Table(os_table.clone()));
         }
-        // Unknown legacy_api.* fails naming unsupported API
-        if name.starts_with("legacy_api.") {
-            return Err(mlua::Error::runtime(format!(
-                "unsupported legacy API: '{name}'"
-            )));
-        }
-        // imgui / uihost without host registration
-        if name == "imgui" || name == "uihost" {
+        // imgui without host registration
+        if name == "imgui" {
             return Err(mlua::Error::runtime(format!(
                 "unsupported reserved module: '{name}'"
             )));
@@ -714,14 +708,9 @@ mod tests {
             .unwrap();
         assert_eq!(is_in_game, 0);
 
-        // 2. an unknown legacy module is refused by name (the layer is gone; its stubs went with it)
-        let quest_err = host
-            .lua
-            .load("require('legacy_api.quest')")
-            .exec()
-            .unwrap_err()
-            .to_string();
-        assert!(quest_err.contains("unsupported legacy API: 'legacy_api.quest'"), "got: {quest_err}");
+        // 2. an unknown module is a plain not-found, whatever its name
+        let quest_err = host.lua.load("require('retired.quest')").exec().unwrap_err().to_string();
+        assert!(quest_err.contains("retired.quest"), "got: {quest_err}");
 
         // 3. imgui without host module fails naming unsupported reserved module (ignores disk imgui.lua)
         let imgui_err = host
@@ -944,17 +933,9 @@ mod tests {
             "got: {ffi_err}"
         );
 
-        // 4. Unknown reserved module still fails naming unsupported API
-        let unk_err = host
-            .lua
-            .load("require('legacy_api.unknown_submodule')")
-            .exec()
-            .unwrap_err()
-            .to_string();
-        assert!(
-            unk_err.contains("unsupported legacy API: 'legacy_api.unknown_submodule'"),
-            "got: {unk_err}"
-        );
+        // 4. an unknown module in a family is a plain not-found too
+        let unk_err = host.lua.load("require('retired.unknown_submodule')").exec().unwrap_err().to_string();
+        assert!(unk_err.contains("retired.unknown_submodule"), "got: {unk_err}");
     }
 
     #[test]

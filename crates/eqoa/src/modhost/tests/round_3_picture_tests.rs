@@ -6,7 +6,7 @@
 //! native drawing of the same game-shaped state at two window sizes
 //! (640x480 and 1280x720). Committed PNG references execute develop
 //! (`dde6ecc`) drawing: `statbox.rs`'s frame/columns, `Hud::draw_target_of_target`,
-//! the group/target mana gauges and `build_ext/hud.rs`'s readouts. Without a GPU
+//! the group/target mana gauges and the build's HUD readouts. Without a GPU
 //! adapter the test prints SKIP and returns.
 
 use super::*;

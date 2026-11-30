@@ -1,5 +1,5 @@
 //! The outgoing chat queue `eqoa.actions` sends through: the line's capability, the queue and its cancellation. (The
-//! `legacy_api.chat` adapter and the chat snapshot left with the legacy layer, 2026-11-28.)
+//! legacy chat adapter and the chat snapshot left with the legacy layer, 2026-11-28.)
 
 use std::cell::RefCell;
 
@@ -55,7 +55,7 @@ pub(crate) fn cancel_outgoing_chat(reason: &str) {
     OUTGOING_CHAT.with(|q| {
         for (_, _, sink) in q.borrow_mut().drain(..) {
             if let Some(sink) = sink {
-                sink.record("legacy_api.chat.SendChatText", "cancelled", reason);
+                sink.record("chat.SendChatText", "cancelled", reason);
             }
         }
     });
@@ -72,7 +72,7 @@ mod tests {
     use super::*;
 
     /// The queue `eqoa.actions` sends chat through is owned per VM, bounded at 32 lines, and a VM's lines are dropped
-    /// when it is cancelled (this was tested through the `legacy_api.chat` adapter until the layer left).
+    /// when it is cancelled (this was tested through the legacy chat adapter until the layer left).
     /// Control: the other VM's line survives, and the 33rd line is refused.
     #[test]
     fn the_outgoing_chat_queue_is_owned_bounded_and_cancelled_per_vm() {

@@ -374,9 +374,8 @@ pub(crate) fn take_state_borrows_for_test() -> usize {
     STATE_BORROWS.with(|n| n.replace(0))
 }
 
-/// The build's own settings file (`build_ext/settings.rs`); the switch is its `use_game_windows` line, and
-/// every other line in it is kept as it is.
-/// The host's own settings file (in the settings folder): the switch is its `use_game_windows` line.
+/// The host's own settings file (in the settings folder): the switch is its `use_game_windows` line, and every other
+/// line in it is kept as it is.
 pub(crate) const SETTINGS_FILE: &str = "mods.opt";
 const SWITCH_KEY: &str = "use_game_windows=";
 

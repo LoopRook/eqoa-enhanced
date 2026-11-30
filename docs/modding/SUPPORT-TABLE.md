@@ -2623,7 +2623,3 @@ Statuses and round labels are the running client's registry claims. Legacy and I
 | `eqoa.WeaponSets.IsEmpty` | supported | 2 | permanent compatibility alias |
 | `eqoa.WeaponSets.Use` | supported | 2 | permanent compatibility alias |
 | `ffi` | unsupported |  | raw memory and FFI are excluded |
-
-## legacy compatibility
-
-Legacy compatibility is listed by presence, not verified per function; it is not part of the `eqoa/1` promise. Each module lists its member count and every entry whose status is not `supported`.
