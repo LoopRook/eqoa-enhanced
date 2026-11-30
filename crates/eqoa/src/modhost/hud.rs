@@ -142,12 +142,9 @@ mod asked {
 pub(crate) use asked::*;
 
 #[cfg(test)]
-pub(crate) use asked::*;
-
-#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hud::forkhud::readouts;
+    use crate::test_build::hud::readouts;
     use super::super::{Hud, HudState, MemberState, PatchMember, PetState};
     use crate::modhost::ui::claims::InstanceToken;
     use crate::modhost::ui::hud_claims::HudClaimsRegistry;

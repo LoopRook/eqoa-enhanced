@@ -172,7 +172,7 @@
         let stock = p.host_snapshot(None).chat_history;
         assert!(!stock.active, "stock mode 33 scrolls the native chat");
         assert!(
-            crate::hud::forkhud::chat_history_keeps_ability_bar(p.mode),
+            crate::test_build::hud::chat_history_keeps_ability_bar(p.mode),
             "stock mode 33 keeps the ability bar up"
         );
 
@@ -184,11 +184,11 @@
         assert!(claimed.active, "claimed chat follows R2");
         assert_eq!(claimed.total, 0, "no invented scroll");
         assert!(
-            crate::hud::forkhud::chat_history_keeps_ability_bar(p.mode),
+            crate::test_build::hud::chat_history_keeps_ability_bar(p.mode),
             "the ability bar stays up while the claimed chat is scrolled"
         );
         assert!(
-            crate::hud::forkhud::ability_bar_shown(false, p.mode),
+            crate::test_build::hud::ability_bar_shown(false, p.mode),
             "the carousel's mode list takes the claimed chat too"
         );
 
@@ -253,7 +253,7 @@
         publish_claims(&HudClaimsRegistry::new());
         assert!(!p.host_snapshot(None).chat_history.active);
         assert!(
-            crate::hud::forkhud::chat_history_keeps_ability_bar(p.mode),
+            crate::test_build::hud::chat_history_keeps_ability_bar(p.mode),
             "mode 33 keeps the carousel without a claim"
         );
         crate::modhost::chat_history::reset();
@@ -1005,7 +1005,7 @@
         // stays up: the native history box (about y 336..444) is below it.
         p.mode = 33;
         assert!(crate::hideui::shows(crate::hideui::Part::Chat));
-        assert!(crate::hud::forkhud::chat_history_keeps_right_hud(33));
+        assert!(crate::test_build::hud::chat_history_keeps_right_hud(33));
         assert!(
             p.minimap_up(),
             "minimap must stay up in mode 33 with the stock chat"
@@ -1027,7 +1027,7 @@
         // Negative controls:
         // Even with chat claimed, opening a menu (mode 1) hides minimap
         p.mode = 1;
-        assert!(!crate::hud::forkhud::chat_history_keeps_right_hud(1));
+        assert!(!crate::test_build::hud::chat_history_keeps_right_hud(1));
         assert!(
             !p.minimap_up(),
             "menu mode must hide minimap even if chat is claimed"
