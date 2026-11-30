@@ -195,6 +195,51 @@ fn metadata(date: &str, terminal: bool) -> Json {
     out
 }
 
+#[cfg(test)]
+pub(crate) const FROZEN_POLICY: &str = "Policy (docs/modding/VERSIONING.md, the versioning policy): eqoa/1 is additive only. A downgrade or removal of a supported name needs the owner's approval and a player note; a breaking change is eqoa/2. To record an approved addition run: python tools/eqoa1_freeze.py update";
+
+/// One line per frozen path that is gone from `current` or no longer `supported`.
+///
+/// Covers NAMES and their `supported` status only. Not covered here: a supported function whose body
+/// starts refusing while its registration stays; a record field no longer projected; an event no longer
+/// emitted; a changed argument or return shape; names whose status comes from presence rather than a
+/// registration (legacy and legacy UI layers, `ImGui.*`/`eqoa.imgui.*`, `bit.*`, `annotate_host` in
+/// `native.rs`). Fields and events are covered by `round7c_play_records_match_declared_fields`,
+/// `round7c_supported_event_inventory_has_fixture_coverage`,
+/// `round7c_host_service_events_reach_lua_from_their_producers`, `round7c_world_events_come_from_play_changes`
+/// and `round7c_item_records_and_window_events_use_projected_native_state`; shapes and meanings rest on
+/// the spec and reviews.
+#[cfg(test)]
+pub(crate) fn frozen_violations(frozen: &Json, current: &Json) -> Vec<String> {
+    let rows: std::collections::HashMap<&str, &Json> = current["capabilities"]
+        .as_array()
+        .expect("capabilities")
+        .iter()
+        .map(|row| (row["path"].as_str().expect("path"), row))
+        .collect();
+    let mut out = Vec::new();
+    for path in frozen["supported"].as_array().expect("supported") {
+        let path = path.as_str().expect("path");
+        match rows.get(path) {
+            None => out.push(format!("{path}: supported -> removed")),
+            Some(row) if row["status"] != "supported" => out.push(format!(
+                "{path}: supported -> {}",
+                row["status"].as_str().unwrap_or("?")
+            )),
+            _ => {}
+        }
+    }
+    out
+}
+
+
+/// The print of the names the running build adds (`--build-names`) for the build's own tests; `None` without a graphics
+/// adapter (the SKIP line the gate counts).
+#[cfg(test)]
+pub(crate) fn build_names_print_for_test() -> Option<Json> {
+    tests::with_graphics(reference_of(Names::Build))
+}
+
 fn collect_reference(host: &crate::modhost::vm::host::Host, names: Names) -> crate::Result<Json> {
     let build = crate::modhost::api::build_names(&host.lua);
     let wanted = |path: &str| build.contains(path) == (names == Names::Build);
@@ -326,7 +371,7 @@ fn markdown(doc: &Json) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
@@ -334,7 +379,7 @@ mod tests {
         values.iter().map(|s| s.to_string()).collect()
     }
 
-    fn with_graphics<T>(result: crate::Result<T>) -> Option<T> {
+    pub(crate) fn with_graphics<T>(result: crate::Result<T>) -> Option<T> {
         match result {
             Ok(value) => Some(value),
             Err(error) if error.is::<GraphicsUnavailable>() => {
@@ -617,41 +662,6 @@ mod tests {
             saved_md.replace("\r\n", "\n"),
             "{REGENERATE}"
         );
-    }
-
-    const FROZEN_POLICY: &str = "Policy (docs/modding/VERSIONING.md, the versioning policy): eqoa/1 is additive only. A downgrade or removal of a supported name needs the owner's approval and a player note; a breaking change is eqoa/2. To record an approved addition run: python tools/eqoa1_freeze.py update";
-
-    /// One line per frozen path that is gone from `current` or no longer `supported`.
-    ///
-    /// Covers NAMES and their `supported` status only. Not covered here: a supported function whose body
-    /// starts refusing while its registration stays; a record field no longer projected; an event no longer
-    /// emitted; a changed argument or return shape; names whose status comes from presence rather than a
-    /// registration (legacy and legacy UI layers, `ImGui.*`/`eqoa.imgui.*`, `bit.*`, `annotate_host` in
-    /// `native.rs`). Fields and events are covered by `round7c_play_records_match_declared_fields`,
-    /// `round7c_supported_event_inventory_has_fixture_coverage`,
-    /// `round7c_host_service_events_reach_lua_from_their_producers`, `round7c_world_events_come_from_play_changes`
-    /// and `round7c_item_records_and_window_events_use_projected_native_state`; shapes and meanings rest on
-    /// the spec and reviews.
-    fn frozen_violations(frozen: &Json, current: &Json) -> Vec<String> {
-        let rows: std::collections::HashMap<&str, &Json> = current["capabilities"]
-            .as_array()
-            .expect("capabilities")
-            .iter()
-            .map(|row| (row["path"].as_str().expect("path"), row))
-            .collect();
-        let mut out = Vec::new();
-        for path in frozen["supported"].as_array().expect("supported") {
-            let path = path.as_str().expect("path");
-            match rows.get(path) {
-                None => out.push(format!("{path}: supported -> removed")),
-                Some(row) if row["status"] != "supported" => out.push(format!(
-                    "{path}: supported -> {}",
-                    row["status"].as_str().unwrap_or("?")
-                )),
-                _ => {}
-            }
-        }
-        out
     }
 
     fn frozen_record() -> Json {

@@ -79,7 +79,7 @@ fn fenced(text: &str, language: &str) -> Vec<(usize, String)> {
 }
 
 /// Every `eqoa.a.b...` path written in `text` (identifiers joined by single dots).
-fn eqoa_paths(text: &str) -> BTreeSet<String> {
+pub(crate) fn eqoa_paths(text: &str) -> BTreeSet<String> {
     let bytes = text.as_bytes();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut found = BTreeSet::new();
@@ -364,12 +364,11 @@ const HAND_WRITTEN: [&str; 5] = [
     "AGENT-GUIDE.md",
 ];
 
-#[test]
-fn docs_every_eqoa_name_in_the_pages_exists_in_the_surface_file() {
-    let surface = surface();
+/// The lines of `pages` (label, text) that give an `eqoa.` name the surface does not have, or one that only refuses and
+/// the line does not say so. A name is also known when it is a prefix of names the surface has.
+pub(crate) fn unknown_names(pages: &[(String, String)], surface: &BTreeMap<String, String>) -> Vec<String> {
     let mut unknown = Vec::new();
-    for name in HAND_WRITTEN {
-        let text = page(name);
+    for (name, text) in pages {
         for (index, line) in text.lines().enumerate() {
             for path in eqoa_paths(line) {
                 // a name the client has, or a prefix of names it has
