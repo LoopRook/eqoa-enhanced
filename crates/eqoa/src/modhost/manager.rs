@@ -2876,7 +2876,7 @@ mod tests {
             "eqoa_mana_bars",
             "eqoa_hud_numbers",
         ];
-        // the three bundled HUD mods and the stats window mod, now an example (docs/modding/examples): the one of the four with a
+        // the three bundled HUD mods and the stats window mod, now an example (docs/modding-enhanced/examples): the one of the four with a
         // Controls row, so it is the case that the row goes when the mod is turned off
         for file in crate::test_build::example_mods::with_bundled() {
             if ids

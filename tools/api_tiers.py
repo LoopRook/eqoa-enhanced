@@ -7,7 +7,7 @@
                                        would move from proven to provisional (unless --allow-demote)
 
 A name is **proven** when a mod bundled with the client (bundled-mods/*) uses it, so it has been exercised in
-real play, or when a mod that shipped with the client and is now kept as an example (docs/modding/examples/*,
+real play, or when a mod that shipped with the client and is now kept as an example (docs/modding-enhanced/examples/*,
 e.g. the Stats Box, bundled until 2026-11-27) uses it: a name never goes back from proven to provisional. It is **provisional** when only automated tests cover it. The rule is deliberately conservative:
 when the scan cannot show that a bundled mod uses a name, the name is provisional. Calling an untested name
 "proven" is the mistake this scheme exists to avoid.
@@ -34,7 +34,7 @@ FROZEN = ROOT / "docs/modding/eqoa-1-frozen.json"
 TIERS = ROOT / "docs/modding/eqoa-1-tiers.json"
 PROVISIONAL_MD = ROOT / "docs/modding/PROVISIONAL.md"
 BUNDLED = ROOT / "bundled-mods"
-EXAMPLES = ROOT / "docs/modding/examples"   # mods that shipped with the client and are kept as examples
+EXAMPLES = ROOT / "docs/modding-enhanced/examples"   # mods that shipped with the client and are kept as examples
 BUNDLED_RS = ROOT / "crates/eqoa/src/fork_ext/bundled.rs"   # its `RETIRED` list: the mods the client shipped and no longer does
 
 
@@ -48,7 +48,7 @@ def retired_ids(bundled_rs=BUNDLED_RS):
     return set(re.findall(r'"([^"]+)"', m.group(1)))
 
 RULE = (
-    "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding/examples, uses it (a call or "
+    "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding-enhanced/examples, uses it (a call or "
     "reference, a subscribed event, a field it reads); "
     "a name that is the same object under two spellings (`ImGui.X` and `eqoa.imgui.X`) is proven by a use of either; "
     "every other frozen name is provisional; names not listed are proven."
