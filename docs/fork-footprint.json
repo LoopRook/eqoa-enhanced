@@ -147,9 +147,9 @@
       "reason": "Unseen: a raster that draws nothing, so the chat window goes on stepping while its HUD part is held back (hideui). Second pull request."
     },
     "crates/eqoa/src/hud.rs": {
-      "added": 64,
+      "added": 66,
       "deleted": 15,
-      "reason": "Existing Enhanced HUD plus a local report button rectangle hook and Pick variant; drawing implementation lives in fork_ext/report_core.rs. Round 3 Stage C removes hardcoded native Stats Box, ToT, and Mana Bars drawing, lowering added lines from 264 to 52 and deletions from 43 to 14. Sync 2026-11-21: deletions 14 to 15 (+1): upstream's new Health Numbers line `if let Some(n) = self_number(s)` takes `.filter(|_| fork_hud::health_visible(s))` so hiding the health bar hides its number too. Round A4 (owner-approved 2026-11-22, HUD completion): +2 one-line hooks (measured 51 to 53, budget raised 52 to 53), `fork_hud::skip_pick(what)` at top of `Hud::note` (seam 4) and `fork_hud::raid_hidden()` at top of `Hud::raid_wheel` (seam 5), so hidden HUD pieces register no click rectangles and do not capture the mouse wheel. Sync 2026-11-26: tightened to measured (+52/-15)."
+      "reason": "The HUD attaches the host's child (`modhost/hud.rs`, as `modhud`) and the fork's own (`fork_ext/hud_fork.rs`, as `forkhud`): two attach lines more, so the host's functions have a fork-free file. Existing Enhanced HUD plus a local report button rectangle hook and Pick variant; drawing implementation lives in fork_ext/report_core.rs. Round 3 Stage C removes hardcoded native Stats Box, ToT, and Mana Bars drawing, lowering added lines from 264 to 52 and deletions from 43 to 14. Sync 2026-11-21: deletions 14 to 15 (+1): upstream's new Health Numbers line `if let Some(n) = self_number(s)` takes `.filter(|_| fork_hud::health_visible(s))` so hiding the health bar hides its number too. Round A4 (owner-approved 2026-11-22, HUD completion): +2 one-line hooks (measured 51 to 53, budget raised 52 to 53), `fork_hud::skip_pick(what)` at top of `Hud::note` (seam 4) and `fork_hud::raid_hidden()` at top of `Hud::raid_wheel` (seam 5), so hidden HUD pieces register no click rectangles and do not capture the mouse wheel. Sync 2026-11-26: tightened to measured (+52/-15)."
     },
     "crates/eqoa/src/hudlayout.rs": {
       "added": 51,
@@ -438,7 +438,7 @@
     {
       "path": "crates/eqoa/src/play.rs",
       "name": "chat history ability bar",
-      "pattern": "\\bmodhud::ability_bar_shown\\s*\\(",
+      "pattern": "\\bforkhud::ability_bar_shown\\s*\\(",
       "count": 1
     },
     {

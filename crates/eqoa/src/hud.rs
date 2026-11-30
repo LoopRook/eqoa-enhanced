@@ -15,8 +15,10 @@ use crate::ui::{Raster, UiRaster, Vui, icon_id, wide};
 use render::ui::{Anchor, Quad, Vertical};
 use vi::ui::TextScroll;
 
-#[path = "fork_ext/hud.rs"]
+#[path = "modhost/hud.rs"]
 pub(crate) mod modhud;
+#[path = "fork_ext/hud_fork.rs"]
+pub(crate) mod forkhud;
 
 /// What the HUD reads off the client this frame.
 #[derive(Clone, Debug, Default)]

@@ -11257,7 +11257,7 @@ impl Play {
     /// own play (mode 0, the quick chat's 30, the manual camera's 38, the
     /// history's 33), no search, map or loading screen over it, the HUD made.
     fn right_hud_up(&self) -> bool {
-        (self.mode == 0 || self.mode == 30 || self.mode == 38 || crate::hud::modhud::chat_history_keeps_right_hud(self.mode)) && !self.search.open && !self.map.open && !self.loading.up() && self.hud.is_some()
+        (self.mode == 0 || self.mode == 30 || self.mode == 38 || crate::hud::forkhud::chat_history_keeps_right_hud(self.mode)) && !self.search.open && !self.map.open && !self.loading.up() && self.hud.is_some()
     }
 
     /// The quest tracker's quests while it is up (`tracker`): the Quest
@@ -11948,7 +11948,7 @@ impl Play {
             // UpdateQuickBars, then the menu up (the HUD's, in play; L2's
             // menus open over it without `UpdateMode`, so it stays up there;
             // a server's player search hides them while it is up)
-            if crate::hud::modhud::ability_bar_shown(self.mode == 0 || self.mode == 30 || self.mode == 38 || self.mode == 43, self.mode) && !self.search.open {
+            if crate::hud::forkhud::ability_bar_shown(self.mode == 0 || self.mode == 30 || self.mode == 38 || self.mode == 43, self.mode) && !self.search.open {
                 let bars = self.hud_bars();
                 self.hud_menus.build(&self.abilities, &self.dump.inventory, &self.gear, bars);
                 // the item quick slots' items' own icons (Item Slot Icons,
