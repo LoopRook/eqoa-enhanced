@@ -4,6 +4,14 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 ## Unreleased
 
+### Weapon sets for mod authors
+
+- **`eqoa.WeaponSets` is gone; there is `eqoa.weapon_sets.get()` instead.** It returns `{selected, sets}`, `sets` the five
+  slots (four saved sets and bare hands) as `{index, name, ui_icon, badge, empty}`, counted from 1; it answers
+  `unsupported` on a server with no weapon sets. Switching is `eqoa.actions.weapon_set(set)` (1 to 5, or `"bare_hands"`).
+  The old CamelCase calls (`IsAvailable`, `GetCount`, `GetSelected`, `GetIcon`, `GetBadge`, `GetName`, `IsEmpty`, `Use`,
+  counted from 0) have no alias. No mod that shipped with the client used them.
+
 ### FrontiersForge UIs and add-ons retired
 
 - **Wereoxxs UI, ARPG UI and Avoids' Modern UI are no longer included, and add-ons written for FrontiersForge no longer

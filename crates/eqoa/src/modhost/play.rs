@@ -371,15 +371,6 @@ pub(super) fn health_hidden(play: &Play) -> bool {
             && crate::modhost::ui::hud_claims::published_health_hidden()
     }
 }
-#[cfg(desktop)]
-fn weapon_sets_requests(play: &mut Play, ready: bool) {
-    let pending = crate::modhost::api::weapon_sets::take_pending();
-    if ready {
-        for set in pending {
-            play.host_use_weapon_set(set);
-        }
-    }
-}
 
 /// The mods' part of whether the HUD's kept picture is stale: a window the mods asked to close, the HUD or the visible
 /// parts changed, the mods' layer dirty. It does the host's per-frame work every time it is called (the held-back

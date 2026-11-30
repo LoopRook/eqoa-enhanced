@@ -58,54 +58,6 @@
         assert!(held.has(Part::Chat) && held.has(Part::AbilityBar) && !held.has(Part::Pet), "{held:?}");
         publish_claims(&HudClaimsRegistry::new());
     }
-    #[test]
-    #[cfg(desktop)]
-    fn weapon_sets_use_matches_native_carousel_and_preserves_input() {
-        let mut native = play();
-        let mut addon = play();
-        for p in [&mut native, &mut addon] {
-            p.gear.set(1, "set".into(), 10, u32::MAX);
-            p.session.record = Some(Vec::new());
-            p.hud_menus
-                .build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
-        }
-        native.hud_menus.sel = 3;
-        native.hud_menus.menus[3].sel = 1;
-        native.hud_key(crate::hudmenu::Key::Use);
-        let host = crate::modhost::vm::host::Host::new().unwrap();
-        let mut snapshot = crate::modhost::vm::host::Snapshot::default();
-        snapshot.weapon_sets =
-            crate::modhost::api::weapon_sets::WeaponSetsSnapshot::from_native(
-                &addon.gear,
-                &addon.dump.inventory,
-                &addon.hud_menus,
-                true,
-                &Default::default(),
-                0,
-            );
-        host.snapshot.set(snapshot);
-        host.execute("assert(eqoa.WeaponSets.Use(1))").unwrap();
-        weapon_sets_requests(&mut addon, true);
-        assert_eq!(addon.session.record, native.session.record);
-        assert_eq!(addon.session.record.as_ref().unwrap()[0].1, [0x22, 0, 1]);
-        assert_eq!(addon.hud_menus.menus[3].sel, 1);
-        addon.hud_menus.sel = 3;
-        addon.hud_key(crate::hudmenu::Key::Down);
-        assert_eq!(
-            addon.hud_menus.menus[3].sel, 2,
-            "native navigation still moves empty slots"
-        );
-        for i in [-1, 0, 5] {
-            assert!(!addon.host_use_weapon_set(i));
-        }
-        addon.mode = 34;
-        assert!(!addon.host_use_weapon_set(1));
-        addon.mode = 38;
-        assert!(addon.host_use_weapon_set(4));
-        addon.gear.on = false;
-        assert!(!addon.host_use_weapon_set(4));
-        assert_eq!(addon.session.record.as_ref().unwrap().len(), 2);
-    }
     /// R2 (mode 33) scrolls the chat history for an addon-owned chat window:
     /// the snapshot reports the lines and the HUD carousel keeps its ability
     /// bar on screen. Without a claim both stay stock.

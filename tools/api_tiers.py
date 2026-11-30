@@ -57,7 +57,7 @@ RULE = (
 GLOBAL_ROOTS = ("ImGui", "ImDrawList", "ImGuiCond", "ImGuiWindowFlags", "bit")
 EVENT_FUNCTIONS = {"on", "off", "after"}
 # Capitalised names that are functions, not record types.
-FUNCTION_MODULES = {"eqoa.imgui", "eqoa.WeaponSets"}
+FUNCTION_MODULES = {"eqoa.imgui"}
 # One table registered under two names (docs/modding/EQOA-API-SPEC.md, "the global `ImGui` (also reachable as
 # `eqoa.imgui`; the two are the same object)"; crates/eqoa/src/modhost/ui/imgui.rs sets the global and
 # native_media.rs `imgui()` registers that same table as `eqoa.imgui`): a call through either spelling runs the same

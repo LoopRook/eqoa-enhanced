@@ -203,7 +203,7 @@ fn round7h_low_no_argument_functions_refuse_an_argument() {
 #[test]
 fn round7h_low_legacy_alias_status_follows_its_binding() {
     let host = Host::new().unwrap();
-    for alias in ["ChatHistory", "WeaponSets"] {
+    for alias in ["ChatHistory"] {
         let bound: bool = host.lua.load(format!("return eqoa.{alias} ~= nil")).eval().unwrap();
         let described = status(&host, &format!("eqoa.{alias}"));
         assert_eq!(

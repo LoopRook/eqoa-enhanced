@@ -1635,87 +1635,6 @@
     },
     {
       "children": [
-        "eqoa.WeaponSets.GetBadge",
-        "eqoa.WeaponSets.GetCount",
-        "eqoa.WeaponSets.GetIcon",
-        "eqoa.WeaponSets.GetName",
-        "eqoa.WeaponSets.GetSelected",
-        "eqoa.WeaponSets.IsAvailable",
-        "eqoa.WeaponSets.IsEmpty",
-        "eqoa.WeaponSets.Use"
-      ],
-      "path": "eqoa.WeaponSets",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.GetBadge",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.GetCount",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.GetIcon",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.GetName",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.GetSelected",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.IsAvailable",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.IsEmpty",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.WeaponSets.Use",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
-      "children": [
         "eqoa.abilities.Ability",
         "eqoa.abilities.RangeResult",
         "eqoa.abilities.find",
@@ -19188,6 +19107,107 @@
     {
       "children": [],
       "path": "eqoa.trade.get",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [
+        "eqoa.weapon_sets.WeaponSet",
+        "eqoa.weapon_sets.WeaponSets",
+        "eqoa.weapon_sets.get"
+      ],
+      "path": "eqoa.weapon_sets",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [
+        "eqoa.weapon_sets.WeaponSet.badge",
+        "eqoa.weapon_sets.WeaponSet.empty",
+        "eqoa.weapon_sets.WeaponSet.index",
+        "eqoa.weapon_sets.WeaponSet.name",
+        "eqoa.weapon_sets.WeaponSet.ui_icon"
+      ],
+      "path": "eqoa.weapon_sets.WeaponSet",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.WeaponSet.badge",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.WeaponSet.empty",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.WeaponSet.index",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.WeaponSet.name",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.WeaponSet.ui_icon",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [
+        "eqoa.weapon_sets.WeaponSets.selected",
+        "eqoa.weapon_sets.WeaponSets.sets"
+      ],
+      "path": "eqoa.weapon_sets.WeaponSets",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.WeaponSets.selected",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.WeaponSets.sets",
+      "reason": null,
+      "revision": 1,
+      "round": 8,
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.weapon_sets.get",
       "reason": null,
       "revision": 1,
       "round": 8,

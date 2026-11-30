@@ -3,9 +3,9 @@
  "schema_version": 1,
  "rule": "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding/examples, uses it (a call or reference, a subscribed event, a field it reads); a name that is the same object under two spellings (`ImGui.X` and `eqoa.imgui.X`) is proven by a use of either; every other frozen name is provisional; names not listed are proven.",
  "counts": {
-  "total": 2246,
+  "total": 2248,
   "proven": 858,
-  "provisional": 1388,
+  "provisional": 1390,
   "by_kind": {
    "action": {
     "proven": 88,
@@ -17,11 +17,11 @@
    },
    "field": {
     "proven": 379,
-    "provisional": 934
+    "provisional": 941
    },
    "function": {
     "proven": 223,
-    "provisional": 288
+    "provisional": 281
    },
    "module": {
     "proven": 44,
@@ -29,7 +29,7 @@
    },
    "type": {
     "proven": 77,
-    "provisional": 84
+    "provisional": 86
    }
   }
  },
@@ -121,15 +121,6 @@
   "eqoa.Vec2",
   "eqoa.Vec2.x",
   "eqoa.Vec2.y",
-  "eqoa.WeaponSets",
-  "eqoa.WeaponSets.GetBadge",
-  "eqoa.WeaponSets.GetCount",
-  "eqoa.WeaponSets.GetIcon",
-  "eqoa.WeaponSets.GetName",
-  "eqoa.WeaponSets.GetSelected",
-  "eqoa.WeaponSets.IsAvailable",
-  "eqoa.WeaponSets.IsEmpty",
-  "eqoa.WeaponSets.Use",
   "eqoa.abilities.Ability.cast_time",
   "eqoa.abilities.Ability.cooldown",
   "eqoa.abilities.Ability.description",
@@ -1318,6 +1309,17 @@
   "eqoa.trade.State.initiated",
   "eqoa.trade.State.max_items",
   "eqoa.trade.State.revision",
+  "eqoa.weapon_sets",
+  "eqoa.weapon_sets.WeaponSet",
+  "eqoa.weapon_sets.WeaponSet.badge",
+  "eqoa.weapon_sets.WeaponSet.empty",
+  "eqoa.weapon_sets.WeaponSet.index",
+  "eqoa.weapon_sets.WeaponSet.name",
+  "eqoa.weapon_sets.WeaponSet.ui_icon",
+  "eqoa.weapon_sets.WeaponSets",
+  "eqoa.weapon_sets.WeaponSets.selected",
+  "eqoa.weapon_sets.WeaponSets.sets",
+  "eqoa.weapon_sets.get",
   "eqoa.who.WhoEntry",
   "eqoa.who.WhoEntry.class_id",
   "eqoa.who.WhoEntry.class_name",

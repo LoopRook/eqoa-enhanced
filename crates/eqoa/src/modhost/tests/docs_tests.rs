@@ -452,7 +452,7 @@ fn docs_spec_names_everything_the_surface_file_calls_supported() {
                 spec.contains(&format!("`{}`", name.join(".")))
             }
             // a field of a shared record (`eqoa.Vec3.x`)
-            [record, field] if record.starts_with(|c: char| c.is_ascii_uppercase()) && *record != "WeaponSets" => {
+            [record, field] if record.starts_with(|c: char| c.is_ascii_uppercase()) => {
                 fields += 1;
                 has_word(&spec, field)
             }
@@ -461,8 +461,8 @@ fn docs_spec_names_everything_the_surface_file_calls_supported() {
                 imgui_names += 1;
                 has_word(imgui, name)
             }
-            // a function, constant table or value of a module, and the legacy alias's members
-            [module, name] if lower(name) || *module == "WeaponSets" => {
+            // a function, constant table or value of a module
+            [_module, name] if lower(name) => {
                 functions += 1;
                 has_word(&spec, path)
             }
