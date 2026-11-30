@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_visibility_queries_mirror_claims() {
+    fn hud_visibility_queries_mirror_claims() {
         clear_claims();
         assert!(compass_visible(&HudState::default()));
         assert!(group_compass_marks_visible(&HudState::default()));
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_active_effects_wrapper_draws_only_while_unclaimed() {
+    fn hud_active_effects_wrapper_draws_only_while_unclaimed() {
         let vui = test_vui();
         let mut fx = net::dump::Effects::default();
         fx.count = 1;
@@ -301,7 +301,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_chat_window_wrapper_draws_only_while_unclaimed() {
+    fn hud_chat_window_wrapper_draws_only_while_unclaimed() {
         let vui = test_vui();
         let mut wnd = crate::chat::WndChat::new();
         wnd.mode = 1;
@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_menus_wrapper_draws_only_ability_bars_while_unclaimed() {
+    fn hud_menus_wrapper_draws_only_ability_bars_while_unclaimed() {
         use crate::hudmenu::HudMenus;
         let vui = test_vui();
         let mut menus = HudMenus::default();
@@ -388,7 +388,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_health_visibility_suppresses_only_health_gauge_and_percent_label() {
+    fn hud_health_visibility_suppresses_only_health_gauge_and_percent_label() {
         clear_claims();
         let state = HudState {
             self_hp: 128,
@@ -456,7 +456,7 @@ mod tests {
     }
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_compass_hides_at_draw_site_on_widescreen() {
+    fn hud_compass_hides_at_draw_site_on_widescreen() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -522,7 +522,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_power_bar_hides_at_draw_site() {
+    fn hud_power_bar_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -561,7 +561,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_exp_bars_hides_at_draw_site() {
+    fn hud_exp_bars_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -620,7 +620,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_group_panel_hides_at_draw_site() {
+    fn hud_group_panel_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -662,7 +662,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_pet_panel_hides_at_draw_site() {
+    fn hud_pet_panel_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -704,7 +704,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_target_nameplate_hides_at_draw_site() {
+    fn hud_target_nameplate_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -750,7 +750,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_group_compass_marks_hides_at_draw_site() {
+    fn hud_group_compass_marks_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -794,7 +794,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_default_no_addon_quad_count_1280x720() {
+    fn hud_default_no_addon_quad_count_1280x720() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
             eprintln!("SKIP: no graphics adapter");
@@ -837,7 +837,7 @@ mod tests {
         let mut hud = Hud::new();
         hud.draw(&vui, &mut assets.raster(&mut ui), &full_state);
         let full_quads = ui.quads.len();
-        // Removed hardcoded fork additions (target of target: 5 quads, target mana bar: 3 quads,
+        // Removed hardcoded additions (target of target: 5 quads, target mana bar: 3 quads,
         // member mana bar: 3 quads = 11 quads total) from stock Hud::draw in Stage C.
         let expected_full = if crate::report_policy::enabled() { 29 } else { 27 };
         assert_eq!(full_quads, expected_full, "stock populated HUD quad count at 1280x720 with no addon");
@@ -861,7 +861,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_claims_draw_again_after_pause_reload_and_shutdown() {
+    fn hud_claims_draw_again_after_pause_reload_and_shutdown() {
         use crate::modhost::ui::claims::HealthSnapshot;
         use crate::modhost::vm::host::Snapshot;
         use crate::modhost::manager::{Command, Manager};
@@ -916,7 +916,7 @@ mod tests {
 
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let scratch = std::env::temp_dir().join(format!(
-            "eqoa-forge-hud-release-{}-{}",
+            "eqoa-hud-release-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -1057,7 +1057,7 @@ mod tests {
 
     #[test]
     #[cfg(desktop)]
-    fn forge_hud_carousel_item_and_weapon_menus_hide_when_ability_bars_claimed() {
+    fn hud_carousel_item_and_weapon_menus_hide_when_ability_bars_claimed() {
         let vui = test_vui();
         let name = |_msg: u32, _id: i64| -> Vec<u16> { Vec::new() };
 

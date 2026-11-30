@@ -2,7 +2,7 @@
 //! bundled mods (Spellbook, Quest Journal) overlap in the middle of the screen; a scratch mod draws a real ImGui
 //! window. Each test has a control that runs the same steps with the window order switched off
 //! (`pointer_api::set_legacy_for_test`: the behaviour before windows had an order) and sees the click-through.
-use crate::modhost::a1_mod_tests as h;
+use crate::modhost::window_mods_tests as h;
 use crate::modhost::ui::imgui::Bridge;
 use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::vm::host::Host;
@@ -488,4 +488,4 @@ fn the_bag_viewers_item_menu_over_another_window_takes_left_and_right_clicks_alo
 include!("mod_keys_one_press_tests.rs");
 
 // 2026-11-27h: a click on a mod window in front of the client's own window is the mod window's alone
-include!("window_order_1127h_tests.rs");
+include!("window_order_tests.rs");

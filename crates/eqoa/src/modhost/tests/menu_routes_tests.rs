@@ -1,7 +1,7 @@
 //! a test in play: the Start menu's entries open the EQOA mods that do their job. With the target mod on,
 //! choosing the entry sends it the command "open" (`eqoa.mods.send`) and the menu closes, so the mod's window opens
 //! and the game's does not; with the mod off the entry runs the game's own command, as before (the control).
-use crate::modhost::a1_mod_tests::{context, fixture, frames, press, root};
+use crate::modhost::window_mods_tests::{context, fixture, frames, press, root};
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
 use crate::modhost::vm::discovery::{self, DiscoveredAddon};

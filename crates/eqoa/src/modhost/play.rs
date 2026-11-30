@@ -66,8 +66,8 @@ mod map_mod_tests;
 #[path = "play/capture_tests.rs"]
 mod native_tests;
 #[cfg(all(test, desktop))]
-#[path = "play/a4_hud_tests.rs"]
-mod a4_hud_tests;
+#[path = "play/hud_pieces_tests.rs"]
+mod hud_pieces_tests;
 #[cfg(all(test, desktop))]
 #[path = "play/sync_fix_tests.rs"]
 mod sync_fix_tests;

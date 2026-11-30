@@ -1,6 +1,6 @@
 //! The game's Stat Window held back by a mod (`eqoa.hud.hide('stat_window')`), as the player meets it: F4 and
 //! `/stats`, the panel, a click on it, in the PC interface and the controller interface. The element's own rules
-//! (claims, release, `all`) are in `addons/a12_tests.rs`.
+//! (claims, release, `all`) are in `addons/world_overlay_tests.rs`.
 use super::*;
 use crate::modhost::ui::claims::InstanceToken;
 use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish_claims};

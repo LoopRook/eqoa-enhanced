@@ -5,7 +5,7 @@
 //! the combat record. The questions themselves (what the player's Yes sends) are in `modhost/play/character_tests.rs`.
 //!
 //! Each test says what its negative control is.
-use crate::modhost::a1_mod_tests::{addon, click, context, fixture, frames, press, run};
+use crate::modhost::window_mods_tests::{addon, click, context, fixture, frames, press, run};
 use crate::modhost::api::broker::{ActionKind};
 use crate::modhost::ui::imgui::Bridge;
 use crate::modhost::vm::host::Host;
@@ -31,7 +31,7 @@ fn a5_character_opens_on_shift_c_draws_and_closes_every_way_it_should() {
 fn a5_character_default_key_is_free_on_the_controls_page() {
     use crate::modhost::controls as bindpage;
     bindpage::reset_in_memory();
-    let main = std::fs::read_to_string(crate::modhost::a1_mod_tests::root(ID).join("main.lua")).unwrap();
+    let main = std::fs::read_to_string(crate::modhost::window_mods_tests::root(ID).join("main.lua")).unwrap();
     assert!(main.contains("default_key = \"shift+c\""), "the mod declares Shift+C");
     for (addon, key) in [("eqoa_stats_box", "y"), ("eqoa_bag_viewer", "shift+b"), ("eqoa_spellbook", "shift+k"), ("eqoa_quest_journal", "shift+j")] {
         bindpage::register(addon, if addon == "eqoa_stats_box" { "toggle" } else { "open" }, key, addon);
@@ -64,7 +64,7 @@ fn a5_mods_and_addons_says_what_the_character_mod_can_do() {
     );
     // the label never says the three steps act on their own
     assert!(!lines.iter().any(|l| l.starts_with("Actions:") && (l.contains("train_stats") || l.contains("mastery_buy") || l.contains("mastery_refund"))), "{lines:?}");
-    let other = crate::modhost::overlay::disclosure_lines(&crate::modhost::a1_mod_tests::addon("eqoa_spellbook"));
+    let other = crate::modhost::overlay::disclosure_lines(&crate::modhost::window_mods_tests::addon("eqoa_spellbook"));
     assert!(!other.iter().any(|l| l.contains("training points") || l.contains("Class Mastery")), "{other:?}");
 }
 

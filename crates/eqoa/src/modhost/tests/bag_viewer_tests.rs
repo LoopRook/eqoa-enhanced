@@ -6324,7 +6324,7 @@ fn trade_pass_wait_fallback_control_body() {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // A play of the game: the helpers change his target; the "Auction window is a mod" line stays;
-// the tooltip's long line runs off the edge. (The Lua-only checks are `bag_owner1127h_tests.rs`.)
+// the tooltip's long line runs off the edge. (The Lua-only checks are `bag_tooltip_corpse_tests.rs`.)
 
 fn owner_h_banker_setup(name: &str) -> Option<Bv> {
     let mut bv = trade_setup(name)?;

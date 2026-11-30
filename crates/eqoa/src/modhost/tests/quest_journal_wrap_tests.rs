@@ -2,7 +2,7 @@
 //! ledger at the coach on the coa" and the rest cut). Now a quest's text wraps inside the list onto as many lines as it needs.
 //! The wrapping rule is `bundled-mods/eqoa_quest_journal/modules/wrap.lua` (pure Lua, tested alone); the window test clicks the
 //! SECOND line of a wrapped quest and shows that this quest, not the one under it, is selected.
-use crate::modhost::a1_mod_tests::{addon, click, context, fixture, frames, press};
+use crate::modhost::window_mods_tests::{addon, click, context, fixture, frames, press};
 use crate::modhost::ui::imgui::Bridge;
 use crate::modhost::vm::host::Host;
 use serde_json::json;

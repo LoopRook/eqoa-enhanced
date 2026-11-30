@@ -488,11 +488,11 @@ mod items_tests;
 #[path = "quests_tests.rs"]
 mod quests_tests;
 #[cfg(test)]
-#[path = "r6d_tests.rs"]
-mod r6d_tests;
+#[path = "window_quest_actions_tests.rs"]
+mod window_quest_actions_tests;
 #[cfg(test)]
-#[path = "round7h_play_tests.rs"]
-mod round7h_play_tests;
+#[path = "api_corrections_play_tests.rs"]
+mod api_corrections_play_tests;
 #[cfg(test)]
 #[path = "windows_tests.rs"]
 mod windows_tests;

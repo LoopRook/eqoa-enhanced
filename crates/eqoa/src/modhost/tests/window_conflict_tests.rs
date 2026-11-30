@@ -2,7 +2,7 @@
 //! `eqoa.windows.takeover` as a mod does) hold and are refused; the box's words, "once", the Mods & Addons line, and
 //! what turning a mod off does are read from the production functions the box and the manager call.
 //! Each test names its control: what the same steps show without the change.
-use crate::modhost::a1_mod_tests as h;
+use crate::modhost::window_mods_tests as h;
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::events as native_events;
 use crate::modhost::api::window_conflict as wc;
