@@ -5,6 +5,78 @@ in the same push as the changes it describes. The dev release's page shows them
 (`release/notes.sh`, from `.github/workflows/dev.yml`); an edit to this file alone
 is put on the page by `.github/workflows/notes.yml`.
 
+## 2026-11-30 · iPhone and iPad: no crash entering the world
+
+- **The page no longer stops on iPhones and iPads as you enter the world** with Sun Shadows or Light Shadows on ("setPipeline: validation failed"): on those devices both shadows are left off for now, whatever the options say, while we find which part Apple's browser refuses. Everything else draws as before.
+
+## 2026-11-30 · Auto-cast: taunting shouts
+
+- **Auto-cast fires the warrior's shouts again** (Taunting, Provoking, Baiting, Inciting and Goading Shout): their "Increase Hate" read as a buff, so auto-cast cast them at you and switched them off. They are now attacks, fired at your target in a fight like the other taunts. If you had turned one off, mark it auto again.
+
+## 2026-11-30 · Map: Quintashi's camps
+
+- **The World map no longer says Quintashi is a rare** at the Kerran Priests, the Hama Dryads of the Abyssmal Sea and the southern Kerrans: he never spawned there. His lair still shows him.
+
+## 2026-11-30 · Lighter PS2 particles
+
+- **Faint particles cost less to draw** (Extended > Particles at PS2, the default): the Red Swarming Death's swarm, flies, smoke and the like no longer make the PS2 blending work over the whole screen when one of them is behind the camera. The picture is exactly the same. If the swarm still slows your game a lot, Particles at Exact is lighter still.
+
+## 2026-11-29 · Board of Memories: find old friends
+
+- **Find the people you used to play with**: a new board by Freeport's well, the **Board of Memories**, lists who players were on older servers. Choose **Find old friends** to read it: filter by any mix of name, guild and server with **□** (Q), and sort with **○** (C) or by clicking a heading. Sorting keeps the earlier order for ties, so sort by guild and then by server to group each server's guilds.
+- **Write without knowing who they are now**: choose a name and then **Mail them**. Your letter goes once to every character on their account that can get mail. You won't see who they are here unless they reply or choose to show it.
+- **Add yourself**: choose **Register a character** at the board and enter your old name, server and, if you like, guild. **My characters** is where you add alts and show or hide your character here. It is hidden until you show it.
+- **Watch for names in red**: the number beside a red name is how many accounts say they were that character. Check who you are talking to before you trust them.
+- This needs the server update that comes with it.
+
+## 2026-11-29 · Auto-cast: Provoke, stances, resist buffs
+
+- **More abilities can be set to auto-cast**: Provoke is taken for an attack (it is used on your target in a fight), and stances such as the warrior's Fortitude and self buffs with "resistance" in their name (Elemental Resistance) are taken for buffs kept up. Before, auto-cast could not tell when to use them.
+
+## 2026-11-29 · Missing worlds are rebuilt as you enter
+
+- **A missing world no longer has to log you out** (browser page): if your browser loses its saved copy of a world, such as the Neriak Duel Arena, the game now tries to build it again from your disc and finish taking you there. The loading screen can stay up longer while it does. If it can't be rebuilt, you're still logged out, and the message says why.
+
+## 2026-11-29 · Play right after the page opens
+
+- **Pressing Play before the game has finished downloading works** (browser page): the page now waits for the game to finish loading and then starts it, instead of stopping with "Cannot read properties of undefined (reading 'boot')". The same goes for the model viewer's button.
+
+## 2026-11-28 · Key names on your spell bars
+
+- **The whole key shows on each slot** (PC interface): key names on the spell bars are now smaller and stay in the top half of the slot, so a slot on **Shift+1** says **Shift+1** instead of a big **S..** that hid the number. Longer combinations use one letter for each held key, so **Ctrl+Shift+1** shows as **C+S+1**, and long key names are shortened (**PgDn**, or **M4** for Mouse 4). You can still make them smaller with **Hotkey Label Size %** under **Options → Extended → UI → Interface Size**. It now sets the largest size, so near 100% you may not see a change.
+
+## 2026-11-28 · Wisp mercenaries
+
+- **A Wisp mercenary looks like a Wisp**: a mercenary of the Wisp race now shows its wisp glowing in its helm's place with its armour around it, as a Wisp player in its Raiment does, instead of a plain human body. This needs the server update that came with it.
+
+## 2026-11-28 · Controllers on Android's browser
+
+- **Pads on the web page on Android read right**: in Chrome (and other Chromium browsers) on Android, a controller the browser does not know by name (many 8BitDo pads in D-input mode, DualShock 4 copies, generic pads) now has its right stick, its d-pad and its buttons where they belong. Before, the right stick's up and down could come from the wrong axis, the d-pad could do nothing, and the face buttons could be swapped.
+
+## 2026-11-28 · Auto-cast sees every buff
+
+- **Auto-cast buffs stop recasting when you carry many buffs**: a buff set to auto-cast (buff) is now seen as up even when it is your ninth buff or later (the game's own strip shows eight), so it is no longer cast again and again while it is on you. This needs the Buff Window (Extended > UI > HUD), on by default.
+
+## 2026-11-28 · Dyed shields
+
+- **Shield dyes show**: a shield dyed at the dyer now takes the dye's colour the way armour does. Before, a dye only tinted a shield's grey metal a quarter of the way, so a dark or deep colour left it looking undyed. Weapons are tinted as before.
+
+## 2026-11-28 · No speed-up jumping into walls
+
+- **Jumps keep your run speed**: jumping into a wall, a rock or up a slope no longer makes you slide along it faster and faster while you are in the air. In the air you now carry the speed you jumped with, as you do in the open.
+
+## 2026-11-28 · Quiet bank pages
+
+- **No din when turning a bank page**: turning the bank to its next or previous page plays its one click again, not a sound for every item leaving and arriving.
+
+## 2026-11-28 · Target rings on signs
+
+- **Rings at the sign, not in the dirt**: targeting a sign or a statue that the server stands an invisible body in (Isle of Dread's Graumord signpost), the target and con rings now sit up at its face instead of lying on the ground at its foot.
+
+## 2026-11-28 · Heroic Nagafen’s cinder pools
+
+- The damage circle around each cinder pool now has a bright red rim.
+
 ## 2026-11-28 · Mercenary surnames
 
 - **Surnames for mercenaries**: on a server that has them, `/merc [name or 1-3] surname <surname>` gives your mercenary a surname, shown after its name on its name plate and in its details box, as a player's surname is; `/merc [name or 1-3] surname clear` takes it off.

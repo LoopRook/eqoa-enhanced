@@ -1441,9 +1441,12 @@ fn dressed_as_player(e: &net::entity::Entity, mercs: Option<&net::session::Mercs
 }
 
 /// The look a server's race's player chose for its parts (`raceopts`), by the
-/// name its channel carries; none for an NPC or any other player.
-fn race_look_of(e: &net::entity::Entity) -> Option<std::rc::Rc<net::raceopts::Look>> {
-    e.creature.as_ref().filter(|_| a_player(e)).and_then(|c| crate::raceopts::look_of(&c.name))
+/// name its channel carries; none for an NPC or any other player. `dressed`:
+/// the creature is dressed as a player's character (`dressed_as_player`: a
+/// player's, or a server's merc, whose look the server sends by its name too:
+/// a Wisp merc's wisp, Heirloom petition 3567).
+fn race_look_of(e: &net::entity::Entity, dressed: bool) -> Option<std::rc::Rc<net::raceopts::Look>> {
+    e.creature.as_ref().filter(|_| dressed).and_then(|c| crate::raceopts::look_of(&c.name))
 }
 
 /// The tint the server names for an NPC's body (`npctint`), by the name its
@@ -1525,7 +1528,7 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                     }
                     // a server's race's player: its parts in the look it chose, on
                     // the body it chose it on (`raceopts`)
-                    let race_look = race_look_of(e);
+                    let race_look = race_look_of(e, player);
                     if let Some(l) = &race_look {
                         crate::raceopts::dress(lib, e.drawn_model, &mut model, l);
                     }
@@ -1729,7 +1732,7 @@ fn attach(lib: &Library, g: &mut Gpu, cs: &CSprite<Ee>, c: &net::entity::Creatur
         weapons[i] = crate::trails::weapon_points(lib, id).map(|w| (node, w));
         if let Some(mut m) = lib.lookup(id as i32).and_then(|r| lib.build_model(r)) {
             if let Some(color) = colors[i] {
-                crate::aura::recolor(&mut m, color);
+                crate::aura::recolor_hand(&mut m, color, i);
             }
             // its hand's aura's look lent it: an epic's, or an energy skin (`aura::lend_hand`)
             // (and its second's: `aura::hand_auras`)
@@ -1877,7 +1880,7 @@ fn apply(lib: &Library, g: &mut Gpu, p: &mut Option<Puppet>, e: &net::entity::En
     let r = p.as_ref().map_or(Redo::Build, |p| redo((p.id, p.model, p.look, p.held), (e.id, e.drawn_model, look, held_by(p.sprite.as_ref(), e.creature.as_ref()))));
     // a server's race's look come, changed or gone (`raceopts`): made anew
     let r = match p.as_ref() {
-        Some(p) if r != Redo::Build && p.race_look != race_look_of(e) => Redo::Build,
+        Some(p) if r != Redo::Build && p.race_look != race_look_of(e, player) => Redo::Build,
         _ => r,
     };
     // a tint on its body come, changed or gone (`npctint`), or a worn
@@ -2746,6 +2749,30 @@ mod entity_actors {
         assert_eq!(send(&mut p, &mut w, HUMAN, 0), human, "the model changed");
     }
 
+    /// Heirloom petition 3470: the rings round a blocker standing in for a sign
+    /// (Graumord's, scale 0.6) go at the top of its box, 1.5 over its origin on
+    /// the ground, not in the dirt; at scale 1 2.5 over. The control: an entity
+    /// of model 0 (no actor) gets no lift, the game's position kept.
+    #[test]
+    fn a_blockers_rings_sit_on_top_of_its_box() {
+        let (x, z) = (25275.115f32, 15766.627f32);
+        let Some((lib, file)) = freeport_lib(x, z) else { return };
+        let mut w = Walker::arrive(World::load(&lib, file).unwrap(), crate::walker::Spawn::ground(x, z, 0.0));
+        let mut p = super::commands::play();
+        let at = [x, 54.1, z];
+        for (model, scale, want) in [(BLOCKER, 0.6f32, Some(1.5f32)), (BLOCKER, 1.0, Some(2.5)), (0, 1.0, None)] {
+            let creature = Some(net::entity::Creature::default());
+            p.entities.slots[3] = Some(net::entity::Entity { id: 0x0135_5d7e, kind: net::entity::TYPE_CREATURE, model, drawn_model: model, scale, pos: at, actor_pos: at, creature, ..Default::default() });
+            p.place_actors(&mut w, &lib);
+            let got = p.blocker_ring_at(&w, 3, at).map(|r| r[1] - at[1]);
+            match (got, want) {
+                (Some(g), Some(t)) => assert!((g - t).abs() < 0.01, "model {model:#x} at {scale}: lifted {g}, want {t}"),
+                (None, None) => {}
+                _ => panic!("model {model:#x} at {scale}: lifted {got:?}, want {want:?}"),
+            }
+        }
+    }
+
     /// the reference server's blockers (F3 20261028-233048, an unnamed creature where
     /// the player stood; a quest's gate the players ran past): CHAR.ESF's
     /// 0x6F412342 is a SimpleSprite with an empty prim buffer and a
@@ -3376,6 +3403,25 @@ mod far_poses {
 mod held {
     use super::*;
 
+    /// Heirloom petition 3567 ("Merc is a wisp but not in wisp form"): the
+    /// server sends a Wisp merc's look by its name as a player's, and a merc
+    /// (dressed as a player) takes it, its wisp with it. The controls: an NPC
+    /// of the same name (no merc's) takes none, and a player's is as before.
+    #[test]
+    fn a_wisp_merc_takes_its_race_look() {
+        let look = net::raceopts::Look { body: 0x70D8_98C6, parts: vec![(net::raceopts::Kind::Texture, 0x8143_DC70, net::raceopts::Part { entries: vec![2], rects: vec![] })] };
+        crate::raceopts::set_look_of("Carian", Some(look.clone()));
+        let mercs = net::session::Mercs { own: false, names: vec!["Carian".into()], owners: vec!["Owner".into()], classes: vec![(0, 0)] };
+        let of = |p256: u8| net::entity::Entity { creature: Some(net::entity::Creature { p256, name: "Carian".into(), ..Default::default() }), ..Default::default() };
+        let merc = of(3);
+        assert!(a_merc(&merc, Some(&mercs)));
+        assert_eq!(race_look_of(&merc, dressed_as_player(&merc, Some(&mercs))).as_deref(), Some(&look), "the merc: its look");
+        assert_eq!(race_look_of(&merc, dressed_as_player(&merc, None)), None, "the control: no merc list, an NPC");
+        let player = of(2);
+        assert_eq!(race_look_of(&player, dressed_as_player(&player, None)).as_deref(), Some(&look), "the control: a player's");
+        crate::raceopts::set_look_of("Carian", None);
+    }
+
     /// A player turned into a creature keeps its weapons on its channel
     /// (the reference server's bard in Mouse Form, `pcaps/ps2_main_capture.pcap`: both
     /// hands 0xF4DD991A, type 5): the creature's sprite holds no items, so
@@ -3700,7 +3746,7 @@ mod held {
         for f in ["CHAR.ESF", "ITEM.ESF"] {
             lib.add(f, esf::Container::open(iso.read(f).unwrap()).unwrap());
         }
-        let races = net::creation::Creation {
+        let races = net::creation::Creation { classes: vec![],
             all_classes: true,
             races: vec![net::creation::Race { id: 29, like: 9, city: 0, bonus: [0; 7], class_mask: 0x7FFF, body: [GARGOYLE, GARGOYLE], name: "Gargoyle".into(), short: "GAR".into(), desc: String::new() }],
         };
@@ -3776,7 +3822,7 @@ mod held {
         for f in ["CHAR.ESF", "CHARCUST.CSF", "ITEM.ESF"] {
             lib.add(f, esf::Container::open(iso.read(f).unwrap()).unwrap());
         }
-        let races = net::creation::Creation {
+        let races = net::creation::Creation { classes: vec![],
             all_classes: true,
             races: vec![net::creation::Race { id: 30, like: 0, city: 0, bonus: [0; 7], class_mask: 0x7FFF, body: [JALRAETH, JALRAETH], name: "Jal'Raeth".into(), short: "JAL".into(), desc: String::new() }],
         };
@@ -3842,7 +3888,7 @@ mod held {
         let holds = |w: &Walker| w.sprite.as_ref().map(|cs| (cs.holds_items, cs.item_node(0), cs.item_node(2)));
         p.grant_walker(&mut walker, &lib);
         assert_eq!(holds(&walker), Some((false, None, None)), "the control: no races listed");
-        p.session.creation = Some(net::creation::Creation {
+        p.session.creation = Some(net::creation::Creation { classes: vec![],
             all_classes: true,
             races: vec![net::creation::Race { id: 29, like: 9, city: 0, bonus: [0; 7], class_mask: 0x7FFF, body: [GARGOYLE, GARGOYLE], name: "Gargoyle".into(), short: "GAR".into(), desc: String::new() }],
         });
@@ -3874,7 +3920,7 @@ mod held {
         p.grant_walker(&mut walker, &lib);
         let (w, idle) = wave(&walker).unwrap();
         assert_eq!(w, idle, "the control: no races listed, the idle");
-        p.session.creation = Some(net::creation::Creation {
+        p.session.creation = Some(net::creation::Creation { classes: vec![],
             all_classes: true,
             races: vec![net::creation::Race { id: 11, like: 9, city: 0, bonus: [0; 7], class_mask: 0x7FFF, body: [HILL_GIANT, HILL_GIANT], name: "Hill Giant".into(), short: "HGT".into(), desc: String::new() }],
         });
@@ -4055,6 +4101,8 @@ impl Play {
         // a server's races' own options and the looks chosen (`raceopts`): the
         // creatures in a look made again in it (`apply`)
         crate::raceopts::set_options(self.session.race_options.as_ref());
+        // a class the game does not have, by its own words (`classlabel`)
+        crate::classlabel::take_from(&mut self.session);
         if let Some(b) = self.session.race_looks.take() {
             crate::raceopts::take_looks(&b);
         }
@@ -4316,6 +4364,8 @@ impl Play {
                 }
                 Event::Opcode { op: 0x0D41, data } => self.mail_recv(&data),
                 Event::Opcode { op: crate::gram::OP_LIVE_MAIL, data } => self.mail_offer(&data),
+                // the Board of Memories' list (`memoryboard`)
+                Event::Opcode { op: net::session::OP_MEMORY_BOARD_DATA, data } => self.memory_data(&data),
                 Event::Opcode { op: crate::mailattach::OP_MAIL_ATTACH, data } => self.mail_attach(&data),
                 Event::Opcode { op: 0x1402, data } => self.cm_msgs.push(data),
                 Event::Opcode { op: 0x0468, data } => {
@@ -5571,7 +5621,8 @@ impl Play {
             }
             let k = self.entities.slots.iter().position(|e| e.as_ref().is_some_and(|e| e.id == id))?;
             let e = self.entities.slots[k].as_ref().filter(|e| self.in_scene(e))?;
-            Some(crate::rings::Aim { id, pos: e.actor_pos, slot4: self.slot4_of(k) })
+            let slot4 = self.slot4_of(k).or_else(|| self.blocker_ring_at(walker, k, e.actor_pos));
+            Some(crate::rings::Aim { id, pos: e.actor_pos, slot4 })
         });
         // UpdateGame: the target info stops counting while the target's
         // +0x19 is 0
@@ -10206,7 +10257,11 @@ impl Play {
     /// level and class (WORDS.TXT 165 + the class), the target's name.
     fn expand_context(&self) -> vi::ui::ExpandContext {
         let cls = self.dump.player.class;
-        let class_name = if (0..=14).contains(&cls) { self.words.as_ref().map_or_else(String::new, |w| w.get(165 + cls as i32, 0).to_string()) } else { String::new() };
+        let class_name = match crate::classlabel::long(&self.dump.player.name) {
+            Some(own) => own, // a class the game does not have (`classlabel`)
+            None if (0..=14).contains(&cls) => self.words.as_ref().map_or_else(String::new, |w| w.get(165 + cls as i32, 0).to_string()),
+            None => String::new(),
+        };
         vi::ui::ExpandContext { player_name: self.dump.player.name.clone(), level: self.dump.player.level as i32, class_name, target_name: self.target_name().unwrap_or_default() }
     }
 
@@ -12180,6 +12235,25 @@ impl Play {
         e.world as i64 == self.player.world
     }
 
+    /// Where the rings go round a target whose body draws nothing (no puppet)
+    /// but has an actor: the top of its sprite's box, as the actor is scaled.
+    /// `TrackTarget` puts them at a non-character's position, its origin: the
+    /// reference server's blocker (CHAR.ESF's 0x6F412342, a cube of collision
+    /// centred on its origin) stood in for a sign or a statue has its origin at
+    /// the ground, half its box under it, and the rings lay in the dirt there
+    /// (Heirloom petition 3470: Isle of Dread's Graumord signpost, a blocker of
+    /// 0.6 inside the village sign; the owner approved lifting them). A target
+    /// that draws is the game's: its slot 4, or its position.
+    fn blocker_ring_at(&self, walker: &Walker, slot: usize, pos: [f32; 3]) -> Option<[f32; 3]> {
+        if self.puppets.get(slot).is_some_and(|p| p.is_some()) {
+            return None;
+        }
+        let a = walker.scene.actors.get(self.actors.get(slot)?.as_ref()?.actor)?;
+        let sp = walker.scene.sprites.get(a.sprite?)?;
+        let top = (sp.bbox.max.y * a.scale).0;
+        (top > 0.0).then_some([pos[0], pos[1] + top, pos[2]])
+    }
+
     /// The slot's character's slot 4 (`CalcSlotWorldTransform(4)`), when its
     /// body is a character's: none for a creature with no body.
     fn slot4_of(&self, slot: usize) -> Option<[f32; 3]> {
@@ -12397,6 +12471,7 @@ impl Play {
             41 => "Factions",
             recordplay::MODE => "Character Record",
             bestiaryplay::MODE => "Bestiary",
+            crate::memoryboard::MODE => "Board of Memories",
             mercplay::ITEMS_MODE => "Mercenary Equipment",
             mercplay::SPELLS_MODE => "Mercenary Spells",
             dyeplay::MODE => "Dye",
@@ -13017,7 +13092,8 @@ impl Play {
         let race = if (c.race as usize) < 21 { RACE_WORDS.get(c.race as usize).copied().unwrap_or(-1) } else { 183 };
         // a race the game does not have, by the server's word for this name
         let race = crate::racelabel::long(&c.name).unwrap_or_else(|| word(race));
-        let class = word(if c.class < 15 { 165 + c.class as i32 } else { 165 });
+        // and a class, the same (`classlabel`)
+        let class = crate::classlabel::long(&c.name).unwrap_or_else(|| word(if c.class < 15 { 165 + c.class as i32 } else { 165 }));
         let level = format!("{} {}", word(503), c.level);
         // the server's lines under the level (`OP_MOB_INFO`'s layout 2, entry
         // 680: the player's own merc's `/merc` commands), for this one alone
@@ -13322,7 +13398,7 @@ impl Play {
                 if self.self_shown {
                     let actor = self.self_actor.map(|a| a.actor).filter(|&a| a < walker.scene.actors.len());
                     let off = self.self_puppet.as_ref().map_or(crate::lod::OFF_DIST, |p| crate::lod::off_dist(&p.gpu.lod_dists));
-                    let wisp = crate::wisp::is(lib, e.drawn_model, race_look_of(e).as_deref());
+                    let wisp = crate::wisp::is(lib, e.drawn_model, race_look_of(e, a_player(e)).as_deref());
                     out.extend(crate::shadows::walker_caster(walker, lib, self.self_model).map(|c| c.on(actor, off).casting(!wisp)));
                 }
                 continue;

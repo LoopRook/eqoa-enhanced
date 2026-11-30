@@ -173,7 +173,7 @@ pub fn guess(a: &Ability) -> Option<Kind> {
     if a.scope == 1 && d.contains("gaining units of blood") {
         return Some(Kind::Attack);
     }
-    if has(&d, &["gate", "teleport", "portal", "invis", "conceal", "hide", "illusion", "assume the form", "form of", "disguise", "resurrect", "ressurect", "revive", "rez ", "an item", "summon item", "creates", "draught", "charm", "lull", "pacify", "calm", "feign", "camouflage", "levitat", "breath", "shrink", "grow", "track", "forage", "bind", "evacuat", "succor", "pickpocket", "stance", "raiment", "experience", "familiar", "eye of"]) {
+    if has(&d, &["gate", "teleport", "portal", "invis", "conceal", "hide", "illusion", "assume the form", "form of", "disguise", "resurrect", "ressurect", "revive", "rez ", "an item", "summon item", "creates", "draught", "charm", "lull", "pacify", "calm", "feign", "camouflage", "levitat", "breath", "shrink", "grow", "track", "forage", "bind", "evacuat", "succor", "pickpocket", "raiment", "experience", "familiar", "eye of"]) {
         return None;
     }
     // a buff on the pet (scope 3: the server lands it on the pet whatever is
@@ -200,7 +200,7 @@ pub fn guess(a: &Ability) -> Option<Kind> {
     if cures(a) && !names_a_change(a) {
         return None;
     }
-    let harmful = has(&d, &["decrease", "damage", "injur", "strike", "attack", "drain", "steal", "siphon", "resisted by", "debuff", "taunt", "hate", "root", "snare", "stun", "lance", "bolt", "blast", "burn", "shot", "blow", "slash", "pierce", "crush", "melee", "smite", "nuke", "lightning", "fire", "frost", "poison", "disease", "storm", "shock", "sleet", "spray", "jet", "slam", "malady", "affliction", "fever", "blight", "corrosive", "venom", "gale", "wilting", "sickening", "decaying wind"]);
+    let harmful = has(&d, &["decrease", "damage", "injur", "strike", "attack", "drain", "steal", "siphon", "resisted by", "debuff", "taunt", "hate", "provoke", "attention of your enemy", "root", "snare", "stun", "lance", "bolt", "blast", "burn", "shot", "blow", "slash", "pierce", "crush", "melee", "smite", "nuke", "lightning", "fire", "frost", "poison", "disease", "storm", "shock", "sleet", "spray", "jet", "slam", "malady", "affliction", "fever", "blight", "corrosive", "venom", "gale", "wilting", "sickening", "decaying wind"]);
     // a buff's own words go first: "increases the target's armor", "Defensive
     // Proc" (a proc names damage it does when the player is struck); never in
     // a harm's own words: a "debuff" is no buff, "Increase 30% based on DEX"
@@ -292,13 +292,18 @@ pub fn cures(a: &Ability) -> bool {
 /// buff's: "debuff", "mind", and a damage modifier ("increase 30% based on",
 /// "modified 15% based on").
 fn not_lasting_words(d: &str) -> String {
-    let mut w = d.replace("debuff", " ").replace("mind", " ");
-    while let Some(at) = w.find("% based on") {
+    // "Increase Hate by 450" is a taunt's harm, not a lasting gain (Live
+    // petition 5745, Warsloth: the warrior's shouts, "Target, Increase Hate by
+    // 100 ; Increase 10% based on STR, AOE", were guessed buffs, cast at the
+    // warrior and switched off)
+    let mut w = d.replace("debuff", " ").replace("mind", " ").replace("increase hate", " ").replace("increases hate", " ");
+    // "% based" alone too: Baiting Shout's record has "Increase 10% based, AOE" (petition 5745)
+    while let Some(at) = w.find("% based") {
         // back over the number to its word ("increase 30", "modified 15")
         let head = w[..at].trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
         let head = head.trim_end();
         let start = ["increase", "increased", "modified", "mod"].iter().find(|m| head.ends_with(*m)).map_or(head.len(), |m| head.len() - m.len());
-        w.replace_range(start..at + "% based on".len(), " ");
+        w.replace_range(start..at + "% based".len(), " ");
     }
     w
 }
@@ -941,8 +946,28 @@ mod tests {
         assert_eq!(g("Impart", "Pet Heal", 3), None);
         // an aura on the weapon is a buff, not a pet
         assert_eq!(g("Chilling Aura", "Summons an aura that surrounds your weapon, inflicting unholy damage.", 0), Some(Kind::Buff));
+        // Heirloom petition 3619 (Colosselle): Provoke's words name no harm ("gain the attention of your enemy"), a
+        // stance is a buff kept up (Fortitude, a 10 minute self buff), and "stance" no longer matches "resistance"
+        // (Elemental Resistance was taken for a stance and given no kind)
+        assert_eq!(g("Provoke", "Allows you to gain the attention of your enemy. Modified by STR.", 1), Some(Kind::Attack));
+        assert_eq!(g("Fortitude", "A defensive stance that increases your stamina.", 0), Some(Kind::Buff));
+        assert_eq!(g("Elemental Resistance", "Self, Increase LR/FR/CR/AR by 10, Increase 10% based on WIS, 5min", 0), Some(Kind::Buff));
         // the vampires' Feed bites its target for a Unit of Blood (petition 3178)
         assert_eq!(g("Feed", "Primary method for gaining Units of Blood, which is used to power all Vampire abilities.", 1), Some(Kind::Attack));
+    }
+
+    /// Live petition 5745 (Warsloth): the warrior's shouts add hate ("Target, Increase Hate by 100 ; Increase 10%
+    /// based on STR, AOE"), which read as a lasting increase: guessed buffs, cast at the warrior, switched off. They
+    /// are attacks; the control: a buff that names hate as its gain's cause stays a buff, and a hate cut is no buff.
+    #[test]
+    fn a_shouts_hate_is_an_attack() {
+        let g = |name: &str, desc: &str, scope: i64| guess(&ab(1, 0, name, desc, scope));
+        assert_eq!(g("Taunting Shout", "Target, Increase Hate by 100 ; Increase 10% based on STR, AOE", 1), Some(Kind::Attack));
+        assert_eq!(g("Provoking Shout", "Increase Hate by 450 ; Increase 10% based on STR, AOE", 1), Some(Kind::Attack));
+        assert_eq!(g("Baiting Shout", "Target, Increase Hate by 560 ; Increase 10% based, AOE", 1), Some(Kind::Attack));
+        assert_eq!(g("Goading Shout", "Target, Increase Hate by 900 ; Increase 10% based on STR, AOE", 1), Some(Kind::Attack));
+        assert_eq!(g("Rampage", "Target, Decrease HP by 1100 ; Increase 20% based on STR, Increase Hate by 5", 1), Some(Kind::Attack));
+        assert_eq!(g("Deft Hands", "Self, Increase DEX by 1, 30min", 0), Some(Kind::Buff), "the control");
     }
 
     /// Petition 2664: a harm whose words read as a buff's ("debuff", a damage

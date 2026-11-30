@@ -210,7 +210,7 @@ impl Figure {
                 if let Some(mut m) = m {
                     // its own colour on its glow (`aura`), as the world draws it
                     if let Some(color) = crate::aura::hand(&look, i) {
-                        crate::aura::recolor(&mut m, color);
+                        crate::aura::recolor_hand(&mut m, color, i);
                     }
                     attached.push((node, g.renderer.upload(g.device, g.queue, &m, &[render::IDENTITY], &textures)));
                 }
@@ -503,7 +503,7 @@ mod tests {
         use crate::pregame::client::create::tables;
         tables::set_offer(None);
         assert_eq!(nodes(&mut g), Vec::<i32>::new(), "the control: no offer, nothing held");
-        tables::set_offer(Some(&net::creation::Creation {
+        tables::set_offer(Some(&net::creation::Creation { classes: vec![],
             all_classes: true,
             races: vec![net::creation::Race { id: 29, like: 9, city: 0, bonus: [0; 7], class_mask: 0x7FFF, body: [GARGOYLE, GARGOYLE], name: "Gargoyle".into(), short: "GAR".into(), desc: String::new() }],
         }));
