@@ -51,6 +51,7 @@ pub(crate) fn begin_iteration(_: &mut Play, _: bool) {}
 pub(crate) fn apply_camera(_: &mut Play, _: &mut crate::walker::Walker) {}
 pub(crate) fn npcw_requests(_: &Play, _: &mut Vec<crate::loot::LootOut>, _: &mut Vec<crate::merchant::MerchantOut>) {}
 pub(crate) fn bank_requests(_: &Play, _: &mut Vec<crate::bank::BankOut>) {}
+// The body is the desktop one: `chat_history::tick` only counts a clock where no mod host runs, so nothing here reaches a mod.
 pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, dt: f32) {
     crate::modhost::chat_history::tick(dt);
     if !crate::hideui::shows(crate::hideui::Part::Chat) {
