@@ -511,7 +511,7 @@ fn icon_cache_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
             .load(
                 r#"
                 local Icon = _G.IconShim
-                Icon.Acquire("wereoxxs_ui")
+                Icon.Acquire("chat_ui")
                 local h1, w, h = Icon.GetTexture(1)
                 assert(h1 ~= nil)
                 _G.h1 = h1
@@ -624,16 +624,16 @@ fn icon_cache_disable_and_reenable_preserves_held_handle() {
             .load(
                 r#"
                 local Icon = _G.IconShim
-                Icon.Acquire("wereoxxs_ui")
+                Icon.Acquire("chat_ui")
                 local tex = Icon.GetTexture(100)
                 assert(tex ~= nil)
                 _G.held_c = tex
 
                 -- Disable addon (Cleanup -> Icon.Release)
-                Icon.Release("wereoxxs_ui")
+                Icon.Release("chat_ui")
 
                 -- Re-enable addon (Init -> Icon.Acquire)
-                Icon.Acquire("wereoxxs_ui")
+                Icon.Acquire("chat_ui")
                 "#,
             )
             .exec()
@@ -681,7 +681,7 @@ fn icon_cache_shutdown_and_reload_releases_all_textures() {
             .load(
                 r#"
                 local Icon = _G.IconShim
-                Icon.Acquire("wereoxxs_ui")
+                Icon.Acquire("chat_ui")
                 _G.temp = Icon.GetTexture(4001, { trim_color = true })
                 "#,
             )
@@ -696,7 +696,7 @@ fn icon_cache_shutdown_and_reload_releases_all_textures() {
                 r#"
                 local Icon = _G.IconShim
                 _G.temp = nil
-                Icon.Release("wereoxxs_ui")
+                Icon.Release("chat_ui")
                 "#,
             )
             .exec()

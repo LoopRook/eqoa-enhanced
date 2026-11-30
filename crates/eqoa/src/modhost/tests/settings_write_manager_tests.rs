@@ -854,7 +854,7 @@ fn seen_w(manager: &Manager, id: &str) -> i64 {
     manager.entries.iter().find(|e| e.metadata.id == id).unwrap().instance.as_ref().unwrap().host.lua.globals().get::<Option<i64>>("seen_w").unwrap().unwrap_or(-1)
 }
 
-/// The owner's report: after a mod's Disable then Enable in the Addons window its window is back to the default size.
+/// The the report: after a mod's Disable then Enable in the Addons window its window is back to the default size.
 /// A mod that keeps its window in a `local` of its entry must have it again after Disable and Enable, in the named
 /// profile and without one, whether the player turned that mod off or another one.
 #[test]

@@ -1,4 +1,4 @@
-//! A mod's `eqoa.settings.save` no longer waits for the disk (owner log 2026-11-24: a freeze of 1.3 to 1.8 s each
+//! A mod's `eqoa.settings.save` no longer waits for the disk (a log of the live game: a freeze of 1.3 to 1.8 s each
 //! time the chat window was moved, the atomic replace's `sync_all` running on the frame thread).
 //!
 //! These run on a bare `Host` with the real writers the manager installs (`native_settings::queued_*`), so they

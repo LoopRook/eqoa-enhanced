@@ -1,4 +1,4 @@
-//! Owner's test 2026-11-28: a long quest line in the Quest Journal ran off the window's right edge ("Sign Coachman Ronks's
+//! A long quest line in the Quest Journal ran off the window's right edge ("Sign Coachman Ronks's
 //! ledger at the coach on the coa" and the rest cut). Now a quest's text wraps inside the list onto as many lines as it needs.
 //! The wrapping rule is `bundled-mods/eqoa_quest_journal/modules/wrap.lua` (pure Lua, tested alone); the window test clicks the
 //! SECOND line of a wrapped quest and shows that this quest, not the one under it, is selected.

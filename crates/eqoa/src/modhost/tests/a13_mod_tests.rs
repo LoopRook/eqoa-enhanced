@@ -342,7 +342,7 @@ fn a13_world_map_sets_the_games_waypoint_and_searches_places_without_map_search(
     assert_eq!(rig.lua_f64("#world_map.results"), 0.0);
 }
 
-/// Owner 2026-11-26: the World Map's box finds creatures (the live ones Map Search lists, with the same filter) and group
+/// The World Map's box finds creatures (the live ones Map Search lists, with the same filter) and group
 /// members as well as places; a pick centres the map on it; the box says "Find a place or creature...".
 #[test]
 fn owner1126_world_map_search_finds_live_creatures_and_places_still_work() {
@@ -671,7 +671,7 @@ fn a13_world_map_lets_go_of_held_keys_when_another_text_field_takes_the_keyboard
     other.execute("eqoa.input.capture_text(false)").unwrap();
 }
 
-// ---- owner 2026-11-25: sizes follow the client's UI scale and the player's own settings
+// ---- Sizes follow the client's UI scale and the player's own settings
 
 fn boxes_overlap(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> bool {
     a.0 < b.0 + b.2 - 0.01 && b.0 < a.0 + a.2 - 0.01 && a.1 < b.1 + b.3 - 0.01 && b.1 < a.1 + a.3 - 0.01
@@ -789,7 +789,7 @@ fn a13_world_map_size_settings_are_saved_whole_and_come_back() {
     assert_eq!((bad.lua_f64("world_map.opts.text"), bad.lua_f64("world_map.opts.marker")), (2.0, 2.0));
 }
 
-/// Owner 2026-11-25: "can't zoom in much". The client's ground picture is at 1 world unit a pixel at the finest, so the
+/// "can't zoom in much". The client's ground picture is at 1 world unit a pixel at the finest, so the
 /// mod draws that picture larger: down to 0.25 units a pixel (4 times), the point under the pointer staying under it.
 /// Negative control: the old limit was 1, so the scale stopped there and these assertions fail.
 #[test]
@@ -820,7 +820,7 @@ fn owner1125b_world_map_zooms_in_to_a_quarter_unit_a_pixel_about_the_pointer() {
     assert!((before.0 - after.0).abs() < 1e-6 && (before.1 - after.1).abs() < 1e-6, "{before:?} {after:?}");
 }
 
-/// Owner 2026-11-25: the round minimap (picture, dots, arrow) still drew over the World Map window's corner while its frame
+/// The round minimap (picture, dots, arrow) still drew over the World Map window's corner while its frame
 /// was gone. The World Map holds a hide claim on the minimap while its window is up and the round minimap steps aside for it.
 /// Negative control: the old mods leave `suppressed` false with the window up.
 #[test]

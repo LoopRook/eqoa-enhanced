@@ -236,7 +236,7 @@ fn a_click_on_the_overlap_of_two_real_mod_windows_reaches_only_the_front_one() {
     assert!(front.lua_bool("return eqoa.input.pointer().inside_window"));
     assert!(!back.lua_bool("return eqoa.input.pointer().inside_window"), "no hover or tooltip behind the front window");
 
-    // control: before the windows had an order, both heard it (this is the bug the owner saw)
+    // control: before the windows had an order, both heard it (this is the bug that was seen)
     pointer_api::set_legacy_for_test(true);
     press(overlap.0, overlap.1, &mut context);
     assert_eq!((front.clicks(), back.clicks()), (1, 1), "control: the window behind got the click through the front one");

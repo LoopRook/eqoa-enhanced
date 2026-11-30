@@ -1,6 +1,6 @@
 //! Round A1: the question a mod's destroy and drop-quest ask the player first.
 //!
-//! The owner's rule (2026-11-19/22): an irreversible step keeps its "are you sure?", starting on No, and a mod can
+//! The rule: an irreversible step keeps its "are you sure?", starting on No, and a mod can
 //! never skip it. `eqoa.actions.destroy` and `eqoa.actions.drop_quest` therefore never act: they open ONE question
 //! here, drawn by the client over play, and the step is carried out only when the player answers Yes with their own
 //! key press (Right or Tab to Yes, then Enter) or their own click on the Yes button. A Yes comes from nowhere else:

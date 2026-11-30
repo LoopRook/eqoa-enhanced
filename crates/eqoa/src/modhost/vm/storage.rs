@@ -951,14 +951,16 @@ mod tests {
         assert!(storage.disclosures().unwrap().contains_key(&addon.id), "its records moved beside it");
     }
 
+    // The inputs are a neutral package id; the algorithm is the v1 one that stored players' files under their packages' older ids
+    // (the digest of the earlier id, `d1a2fc6a...`, is the same function of other bytes: nothing of the algorithm changed).
     #[test]
     fn host_storage_v1_digest_pinned_to_reference_hash() {
         let entry = b"main.lua";
-        let package = b"wereoxxs_ui";
-        let id = b"wereoxxs_ui";
+        let package = b"chat_ui";
+        let id = b"chat_ui";
         let hash = digest_fields_v1(entry, package, id);
         assert_eq!(
-            hash, "d1a2fc6aa4f4754069e2275aff1409f3d8360eb21c862c424a68fda90777bfd0",
+            hash, "c5bf7afa5cd8180bd2c215d2e87744a8e2f57056b5e26e87fc7f4f4864f4981d",
             "v1 storage digest algorithm must remain strictly pinned to protect player migration"
         );
     }
@@ -969,11 +971,11 @@ mod tests {
         let scratch2 = Scratch::new();
 
         let addon1 = DiscoveredAddon {
-            id: "wereoxxs_ui".to_string(),
-            name: "Wereoxxs UI".to_string(),
-            entry: scratch1.0.join("wereoxxs_ui/wereoxxs_ui.lua"),
-            script_root: scratch1.0.join("wereoxxs_ui"),
-            package_root: scratch1.0.join("wereoxxs_ui"),
+            id: "chat_ui".to_string(),
+            name: "Chat UI".to_string(),
+            entry: scratch1.0.join("chat_ui/chat_ui.lua"),
+            script_root: scratch1.0.join("chat_ui"),
+            package_root: scratch1.0.join("chat_ui"),
             module_dirs: vec![],
             resource_dirs: vec![],
             api: None,
@@ -986,11 +988,11 @@ mod tests {
         };
 
         let addon2 = DiscoveredAddon {
-            id: "wereoxxs_ui".to_string(),
-            name: "Wereoxxs UI".to_string(),
-            entry: scratch2.0.join("wereoxxs_ui/wereoxxs_ui.lua"),
-            script_root: scratch2.0.join("wereoxxs_ui"),
-            package_root: scratch2.0.join("wereoxxs_ui"),
+            id: "chat_ui".to_string(),
+            name: "Chat UI".to_string(),
+            entry: scratch2.0.join("chat_ui/chat_ui.lua"),
+            script_root: scratch2.0.join("chat_ui"),
+            package_root: scratch2.0.join("chat_ui"),
             module_dirs: vec![],
             resource_dirs: vec![],
             api: None,

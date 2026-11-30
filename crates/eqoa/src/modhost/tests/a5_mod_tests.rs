@@ -324,7 +324,7 @@ fn a5_character_factions_and_combat_tabs_ask_and_show() {
     assert_eq!(w.host.drain_logs().unwrap().len(), 0, "no diagnostic");
 }
 
-/// Owner test 2026-11-23: with the last request still awaited the Buy button was offered and its Yes was refused with a red
+/// a test in play: with the last request still awaited the Buy button was offered and its Yes was refused with a red
 /// line. The button now waits for the server like the game's window, and comes back when the answer is in.
 /// Negative control: with nothing awaited the same skill offers Buy.
 #[test]
@@ -349,7 +349,7 @@ fn a5_character_buy_waits_while_the_servers_last_answer_is_awaited() {
     assert!(w.find("Buy").is_some(), "answered: Buy is back");
 }
 
-/// Owner test 2026-11-23: the skill's detail line and the red status line ran off the window. They wrap over two lines now.
+/// a test in play: the skill's detail line and the red status line ran off the window. They wrap over two lines now.
 /// Negative control: the same ordinary sentences, cut to one line, were cut (this test failed with one line).
 #[test]
 fn a5_character_masteries_detail_and_status_lines_wrap_inside_the_window() {

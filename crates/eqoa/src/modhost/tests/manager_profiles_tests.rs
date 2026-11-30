@@ -928,7 +928,7 @@ fn mod_profiles_explicit_character_copies_isolate_enabled_state() {
     let root = Scratch::new();
     let config = Scratch::new();
     root.package(
-        "wereoxxs_ui",
+        "chat_ui",
         true,
         "SERVICES.register_callback(SERVICES.callback_type.Save,function() return {size=42} end)",
     );
@@ -954,7 +954,7 @@ fn mod_profiles_explicit_character_copies_isolate_enabled_state() {
     manager.frame(Snapshot::default());
     gpu.render();
     manager.after_render();
-    manager.queue(Command::Enable("wereoxxs_ui".into(), false));
+    manager.queue(Command::Enable("chat_ui".into(), false));
     gpu.begin();
     manager.frame(Snapshot::default());
     gpu.render();
@@ -1663,8 +1663,8 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
     let root = Scratch::new();
     let config = Scratch::new();
     // Before the update: only the older bundled UIs are installed.
-    root.package("wereoxxs_ui", true, "");
-    root.package("arpg_ui", false, "");
+    root.package("chat_ui", true, "");
+    root.package("hud_ui_a", false, "");
     let store = Store::new(Some(config.0.clone()));
     {
         // The production first start builds Default, the roles and both markers.
@@ -1697,7 +1697,7 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
     let addons = crate::modhost::vm::discovery::discover(&root.0).addons;
     let key = |id: &str| Storage::key(addons.iter().find(|a| a.id == id).unwrap()).unwrap();
     assert!(addons.iter().find(|a| a.id == "eqoa_hud_numbers").unwrap().initially_enabled);
-    // The player once switched Target of Target (on by default) off by hand: an explicit false stays. (The Stats Box
+    // The player once switched Target of Target (on by default) off by hand: an explicit false stays. (The stats window mod
     // played this part until it left the bundle on 2026-11-27.)
     let mut default = store.read("Default").unwrap();
     default.enabled.insert(key("eqoa_target_of_target"), false);
@@ -1716,8 +1716,8 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
     };
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
     manager.enable_profiles(Some(config.0.clone()));
-    assert!(intent(&manager, "wereoxxs_ui"), "an old recorded true stays on");
-    assert!(!intent(&manager, "arpg_ui"), "an old recorded false stays off");
+    assert!(intent(&manager, "chat_ui"), "an old recorded true stays on");
+    assert!(!intent(&manager, "hud_ui_a"), "an old recorded false stays off");
     assert!(
         intent(&manager, "eqoa_hud_numbers"),
         "bundled, on by default, missing from Default.json: must be on"
@@ -1751,8 +1751,8 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
         "role profile: bundled default must be on"
     );
     assert!(intent(&manager, "eqoa_mana_bars"));
-    assert!(intent(&manager, "wereoxxs_ui"));
-    assert!(!intent(&manager, "arpg_ui"));
+    assert!(intent(&manager, "chat_ui"));
+    assert!(!intent(&manager, "hud_ui_a"));
     assert!(!intent(&manager, "my_user_mod"));
     assert!(!intent(&manager, "eqoa_example_hearts"));
     manager.shutdown();

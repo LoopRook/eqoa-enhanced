@@ -323,7 +323,7 @@ pub(crate) fn native_leaves(element: &str) -> Option<Vec<&'static str>> {
         "name_plates" => vec!["name_plates"],
         "damage_numbers" => vec!["damage_numbers"],
         "target_rings" => vec!["target_rings"],
-        // the game's own Stat Window (F4, `/stats`), which a mod such as the Stats Box replaces
+        // the game's own Stat Window (F4, `/stats`), which a mod such as the stats window mod replaces
         "stat_window" => vec!["stat_window"],
         "all" => ALL_UI_ELEMENTS.to_vec(),
         "all_pieces" => {

@@ -628,7 +628,7 @@ fn a6_a_holder_whose_handler_fails_gives_the_keys_back_to_the_game_at_once() {
     }
 }
 
-/// Owner decision 2026-11-23: `eqoa.chat.get_channel` named group and shout the wrong way round (the game's `/g` is
+/// `eqoa.chat.get_channel` named group and shout the wrong way round (the game's `/g` is
 /// channel 2, `/s` channel 3). It reports the channel the line really goes to, as the new session data and
 /// `set_channel` always did. Negative control: the old table answered "shout" for 2 and "group" for 3.
 #[test]
@@ -651,7 +651,7 @@ fn a6_get_channel_names_the_channel_the_line_goes_to() {
     }
 }
 
-/// Owner test 2026-11-23 (lane A, item 4): "Hitting Enter makes me stop running." A mod's text capture cleared the
+/// Found in play (lane A, item 4): "Hitting Enter makes me stop running." A mod's text capture cleared the
 /// character's autorun, follow and attack on every step; the game's own chat box does not. While the mod's chat line is
 /// open the run goes on. Negative control: any other text capture (a mod's own text box, no chat line) still stops them.
 #[test]
@@ -681,7 +681,7 @@ fn a6_a_mods_chat_line_keeps_the_character_running() {
     crate::modhost::ui::input::testing_text_capture(false);
 }
 
-// ---- The real Start Menu mod on a real Play with the disc's own menu tables (owner test 2026-11-24: choosing
+// ---- The real Start Menu mod on a real Play with the disc's own menu tables (a test in play: choosing
 // Ability left the player stuck: the same Enter also opened the game's chat line, the Chat mod took it, and its
 // box held the keyboard under the game's Ability page). Keys go the way the viewer sends them.
 
@@ -758,7 +758,7 @@ fn start_mod(a: &crate::modhost::vm::discovery::DiscoveredAddon) -> Running {
 }
 
 /// A Play with the disc's start menu tables, the Start Menu mod, the Chat mod (which holds the chat line, as it does
-/// for the owner) and a hotkey window's mod running: the Spellbook (Shift+K) when `with_book`, else the Quest Journal
+/// in play) and a hotkey window's mod running: the Spellbook (Shift+K) when `with_book`, else the Quest Journal
 /// (Shift+J), so the game's own Ability page is what the Ability entry opens.
 struct Rig {
     p: Play,
@@ -912,7 +912,7 @@ fn the_player_is_free(r: &mut Rig, what: &str) {
     r.step();
 }
 
-/// Owner test 2026-11-24 through the real key path: Escape for the menu, down to Ability, Enter. The negative control
+/// a test in play through the real key path: Escape for the menu, down to Ability, Enter. The negative control
 /// runs the same keys on the old Lua (no claim on Enter).
 fn ability_walk(edit: Edit, with_book: bool) -> Option<Rig> {
     let Some((img, words)) = disc_menu() else {
@@ -1076,7 +1076,7 @@ impl Rig {
     }
 }
 
-/// Owner test 2026-11-24 (pad): a controller player's Start opens the mod's menu and its d-pad and cross are the menu's;
+/// Found in play (pad): a controller player's Start opens the mod's menu and its d-pad and cross are the menu's;
 /// the character does not walk on the sticks while it is up. The game opens the menu in mode 13 and the mod's session is
 /// made a step later in mode 0; the pad focus the mod asks for on opening was refused because the client's idea of "plain
 /// play" was still the one from before.
@@ -1126,7 +1126,7 @@ impl Rig {
     }
 }
 
-/// Owner audit 2026-11-24 (World Map review, C1): after a zone, the Start key opened the game's menu and Enter the game's
+/// Found in play (World Map review, C1): after a zone, the Start key opened the game's menu and Enter the game's
 /// chat line, because the Start Menu and Chat mods claimed once at load and the client lets go of every claim when a
 /// world is left. Through the real keys: Escape and Enter still go to the mods after each kind of world change, and so
 /// does a mod's hotkey. The negative control is the old Lua on disk (run recorded in the report).
@@ -1169,7 +1169,7 @@ fn a6_start_key_and_enter_still_go_to_the_mods_after_each_kind_of_world_change()
 }
 
 // ---- "The server is updating. You stay in the world": the game's own `Msg000D` into the same world, no pregame
-// (owner log 2026-11-24, build 4b4626ac: "I have to log out back to server select then back in for the UI to work").
+// ("I have to log out back to server select then back in for the UI to work").
 
 impl Rig {
     /// The event the server sends, handled as `Play::frame` handles it: the hooks before and after, the closing of every
@@ -1361,7 +1361,7 @@ impl Rig {
     }
 }
 
-/// The four things the owner saw broken after "The server is updating. You stay in the world" (build 4b4626ac):
+/// The four things seen broken after "The server is updating. You stay in the world":
 /// dialogue, the game's own chat showing next to the Chat mod, the Start menu, and Enter. Each through the real path.
 #[test]
 fn a6_the_four_owner_symptoms_after_a_server_restart() {
@@ -1490,7 +1490,7 @@ fn a6_open_chat_line_opens_the_line_with_the_text_and_sends_nothing() {
     p.hud = hud;
 }
 
-// ---- "Use the game's windows" on and then off (owner log 2026-11-29, run 20261129-064110, lines 1772-1835): the switch
+// ---- "Use the game's windows" on and then off: the switch
 // lets go of every `all` claim, so the Chat mod's line and the Start Menu mod's key are the game's until each mod takes
 // its claim again. Bag Viewer and Dialogs did within seconds; whether Chat and the Start Menu do is this test.
 

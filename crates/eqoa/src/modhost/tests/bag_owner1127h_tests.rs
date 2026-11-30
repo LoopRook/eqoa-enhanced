@@ -1,4 +1,4 @@
-//! The owner's play on build 4936f2c0 (2026-11-27): the Bag Viewer's item tooltip (a long line that ran off the edge, stats
+//! A play of the game: the Bag Viewer's item tooltip (a long line that ran off the edge, stats
 //! shown as "Stat 0 +40") and the Corpse tab. Tested without a window or a GPU: the shipped `bags.lua` and `helpers.lua` in a
 //! plain Lua state with the fake `eqoa` of `bag_helpers_tests.rs` (its fixture); each test has a negative control (the same
 //! scenario against the shipped source with one line changed). The drawn window (the wrapped tooltip, the Auction line, the
@@ -120,8 +120,8 @@ fn owner_h_the_tooltip_wraps_a_long_line_to_its_width_and_keeps_every_word() {
 
 #[test]
 fn owner_h_the_corpse_tab_shows_while_a_corpse_is_in_reach_and_is_left_when_there_is_none() {
-    // the facts the owner asked about: a corpse in the zone list showed the tab whatever its distance (the owner's yes of
-    // 2026-11-28 limits it to a corpse in loot reach that is not known to be empty: `bag_corpse_tab_tests.rs`); with none the
+    // the facts asked about: a corpse in the zone list showed the tab whatever its distance (the decision
+    // limits it to a corpse in loot reach that is not known to be empty: `bag_corpse_tab_tests.rs`); with none the
     // tab is gone and a selection of it falls back to All
     let lua = world();
     run(&lua, "NPCS = {{id = 600, kind = 'npc', corpse = true, name = 'a rat', position = {x = 3, y = 0, z = 0}}}; B.scan_reset()");

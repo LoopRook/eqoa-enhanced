@@ -1,4 +1,4 @@
-//! Owner audit 2026-11-24 (the World Map review, C1): the client lets go of every claim when a world is left (a zone, a
+//! Found in play (the World Map review, C1): the client lets go of every claim when a world is left (a zone, a
 //! teleport, a respawn, a disconnect), so a bundled mod that claimed once at load lost its claim for good. These run
 //! the real lifecycle (`Core::reset`, then the new world's `world.entered` and `state.reset`) on the bundled mods and
 //! look at what the client holds.

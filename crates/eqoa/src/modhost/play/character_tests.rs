@@ -400,7 +400,7 @@ fn a5_mastery_buy_from_a_mod_window_asks_first_and_the_yes_sends_it_once() {
     assert_eq!(result_code(&host), "none");
 }
 
-/// Owner test 2026-11-23: a Yes that came while the server's last answer was still awaited was refused with "a class
+/// a test in play: a Yes that came while the server's last answer was still awaited was refused with "a class
 /// mastery request is still pending", and the purchase only went through on a retry. The game's window waits behind
 /// its box for one request at a time, so the Yes now waits for the answer (or the 10 s give-up) and then sends.
 /// Negative control: before this, the Yes was answered at once with sent = false and nothing was bought.
@@ -416,7 +416,7 @@ fn a5_mastery_yes_during_a_pending_request_waits_for_the_answer_then_sends() {
     let before = mastery_requests(&p).len();
     // another request is on its way when the player says Yes (a browse of another skill, its answer not here yet)
     p.cm.pending = 5;
-    // control: carrying the step out at once, as a Yes used to, is refused with the owner's red line
+    // control: carrying the step out at once, as a Yes used to, is refused with a red line
     let act = confirm::Act::Mastery { skill_id: 100, name: "Ironhide".into(), refund: false, class: 1, parent: 0 };
     assert_eq!(character::carry_out(&mut p, &act), Err("a class mastery request is still pending".to_string()));
     yes(&mut p, &host);

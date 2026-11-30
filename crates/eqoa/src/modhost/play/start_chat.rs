@@ -301,7 +301,7 @@ fn chat_entry(play: &mut Play, fresh: bool) {
     if !fresh || play.mode != 2 || play.edit.purpose != CHAT_PURPOSE {
         return;
     }
-    // a line that stays the game's says why in the log (owner test 2026-11-23: Enter typed in the game's box)
+    // a line that stays the game's says why in the log (Enter typed in the game's box)
     if play.who_tell.is_some() || !may_divert() {
         tlog!("chat line stays the game's: who_tell={} may_divert={}", play.who_tell.is_some(), may_divert());
         return;

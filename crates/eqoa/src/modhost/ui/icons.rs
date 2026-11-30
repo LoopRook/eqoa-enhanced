@@ -1,7 +1,7 @@
 //! Decodes game icon textures into ImGui textures for Lua addons.
 //! Authoritative contracts:
 //! - Icon cache behind `eqoa.icons` (ability, effect and UI icons)
-//! - Consumer: `scripts/wereoxxs_ui/wereoxxs_ui.lua`, `modules/ability_bars.lua`,
+//! - Consumer: `scripts/chat_ui/chat_ui.lua`, `modules/ability_bars.lua`,
 //!   `modules/casting_bar.lua`, `modules/party_frames.lua`, `modules/paint.lua`.
 
 use crate::modhost::ui::textures::{Handle, Textures};

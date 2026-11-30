@@ -455,7 +455,7 @@ fn round7e_fix_h1_a_mod_bound_to_a_combo_fires_on_that_combo_only() {
 
 #[test]
 fn round7e_fix_h1_a_ctrl_combo_over_a_plain_game_key_is_the_mods_and_w_still_walks() {
-    // Owner rule: Ctrl+W is a key of its own. A mod may have it; W alone is Walk forward's.
+    // Ctrl+W is a key of its own. A mod may have it; W alone is Walk forward's.
     reset();
     let host = bind("alpha", "");
     let mut rt = runtime();
@@ -893,7 +893,7 @@ fn press_consumed(rt: &mut Runtime, mods: (bool, bool, bool), key: &Key, base: O
 
 #[test]
 fn round7e_fix2_h1_shift_on_a_named_key_is_a_key_of_its_own_for_a_mod() {
-    // Owner rule: a modifier plus a key the game uses plain is a legitimate separate key.
+    // A modifier plus a key the game uses plain is a legitimate separate key.
     for combo in ["shift+space", "shift+tab", "shift+f5", "shift+up", "shift+`", "shift+enter"] {
         reset();
         let _host = bind("alpha", "");
@@ -1215,7 +1215,7 @@ fn round7e_fix3_a_mark_means_the_same_name_is_the_games() {
     assert!(text.join(" ").contains("Bar 1: slot 1"), "{text:?}");
 }
 
-// ---- owner test fix 1: the capture as the live client orders it -------------------------------
+// ---- The capture as the live client orders it -------------------------------
 //
 // The order in the client: the window's ModifiersChanged and the key reach the mod runtime
 // (`report_viewer::addon_event` -> `Runtime::event` -> `route_key`, with the Options page up so
@@ -1258,7 +1258,7 @@ fn live_capture(
 
 #[test]
 fn round7e_owner1_shift_and_friends_over_a_game_key_are_accepted_in_the_live_order() {
-    // Owner (2026-11-20): "you can have a key that is already bound, plus a modifier".
+    // "you can have a key that is already bound, plus a modifier".
     let cases: [(&str, (bool, bool, bool), Key, Option<&'static str>); 7] = [
         ("shift+space", SHIFT, Key::Named(NamedKey::Space), None),
         ("shift+tab", SHIFT, Key::Named(NamedKey::Tab), None),
@@ -1414,7 +1414,7 @@ fn round7e_owner1_a_bare_mod_key_is_never_consumed_only_a_modifier_combination_i
     hits(&host, 2);
 }
 
-// ---- owner request 1: the Controls key that opens the Mods & Addons window --------------------
+// ---- the Controls key that opens the Mods & Addons window --------------------
 
 use crate::modhost::request_toggle;
 use crate::modhost::take_open_request;
@@ -1564,7 +1564,7 @@ fn round7e_mgr1_a_saved_key_a_game_control_has_is_marked_and_does_nothing() {
     assert!(!press_for_manager_with(&mut rt, SHIFT, &f(10), true), "the game's control wins at press time");
 }
 
-/// Owner decision 2026-11-25: a player whose saved key is the old default F10, which the game now has (Settings),
+/// A player whose saved key is the old default F10, which the game now has (Settings),
 /// moves to Shift+F10; one who chose another key keeps it, and so does one who has moved Settings off F10.
 #[test]
 fn round7e_mgr1_a_saved_old_default_f10_moves_to_shift_f10_because_f10_is_the_games_now() {

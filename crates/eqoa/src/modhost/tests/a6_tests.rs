@@ -508,7 +508,7 @@ fn a6_chat_mod_has_all_and_a_tab_per_style_and_sends_on_the_picked_channel() {
     assert!(!window_takeover::is_taken(TakeoverKind::ChatEntry));
 }
 
-/// Owner test 2026-11-23: the chat window could not be moved or sized like the other mod windows. Its top strip moves it,
+/// a test in play: the chat window could not be moved or sized like the other mod windows. Its top strip moves it,
 /// its corner sizes it (within limits), and where it ends up is kept in the mod's settings and comes back.
 /// Negative controls: a press and drag on the lines moves nothing; the window starts where it always did; a size is
 /// clamped to the smallest.
@@ -609,7 +609,7 @@ fn a6_chat_window_moves_and_sizes_with_the_pointer_and_keeps_its_place() {
     assert!((back.0 - start.0).abs() > 20.0 || (back.1 - start.1).abs() > 20.0, "control: not the default place");
 }
 
-/// Owner request 2026-11-23 (item 8): tabs are edited inside the chat window. A right click on a tab opens Rename, Move
+/// Tabs are edited inside the chat window. A right click on a tab opens Rename, Move
 /// left, Move right, Delete and "Show in this tab" with a check per style; a right click on the empty strip (or the +)
 /// makes a New tab that starts with nothing ticked; All can be renamed and moved, never deleted; the tabs are kept in
 /// the mod's settings and Reset tabs brings the default set back; the Styles/Mine switch and the Notices tab are gone (an old saved mode is ignored).
@@ -821,7 +821,7 @@ fn a6_chat_tabs_are_edited_inside_the_window_and_kept() {
     assert!(host2.lua.load("return chat_probe.hit('mode') == nil").eval::<bool>().unwrap(), "the Styles/Mine switch is gone");
 }
 
-// ---- owner test 2026-11-23 evening (lane A): typing, rename, channels, Shift+T, combat -------------------------------
+// ---- a test in play evening (lane A): typing, rename, channels, Shift+T, combat -------------------------------
 
 fn tick_n(host: &Host, bridge: &Bridge, context: &mut Context, n: usize) {
     for _ in 0..n {
@@ -1053,7 +1053,7 @@ fn a6_chat_combat_tab_shows_the_hits_the_game_tells_the_client_of() {
     assert_eq!(lines(&host), vec!["You have slain a gnoll."], "control: All does not carry the combat log");
 }
 
-/// 2026-11-25 owner report: the Combat tab wrote a mercenary's hits and heals as "You". A server that tags its numbers
+/// The Combat tab wrote a mercenary's hits and heals as "You". A server that tags its numbers
 /// tells a pet's or a merc's figure with the player as the attacker, so the line is told by the tag (`by_player`,
 /// `from_merc`). Negative control: the run against
 /// the old mod (git stash of `bundled-mods/eqoa_chat/main.lua`) fails with the merc's lines written as "You".
@@ -1141,7 +1141,7 @@ fn a6_chat_combat_tab_does_not_say_you_when_it_cannot_tell() {
     );
 }
 
-/// 2026-11-26 owner report (eqoaclassic, a mercenary and no pet of his own): the Combat tab wrote "Your pet hits" for his
+/// A report (a mercenary and no pet of his own): the Combat tab wrote "Your pet hits" for his
 /// mercenary's pets, and wrote the heals on those pets as his. A pet-tagged hit is "Your pet" only while the player has
 /// a pet; with none out it is "Your side's pet" (a mercenary's pets are tagged the same way). A tag with both the pet and
 /// the merc bits reads as the mercenary's; a heal the server sends without a tag is "Your side". Negative control: the
@@ -1245,7 +1245,7 @@ include!("hide_under_map_tests.rs");
 
 include!("chat_hud_scale_tests.rs");
 
-/// Owner test 2026-11-26: "being able to paste into it would be nice". The player's paste key (Ctrl+V) while the chat line holds
+/// a test in play: "being able to paste into it would be nice". The player's paste key (Ctrl+V) while the chat line holds
 /// the keyboard hands the clipboard's text to the mod as typed text (single line, control characters left out, the mod's own
 /// limit), and the mod never asks for the clipboard. Control: a plain V types the letter. Negative control: without the paste
 /// handling Ctrl+V types the letter "v" and nothing is pasted.

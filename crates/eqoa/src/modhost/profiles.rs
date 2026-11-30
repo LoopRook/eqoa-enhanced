@@ -812,7 +812,7 @@ mod tests {
             valid_name(name).unwrap();
         }
     }
-    /// The owner's freezes (2026-11-24): a save read and parsed every other profile once for each mod in it. Each other
+    /// A freeze seen in play: a save read and parsed every other profile once for each mod in it. Each other
     /// profile is read once now, however many mods are saved, and the quota is still each mod's own.
     #[test]
     fn mod_profiles_a_save_reads_each_other_profile_once_and_keeps_each_mods_quota() {

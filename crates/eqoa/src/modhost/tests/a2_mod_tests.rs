@@ -166,7 +166,7 @@ fn a2_mods_and_addons_labels_the_dialog_mods() {
     );
     assert!(dialogs.contains(&"Provides: NPC dialog window".to_string()), "{dialogs:?}");
     assert!(crate::test_build::bundled::PACKAGES.iter().all(|p| *p != "eqoa_turnin"), "the separate helper is gone");
-    // the control: a mod that answers nothing says nothing of the kind (Mana Bars; the Stats Box until it left the bundle)
+    // the control: a mod that answers nothing says nothing of the kind (Mana Bars; the stats window mod until it left the bundle)
     assert!(!lines("eqoa_mana_bars").contains(&"Can answer NPC dialogs".to_string()));
 }
 
@@ -665,7 +665,7 @@ fn a2_dialog_window_draws_a_dialog_answers_with_a_key_and_gives_it_back_on_escap
     assert!(logs.is_empty(), "no warning or error: {logs:?}");
     press(&r.host, "2");
     assert_eq!(action_broker::queued_kinds_for_test(), vec!["dialog_answer"], "key 2 answers the second option");
-    // Escape leaves the conversation (the game's own "no choice"): the game's own window does NOT open (owner's test
+    // Escape leaves the conversation (the game's own "no choice"): the game's own window does NOT open (a test in play
     // 2026-11-27: Escape in a conversation opened the game's dialog). Negative control: the mod before the fix passed
     // the dialog back (`take_passes` of 1, no close queued).
     action_broker::reset_all_for_test();
@@ -714,7 +714,7 @@ fn a2_dialog_window_pages_a_long_list_and_shows_an_offer() {
     assert!(r.frames(3) > 0, "the offer box is drawn");
 }
 
-/// Owner test 2026-11-23: Enter in a dialog advanced it and also opened the game's chat line, after which chat would not
+/// a test in play: Enter in a dialog advanced it and also opened the game's chat line, after which chat would not
 /// take typing. The mod asked for the Enter key under a name the host does not know ("enter"), so the claim was refused
 /// and the key went on to the game. Enter is the window's while a dialog is up, on both kinds of dialog, and the game has
 /// it again the moment the dialog is gone (nothing stays claimed).
@@ -758,7 +758,7 @@ fn a2_dialog_window_keeps_enter_from_the_game_while_up_and_gives_it_back_after()
     assert!(r.host.drain_logs().unwrap().iter().all(|l| !l.contains("could not hold")));
 }
 
-/// Owner 2026-11-25: drawing a plain text dialog read `data.options`, a field only a response dialog has, and the
+/// Drawing a plain text dialog read `data.options`, a field only a response dialog has, and the
 /// Addons window showed `eqoa.windows.SessionData.options [unknown_symbol]`. Each kind the mod holds draws silently.
 #[test]
 fn a2_dialogs_draw_every_kind_they_hold_without_an_unknown_field_diagnostic() {
@@ -781,7 +781,7 @@ fn a2_dialogs_draw_every_kind_they_hold_without_an_unknown_field_diagnostic() {
     assert!(seen.is_empty(), "a response dialog drew with diagnostics: {seen:?}");
 }
 
-/// Owner's test 2026-11-27: the Dialogs box lay over the round minimap's ring in the top right. The box (a dialog, and an
+/// The Dialogs box lay over the round minimap's ring in the top right. The box (a dialog, and an
 /// offer) stays clear of the minimap's rectangle (`eqoa.hud.layout().minimap`, window pixels) at 100% and at other HUD
 /// scales, in the PC interface and in the Controller's. Control: with the minimap off the box keeps its old centred place, and
 /// that place does overlap the minimap's rectangle for the 360-wide dialog at 100% (so the check can fail), and the fix moves nothing then.

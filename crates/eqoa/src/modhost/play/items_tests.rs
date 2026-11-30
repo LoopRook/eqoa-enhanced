@@ -1120,7 +1120,7 @@ impl Play {
     }
 }
 
-// ---- The item page and the merchant window's state, from the owner-approved read-only accessors.
+// ---- The item page and the merchant window's state, from the approved read-only accessors.
 /// What a frame does: sees a window's change with no event of its own, then tells the subscribers.
 fn frame(p: &Play, h: &Host) {
     items::refresh(p);
@@ -3842,7 +3842,7 @@ fn round65_fix_m1_previous_target_restored_when_the_mods_open_is_done() {
     crate::modhost::loot_source::clear();
 }
 
-/// Owner test (5): one close per hidden session, and none when there is nothing to close: the mod's end of a
+/// One close per hidden session, and none when there is nothing to close: the mod's end of a
 /// session that the server already closed, or a release with no session up, sends no 0x0016.
 #[test]
 fn round65_fix2_one_close_per_hidden_session() {
@@ -3944,7 +3944,7 @@ fn round65_fix2_one_close_per_hidden_session() {
     crate::modhost::loot_source::clear();
 }
 
-/// Owner test (a): the corpse the server lets you open may be far from you (the client has no range check):
+/// The corpse the server lets you open may be far from you (the client has no range check):
 /// a session opened on a corpse beyond 25 units must stay up, ending only when the player walks away from where it
 /// opened.
 #[test]
@@ -4091,7 +4091,7 @@ fn round7c_game_windows_switch_is_saved_and_stops_a_claimed_batch() {
     p.dump.inventory = list(&[a, b]);
     p.bags_open_merchant(88);
     p.host_snapshot(None);
-    // the switch governs full replacements (owner test fix 1, option a): the claim is `all`
+    // the switch governs full replacements: the claim is `all`
     let host = round7c_all_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
     host.execute(
         r#"
@@ -4296,8 +4296,8 @@ fn round7c_game_windows_switch_round_trips_through_the_settings_store() {
     assert!(!read_off, "the switch reads back off after a restart");
 }
 
-/// Owner test fix 1 (finding 14): the server answers each sale in the mod's hidden merchant session with the
-/// merchant's list again (the owner's log: three 0x00B7 for one talk). As Bag Viewer's Sell junk does: a
+/// The server answers each sale in the mod's hidden merchant session with the
+/// merchant's list again. As Bag Viewer's Sell junk does: a
 /// talk answered hidden, then a batch of two sales. The list answering the first sale arrives while the batch
 /// runs; the one answering the last arrives after the batch ended the hidden session. Both stay hidden. A
 /// list no sale of the mod's waits for (the player talking to that merchant themselves) shows the window.
@@ -4363,7 +4363,7 @@ fn round7c_merchant_list_after_a_hidden_sale_stays_hidden() {
     action_broker::reset_all_for_test();
 }
 
-/// Owner test fix 1 (finding 14), the guard: while the mod's hidden merchant session is up and no sale or buy
+/// The guard: while the mod's hidden merchant session is up and no sale or buy
 /// of the mod's waits for an answer, a list for that merchant is the player's own talk: it shows the window.
 #[test]
 fn round7c_player_talk_to_the_mods_hidden_merchant_shows_the_window() {
@@ -4412,7 +4412,7 @@ fn round7c_all_host(caps: &[&str]) -> Host {
     .unwrap()
 }
 
-/// Owner test fix 1 (the switch, option a): with "Use the game's windows" on, a helper claim (`own`) still
+/// With "Use the game's windows" on, a helper claim (`own`) still
 /// works: Bag Viewer's Sell junk shape (a talk answered hidden, then a two-sale batch) runs to the end and the
 /// game's merchant window never shows. A full replacement (`all`) is refused `unavailable` meanwhile.
 #[test]
@@ -4474,7 +4474,7 @@ fn round7c_switch_on_leaves_helper_claims_working() {
     action_broker::reset_all_for_test();
 }
 
-/// Owner test fix 1 (the switch, option a): turning "Use the game's windows" on in the middle of a batch that
+/// Turning "Use the game's windows" on in the middle of a batch that
 /// works through a helper claim (`own`) neither releases the claim nor stops the batch.
 #[test]
 fn round7c_switch_on_mid_batch_leaves_a_helper_claim_batch_running() {
@@ -5083,7 +5083,7 @@ fn autoloot_fix1_an_open_nobody_waits_for_any_more_decides_nothing() {
     }
 }
 
-/// Owner 2026-11-25: the Bag Viewer's Deposit took tunar OUT of the bank. The broker's `deposit` (1) and `withdraw` (2)
+/// The Bag Viewer's Deposit took tunar OUT of the bank. The broker's `deposit` (1) and `withdraw` (2)
 /// went to the wire as they stood, but the game's `MoveMoney(fromBank, n)` is 0 for a deposit and 1 for a withdraw
 /// (`trade.rs`: the deposit form sends `Bank(0, v)`, the withdraw form `Bank(1, v)`). Asserted on the request the game's
 /// bank loop sends (`bankplay.rs` writes `target, dir, n` from it), the same request the game's own form makes.

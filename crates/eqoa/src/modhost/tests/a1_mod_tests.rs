@@ -440,7 +440,7 @@ fn a1_fix1_no_mod_tooltip_popup_or_window_is_drawn_above_the_question() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Owner test 2026-11-23: with "Use the game's windows" on, the key must not raise a mod error (the mods' "did not
+/// a test in play: with "Use the game's windows" on, the key must not raise a mod error (the mods' "did not
 /// open" note used to call `eqoa.log.write` without a level). Each of the three mods writes a leveled note instead.
 #[test]
 fn a1_owner_fix_a_key_that_cannot_open_a_window_logs_a_note_not_a_mod_error() {
@@ -460,7 +460,7 @@ fn a1_owner_fix_a_key_that_cannot_open_a_window_logs_a_note_not_a_mod_error() {
         window_takeover::set_use_game_windows(false);
         assert!(!logs.contains("invalid_argument"), "{id}: no mod error when the window cannot open: {logs}");
         assert!(logs.contains("did not open"), "{id}: says why it did not open: {logs}");
-        // owner test 2026-11-23: the note is "info" (the game's log keeps it, and the Mods & Addons diagnostics, which
+        // a test in play: the note is "info" (the game's log keeps it, and the Mods & Addons diagnostics, which
         // is where a player sees a mod's warning, do not): the player's own setting is not a fault
         assert!(logs.contains("eqoa/1 [info] "), "{id}: the note is info level: {logs}");
         assert!(!logs.contains("[warn]") && !logs.contains("[error]"), "{id}: no warn or error note: {logs}");
@@ -480,7 +480,7 @@ fn ability(n: i64, slot: Option<i64>) -> serde_json::Value {
         "level": n, "range": 5.0, "cast_time": 1.0, "power_cost": 3, "scope": 0, "cooldown": 0.0, "equipment_mask": 0, "lockout": 0.0})
 }
 
-/// Owner test 2026-11-23: the Spellbook's scroll bar takes a click (it only drew before) and Memorize is a button,
+/// a test in play: the Spellbook's scroll bar takes a click (it only drew before) and Memorize is a button,
 /// with the game's refusal (an ability already memorized) said and nothing sent. The window's geometry is the
 /// mod's (HUD pixels: search row at y 22, list at y 40, 12 rows of 13 with a header row for each ten levels; slots
 /// from y 228; buttons at y 395; the window is 419 high).
@@ -525,7 +525,7 @@ fn a1_owner_fix_spellbook_scrollbar_click_and_memorize_button() {
     assert_eq!(host.drain_logs().unwrap().len(), 0);
 }
 
-/// Owner test 2026-11-23 (Return Home, level 1, free slot 7: "cannot be memorized yet"). The ability record's
+/// Found in play (Return Home, level 1, free slot 7: "cannot be memorized yet"). The ability record's
 /// `usable` is the game's "on a slot" flag, false for every ability not yet memorized, so it cannot be the test.
 /// The game's own rule (`SpellBook::popup_message`): memorized refuses, not learned refuses, else it goes on the
 /// slot: here the first free one.
@@ -600,7 +600,7 @@ fn spellbook_vertices() -> Vec<(f32, f32, u32)> {
     }
 }
 
-/// Owner test 2026-11-23: the Spellbook's header, red status line and "Shift+K or Esc" hint ran off or behind the
+/// a test in play: the Spellbook's header, red status line and "Shift+K or Esc" hint ran off or behind the
 /// window's X. Drawn headless at the default size with a long name, a long description and a long refusal: nothing is
 /// drawn outside the window, the mod says it cut no text, and the hint ends before the X.
 #[test]
@@ -965,7 +965,7 @@ fn spellbook2_scope_buttons_filter_by_who_the_ability_affects() {
 
 /// 4. Icons: the list and the slots ask the game for the ability icon pictures (background and foreground) when the
 /// window opens, and the window still draws when the game has not loaded the art (it has not, headless: the fallback
-/// is a plain box). The art itself is the game's: a real picture is for the owner's test. Negative control: the old
+/// is a plain box). The art itself is the game's: a real picture is for a test in play. Negative control: the old
 /// window never calls `eqoa.icons.resource`, so no call is recorded.
 #[test]
 fn spellbook2_asks_for_the_ability_icons_and_draws_without_them() {
@@ -999,7 +999,7 @@ fn spellbook2_asks_for_the_ability_icons_and_draws_without_them() {
     };
     // The window asked the game for pictures when it opened. The host's diagnostics keep one entry per symbol and say
     // it once (and again each minute), so how many calls were made, and the pause before it asks again, are not
-    // visible here: the throttle (`icons.due` in the mod) is for the owner's test and review.
+    // visible here: the throttle (`icons.due` in the mod) is for a test in play and review.
     assert!(calls(&b) >= 1, "it asked for the ability icons");
     b.frames(2);
     assert_all_inside("icons not loaded", &b);
@@ -1082,7 +1082,7 @@ fn spellbook2_dragging_a_slot_moves_or_swaps_and_a_right_click_clears() {
     no_logs(&b);
 }
 
-/// Every vertex the layer drew must lie inside the window's own fill (as the owner-fix test does, for the new parts:
+/// Every vertex the layer drew must lie inside the window's own fill (as the earlier fix test does, for the new parts:
 /// the search box with a full line of the widest letter, the buttons, the headers, the icons' frames).
 fn assert_all_inside(label: &str, b: &Book) {
     let vertices = spellbook_vertices();

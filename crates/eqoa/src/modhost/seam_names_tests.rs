@@ -196,6 +196,48 @@ fn host_lines_naming_the_build(source: &str) -> Vec<(usize, String)> {
         .collect()
 }
 
+/// The comment part of a line: from the `//` (or Lua's `--`) outside a string to its end.
+fn comment_of(line: &str) -> &str {
+    let (mut in_str, bytes) = (false, line.as_bytes());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' if in_str => i += 1,
+            b'"' => in_str = !in_str,
+            b'/' if !in_str && bytes.get(i + 1) == Some(&b'/') => return &line[i..],
+            b'-' if !in_str && bytes.get(i + 1) == Some(&b'-') => return &line[i..],
+            _ => {}
+        }
+        i += 1;
+    }
+    ""
+}
+
+/// What the host's files may not say of the project that made them: the retired packs and the mod it keeps as an example
+/// (anywhere in a line), and, in a comment, who decided what (`(owner`, `owner's`, `owner test`, `owner log`): the owner of a
+/// claim or a file is a word of the code and stays.
+fn host_line_names_the_project(line: &str) -> bool {
+    let low = line.to_ascii_lowercase();
+    if ["wereoxxs", "arpg", "avoids' modern", "avoid's modern", "stats box"].iter().any(|n| low.contains(n)) {
+        return true;
+    }
+    let comment = comment_of(&low);
+    ["(owner", "owner's", "owner test", "owner log", "owner report", "owner decision", "owner audit", "owner request"].iter().any(|p| comment.contains(p))
+}
+
+fn host_lines_naming_the_project(source: &str) -> Vec<(usize, String)> {
+    source
+        .replace("\r\n", "\n")
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| {
+            let t = line.trim_start();
+            !t.starts_with("// Code in this file published") && !t.starts_with("-- Code in this file published") && host_line_names_the_project(line)
+        })
+        .map(|(i, l)| (i + 1, l.trim().to_string()))
+        .collect()
+}
+
 fn host_sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("the host's folder is read") {
         let path = entry.expect("a directory entry").path();
@@ -219,7 +261,7 @@ fn no_line_under_modhost_names_the_build() {
     let mut found = Vec::new();
     for path in &files {
         let source = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        for (line, text) in host_lines_naming_the_build(&source) {
+        for (line, text) in host_lines_naming_the_build(&source).into_iter().chain(host_lines_naming_the_project(&source)) {
             found.push(format!("{}:{line}: {text}", path.strip_prefix(&dir).unwrap().display()));
         }
     }
@@ -242,5 +284,39 @@ fn the_host_scan_catches_each_name_and_leaves_the_neutral_lines() {
     assert!(host_lines_naming_the_build("// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT").is_empty(), "a licence line is left out");
     for neutral in ["Ironforge", "Forkwatch", "forger", "forged", "forget_switch_for_test();", "pitchfork", "perform the settings", "#[path = \"play/x.rs\"]"] {
         assert!(host_lines_naming_the_build(&format!("    {neutral}")).is_empty(), "{neutral} is not caught");
+    }
+}
+
+/// The control for the project's names: each retired pack, the example mod and each attribution is caught (in a comment; a pack or
+/// the mod also in a string), and the words of the code (`owner` of a claim, `owner_id`, `Owner::Row`, `owner's` is not used
+/// in code) are not.
+#[test]
+fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
+    for line in [
+        "/// the Wereoxxs UI chat",
+        "    let name = \"wereoxxs chat\";",
+        "// ARPG UI draws bars",
+        "    let p = \"arpg_ui\";",
+        "// the Stats Box mod",
+        "    label: \"Toggle Stats Box\",",
+        "/// found in play (owner, 2026-11-20)",
+        "// the owner's log shows it",
+        "/// Owner test fix 1: the claim",
+        "// owner log 2026-11-24",
+        "-- the owner's request",
+    ] {
+        assert!(host_line_names_the_project(line), "{line} is caught");
+        assert_eq!(host_lines_naming_the_project(line).len(), 1, "{line} is reported");
+    }
+    for line in [
+        "    let owner = claim.owner();",
+        "    Some(Owner::Row(r)) => format!(\"row {}\", r),",
+        "/// The owner of mod `vm`'s claim of Escape, if it has one.",
+        "    retain(|(owner, _, _)| *owner != Some(vm));",
+        "/// released by its owner or its instance",
+        "    let message = \"the owner's stock\";",
+        "// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT; owner's",
+    ] {
+        assert!(host_lines_naming_the_project(line).is_empty(), "{line} is not caught");
     }
 }

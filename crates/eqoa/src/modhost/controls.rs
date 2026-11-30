@@ -77,7 +77,7 @@ pub(crate) fn pc_index_rebuilds_for_test() -> u64 {
 }
 
 /// The Controls row that opens and closes the Mods & Addons window (the addon manager),
-/// beside the mod rows (owner, 2026-11-20). It is a mod binding like any other (the same
+/// beside the mod rows. It is a mod binding like any other (the same
 /// rule, notes, saved file, cancel) that no mod owns: it is there with no mod enabled and
 /// the client acts on it itself (`manager_wins`, `Runtime::route_key`). Its default key is
 /// this one constant: change it here. An old build reads `mod.<owner>.mods_addons=` as
@@ -486,7 +486,7 @@ pub fn capture_key(
 
 // ---- keys in common between mods and the game (round 7) --------------------------------
 //
-// One press does one thing. THE RULE (owner, 2026-11-20), decided here and nowhere else:
+// One press does one thing. THE RULE, decided here and nowhere else:
 //   * A key is a NAME: the modifiers held written before the key (`binds::combo_name`, then
 //     Super first, `normalize_key`). Shift+Space is a key of its own, not Space. A mod may
 //     hold a modifier combination over a key the game uses plain; while it does, that
@@ -1194,7 +1194,7 @@ fn migrate_key_text(
     let mut out = String::from_utf8_lossy(saved).into_owned();
     let mut cleaned = String::new();
     let mut migrated = false;
-    // Explicit mod.* choices beat the older Stats Box row, regardless of order.
+    // Explicit mod.* choices beat the older stats window mod row, regardless of order.
     let lines: Vec<_> = legacy.lines().collect();
     for line in lines
         .iter()
@@ -1481,8 +1481,8 @@ mod tests {
             Some(("test_addon".into(), "toggle_window".into()))
         );
     }
-    /// The Stats Box is not shipped any more (2026-11-27), but a player may have a saved key for it (the owner's
-    /// `mod.eqoa_stats_box.toggle=f1`; here F2, a key the game leaves free as his F1 is once Controls moved off it: a mod's
+    /// The stats window mod is not shipped any more (2026-11-27), but a player may have a saved key for it
+    /// (`mod.eqoa_stats_box.toggle=f1`; here F2, a key the game leaves free as his F1 is once Controls moved off it: a mod's
     /// default key never takes one the game has). Nothing registers that binding, so the saved line makes no Controls row,
     /// fires nothing, raises nothing and holds no key: another mod's binding on the same key gets it. Control: a mod that
     /// DOES register that binding gets the saved key (so the line is read when asked for, and only then).
@@ -1663,7 +1663,7 @@ mod tests {
         reset_in_memory();
     }
 
-    /// Owner decisions 2026-11-25: F10 and F4 belong to the game now. A saved F10 for the Mods & Addons row and a saved
+    /// F10 and F4 belong to the game now. A saved F10 for the Mods & Addons row and a saved
     /// F4 for Map Search's "Clear map guide" (the old defaults) go back to their defaults while the game has the key; a key
     /// the player chose, or one the game gave up, stays.
     #[test]

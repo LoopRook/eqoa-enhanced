@@ -255,7 +255,7 @@ pub(crate) struct HiddenSession {
     /// this session was up: the next list is theirs, not the session's continuing.
     pub player_asked: bool,
     /// Merchant: a sale or buy the holder sent in this session waits for its answer, and the server answers
-    /// one with the merchant's list again (owner test fix 1). That list is the session going on; a list with
+    /// one with the merchant's list again. That list is the session going on; a list with
     /// no such answer owed (the player talking to the merchant themselves) is the player's window.
     pub relist_owed: bool,
     /// The session was opened by id: the player's target is not the corpse, so the server's relists are the
@@ -422,7 +422,7 @@ pub(crate) fn forget_switch_for_test() {
 }
 
 /// The player's "Use the game's windows" switch, an emergency override for full replacements: saved with the
-/// the build's settings. It governs only `scope = "all"` claims (owner, 2026-11-20, option a): turning it on releases
+/// the build's settings. It governs only `scope = "all"` claims: turning it on releases
 /// every `all` claim and stops each running batch that worked through one, as its Stop button would, and while
 /// it is on an `all` claim is refused `unavailable`. Helper claims (`own`, hiding only the sessions the mod
 /// itself opened) are untouched.
@@ -898,7 +898,7 @@ pub(crate) fn decide_open(
                 }
             }
         }
-        // The server answers a sale or buy with the merchant's list again (owner test 2026-11-20: three
+        // The server answers a sale or buy with the merchant's list again (a test in play: three
         // 0x00B7 for one talk, one per sale): while the holder's own sale waits for it, that list is the
         // hidden merchant session going on. Without one owed, it is the player's own talk to that merchant.
         if kind == TakeoverKind::Merchant && holder_scope == TakeoverScope::Own {

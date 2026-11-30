@@ -162,7 +162,7 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Game
                 in_shop: play.npcw.shop.id.is_some() && *sound != 0,
             }),
             net::session::Event::Opcode { op: 0x0018, .. } => Some(BrokerReply::LootOpen { mode_before: play.mode }),
-            // the live server's answer to a corpse asked for from too far (no 0x0085; owner log 2026-11-18)
+            // the live server's answer to a corpse asked for from too far (no 0x0085; a log of the live game)
             net::session::Event::Chat(text, _)
                 if text.trim() == "Out of range." && crate::modhost::api::broker::open_loot_in_flight() =>
             {
@@ -560,7 +560,7 @@ pub(crate) fn window_taken(play: &Play, mode: i32) -> bool {
             fallback_player_target,
             play.self_at.map(|(p, _)| p),
         );
-        // always on, like the game's own packet lines, so an owner's log explains a window that did or did not show
+        // always on, like the game's own packet lines, so the log explains a window that did or did not show
         match decision {
             window_takeover::OpenDecision::NoHolder => {}
             window_takeover::OpenDecision::Accepted(why) => tlog!(

@@ -1,4 +1,4 @@
-//! The Bag Viewer's Corpse tab (the owner's yes, 2026-11-28): it shows only while there is a corpse within loot reach that is
+//! The Bag Viewer's Corpse tab: it shows only while there is a corpse within loot reach that is
 //! not known to be empty, or while the game's corpse window is open, or while a Take-all batch keeps it. Tested without a
 //! window or a GPU: the shipped `bags.lua` and `helpers.lua` in a plain Lua state with the fake `eqoa` of
 //! `bag_helpers_tests.rs` (its fixture); each test has a negative control (the same scenario against the shipped source with

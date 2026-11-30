@@ -522,7 +522,7 @@ fn multi_the_selection_goes_with_the_tab_the_stack_and_the_end_of_an_action() {
     assert_eq!(int(&prune, "X.n"), 2, "negative control: a gone stack stayed selected");
 }
 
-/// The owner's bug (build 4b4626ac): a bank mark could be put on but not taken off from the group menu. Both menus now offer
+/// A bug seen in play: a bank mark could be put on but not taken off from the group menu. Both menus now offer
 /// "Unmark bank" for what carries the mark, the mark is saved and its corner letter goes at once.
 #[test]
 fn multi_a_bank_mark_can_be_taken_off_from_the_single_menu_and_the_group_menu() {
@@ -575,7 +575,7 @@ fn multi_a_bank_mark_can_be_taken_off_from_the_single_menu_and_the_group_menu() 
     assert!(boolean(&worn_kept, "H.bank['3'] == true"), "negative control: a worn item's mark stayed");
 }
 
-/// Owner 2026-11-26: junk (sell) and bank marks are exclusive. Marking one takes the other off, in the single menu and the
+/// Junk (sell) and bank marks are exclusive. Marking one takes the other off, in the single menu and the
 /// group menu; a saved file that has both keeps the bank mark.
 #[test]
 fn multi_junk_and_bank_marks_are_exclusive_and_a_saved_clash_keeps_the_bank_mark() {

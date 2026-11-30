@@ -539,7 +539,7 @@ fn host_bridge_next_scope_failure_unwinds_before_healthy_neighbor_gpu_readback()
 }
 
 #[test]
-fn host_bridge_wereoxxs_widgets_and_stack_unwinding() {
+fn host_bridge_chat_widgets_and_stack_unwinding() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -554,7 +554,7 @@ fn host_bridge_wereoxxs_widgets_and_stack_unwinding() {
 
         ImGui.SetNextWindowPos(10, 20, ImGuiCond.Always)
         ImGui.SetNextWindowSize(300, 200, ImGuiCond.Always)
-        local visible = ImGui.Begin('TestWereoxxsWidgets')
+        local visible = ImGui.Begin('TestChatWidgets')
         assert(visible, 'window should be visible')
 
         local wx, wy = ImGui.GetWindowPos()

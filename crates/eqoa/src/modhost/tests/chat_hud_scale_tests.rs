@@ -1,4 +1,4 @@
-// 2026-11-27, the owner: "if they set it up the way they like it, then reduce the ui scale, maybe it should scale with the
+// "if they set it up the way they like it, then reduce the ui scale, maybe it should scale with the
 // ui scale". The Chat mod's box keeps the size and place the player dragged (saved in frame units) and HUD Scale multiplies
 // on top, in both interfaces. Included by a6_tests.rs.
 
