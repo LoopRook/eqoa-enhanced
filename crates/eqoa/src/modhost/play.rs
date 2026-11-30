@@ -370,11 +370,6 @@ pub(super) fn health_hidden(play: &Play) -> bool {
             .is_available()
             && crate::modhost::ui::hud_claims::published_health_hidden()
     }
-    #[cfg(not(desktop))]
-    {
-        let _ = play;
-        false
-    }
 }
 #[cfg(desktop)]
 fn weapon_sets_requests(play: &mut Play, ready: bool) {
@@ -423,11 +418,6 @@ pub(super) fn hud_stale(play: &mut Play) -> bool {
         let vis_changed = play.host_health_mut().vis_changed(vis);
         let layer_dirty = crate::modhost::ui::hud_layer::take_dirty();
         hud_changed || vis_changed || layer_dirty || options_closed
-    }
-    #[cfg(not(desktop))]
-    {
-        let _ = play;
-        false
     }
 }
 
