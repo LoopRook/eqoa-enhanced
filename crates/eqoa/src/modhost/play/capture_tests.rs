@@ -790,7 +790,7 @@ fn review_fix_m6_iteration_readiness_does_not_build_a_native_view() {
 #[test]
 fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     use crate::modhost::ui::input;
-    use crate::test_build::perf_alloc::measure;
+    use crate::modhost::perf_alloc::measure;
     let mut p = ready();
     crate::modhost::api::core::fixture_demand(false);
     p.entities.slots = (0..200)
@@ -954,7 +954,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
 #[test]
 fn performance_busy_world_enabled_uses_incremental_typed_packet_updates() {
     use crate::modhost::api::core as native_core;
-    use crate::test_build::perf_alloc::measure;
+    use crate::modhost::perf_alloc::measure;
     let mut p = ready();
     native_core::fixture_demand(false);
     p.entities.slots = (0..200)
@@ -1059,7 +1059,7 @@ fn performance_busy_world_enabled_uses_incremental_typed_packet_updates() {
 #[test]
 fn performance_busy_world_disabled_vms_leave_packet_and_frame_capture_quiescent() {
     use crate::modhost::api::core as native_core;
-    use crate::test_build::perf_alloc::measure;
+    use crate::modhost::perf_alloc::measure;
     let mut p = ready();
     native_core::fixture_demand(false);
     native_core::manager_demand(false);
@@ -1350,7 +1350,7 @@ fn perf_review_m1_motion_tick_and_non_motion_delivery() {
 #[test]
 fn performance_busy_world_perf_review_m3_moving_player_bound() {
     use crate::modhost::api::core as native_core;
-    use crate::test_build::perf_alloc::measure;
+    use crate::modhost::perf_alloc::measure;
     let mut p = ready();
     native_core::fixture_demand(false);
     p.entities.slots = (0..200)

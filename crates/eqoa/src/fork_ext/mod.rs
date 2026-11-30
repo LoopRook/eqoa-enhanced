@@ -11,8 +11,6 @@ pub(crate) mod host_slots;
 pub(crate) mod example_mods;
 #[cfg(desktop)]
 pub(crate) mod map_migration;
-#[cfg(test)]
-pub(crate) mod perf_alloc;
 pub mod mods;
 pub mod release;
 #[cfg(not(target_arch = "wasm32"))]

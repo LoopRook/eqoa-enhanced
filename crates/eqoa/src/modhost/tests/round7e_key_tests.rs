@@ -1154,7 +1154,7 @@ fn round7e_fix3_modifier_order_in_a_saved_name_does_not_matter() {
 
 #[test]
 fn round7e_fix3_nothing_listening_means_no_key_work() {
-    use crate::test_build::perf_alloc::measure;
+    use crate::modhost::perf_alloc::measure;
     reset();
     bindpage::reset_in_memory();
     let mut rt = runtime();
@@ -1592,7 +1592,7 @@ fn round7e_mgr1_a_saved_old_default_f10_moves_to_shift_f10_because_f10_is_the_ga
 
 #[test]
 fn round7e_mgr1_no_key_set_means_no_key_work_and_a_key_survives_a_restart_and_a_cancel() {
-    use crate::test_build::perf_alloc::measure;
+    use crate::modhost::perf_alloc::measure;
     mgr_reset();
     bindpage::register_manager_row();
     assert!(bindpage::set_key(mgr().0, mgr().1, ""));

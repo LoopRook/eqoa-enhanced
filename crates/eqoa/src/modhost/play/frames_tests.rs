@@ -367,7 +367,7 @@ fn a3_after_zoning_buffs_and_pet_effects_are_unavailable_until_the_new_zones_set
 
 #[test]
 fn a3_a_frame_where_nothing_changed_builds_and_allocates_nothing() {
-    use crate::test_build::perf_alloc::measure;
+    use crate::modhost::perf_alloc::measure;
     let (mut p, h) = world();
     p.entities.slots[1] = player_entity(0x2001, "Mira");
     p.target = 0x2001;
