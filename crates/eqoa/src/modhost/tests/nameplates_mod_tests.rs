@@ -147,9 +147,9 @@ fn nameplates_ships_off_declares_what_it_uses_and_says_what_it_replaces() {
     let m = manifest();
     assert_eq!(m["enabled"], false);
     assert_eq!(m["id"], "eqoa_nameplates");
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&"eqoa_nameplates"));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&"eqoa_nameplates"));
     for file in ["mod.json", "main.lua", "README.md"] {
-        assert!(crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("eqoa_nameplates/{file}")), "{file}");
+        assert!(crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("eqoa_nameplates/{file}")), "{file}");
     }
     // LF line endings, as the manifest tool and the mutation tests need
     for file in ["mod.json", "main.lua", "README.md"] {

@@ -4,7 +4,7 @@
 //! nothing is timed, nothing is stored and no wrapper is installed. One line per five seconds:
 //! `addons: <id> <ms> (lua <ms>, api <ms>, bridge <ms>, draw <ms>), ..., imgui <ms>`, each a mean per
 //! frame. `lua` is the addon's own Lua (callbacks and render events) with the native calls it makes
-//! taken out; `api` is those `eqoa.*` calls; `bridge` is the Forge ImGui translation (the `ImGui`
+//! taken out; `api` is those `eqoa.*` calls; `bridge` is the legacy ImGui translation (the `ImGui`
 //! table and the draw lists); `draw` is the native HUD layer drawing the addon's queue; `imgui` is
 //! the shared ImGui render. A second line, `addon-api: <id> <call> <n>x <ms>, ...`, names each
 //! addon's costliest `eqoa.*` calls (the per-frame time and number of calls).
@@ -137,7 +137,7 @@ pub(crate) fn api(symbol: &str) -> Option<CallTimer> {
     call(Kind::Api, symbol)
 }
 
-/// The Forge ImGui translation: an `ImGui.*` function or a draw-list call.
+/// The legacy ImGui translation: an `ImGui.*` function or a draw-list call.
 pub(crate) fn bridge(name: &str) -> Option<CallTimer> {
     call(Kind::Bridge, name)
 }
@@ -227,7 +227,7 @@ pub(crate) fn wrap_imgui(lua: &mlua::Lua, imgui: &mlua::Table) -> mlua::Result<(
     Ok(())
 }
 
-/// Wraps each function of a Forge host module (`frontiers_forge.*`, the native adapters) so its time
+/// Wraps each function of a legacy host module (`legacy_api.*`, the native adapters) so its time
 /// counts as a native call, named `<module>.<function>`.
 pub(crate) fn wrap_module(lua: &mlua::Lua, module: &mlua::Table, name: &str) -> mlua::Result<()> {
     if !enabled() {

@@ -3,16 +3,16 @@ use crate::modhost::vm::host::{Host, Snapshot};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn chat_history(total: i32, active: bool) -> crate::fork_ext::chat_history::ChatHistorySnapshot {
-    crate::fork_ext::chat_history::ChatHistorySnapshot { active, total }
+fn chat_history(total: i32, active: bool) -> crate::modhost::chat_history::ChatHistorySnapshot {
+    crate::modhost::chat_history::ChatHistorySnapshot { active, total }
 }
 
 /// The API reports the frame's active flag and the lines scrolled since the
 /// addon's previous call. A stock (unclaimed) chat reports nothing; the
 /// baseline still follows the count so a later claim does not invent a jump.
 #[test]
-fn forge_chat_history_api_reports_active_and_step_deltas() {
-    crate::fork_ext::chat_history::reset();
+fn host_chat_history_api_reports_active_and_step_deltas() {
+    crate::modhost::chat_history::reset();
     let host = Host::new().unwrap();
     let set = |total, active| {
         host.snapshot.set(Snapshot {
@@ -51,7 +51,7 @@ fn forge_chat_history_api_reports_active_and_step_deltas() {
     set(100, true);
     host.execute("local h=eqoa.ChatHistory(); assert(h.steps==0)")
         .unwrap();
-    crate::fork_ext::chat_history::reset();
+    crate::modhost::chat_history::reset();
 }
 
 fn lua_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -262,7 +262,7 @@ fn clear_claims() {
 /// the chat window: the native history box sits below the bar.
 #[test]
 #[cfg(desktop)]
-fn forge_chat_history_keeps_ability_bar_in_mode_33_always() {
+fn host_chat_history_keeps_ability_bar_in_mode_33_always() {
     use crate::hudmenu::HudMenus;
 
     let vui = test_vui();
@@ -283,7 +283,7 @@ fn forge_chat_history_keeps_ability_bar_in_mode_33_always() {
         r.blits.len()
     };
 
-    // Stock mode 33 is not in upstream's carousel mode list, so the fork adds
+    // Stock mode 33 is not in upstream's carousel mode list, so the build adds
     // it for the native chat too.
     clear_claims();
     assert!(crate::hud::modhud::chat_history_keeps_ability_bar(33));

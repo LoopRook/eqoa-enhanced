@@ -192,13 +192,13 @@ fn sample_corpse_payload(items: &[NetItem]) -> Vec<u8> {
 fn publish_play(p: &mut Play) {
     let walker = crate::play::Play::bundled_ui_walker();
     super::begin_iteration(p, false);
-    let _ = p.forge_snapshot(Some(&walker));
+    let _ = p.host_snapshot(Some(&walker));
 }
 
 fn step_actions(p: &mut Play) {
     let walker = crate::play::Play::bundled_ui_walker();
     super::begin_iteration(p, true);
-    let _ = p.forge_snapshot(Some(&walker));
+    let _ = p.host_snapshot(Some(&walker));
 }
 
 // =========================================================================
@@ -229,7 +229,7 @@ fn a4_hud_hide_tokens_roundtrip_and_all_token() {
     let walker = crate::play::Play::bundled_ui_walker();
     reset_a4_state();
     super::begin_iteration(&mut p, false);
-    let snap = p.forge_snapshot(Some(&walker)).managed();
+    let snap = p.host_snapshot(Some(&walker)).managed();
     let host = host_with("hud_tokens_test", &[], &[]);
     let (hud_claims, _lease) = attach_hud_visibility(&host, snap.health);
 
@@ -1539,7 +1539,7 @@ fn a4_target_frame_demo_mod_off_by_default_and_replaces_target_when_enabled() {
 
         let mut diag = Vec::new();
         for frame in 0..3 {
-            let snap = p.forge_snapshot(Some(&walker)).managed();
+            let snap = p.host_snapshot(Some(&walker)).managed();
             super::begin_iteration(&mut p, false);
             host.begin_iteration();
             host.snapshot.set(snap);

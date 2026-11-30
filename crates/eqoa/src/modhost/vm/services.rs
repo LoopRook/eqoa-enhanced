@@ -1,8 +1,8 @@
 //! The host's services table: the functions the host installs into a mod's Lua state for its own use (texture, font and
 //! sound loading, the callbacks `eqoa.settings` and the manager call, the log, the mod's two paths). It is a registry
 //! table of the Lua state, not a global: a mod's Lua cannot see it, and `eqoa.textures`, `eqoa.fonts`, `eqoa.sound` and
-//! `eqoa.settings` fetch their functions back from it by the keys below. (It was the global `UiForge` of the
-//! FrontiersForge compatibility layer until that layer left, 2026-11-29.)
+//! `eqoa.settings` fetch their functions back from it by the keys below. (It was the global `legacy UI` of the
+//! Legacy compatibility layer until that layer left, 2026-11-29.)
 use mlua::{Lua, Result, Table};
 
 const REGISTRY_KEY: &str = "eqoa_services";
@@ -90,7 +90,7 @@ mod tests {
         Host::for_addon(&discover(&root).addons[0]).unwrap()
     }
 
-    /// A mod's Lua state has no global `UiForge` and no global at all that holds the services (the probe looks for any
+    /// A mod's Lua state has no global `legacy UI` and no global at all that holds the services (the probe looks for any
     /// global table that has `register_callback` or `load_texture`): the table is a registry table the host reads
     /// back from. Control: with the test-only global on, the same probe finds it (so the probe can see a global).
     #[test]
@@ -98,7 +98,7 @@ mod tests {
         const PROBE: &str = r#"
             local found = {}
             for k, v in pairs(_G) do
-                if k == 'UiForge' then found[#found + 1] = k end
+                if k == 'legacy UI' then found[#found + 1] = k end
                 if type(v) == 'table' and (rawget(v, 'register_callback') ~= nil or rawget(v, 'load_texture') ~= nil) then
                     found[#found + 1] = tostring(k)
                 end
@@ -110,12 +110,12 @@ mod tests {
             let _off = TestGlobalOff::new();
             let host = mod_host("none");
             let found: String = host.lua.load(PROBE).eval().unwrap();
-            assert_eq!(found, "", "no global UiForge, and no global holding the services");
+            assert_eq!(found, "", "no global legacy UI, and no global holding the services");
             let services = get(&host.lua).unwrap();
             for key in [LOG, CALLBACK_TYPE, REGISTER_CALLBACK, SCRIPTS_PATH, RESOURCES_PATH] {
                 assert!(!services.get::<mlua::Value>(key).unwrap().is_nil(), "{key} is in the registry table");
             }
-            assert!(services.get::<mlua::Value>("RegisterCallback").unwrap().is_nil(), "no Forge-style key");
+            assert!(services.get::<mlua::Value>("RegisterCallback").unwrap().is_nil(), "no legacy-style key");
         }
         let host = mod_host("control");
         let found: String = host.lua.load(PROBE).eval().unwrap();

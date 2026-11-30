@@ -382,7 +382,7 @@ mod tests {
             format!("CharacterKept account_canary_snapshot password_canary_snapshot {home}");
         crate::report::secret("account_canary_snapshot", "password_canary_snapshot");
         crate::report::with_state_test(&dir, || {
-            super::super::fork_observer::note_frame(&p, None);
+            super::super::build_observer::note_frame(&p, None);
             crate::report::flush_state_for_test();
             report::save_report_to(
                 &crate::report::Kind::Problem,

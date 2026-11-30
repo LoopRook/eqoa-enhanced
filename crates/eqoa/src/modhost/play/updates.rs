@@ -61,8 +61,8 @@ impl EntityData {
             .then_some(p.target_info)
             .flatten(),
             world: e.world as i32,
-            head_mark: p.fork_plate_extras(e).0,
-            merc_tag: p.fork_plate_extras(e).1,
+            head_mark: p.host_plate_extras(e).0,
+            merc_tag: p.host_plate_extras(e).1,
         }
     }
     fn value(&self) -> Json {
@@ -88,7 +88,7 @@ impl PlayerData {
     fn read(p: &Play) -> Self {
         let id = p.self_id32();
         let health = p
-            .forge_health()
+            .host_health()
             .snapshot(p.session.self_id.is_some(), p.in_world_now());
         let known = CORE.with(|c| c.borrow().stats_received) || health.available;
         let _stats = crate::modhost::perf::section("player.stats_view");
@@ -428,7 +428,7 @@ thread_local! {
 fn step_due() -> bool {
     crate::modhost::api::core::take_game_step()
 }
-/// Set by `refresh`: this call rebuilt the state (a step, or a forced rebuild). `forge_snapshot` rebuilds the
+/// Set by `refresh`: this call rebuilt the state (a step, or a forced rebuild). `host_snapshot` rebuilds the
 /// snapshot on it and otherwise reuses the last one with the live fields patched in.
 pub(crate) fn stepped() -> bool {
     STEP.with(Cell::get)

@@ -290,7 +290,7 @@ fn icon_cache_synthetic_surface_pixel_match() {
         let mut gpu = match TestGpu::new() {
             Some(g) => g,
             None => {
-                eprintln!("SKIP forge_icon: no GPU adapter");
+                eprintln!("SKIP host_icon: no GPU adapter");
                 return;
             }
         };
@@ -811,14 +811,14 @@ fn icon_cache_get_ui_texture() {
 fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
     crate::modhost::big_stack(|| {
         let Some(path) = std::env::var("EQOA_ISO").ok().filter(|p| !p.is_empty()) else {
-            eprintln!("SKIP forge_icon: EQOA_ISO not set");
+            eprintln!("SKIP host_icon: EQOA_ISO not set");
             return;
         };
 
         let mut iso = match iso::Iso::open(&path) {
             Ok(iso) => iso,
             Err(e) => {
-                eprintln!("SKIP forge_icon: failed to open disc {path}: {e}");
+                eprintln!("SKIP host_icon: failed to open disc {path}: {e}");
                 return;
             }
         };
@@ -828,7 +828,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
         let ui_bytes = match iso.read("UI.CSF") {
             Ok(bytes) => bytes,
             Err(e) => {
-                eprintln!("SKIP forge_icon: UI.CSF not found on disc: {e}");
+                eprintln!("SKIP host_icon: UI.CSF not found on disc: {e}");
                 return;
             }
         };
@@ -836,7 +836,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
         let item_bytes = match iso.read("ITEMICON.ESF") {
             Ok(bytes) => bytes,
             Err(e) => {
-                eprintln!("SKIP forge_icon: ITEMICON.ESF not found on disc: {e}");
+                eprintln!("SKIP host_icon: ITEMICON.ESF not found on disc: {e}");
                 return;
             }
         };
@@ -844,7 +844,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
         let ui_container = match esf::Container::open(ui_bytes) {
             Ok(c) => c,
             Err(e) => {
-                eprintln!("SKIP forge_icon: UI.CSF parse error: {e}");
+                eprintln!("SKIP host_icon: UI.CSF parse error: {e}");
                 return;
             }
         };
@@ -852,7 +852,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
         let item_container = match esf::Container::open(item_bytes) {
             Ok(c) => c,
             Err(e) => {
-                eprintln!("SKIP forge_icon: ITEMICON.ESF parse error: {e}");
+                eprintln!("SKIP host_icon: ITEMICON.ESF parse error: {e}");
                 return;
             }
         };
@@ -863,7 +863,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
             .iter()
             .find(|s| s.decode(&ui_container.data).is_some())
         else {
-            eprintln!("SKIP forge_icon: no decodable surface in UI.CSF");
+            eprintln!("SKIP host_icon: no decodable surface in UI.CSF");
             return;
         };
         let stock_ability = ability_surface.decode(&ui_container.data).unwrap();
@@ -875,7 +875,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
             .iter()
             .find(|s| s.decode(&item_container.data).is_some())
         else {
-            eprintln!("SKIP forge_icon: no decodable surface in ITEMICON.ESF");
+            eprintln!("SKIP host_icon: no decodable surface in ITEMICON.ESF");
             return;
         };
         let stock_item = item_surface.decode(&item_container.data).unwrap();
@@ -889,7 +889,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
         let gpu = match TestGpu::new() {
             Some(g) => g,
             None => {
-                eprintln!("SKIP forge_icon: no GPU adapter");
+                eprintln!("SKIP host_icon: no GPU adapter");
                 return;
             }
         };
@@ -957,7 +957,7 @@ fn icon_cache_real_disc_ui_and_item_icon_pixel_match() {
         let snap_size = icons::snapshot_size_bytes();
         assert!(snap_size > 0, "snapshot size must be greater than zero");
         eprintln!(
-            "SUCCESS forge_icon: real disc ability icon {} ({}x{}) and item icon {} ({}x{}) matched stock HUD decode path byte-for-byte (snapshot: {} bytes / {:.2} MiB)",
+            "SUCCESS host_icon: real disc ability icon {} ({}x{}) and item icon {} ({}x{}) matched stock HUD decode path byte-for-byte (snapshot: {} bytes / {:.2} MiB)",
             ability_id,
             ab_w,
             ab_h,
@@ -1197,13 +1197,13 @@ fn icon_cache_lazy_fallback_queues_and_resolves_on_next_frame() {
 fn icon_cache_real_disc_enumerated_ability_icons_resolve() {
     crate::modhost::big_stack(|| {
         let Ok(iso_path) = std::env::var("EQOA_ISO") else {
-            eprintln!("SKIP forge_icon: EQOA_ISO not set");
+            eprintln!("SKIP host_icon: EQOA_ISO not set");
             return;
         };
         let mut iso = match iso::Iso::open(&iso_path) {
             Ok(iso) => iso,
             Err(e) => {
-                eprintln!("SKIP forge_icon: failed to open disc {iso_path}: {e}");
+                eprintln!("SKIP host_icon: failed to open disc {iso_path}: {e}");
                 return;
             }
         };
@@ -1211,7 +1211,7 @@ fn icon_cache_real_disc_enumerated_ability_icons_resolve() {
         let ui_bytes = match iso.read("UI.CSF") {
             Ok(bytes) => bytes,
             Err(e) => {
-                eprintln!("SKIP forge_icon: UI.CSF not found on disc: {e}");
+                eprintln!("SKIP host_icon: UI.CSF not found on disc: {e}");
                 return;
             }
         };
@@ -1219,7 +1219,7 @@ fn icon_cache_real_disc_enumerated_ability_icons_resolve() {
         let ui_container = match esf::Container::open(ui_bytes) {
             Ok(c) => c,
             Err(e) => {
-                eprintln!("SKIP forge_icon: failed to parse UI.CSF: {e}");
+                eprintln!("SKIP host_icon: failed to parse UI.CSF: {e}");
                 return;
             }
         };
@@ -1282,7 +1282,7 @@ fn icon_cache_real_disc_enumerated_ability_icons_resolve() {
         assert_eq!(matched, 48);
         let snap_size = icons::snapshot_size_bytes();
         eprintln!(
-            "SUCCESS forge_icon: all 48/48 enumerated ability icon surfaces from UI.CSF resolved, matched stock HUD byte-for-byte, and trimmed ok (snapshot size: {} bytes / {:.2} MiB)",
+            "SUCCESS host_icon: all 48/48 enumerated ability icon surfaces from UI.CSF resolved, matched stock HUD byte-for-byte, and trimmed ok (snapshot size: {} bytes / {:.2} MiB)",
             snap_size,
             snap_size as f64 / (1024.0 * 1024.0)
         );

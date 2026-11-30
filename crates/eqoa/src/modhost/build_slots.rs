@@ -13,9 +13,16 @@ pub(crate) struct Slots {
     pub bundled: fn(&DiscoveredAddon) -> bool,
     /// The map's search toolbar, where the last frame put it: x, y, width, height.
     pub search_anchor: fn() -> Option<[f32; 4]>,
+    /// What the build moves out of an older settings folder into the mods' own, once, where the host starts (a
+    /// folder the build looks after): an error is said and the start goes on.
+    pub migrate_config: fn(&Path) -> Result<(), String>,
     /// What the build does once, as the game starts and before the host does (`overlay`): the mods folder and the
     /// mods it ships. Not run for the command-line tools.
     pub before_start: fn(),
+    /// The file of the build's own settings that holds the host's switches (the window takeover's), in the settings folder.
+    pub settings_file: &'static str,
+    /// The id the Mods & Addons key binding is saved under (`mod.<id>.mods_addons`): it sorts before every mod's id.
+    pub manager_owner: &'static str,
     /// The build's version for the support table.
     pub client_version: fn() -> String,
     /// The file the build's player notes are kept in, beside `Cargo.toml`'s workspace.
@@ -37,6 +44,10 @@ fn no_anchor() -> Option<[f32; 4]> {
 
 fn nothing() {}
 
+fn no_migration(_: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 fn package_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
@@ -46,6 +57,9 @@ pub(crate) const NEUTRAL: Slots = Slots {
     bundled: none_bundled,
     search_anchor: no_anchor,
     before_start: nothing,
+    settings_file: "mods.opt",
+    manager_owner: "client",
+    migrate_config: no_migration,
     client_version: package_version,
     #[cfg(test)]
     update_notes: "UPDATE-NOTES.md",
@@ -55,10 +69,10 @@ pub(crate) const NEUTRAL: Slots = Slots {
 pub(crate) static SLOTS: RwLock<Slots> = RwLock::new(NEUTRAL);
 
 /// A test's host as this build makes it: the slots the build sets (the one place a host test names the build).
-/// (PR 4a's cut on a tree without the fork drops this function and the host tests that call it.)
+/// (PR 4a's cut on a tree without the build drops this function and the host tests that call it.)
 #[cfg(test)]
 pub(crate) fn use_test_build() {
-    crate::fork_ext::host_slots::slots();
+    crate::test_build::host_slots::slots();
 }
 
 /// For one test's thread, the slots are `slots` until the guard drops: no other thread sees them.
@@ -102,6 +116,21 @@ pub(crate) fn is_bundled(addon: &DiscoveredAddon) -> bool {
 
 pub(crate) fn search_anchor() -> Option<[f32; 4]> {
     read(|s| (s.search_anchor)())
+}
+
+/// The file of the build's own settings that holds the host's switches.
+pub(crate) fn settings_file() -> &'static str {
+    read(|s| s.settings_file)
+}
+
+/// The id the Mods & Addons key binding is saved under.
+pub(crate) fn manager_owner() -> &'static str {
+    read(|s| s.manager_owner)
+}
+
+/// The build's move of older settings into the mods' own, for the settings folder `config`.
+pub(crate) fn migrate_config(config: &Path) -> Result<(), String> {
+    read(|s| (s.migrate_config)(config))
 }
 
 /// The build's one-time preparation as the game starts; runs once however often it is asked.

@@ -201,7 +201,7 @@ impl HealthBarClaimsRegistry {
 mod tests {
     use super::*;
 
-    /// The registry's rules, tested on the registry itself (they were tested through the `frontiers_forge.ui` adapter
+    /// The registry's rules, tested on the registry itself (they were tested through the `legacy_api.ui` adapter
     /// until the layer left): an unavailable HUD records nothing, a claim is idempotent and released by its owner or its
     /// instance, labels and owners per VM are bounded, and one VM's claim is not another's. Control: each bound is exact.
     #[test]

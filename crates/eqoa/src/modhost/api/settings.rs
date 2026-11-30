@@ -160,13 +160,13 @@ pub(crate) fn callback(lua: &Lua, kind: i32, value: &Value) -> Option<Result<Val
                 Ok(v)
             }));
         }
-        let forge_has_save = lua
+        let host_has_save = lua
             .named_registry_value::<mlua::Table>("eqoa_callbacks")
             .ok()
             .and_then(|t| t.get::<Option<Function>>(3).ok())
             .flatten()
             .is_some();
-        if !forge_has_save {
+        if !host_has_save {
             if s.borrow().committed.is_none() {
                 let addon = crate::modhost::api::session(lua).borrow().addon.clone();
                 if !addon.is_empty() {

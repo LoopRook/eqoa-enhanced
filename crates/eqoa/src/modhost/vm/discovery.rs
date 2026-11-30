@@ -178,9 +178,9 @@ pub(crate) struct Discovery {
     pub diagnostics: Vec<DiscoveryDiagnostic>,
 }
 
-/// What the player is told about a script or folder made for FrontiersForge (no `mod.json`): shown beside the mods.
-pub(crate) const FORGE_STYLE_REASON: &str =
-    "Made for FrontiersForge (no mod.json). This client runs eqoa/1 mods only.";
+/// What the player is told about a script or folder made for legacy (no `mod.json`): shown beside the mods.
+pub(crate) const LEGACY_STYLE_REASON: &str =
+    "Made for legacy (no mod.json). This client runs eqoa/1 mods only.";
 
 fn is_support_or_hidden(name: &str) -> bool {
     name.starts_with('.')
@@ -299,7 +299,7 @@ pub(crate) fn discover(root: &Path) -> Discovery {
     // Discover directly within the root
     discover_script_root(&canonical_root, &canonical_root, &mut ctx);
 
-    // A folder laid out the way FrontiersForge keeps its add-ons (`<folder>/scripts/...`) is not read any more:
+    // A folder laid out the way legacy keeps its add-ons (`<folder>/scripts/...`) is not read any more:
     // it is listed with its reason, not left to vanish.
     if let Ok(entries) = fs::read_dir(&canonical_root) {
         let mut folders: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
@@ -311,7 +311,7 @@ pub(crate) fn discover(root: &Path) -> Discovery {
                 && !folder.join("mod.json").is_file()
                 && !folder.join("manifest.json").is_file()
             {
-                ctx.add_diagnostic(folder, FORGE_STYLE_REASON);
+                ctx.add_diagnostic(folder, LEGACY_STYLE_REASON);
             }
         }
     }
@@ -412,7 +412,7 @@ fn discover_script_root(script_root: &Path, canonical_root: &Path, ctx: &mut Dis
                 if is_support_or_hidden(&stem) {
                     continue;
                 }
-                ctx.add_diagnostic(file, FORGE_STYLE_REASON);
+                ctx.add_diagnostic(file, LEGACY_STYLE_REASON);
             }
         }
     }
@@ -811,14 +811,14 @@ fn parse_native_manifest(
     });
 }
 
-/// A folder with a `<name>.lua`, `main.lua` or `init.lua` and no `mod.json` is a FrontiersForge add-on. It is listed
+/// A folder with a `<name>.lua`, `main.lua` or `init.lua` and no `mod.json` is a legacy add-on. It is listed
 /// with its reason, not run.
 fn parse_legacy_package(package_root: &Path, dir_name: &str, ctx: &mut DiscoveryCtx) {
     let has_entry = [format!("{dir_name}.lua"), "main.lua".to_string(), "init.lua".to_string()]
         .iter()
         .any(|name| package_root.join(name).is_file());
     if has_entry {
-        ctx.add_diagnostic(package_root.to_path_buf(), FORGE_STYLE_REASON);
+        ctx.add_diagnostic(package_root.to_path_buf(), LEGACY_STYLE_REASON);
     }
 }
 
@@ -846,13 +846,13 @@ mod tests {
         }
     }
 
-    /// A script or folder made for FrontiersForge (no `mod.json`: a loose `.lua`, a folder with `<name>.lua`, `main.lua`
+    /// A script or folder made for legacy (no `mod.json`: a loose `.lua`, a folder with `<name>.lua`, `main.lua`
     /// or `init.lua`, or the old `<folder>/scripts/` layout) is not loaded, and each is listed with the same reason, so
     /// it does not vanish from the mods window. Control: a `mod.json` mod beside them loads with no diagnostic, and a
     /// folder with no script in it says nothing.
     #[test]
-    fn forge_style_scripts_and_folders_are_listed_with_their_reason_and_not_loaded() {
-        let temp = TempDir::new("forge_style_reason");
+    fn host_style_scripts_and_folders_are_listed_with_their_reason_and_not_loaded() {
+        let temp = TempDir::new("host_style_reason");
         let root = temp.path();
         fs::write(root.join("loose.lua"), "-- loose").unwrap();
         for (dir, file) in [("named", "named.lua"), ("mainy", "main.lua"), ("inity", "init.lua")] {
@@ -876,14 +876,14 @@ mod tests {
         let mut listed: Vec<String> = disc
             .diagnostics
             .iter()
-            .filter(|d| d.message == FORGE_STYLE_REASON)
+            .filter(|d| d.message == LEGACY_STYLE_REASON)
             .map(|d| d.path.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
         listed.sort();
         assert_eq!(listed, ["Tree", "inity", "loose.lua", "mainy", "named"]);
         assert_eq!(
-            FORGE_STYLE_REASON,
-            "Made for FrontiersForge (no mod.json). This client runs eqoa/1 mods only."
+            LEGACY_STYLE_REASON,
+            "Made for legacy (no mod.json). This client runs eqoa/1 mods only."
         );
         assert!(
             !disc.diagnostics.iter().any(|d| {

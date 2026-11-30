@@ -4,7 +4,6 @@
 pub mod app_icon;
 #[cfg(desktop)]
 pub mod bundled;
-pub mod chat_history;
 #[cfg(desktop)]
 pub(crate) mod host_slots;
 #[cfg(desktop)]

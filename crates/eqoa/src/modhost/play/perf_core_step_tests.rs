@@ -65,14 +65,14 @@ fn builds_over_a_second(game_steps: bool) -> u64 {
     if game_steps {
         crate::modhost::api::core::iteration(true);
     }
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let before = super::updates::builds_for_test();
     for i in 0..60 {
         if game_steps {
             crate::modhost::api::core::iteration(i % 2 == 1);
         }
         p.dump.player.exp += 1;
-        p.forge_snapshot(None);
+        p.host_snapshot(None);
     }
     done();
     super::updates::builds_for_test() - before
@@ -95,14 +95,14 @@ fn a_value_changed_between_steps_shows_on_the_next_game_step() {
     let (mut p, h) = setup();
     crate::modhost::api::core::iteration(true);
     p.dump.player.exp = 100;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     assert_eq!(player_exp(&h), 100);
     crate::modhost::api::core::iteration(false);
     p.dump.player.exp = 250;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     assert_eq!(player_exp(&h), 100, "control: between steps it is the older value");
     crate::modhost::api::core::iteration(true);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     assert_eq!(player_exp(&h), 250, "and the game's next step shows it");
     done();
 }
@@ -116,14 +116,14 @@ fn the_players_position_and_heading_are_fresh_on_every_drawn_frame() {
     let mut w = Play::bundled_ui_walker();
     crate::modhost::api::core::iteration(true);
     p.dump.player.exp = 1;
-    p.forge_snapshot(Some(&w));
+    p.host_snapshot(Some(&w));
     assert_eq!(player_exp(&h), 1);
     for i in 0..3 {
         crate::modhost::api::core::iteration(false);
         w.cam.walk.phys.position.x.0 += 3.0;
         w.cam.walk.phys.angles.x.0 += 0.1;
         p.dump.player.exp = 2 + i as i64;
-        p.forge_snapshot(Some(&w));
+        p.host_snapshot(Some(&w));
         let (x, heading) = player_x_and_heading(&h);
         assert_eq!(x, w.cam.walk.phys.position.x.0, "frame {i}: position is this frame's");
         assert!((heading - w.cam.walk.phys.angles.x.0.rem_euclid(std::f32::consts::TAU)).abs() < 1e-4, "frame {i}: heading");
@@ -145,13 +145,13 @@ fn target_title_seen_by_handler(no_upgrade: bool) -> String {
     p.target_title = "Old".into();
     // a game step: everything is built
     crate::modhost::api::core::iteration(true);
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     native_events::dispatch(&h).unwrap();
     // between steps: the server describes the target and the core reports the change
     crate::modhost::api::core::iteration(false);
     p.target_title = "New".into();
     crate::modhost::api::core::defer(0, |c| c.emit("target.changed", serde_json::json!({})));
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     native_events::dispatch(&h).unwrap();
     let seen: String = h.lua.globals().get("seen").unwrap();
     done();
@@ -171,13 +171,13 @@ fn ui_mode_after_window_change(no_upgrade: bool) -> (u32, u64) {
     super::updates::set_no_upgrade_for_test(no_upgrade);
     h.execute("eqoa.events.on('windows.changed', function() end)").unwrap();
     crate::modhost::api::core::iteration(true);
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     native_events::dispatch(&h).unwrap();
     let before = super::updates::builds_for_test();
     // between steps the merchant window opens: the windows module emits `windows.changed` at once
     crate::modhost::api::core::iteration(false);
     p.mode = 10;
-    let s = p.forge_snapshot(None);
+    let s = p.host_snapshot(None);
     h.snapshot.set(s);
     native_events::dispatch(&h).unwrap();
     let rebuilt = super::updates::builds_for_test() - before;
@@ -204,22 +204,22 @@ fn an_action_result_on_a_game_step_frame_sees_the_new_player_state() {
     h.execute("eqoa.events.on('action.result', function() end)").unwrap();
     crate::modhost::api::core::iteration(true);
     p.dump.player.exp = 10;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     // the game steps; the action it carried out changed the player; its result is queued for the mods
     crate::modhost::api::core::iteration(true);
     p.dump.player.exp = 20;
     crate::modhost::api::core::defer(0, |c| c.emit("action.result", serde_json::json!({"state": "completed"})));
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     assert_eq!(player_exp(&h), 20, "the frame of the game step has the state the action produced");
     // control: the same change one drawn frame later, no step, no event
     crate::modhost::api::core::iteration(false);
     p.dump.player.exp = 30;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     assert_eq!(player_exp(&h), 20, "control: between steps, with nothing to tell, it waits for the step");
     done();
 }
 
-/// Prints the cost of `forge_snapshot` per drawn frame at 60 Hz with the game stepping every other frame (after) and
+/// Prints the cost of `host_snapshot` per drawn frame at 60 Hz with the game stepping every other frame (after) and
 /// with no step flag (every frame builds: before). Run with `--nocapture` (run_gates does). Debug profile.
 #[test]
 fn perf_core_step_timing() {
@@ -234,7 +234,7 @@ fn perf_core_step_timing() {
             }
             w.cam.walk.phys.position.x.0 += 0.5;
             p.dump.player.exp += 1;
-            p.forge_snapshot(Some(&w));
+            p.host_snapshot(Some(&w));
         }
         let ms = start.elapsed().as_secs_f64() * 1000.0 / frames as f64;
         done();

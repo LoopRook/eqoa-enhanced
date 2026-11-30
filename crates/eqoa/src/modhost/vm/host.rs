@@ -20,14 +20,14 @@ pub(crate) struct Snapshot {
     pub ui_busy: bool,
     pub health: crate::modhost::ui::claims::HealthSnapshot,
     pub weapon_sets: crate::modhost::api::weapon_sets::WeaponSetsSnapshot,
-    pub chat_history: crate::fork_ext::chat_history::ChatHistorySnapshot,
+    pub chat_history: crate::modhost::chat_history::ChatHistorySnapshot,
 }
 impl Snapshot {
     pub fn managed(mut self) -> Self {
         if !self.in_game {
             self.health = crate::modhost::ui::claims::HealthSnapshot::unavailable();
             self.weapon_sets = crate::modhost::api::weapon_sets::WeaponSetsSnapshot::default();
-            self.chat_history = crate::fork_ext::chat_history::snapshot(false);
+            self.chat_history = crate::modhost::chat_history::snapshot(false);
         }
         self.in_game &= self.health.is_available();
         self
@@ -107,9 +107,9 @@ fn create_base_host() -> Result<BaseHost> {
 
     let snapshot = Rc::new(Cell::new(Snapshot::default()));
     lua.set_named_registry_value("eqoa_callbacks", lua.create_table()?)?;
-    let forge = crate::modhost::vm::services::create(&lua)?;
+    let legacy = crate::modhost::vm::services::create(&lua)?;
     lua.set_named_registry_value("eqoa_log", lua.create_table()?)?;
-    forge.set(
+    legacy.set(
         crate::modhost::vm::services::LOG,
         lua.create_function(|lua, (level, message): (i32, String)| {
             let messages: Table = lua.named_registry_value("eqoa_log")?;
@@ -127,8 +127,8 @@ fn create_base_host() -> Result<BaseHost> {
     {
         types.set(*name, i)?;
     }
-    forge.set(crate::modhost::vm::services::CALLBACK_TYPE, types)?;
-    forge.set(
+    legacy.set(crate::modhost::vm::services::CALLBACK_TYPE, types)?;
+    legacy.set(
         crate::modhost::vm::services::REGISTER_CALLBACK,
         lua.create_function(|lua, (kind, callback): (i32, Function)| {
             if !(0..=4).contains(&kind) {
@@ -149,7 +149,7 @@ fn create_base_host() -> Result<BaseHost> {
             let next = budget.get().checked_sub(1000).ok_or_else(|| {
                 fatal_hook.set(true);
                 mlua::Error::runtime(format!(
-                    "Forge instruction budget exceeded: {} instructions (limit: {})",
+                    "Legacy instruction budget exceeded: {} instructions (limit: {})",
                     INSTRUCTION_BUDGET, INSTRUCTION_BUDGET
                 ))
             })?;
@@ -176,7 +176,7 @@ fn create_base_host() -> Result<BaseHost> {
 
         if fatal_pcall.get() {
             return Err(mlua::Error::runtime(format!(
-                "Forge instruction budget exceeded: {} instructions (limit: {})",
+                "Legacy instruction budget exceeded: {} instructions (limit: {})",
                 INSTRUCTION_BUDGET, INSTRUCTION_BUDGET
             )));
         }
@@ -226,7 +226,7 @@ impl Host {
             .and_then(crate::modhost::vm::discovery::DiscoveredAddon::declared_capabilities)
     }
 
-    /// A native `eqoa/1` package; Forge imports have no `mod.json` and so no `api`.
+    /// A native `eqoa/1` package; legacy imports have no `mod.json` and so no `api`.
     pub(crate) fn native_manifest(&self) -> bool {
         self.addon.as_ref().is_some_and(|addon| addon.api.is_some())
     }
@@ -294,12 +294,12 @@ impl Host {
         };
         crate::modhost::api::weapon_sets::install(&host)?;
         crate::modhost::api::chat_history::install(&host)?;
-        let forge = crate::modhost::vm::services::get(&host.lua)?;
-        forge.set(
+        let legacy = crate::modhost::vm::services::get(&host.lua)?;
+        legacy.set(
             crate::modhost::vm::services::SCRIPTS_PATH,
             addon.script_root.to_string_lossy().replace("\\\\?\\", ""),
         )?;
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::RESOURCES_PATH,
             addon
                 .script_root
@@ -389,7 +389,7 @@ impl Host {
         }
         self.lua
             .load(source)
-            .set_name("Forge spike")
+            .set_name("Legacy spike")
             .set_mode(ChunkMode::Text)
             .into_function()
     }
@@ -458,7 +458,7 @@ impl Host {
         let res = function.call(());
         if self.fatal.get() {
             return Err(mlua::Error::runtime(format!(
-                "Forge instruction budget exceeded: {} instructions (limit: {})",
+                "Legacy instruction budget exceeded: {} instructions (limit: {})",
                 budget, budget
             )));
         }
@@ -505,7 +505,7 @@ impl Host {
         };
         if self.fatal.get() {
             return Err(mlua::Error::runtime(format!(
-                "Forge instruction budget exceeded: {} instructions (limit: {})",
+                "Legacy instruction budget exceeded: {} instructions (limit: {})",
                 Self::INSTRUCTION_BUDGET,
                 Self::INSTRUCTION_BUDGET
             )));
@@ -516,7 +516,7 @@ impl Host {
 
 /// `os.clock` as the Windows client has always had it: seconds since the program started, by the wall clock. The
 /// system's own `clock()` on Linux and macOS is processor time, which does not move while the program waits, so a mod
-/// that times a wait with it (Bag Viewer's merchant pass, FrontiersForge addons) would never see the wait end.
+/// that times a wait with it (Bag Viewer's merchant pass, legacy addons) would never see the wait end.
 #[cfg(windows)]
 fn wall_clock(_: &Lua, system: Function) -> Result<Function> {
     Ok(system)
@@ -533,7 +533,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn forge_host_limits_memory_and_rejects_native_modules() {
+    fn host_host_limits_memory_and_rejects_native_modules() {
         let host = Host::new().unwrap();
         // no collection of its own: only the host's recovery after the memory error can free the failed call's garbage
         host.lua.gc_stop();
@@ -545,13 +545,13 @@ mod tests {
         // show the room really came back.
         host.execute("y = string.rep('y', 1024 * 1024); y = nil").unwrap();
         host.execute("assert(package.loadlib == nil)").unwrap();
-        // the FrontiersForge modules are gone: requiring one is an error
-        assert!(host.execute("require('frontiers_forge.util')").is_err());
+        // the legacy modules are gone: requiring one is an error
+        assert!(host.execute("require('legacy_api.util')").is_err());
         assert!(host.execute("require('ffi')").is_err());
     }
 
     #[test]
-    fn forge_host_keeps_globals_and_replaces_callbacks() {
+    fn host_host_keeps_globals_and_replaces_callbacks() {
         let host = Host::new().unwrap();
         host.execute("count = (count or 0) + 1; SERVICES.register_callback(SERVICES.callback_type.Save, function() return 'old' end); SERVICES.register_callback(SERVICES.callback_type.Save, function() return count end)").unwrap();
         host.execute("count = count + 1").unwrap();
@@ -560,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_host_stops_runaway_code_without_poisoning_next_call() {
+    fn host_host_stops_runaway_code_without_poisoning_next_call() {
         let host = Host::new().unwrap();
         let error = host.execute("while true do end").unwrap_err().to_string();
         assert!(error.contains("instruction budget"), "{error}");
@@ -569,7 +569,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_host_pcall_catches_ordinary_errors_and_preserves_multireturns_and_identity() {
+    fn host_host_pcall_catches_ordinary_errors_and_preserves_multireturns_and_identity() {
         let host = Host::new().unwrap();
         // 1. Success with arbitrary multiple returns including nil
         host.execute(
@@ -619,7 +619,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_host_pcall_cannot_swallow_budget_exhaustion_finite_control_and_recovers() {
+    fn host_host_pcall_cannot_swallow_budget_exhaustion_finite_control_and_recovers() {
         let host = Host::new().unwrap();
         // Finite negative control: 1,000,000 iterations exceeds 200,000 budget
         // Outer marker is placed AFTER pcall: if pcall swallowed error, outer_marker would become true.
@@ -662,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_host_os_clock_counts_elapsed_time_while_the_game_waits() {
+    fn host_host_os_clock_counts_elapsed_time_while_the_game_waits() {
         // Windows' clock() is time since the program started; Linux's and macOS' is processor time, which stands
         // still while the program sleeps: a mod that waits "3 seconds" by os.clock() would wait for ever. Control:
         // with the system's own clock on Linux or macOS this reads about 0.
@@ -674,7 +674,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_host_clean_os_clock_date_and_blocks_unsafe_functions() {
+    fn host_host_clean_os_clock_date_and_blocks_unsafe_functions() {
         let host = Host::new().unwrap();
         // os.clock returns non-negative number
         host.execute(
@@ -721,7 +721,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_host_coroutine_and_dangerous_libraries_strictly_absent() {
+    fn host_host_coroutine_and_dangerous_libraries_strictly_absent() {
         let host = Host::new().unwrap();
         // coroutine is nil in _G and cannot be required
         host.execute(
@@ -744,7 +744,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_host_callback_top_boundary_fatal_reset_and_recovery() {
+    fn host_host_callback_top_boundary_fatal_reset_and_recovery() {
         let host = Host::new().unwrap();
         // Register a callback that trips the instruction budget
         host.execute(

@@ -15,6 +15,9 @@ pub(crate) fn slots() {
         },
         search_anchor: super::map_toolbar::anchor,
         before_start: prepare,
+        settings_file: "enhanced.opt",
+        manager_owner: "enhanced",
+        migrate_config: super::map_migration::migrate,
         client_version: || include_str!("../../../../VERSION").trim().to_string(),
         #[cfg(test)]
         update_notes: "FORK-UPDATE-NOTES.md",

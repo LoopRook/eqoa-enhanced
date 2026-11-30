@@ -13,7 +13,7 @@ pub(crate) struct Row<'a> {
 /// Decode a recording part. Tests may select a slice of the returned rows.
 pub(crate) fn rows(mut data: &[u8]) -> Result<Vec<Row<'_>>, &'static str> {
     data = data
-        .strip_prefix(&net::fork_record::MAGIC)
+        .strip_prefix(&net::session_record::MAGIC)
         .ok_or("invalid recording header")?;
     let mut rows = Vec::new();
     while !data.is_empty() {

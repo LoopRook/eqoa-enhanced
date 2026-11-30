@@ -5,7 +5,7 @@
 use mlua::{Lua, Table};
 
 fn bags_source() -> &'static str {
-    let file = crate::fork_ext::bundled::EMBEDDED_FILES
+    let file = crate::test_build::bundled::EMBEDDED_FILES
         .iter()
         .find(|f| f.path == "eqoa_bag_viewer/modules/bags.lua")
         .expect("the Bag Viewer ships bags.lua");

@@ -339,7 +339,7 @@ impl TakeoverState {
 thread_local! {
     static STATE: RefCell<TakeoverState> = RefCell::new(TakeoverState::default());
     static HAS_ACTIVITY: Cell<bool> = const { Cell::new(false) };
-    /// The "Use the game's windows" switch; none until first read from the fork's settings.
+    /// The "Use the game's windows" switch; none until first read from the build's settings.
     static USE_GAME_WINDOWS: Cell<Option<bool>> = const { Cell::new(None) };
     #[cfg(test)]
     static STATE_BORROWS: Cell<usize> = const { Cell::new(0) };
@@ -374,9 +374,11 @@ pub(crate) fn take_state_borrows_for_test() -> usize {
     STATE_BORROWS.with(|n| n.replace(0))
 }
 
-/// The fork's own settings file (`fork_ext/settings.rs`); the switch is its `use_game_windows` line, and
+/// The build's own settings file (`build_ext/settings.rs`); the switch is its `use_game_windows` line, and
 /// every other line in it is kept as it is.
-const SETTINGS_FILE: &str = "enhanced.opt";
+fn settings_file() -> &'static str {
+    crate::modhost::build_slots::settings_file()
+}
 const SWITCH_KEY: &str = "use_game_windows=";
 
 /// Whether this build brings the window takeover a manifest's `eqoa.windows.takeover` capability asks for.
@@ -387,7 +389,7 @@ pub(crate) fn honours(capability: &str) -> bool {
 pub(crate) fn use_game_windows() -> bool {
     USE_GAME_WINDOWS.with(|value| {
         value.get().unwrap_or_else(|| {
-            let saved = crate::settings::read_config(SETTINGS_FILE).is_some_and(|bytes| {
+            let saved = crate::settings::read_config(settings_file()).is_some_and(|bytes| {
                 String::from_utf8_lossy(&bytes)
                     .lines()
                     .any(|line| line.strip_prefix(SWITCH_KEY) == Some("on"))
@@ -399,7 +401,7 @@ pub(crate) fn use_game_windows() -> bool {
 }
 
 fn save_switch(on: bool) {
-    let old = crate::settings::read_config(SETTINGS_FILE).unwrap_or_default();
+    let old = crate::settings::read_config(settings_file()).unwrap_or_default();
     let mut text = String::new();
     for line in String::from_utf8_lossy(&old).lines() {
         if !line.starts_with(SWITCH_KEY) {
@@ -410,7 +412,7 @@ fn save_switch(on: bool) {
     text.push_str(SWITCH_KEY);
     text.push_str(if on { "on" } else { "off" });
     text.push('\n');
-    if let Err(error) = crate::settings::write_config(SETTINGS_FILE, text.as_bytes()) {
+    if let Err(error) = crate::settings::write_config(settings_file(), text.as_bytes()) {
         log(format!("takeover: the game's windows switch was not saved: {error}"));
     }
 }
@@ -422,7 +424,7 @@ pub(crate) fn forget_switch_for_test() {
 }
 
 /// The player's "Use the game's windows" switch, an emergency override for full replacements: saved with the
-/// fork's settings. It governs only `scope = "all"` claims (owner, 2026-11-20, option a): turning it on releases
+/// the build's settings. It governs only `scope = "all"` claims (owner, 2026-11-20, option a): turning it on releases
 /// every `all` claim and stops each running batch that worked through one, as its Stop button would, and while
 /// it is on an `all` claim is refused `unavailable`. Helper claims (`own`, hiding only the sessions the mod
 /// itself opened) are untouched.

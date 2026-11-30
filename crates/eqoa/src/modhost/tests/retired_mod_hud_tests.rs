@@ -1,6 +1,6 @@
 // Included in manager::tests (like manager_profiles_tests.rs): the real VM/GPU lifecycle seam.
 //
-// D1 of the FrontiersForge retirement (2026-11-28): a player who had Wereoxxs UI, ARPG UI or Avoids' Modern UI on has
+// D1 of the legacy retirement (2026-11-28): a player who had Wereoxxs UI, ARPG UI or Avoids' Modern UI on has
 // that mod's folder taken out at start (or keeps an edited copy that is no longer run). A HUD part a mod held is held
 // per running mod, so a mod that is gone must leave the game's HUD whole, and its saved state stays on disk.
 
@@ -48,7 +48,7 @@ fn a_mod_that_no_longer_exists_holds_no_part_of_the_game_hud() {
     });
     let root = Scratch::new();
     let config = Scratch::new();
-    for file in crate::fork_ext::bundled::EMBEDDED_FILES
+    for file in crate::test_build::bundled::EMBEDDED_FILES
         .iter()
         .filter(|f| f.package == "eqoa_example_hearts")
     {
@@ -93,7 +93,7 @@ fn a_mod_that_no_longer_exists_holds_no_part_of_the_game_hud() {
     assert_eq!(retired_hud_tree(&config.0), on_disk, "the player's saved state is left untouched");
 
     // control: put the folder back and start again: the same saved choice holds the bar again
-    for file in crate::fork_ext::bundled::EMBEDDED_FILES
+    for file in crate::test_build::bundled::EMBEDDED_FILES
         .iter()
         .filter(|f| f.package == "eqoa_example_hearts")
     {

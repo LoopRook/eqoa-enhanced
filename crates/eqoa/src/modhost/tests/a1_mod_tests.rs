@@ -140,9 +140,9 @@ pub(in crate::modhost) fn run(id: &str, key: &str, combo: &str, title_kind: &str
     assert_eq!(manifest["enabled"], false, "ships off");
     assert!(manifest["provides"].as_array().is_some_and(|p| p.len() == 1), "{id} says what it provides");
     declared_covers_used(id);
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&id));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&id));
     for file in ["mod.json", "main.lua", "README.md"] {
-        assert!(crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{id}/{file}")), "{file} ships");
+        assert!(crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{id}/{file}")), "{file} ships");
     }
     let mut context = context();
     let host = Host::for_addon(&addon(id)).unwrap();

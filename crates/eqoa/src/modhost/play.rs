@@ -83,17 +83,6 @@ mod dispatch;
 pub(crate) use api::*;
 #[cfg(test)]
 use dispatch::*;
-#[cfg(desktop)]
-#[path = "../fork_ext/report_state.rs"]
-mod report_state;
-#[cfg(desktop)]
-#[path = "../fork_ext/fork_observer.rs"]
-mod fork_observer;
-#[cfg(desktop)]
-pub(crate) fn extra_observer() -> Box<dyn crate::hooks::Observer> {
-    fork_observer::observer()
-}
-
 /// The host's part of the observer list: what it does at each of the game's
 /// moments (`hooks::Observer`), and the state that belongs to one `Play`'s
 /// lifetime: the health receipt, and the change one event began.
@@ -135,7 +124,7 @@ impl crate::hooks::Observer for HostObserver {
         observe_text(text, color, speaker);
     }
     fn hit(&self, play: &Play, attacker: u32, amount: i32, defender: u32, rgb: Option<[u8; 3]>, tag: Option<net::session::NumberTag>) {
-        play.fork_combat_event(attacker, amount, defender, rgb, tag);
+        play.host_combat_event(attacker, amount, defender, rgb, tag);
     }
     fn art_changed(&self) {
         art_changed();
@@ -159,10 +148,10 @@ impl Play {
     }
     /// The health this play was told of (channel 0x42): the host's observer
     /// holds it, so it ends with the `Play`.
-    pub(crate) fn forge_health(&self) -> std::cell::Ref<'_, crate::modhost::ui::game_health::GameHealth> {
+    pub(crate) fn host_health(&self) -> std::cell::Ref<'_, crate::modhost::ui::game_health::GameHealth> {
         self.host_observer().health.borrow()
     }
-    pub(crate) fn forge_health_mut(&self) -> std::cell::RefMut<'_, crate::modhost::ui::game_health::GameHealth> {
+    pub(crate) fn host_health_mut(&self) -> std::cell::RefMut<'_, crate::modhost::ui::game_health::GameHealth> {
         self.host_observer().health.borrow_mut()
     }
 }
@@ -170,7 +159,7 @@ impl Play {
 #[cfg(desktop)]
 impl Play {
     // Same dispatch target as hud_key's gear::MSG arm. Navigation remains native.
-    fn forge_use_weapon_set(&mut self, set: i64) -> bool {
+    fn host_use_weapon_set(&mut self, set: i64) -> bool {
         if self.session.self_id.is_none()
             || self.disconnected.is_some()
             || self.quit
@@ -186,7 +175,7 @@ impl Play {
         true
     }
 
-    pub(crate) fn forge_snapshot(
+    pub(crate) fn host_snapshot(
         &self,
         walker: Option<&crate::walker::Walker>,
     ) -> crate::modhost::vm::host::Snapshot {
@@ -226,7 +215,7 @@ impl Play {
                 start_menu,
                 ui_mode,
                 ui_busy,
-                health: self.forge_health().snapshot(connected, ready),
+                health: self.host_health().snapshot(connected, ready),
                 ..Default::default()
             };
         }
@@ -281,7 +270,7 @@ impl Play {
             start_menu,
             ui_mode,
             ui_busy,
-            health: self.forge_health().snapshot(connected, hud_ready),
+            health: self.host_health().snapshot(connected, hud_ready),
             weapon_sets: self
                 .hud
                 .as_ref()
@@ -296,7 +285,7 @@ impl Play {
                     )
                 })
                 .unwrap_or_default(),
-            chat_history: crate::fork_ext::chat_history::snapshot(
+            chat_history: crate::modhost::chat_history::snapshot(
                 in_game && self.mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat),
             ),
         };
@@ -349,7 +338,7 @@ fn is_menu_mode(mode: i32) -> bool {
 pub(super) fn health_hidden(play: &Play) -> bool {
     #[cfg(desktop)]
     {
-        play.forge_health()
+        play.host_health()
             .snapshot(
                 play.session.self_id.is_some() && play.disconnected.is_none() && !play.quit,
                 play.in_world_now(),
@@ -368,7 +357,7 @@ fn weapon_sets_requests(play: &mut Play, ready: bool) {
     let pending = crate::modhost::api::weapon_sets::take_pending();
     if ready {
         for set in pending {
-            play.forge_use_weapon_set(set);
+            play.host_use_weapon_set(set);
         }
     }
 }
@@ -393,7 +382,7 @@ pub(super) fn hud_stale(play: &mut Play) -> bool {
                 false
             };
         let ready = play
-            .forge_health()
+            .host_health()
             .snapshot(
                 play.session.self_id.is_some() && play.disconnected.is_none() && !play.quit,
                 play.in_world_now(),
@@ -406,8 +395,8 @@ pub(super) fn hud_stale(play: &mut Play) -> bool {
         } else {
             Default::default()
         };
-        let hud_changed = play.forge_health_mut().hud_changed(hidden);
-        let vis_changed = play.forge_health_mut().vis_changed(vis);
+        let hud_changed = play.host_health_mut().hud_changed(hidden);
+        let vis_changed = play.host_health_mut().vis_changed(vis);
         let layer_dirty = crate::modhost::ui::hud_layer::take_dirty();
         hud_changed || vis_changed || layer_dirty || options_closed
     }

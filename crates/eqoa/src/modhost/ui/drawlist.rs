@@ -193,7 +193,7 @@ fn rounding(v: Option<f32>) -> Result<f32> {
 fn flags(v: Option<i32>) -> Result<i32> {
     let v = v.unwrap_or(0);
     // Pinned 1.92.7 Closed=1; native 1.92.8 moved it to bit 9. Passing
-    // legacy bit 0 through would assert in AddImageRounded/PathRect.
+    // Legacy bit 0 through would assert in AddImageRounded/PathRect.
     // Bits 1..3 remain invalid legacy corner flags and are rejected.
     if v & !0x1f1 != 0 {
         Err(mlua::Error::runtime("unsupported rectangle draw flags"))

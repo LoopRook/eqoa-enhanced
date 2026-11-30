@@ -9,7 +9,7 @@
 //! so there is nothing to pass there: `unsupported`.
 //!
 //! **Focus** lets an open mod window take the controller's d-pad, confirm and back while it is up (and hold the
-//! sticks if it asks). It is built on the pad report the viewer already hands the fork (`prepare_controls`), and it
+//! sticks if it asks). It is built on the pad report the viewer already hands the build (`prepare_controls`), and it
 //! ends on close, error, disable, zoning, death and when the window loses the system's focus. It is suspended
 //! (the buttons are the game's again) while any game window, the update question or Mods & Addons is up.
 //!
@@ -841,7 +841,7 @@ pub(crate) fn focus_lost() {
     }
 }
 
-/// The pad report the viewer hands the fork each frame: while a window holds the focus (and play is plain) its
+/// The pad report the viewer hands the build each frame: while a window holds the focus (and play is plain) its
 /// buttons are told to it and taken out of what the game sees.
 pub(crate) fn apply_pad(report: &mut crate::input::Report) {
     if !FOCUS_ON.with(Cell::get) {

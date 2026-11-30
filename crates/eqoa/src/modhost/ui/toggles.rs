@@ -1,4 +1,4 @@
-//! Mod option toggles for Enhanced HUD options and `eqoa.options.toggle`.
+//! Mod option toggles for the build's HUD options and `eqoa.options.toggle`.
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -20,7 +20,7 @@ pub struct ModToggle {
     pub explicit_in_memory: bool,
 }
 
-/// The bundled mods' Enhanced rows. Item 2000 was the Stats Box's until it left the bundle (2026-11-27); it is not reused.
+/// The bundled mods' rows of the build's options page. Item 2000 was the Stats Box's until it left the bundle (2026-11-27); it is not reused.
 pub const BUNDLED_TOGGLES: &[(&str, &str, &str, i32, bool)] = &[
     (
         "eqoa_target_of_target",

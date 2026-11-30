@@ -52,6 +52,12 @@ pub use mercplay::{ENTRY as MERC_ENTRY, MSG_DISMISS_MERC};
 
 #[path = "modhost/play.rs"]
 mod modplay;
+#[cfg(desktop)]
+#[path = "fork_ext/report_state.rs"]
+mod report_state;
+#[cfg(desktop)]
+#[path = "fork_ext/fork_observer.rs"]
+mod build_observer;
 use crate::walker::{Placing, Spawn, Walker};
 use esf::Library;
 use net::entity::{Entities, MAX_SLOTS, RETAIL_SLOTS};
@@ -3901,7 +3907,7 @@ impl Play {
         #[cfg(desktop)]
         p.observers.push(modplay::observer());
         #[cfg(desktop)]
-        p.observers.push(modplay::extra_observer());
+        p.observers.push(build_observer::observer());
         crate::hideui::hold(p.observers.iter().fold(crate::hideui::Parts::NONE, |a, o| a | o.held(&p)));
         #[cfg(desktop)]
         { p.map.overlay = Some(crate::modhost::map_overlay()); }

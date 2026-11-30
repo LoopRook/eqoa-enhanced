@@ -58,7 +58,7 @@ fn in_world_host() -> Host {
     native_a12::clear_view();
     let p = crate::play::Play::bundled_ui_fixture();
     let h = Host::new().unwrap();
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     h
 }
 
@@ -137,7 +137,7 @@ struct Hud {
 fn hud_on(claims: Rc<RefCell<HudClaimsRegistry>>) -> Hud {
     let p = crate::play::Play::bundled_ui_fixture();
     let host = Host::new().unwrap();
-    let snapshot = p.forge_snapshot(None);
+    let snapshot = p.host_snapshot(None);
     host.snapshot.set(snapshot);
     let lease =
         VisibilityLease::with_hud_claims(Rc::new(RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
@@ -421,12 +421,12 @@ fn a12_the_entity_record_carries_the_plates_quest_mark_and_merc_tag() {
     p.session.head_marks.insert(9102, net::headmarks::STEP);
     p.session.mercs = Some(net::session::Mercs { own: false, names: vec!["Ralthas".into()], owners: vec!["Lonewulf".into()], ..Default::default() });
     // what `Play::plates` reads for each is what the record carries (the same two calls)
-    let extras = |id: u32| p.fork_plate_extras(p.entities.slots.iter().flatten().find(|e| e.id == id).unwrap());
+    let extras = |id: u32| p.host_plate_extras(p.entities.slots.iter().flatten().find(|e| e.id == id).unwrap());
     assert_eq!(extras(9101), (Some("!"), None));
     assert_eq!(extras(9102), (Some("?"), Some("<Lonewulf's Mercenary>".to_string())));
     assert_eq!(extras(9103), (None, None), "control: nothing on a plain creature");
     let h = Host::new().unwrap();
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     h.execute(
         r#"
         local by = {}

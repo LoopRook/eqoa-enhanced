@@ -117,7 +117,7 @@ impl Disclosure {
         let capabilities = if native {
             addon.declared_capabilities().unwrap_or(&[]).to_vec()
         } else {
-            crate::modhost::api::FORGE_IMPORT_ACTIONS.map(str::to_owned).to_vec()
+            crate::modhost::api::LEGACY_IMPORT_ACTIONS.map(str::to_owned).to_vec()
         };
         let can_takeover = crate::modhost::api::capability_grants(&capabilities, "eqoa.windows.takeover");
         let replaces = addon.extensions.replaces.iter()
@@ -507,9 +507,9 @@ impl Storage {
             .join("state.json"))
     }
 
-    /// The disclosures beside `state.json` (fork round 7c, fix round 3): `state.json` keeps exactly the two
+    /// The disclosures beside `state.json` (build round 7c, fix round 3): `state.json` keeps exactly the two
     /// keys 0.6.0 and earlier write and accept, so a player can go back to an older build and keep every
-    /// enable; the authority each enable was given under lives in this fork-owned file.
+    /// enable; the authority each enable was given under lives in this build-owned file.
     fn disclosures_path(&self) -> Result<PathBuf, String> {
         Ok(self.root.as_ref()
             .ok_or("addon configuration directory unavailable")?
@@ -830,7 +830,7 @@ mod tests {
         fn new() -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
-                "eqoa-forge-storage-{}-{}",
+                "eqoa-host-storage-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
@@ -869,7 +869,7 @@ mod tests {
                     .file_name()
                     .unwrap()
                     .to_string_lossy()
-                    .starts_with("eqoa-forge-storage-")
+                    .starts_with("eqoa-host-storage-")
             );
             let _ = fs::remove_dir_all(&self.0);
         }
@@ -952,7 +952,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_v1_digest_pinned_to_reference_hash() {
+    fn host_storage_v1_digest_pinned_to_reference_hash() {
         let entry = b"main.lua";
         let package = b"wereoxxs_ui";
         let id = b"wereoxxs_ui";
@@ -964,7 +964,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_same_package_in_different_absolute_folders_gets_same_key() {
+    fn host_storage_same_package_in_different_absolute_folders_gets_same_key() {
         let scratch1 = Scratch::new();
         let scratch2 = Scratch::new();
 
@@ -1011,7 +1011,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_old_v1_data_is_migrated_on_first_load_and_old_file_left_in_place() {
+    fn host_storage_old_v1_data_is_migrated_on_first_load_and_old_file_left_in_place() {
         let scratch = Scratch::new();
         let store = Storage::new(Some(scratch.0.clone()));
         let lua = Lua::new();
@@ -1080,7 +1080,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_picks_most_recently_modified_v1_file_when_several_match() {
+    fn host_storage_picks_most_recently_modified_v1_file_when_several_match() {
         let scratch = Scratch::new();
         let store = Storage::new(Some(scratch.0.clone()));
         let lua = Lua::new();
@@ -1137,7 +1137,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_sibling_search_runs_at_most_once_per_rescan_and_never_when_not_needed() {
+    fn host_storage_sibling_search_runs_at_most_once_per_rescan_and_never_when_not_needed() {
         let scratch = Scratch::new();
         let store = Storage::new(Some(scratch.0.clone()));
         let mut scanner = SiblingScanner::new();
@@ -1235,7 +1235,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_sibling_search_never_picks_another_addon_data() {
+    fn host_storage_sibling_search_never_picks_another_addon_data() {
         let scratch = Scratch::new();
         let store = Storage::new(Some(scratch.0.clone()));
         let lua = Lua::new();
@@ -1384,7 +1384,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_migrates_overlay_files_directory_bounded() {
+    fn host_storage_migrates_overlay_files_directory_bounded() {
         let scratch = Scratch::new();
         let store = Storage::new(Some(scratch.0.clone()));
         let addon = scratch.addon();
@@ -1427,7 +1427,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_two_different_addons_never_collide() {
+    fn host_storage_two_different_addons_never_collide() {
         let scratch = Scratch::new();
         let addon_a = DiscoveredAddon {
             id: "addon_alpha".to_string(),
@@ -1472,7 +1472,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_numeric_profile_repeated_replace_and_scratch_isolation() {
+    fn host_storage_numeric_profile_repeated_replace_and_scratch_isolation() {
         let a = Scratch::new();
         let b = Scratch::new();
         let key = a.key();
@@ -1508,7 +1508,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_invalid_save_and_failed_replace_preserve_last_good_target() {
+    fn host_storage_invalid_save_and_failed_replace_preserve_last_good_target() {
         let scratch = Scratch::new();
         let key = scratch.key();
         let store = Storage::new(Some(scratch.0.clone()));
@@ -1539,7 +1539,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_windows_rename_replaces_existing_without_destination_delete() {
+    fn host_storage_windows_rename_replaces_existing_without_destination_delete() {
         let scratch = Scratch::new();
         let target = scratch.0.join("replace.json");
         atomic_replace(&target, b"first").unwrap();
@@ -1549,7 +1549,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_rejects_corrupt_oversized_schema_and_unavailable_config() {
+    fn host_storage_rejects_corrupt_oversized_schema_and_unavailable_config() {
         let scratch = Scratch::new();
         let key = scratch.key();
         let store = Storage::new(Some(scratch.0.clone()));
@@ -1571,7 +1571,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_storage_identity_is_safe_path_sensitive_and_length_delimited() {
+    fn host_storage_identity_is_safe_path_sensitive_and_length_delimited() {
         let scratch = Scratch::new();
         let a = scratch.0.join("a");
         let ab = scratch.0.join("ab");

@@ -50,7 +50,7 @@ fn world() -> (Play, Host) {
 
 /// One drawn frame: the captured state is brought up to date and the mod's events are delivered.
 fn frame(p: &Play, h: &Host) {
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     native_events::dispatch(h).unwrap();
 }
 
@@ -367,7 +367,7 @@ fn a3_after_zoning_buffs_and_pet_effects_are_unavailable_until_the_new_zones_set
 
 #[test]
 fn a3_a_frame_where_nothing_changed_builds_and_allocates_nothing() {
-    use crate::fork_ext::perf_alloc::measure;
+    use crate::test_build::perf_alloc::measure;
     let (mut p, h) = world();
     p.entities.slots[1] = player_entity(0x2001, "Mira");
     p.target = 0x2001;
@@ -615,7 +615,7 @@ fn a3_breath_knows_the_body_is_under_water_when_the_walk_is_given() {
     let (mut p, h) = world();
     p.dump.player.p30 = 255;
     let w = Play::bundled_ui_walker();
-    h.snapshot.set(p.forge_snapshot(Some(&w)));
+    h.snapshot.set(p.host_snapshot(Some(&w)));
     native_events::dispatch(&h).unwrap();
     h.execute("local b = eqoa.player.breath(); assert(b.fraction == 1 and b.underwater == false, tostring(b.underwater))").unwrap();
 }
@@ -700,10 +700,10 @@ fn a3_nothing_is_captured_or_sent_while_no_mod_is_enabled() {
     crate::modhost::api::core::fixture_demand(false);
     buffs_on(&mut p, vec![line(0, true, 1, 11, 60_000, "Ward")]);
     let before = sent(&p).len();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     apply(&p, cast_packet(0x100, 0, 2500, 0xAA));
     native_a3::STATE.with(|s| assert!(s.borrow().casts.is_empty(), "a cast is not kept for nobody"));
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     native_a3::STATE.with(|s| {
         let s = s.borrow();
         assert!(s.buffs.is_none() && s.pet.is_none() && s.goals.is_none() && s.casts.is_empty() && s.raid.is_empty());

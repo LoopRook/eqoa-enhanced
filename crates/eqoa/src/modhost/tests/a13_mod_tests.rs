@@ -170,9 +170,9 @@ fn a13_world_map_ships_off_holds_the_map_and_gives_it_back_when_off() {
     assert_eq!(m["enabled"], false, "it ships off");
     assert_eq!(m["replaces"], json!(["map"]));
     assert!(m["provides"].as_array().is_some_and(|p| p.len() == 1));
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&ID));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&ID));
     for file in ["mod.json", "main.lua", "README.md", "resources/SpaceMono-Regular.ttf", "resources/OFL.txt"] {
-        assert!(crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{ID}/{file}")), "{ID}/{file} ships");
+        assert!(crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{ID}/{file}")), "{ID}/{file} ships");
     }
     for file in ["mod.json", "main.lua", "README.md"] {
         assert!(!std::fs::read(root().join(file)).unwrap().contains(&b'\r'), "{file} is LF");
@@ -851,7 +851,7 @@ fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_wh
     let health = Rc::new(RefCell::new(crate::modhost::ui::claims::HealthBarClaimsRegistry::new()));
     let claims = Rc::new(RefCell::new(crate::modhost::ui::hud_claims::HudClaimsRegistry::new()));
     let mut fixture = crate::play::Play::bundled_ui_fixture();
-    let snapshot = fixture.forge_snapshot(None);
+    let snapshot = fixture.host_snapshot(None);
     let mut leases = Vec::new();
     for h in [&map.host, &host] {
         h.snapshot.set(snapshot);

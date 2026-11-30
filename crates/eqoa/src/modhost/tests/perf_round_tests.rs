@@ -296,7 +296,7 @@ fn round4_snapshot_read_cost_micro_body() {
 
 /// The replacement for the Wereoxxs recorded-session budgets: native HUD mods in the busy 200-creature zone add only a
 /// small, bounded cost to a drawn frame. Four of the bundled HUD mods against no mod, the same scene, the same frames;
-/// the mean frame time over no mods stays under a generous bound for a debug build (it is the regression the Forge
+/// the mean frame time over no mods stays under a generous bound for a debug build (it is the regression the legacy
 /// budgets caught, a mod that costs a frame each, not a measurement: `round4_seven_mods_in_a_real_shaped_scene` prints those).
 /// Control: the bound is checked against the measured no-mod frames of the same run, so a slow machine moves both.
 #[test]

@@ -637,7 +637,7 @@ fn a6_get_channel_names_the_channel_the_line_goes_to() {
     let host = Host::with_test_capabilities(&["eqoa.chat.get_channel"]).unwrap();
     for (code, name) in [(0u8, "say"), (2, "group"), (3, "shout"), (4, "guild"), (7, "other")] {
         p.channel = code;
-        host.snapshot.set(p.forge_snapshot(None));
+        host.snapshot.set(p.host_snapshot(None));
         host.execute(&format!("local c = eqoa.chat.get_channel(); assert(c == '{name}', 'channel {code}: ' .. tostring(c))")).unwrap();
     }
     // the path that follows the player each frame (`api_updates`) uses the same table, not a copy of the old one
@@ -1063,7 +1063,7 @@ impl Rig {
         crate::modhost::ui::hud_claims::effective_visibility().chat
     }
 
-    /// A pad button pressed and let go, as the viewer hands the report to the fork (`apply_pad`): the button must be
+    /// A pad button pressed and let go, as the viewer hands the report to the build (`apply_pad`): the button must be
     /// taken out of what the game sees. Returns the report the game would have seen at the press.
     fn pad(&mut self, bit: u16) -> crate::input::Report {
         let mut press = crate::input::Report { buttons: bit, sticks: [0.5; 4], ..Default::default() };
@@ -1188,13 +1188,13 @@ impl Rig {
         super::super::end_game_event(&self.p, capture);
         // frames under the loading screen: the mods hear the world go
         for _ in 0..3 {
-            let _ = self.p.forge_snapshot(None);
+            let _ = self.p.host_snapshot(None);
             self.step();
         }
         // the loading screen comes down
         let _ = self.p.loading.wait.take();
         for _ in 0..3 {
-            let _ = self.p.forge_snapshot(None);
+            let _ = self.p.host_snapshot(None);
             self.step();
         }
     }
@@ -1226,7 +1226,7 @@ fn restart_walk(edit: Edit) -> Option<Rig> {
     let vm = native_events::bus(&probe.lua).borrow().vm;
     let bridge = crate::modhost::ui::imgui::Bridge::install(&probe).unwrap();
     r.more.push(Running { host: probe, _bridge: bridge, vm });
-    let _ = r.p.forge_snapshot(None);
+    let _ = r.p.host_snapshot(None);
     r.step();
     // the menu is up when the server restarts
     r.escape();
@@ -1299,7 +1299,7 @@ fn a6_windows_open_at_a_server_restart_are_gone_and_open_again_on_their_keys() {
     for id in ["eqoa_bag_viewer", "eqoa_social"] {
         r.more.push(start_mod(&bundled_edited(id, None)));
     }
-    let _ = r.p.forge_snapshot(None);
+    let _ = r.p.host_snapshot(None);
     r.step();
     assert!(r.key("k", "shift+k", b'K'));
     assert!(r.key("b", "shift+b", b'B'));
@@ -1334,7 +1334,7 @@ impl Rig {
         window_takeover::release_vm(self.chat.vm);
         let a = bundled_edited("eqoa_chat", None);
         let host = Host::for_addon(&a).unwrap();
-        host.snapshot.set(Play::bundled_ui_fixture().forge_snapshot(None));
+        host.snapshot.set(Play::bundled_ui_fixture().host_snapshot(None));
         let claims = std::rc::Rc::new(std::cell::RefCell::new(HudClaimsRegistry::new()));
         let lease = VisibilityLease::with_hud_claims(std::rc::Rc::new(std::cell::RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
         let health = host.snapshot.get().health;
@@ -1372,7 +1372,7 @@ fn a6_the_four_owner_symptoms_after_a_server_restart() {
     let mut r = Rig::new(&img, &words, None, true);
     r.more.push(start_mod(&bundled_edited("eqoa_dialogs", None)));
     r.chat_with_the_games_hud();
-    let _ = r.p.forge_snapshot(None);
+    let _ = r.p.host_snapshot(None);
     r.step();
     // before: the game's chat is hidden, an NPC's words are the Dialogs mod's
     assert!(r.stock_chat_hidden(), "before the restart the game's own chat box is hidden by the Chat mod");
@@ -1419,7 +1419,7 @@ fn a6_dialogs_get_their_claim_back_from_each_of_the_two_events_and_not_without_t
         for kind in NPC_DIALOGS {
             window_takeover::takeover(r.more[0].vm, "eqoa_dialogs", kind, window_takeover::TakeoverScope::All).unwrap();
         }
-        let _ = r.p.forge_snapshot(None);
+        let _ = r.p.host_snapshot(None);
         r.step();
         r.npc_says("Hail, traveller");
         assert!(ws::get(r.more[0].vm, "text_dialog").is_some(), "{name}: before the restart the Dialogs mod holds it");

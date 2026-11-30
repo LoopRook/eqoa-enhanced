@@ -441,14 +441,14 @@ fn keys_hud_mod(
 ) -> (Mod, crate::modhost::ui::hud_claims::VisibilityLease) {
     use std::{cell::RefCell, rc::Rc};
     // a bundled mod, or one kept as an example (the Stats Box, docs/modding/examples, since 2026-11-27)
-    let dir = if crate::fork_ext::example_mods::FILES.iter().any(|f| f.package == id) {
-        crate::fork_ext::example_mods::dir(id).parent().unwrap().canonicalize().unwrap()
+    let dir = if crate::test_build::example_mods::FILES.iter().any(|f| f.package == id) {
+        crate::test_build::example_mods::dir(id).parent().unwrap().canonicalize().unwrap()
     } else {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").canonicalize().unwrap()
     };
     let addon = crate::modhost::vm::discovery::discover(&dir).addons.into_iter().find(|a| a.id == id).unwrap_or_else(|| panic!("{id} is bundled or an example"));
     let host = Host::for_addon(&addon).unwrap();
-    let snapshot = crate::play::Play::bundled_ui_fixture().forge_snapshot(None);
+    let snapshot = crate::play::Play::bundled_ui_fixture().host_snapshot(None);
     // the fixture asks for the manager's demand; the tests here deliver as the fixture's own demand
     keys_core::fixture_demand(true);
     host.snapshot.set(snapshot);

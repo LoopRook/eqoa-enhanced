@@ -127,7 +127,7 @@ fn round4b_journal_records_play_entities_with_native_filters_and_dedupe() {
     ]);
     p.entities.slots = entities.into_iter().map(Some).collect();
     let (_scratch, host, path) = journal();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let addon =
         discovery::discover(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods"))
             .addons
@@ -174,7 +174,7 @@ fn round4b_journal_records_play_entities_with_native_filters_and_dedupe() {
     assert_eq!(fs::read_to_string(path).unwrap(), text);
 }
 #[test]
-fn round4b_journal_reloads_large_file_imports_forge_and_exports_current_snapshot() {
+fn round4b_journal_reloads_large_file_imports_host_and_exports_current_snapshot() {
     let mut p = Play::bundled_ui_fixture();
     p.entities.slots = vec![Some(creature(
         90000,
@@ -195,11 +195,11 @@ fn round4b_journal_reloads_large_file_imports_forge_and_exports_current_snapshot
         serde_json::to_vec(&serde_json::json!({"A creature with a long name": ids})).unwrap();
     assert!(original.len() > 1024 * 1024, "{}", original.len());
     fs::write(&path, &original).unwrap();
-    let source = scratch.0.join("Forge.json");
+    let source = scratch.0.join("Legacy.json");
     fs::write(&source, r#"{"A creature with a long name":{"10000":{"world":9,"level":99,"pos":[1,2,3]}},"Imported Bat":{"99999":{"world":1,"level":255,"pos":[12,13,14]},"99998":{"world":1,"level":256,"pos":[12,13,14]},"not-an-id":{"world":1,"level":10,"pos":[12,13,14]}},"Bad\u0085name":{"99997":{"level":1,"pos":[1,2,3]}}}"#).unwrap();
     let desktop = scratch.0.join("Desktop");
     host.test_player_files(Some(source), desktop.clone());
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let addon =
         discovery::discover(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods"))
             .addons
@@ -271,7 +271,7 @@ fn round4b_journal_reloads_large_file_imports_forge_and_exports_current_snapshot
 fn round4b_journal_saves_after_quiet_and_preserves_invalid_existing_json() {
     let mut p = Play::bundled_ui_fixture();
     p.entities.slots = vec![Some(creature(700, "Quiet Bat", 3, [4., 5., 6.]))];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (_scratch, host, path) = journal();
     let addon =
         discovery::discover(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods"))
@@ -322,7 +322,7 @@ fn round4b_journal_saves_after_quiet_and_preserves_invalid_existing_json() {
 fn round4b_journal_max_interval_flushes_during_continuous_discoveries() {
     let mut p = Play::bundled_ui_fixture();
     p.entities.slots = vec![Some(creature(3000, "Continuous Bat", 8, [100., 2., 200.]))];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (_scratch, host, path) = journal();
     let addon =
         discovery::discover(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods"))
@@ -373,7 +373,7 @@ fn round4b_text_editor_receives_keys_and_releases_held_gameplay() {
     use winit::keyboard::{Key, NamedKey};
     addon_input::reset_input_state();
     let mut p = Play::bundled_ui_fixture();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let h = Host::new().unwrap();
     h.execute("texts='';arrows=0;eqoa.events.on('input.key',function(e) if e.data.down then if e.data.text then texts=texts..e.data.text end;if e.data.key=='up' then arrows=arrows+1 end end end);assert(eqoa.input.capture_text(true))").unwrap();
     p.aim_hold = true;
@@ -489,7 +489,7 @@ fn round4b_search_selects_live_with_dots_follows_and_falls_back_to_known() {
     bat2.p19 = 255;
     p.entities.slots = vec![Some(bat), Some(bat2)];
     p.player.pos = [190., 2., 290.];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (scratch, journal, path) = journal();
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path,r#"{"MPOG Bat":{"100":{"world":0,"level":15,"pos":[210,2,310]},"101":{"world":0,"level":15,"pos":[610,2,710]},"102":{"world":1,"level":16,"pos":[810,2,910]}}}"#).unwrap();
@@ -595,7 +595,7 @@ fn round4b_search_group_departure_places_and_unicode_editor_limit() {
         pos: [50., 2., 75.],
         ..Default::default()
     }];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
@@ -638,10 +638,10 @@ fn round4b_search_group_departure_places_and_unicode_editor_limit() {
     h.execute("assert(not require('search').open)").unwrap();
     assert!(!input::is_text_capture_active());
     p.map.open = true;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("assert(eqoa.map.get().open)").unwrap();
     p.map.open = false;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("assert(not eqoa.map.get().open)").unwrap();
     native_events::clear(&h);
     input::reset_input_state();
@@ -651,7 +651,7 @@ fn round4b_search_group_departure_places_and_unicode_editor_limit() {
 fn round4b_journal_protects_existing_json_array_root() {
     let mut p = Play::bundled_ui_fixture();
     p.entities.slots = vec![Some(creature(700, "Array Bat", 3, [4., 5., 6.]))];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (_scratch, host, path) = journal();
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, b"[1,2,3]").unwrap();
@@ -691,7 +691,7 @@ fn round4b_search_lists_inactive_group_member_as_unavailable() {
         active: false,
         ..Default::default()
     }];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
@@ -744,13 +744,13 @@ fn round4b_search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
     crate::settings::testing::reset(false);
     let mut p = Play::bundled_ui_fixture();
     crate::settings::set_minimap(false).unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
     key(&h, Key::Named(NamedKey::F2));
     super::begin_iteration(&mut p, true);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     settle(&h);
     assert!(
         p.map.open,
@@ -762,7 +762,7 @@ fn round4b_search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
     let mut options = crate::settings::client();
     options.map = false;
     crate::settings::set_client(options);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     key(&h, Key::Named(NamedKey::F2));
     super::begin_iteration(&mut p, true);
     settle(&h);
@@ -780,7 +780,7 @@ fn round4b_journal_caps_total_and_import_and_export_truncated_view() {
     for (initial, n, limit) in [(true, 80001, 80000), (false, 50001, 50000)] {
         let mut p = Play::bundled_ui_fixture();
         p.entities.slots.clear();
-        p.forge_snapshot(None);
+        p.host_snapshot(None);
         let (scratch, host, path) = journal();
         let ids = (100000..100000 + n)
             .map(|id| {
@@ -791,7 +791,7 @@ fn round4b_journal_caps_total_and_import_and_export_truncated_view() {
             })
             .collect::<serde_json::Map<_, _>>();
         let bytes = serde_json::to_vec(&serde_json::json!({"Cap Creature":ids})).unwrap();
-        let source = scratch.0.join("Forge.json");
+        let source = scratch.0.join("Legacy.json");
         fs::write(&source, &bytes).unwrap();
         if initial {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -879,7 +879,7 @@ fn owner1126_map_search_creature_results_come_within_a_few_frames_and_the_index_
     let mut bat = creature(6000, "Quick test bat", 15, [200., 2., 300.]);
     bat.p19 = 255;
     p.entities.slots = vec![Some(bat)];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
@@ -936,7 +936,7 @@ fn round4b_fix_moving_world_finishes_search_and_enter() {
     let mut bat = creature(6000, "Moving test bat", 15, [200., 2., 300.]);
     bat.p19 = 255;
     p.entities.slots = vec![Some(bat)];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
@@ -967,7 +967,7 @@ fn round4b_fix_moving_world_finishes_search_and_enter() {
 #[test]
 fn round4b_fix_journal_reports_early_export_refusal() {
     let mut p = Play::bundled_ui_fixture();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (scratch, h, path) = journal();
     let (search, search_addon) = search_host(&scratch);
     search.run_addon(&search_addon).unwrap();
@@ -1009,7 +1009,7 @@ fn round4b_fix_journal_records_actor_position_and_protocol_fallback() {
     let mut b = creature(6001, "Fallback bat", 15, [210., 0., 220.]);
     b.actor_pos = [0.; 3];
     p.entities.slots = vec![Some(a), Some(b)];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (_scratch, h, path) = journal();
     let a =
         discovery::discover(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods"))
@@ -1039,7 +1039,7 @@ fn round4b_fix_journal_records_actor_position_and_protocol_fallback() {
 fn round4b_fix_save_deadline_restarts_after_snapshot() {
     let mut p = Play::bundled_ui_fixture();
     p.entities.slots.clear();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (_scratch, h, path) = journal();
     let a =
         discovery::discover(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods"))
@@ -1107,7 +1107,7 @@ fn round4b_fix_known_guide_upgrades_and_waypoint_tracks_changes() {
     let mut p = Play::bundled_ui_fixture();
     p.entities.slots.clear();
     p.map.open = true;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
@@ -1132,7 +1132,7 @@ fn round4b_fix_known_guide_upgrades_and_waypoint_tracks_changes() {
     e.p19 = 255;
     p.entities.slots = vec![Some(e)];
     super::end_game_event(&p, before);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     step(&h, 1.);
     step(&h, 1.);
     assert_eq!(
@@ -1193,7 +1193,7 @@ fn round4b_fix_closed_search_defers_observation_and_shared_reload() {
     input::reset_input_state();
     crate::settings::testing::reset(false);
     let mut p = Play::bundled_ui_fixture();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
@@ -1222,7 +1222,7 @@ fn round4b_fix_busy_world_max_journal_cost_and_incremental_queries() {
             Some(e)
         })
         .collect();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (scratch, j, path) = journal();
     let mut value = serde_json::Map::new();
     for name in 0..10000 {
@@ -1285,7 +1285,7 @@ fn round4b_fix_busy_world_max_journal_cost_and_incremental_queries() {
                 e.pos[0] += 1.;
                 e.actor_pos = e.pos;
             }
-            p.forge_snapshot(None);
+            p.host_snapshot(None);
             if phase == 1 && frame % 8 == 0 {
                 let c = "Perf creature 0".chars().nth(frame / 8).unwrap();
                 crate::modhost::ui::input::route_mod_key(
@@ -1361,7 +1361,7 @@ fn round4b_fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
     crate::settings::testing::reset(false);
     let mut p = Play::bundled_ui_fixture();
     p.map.open = true;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let (scratch, j, path) = journal();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
@@ -1446,7 +1446,7 @@ fn round4b_fix_wheel_is_local_and_steps_whole_rows() {
     crate::settings::testing::reset(false);
     let mut p = Play::bundled_ui_fixture();
     p.map.open = true;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();

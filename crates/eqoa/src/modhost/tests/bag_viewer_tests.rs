@@ -102,7 +102,7 @@ impl Bv {
         crate::modhost::ui::icons::set_custom_icon_provider(Some(Box::new(BvIcons)));
         let root = Scratch::new();
         let config = Scratch::new();
-        for file in crate::fork_ext::bundled::EMBEDDED_FILES.iter().filter(|f| f.package == BV) {
+        for file in crate::test_build::bundled::EMBEDDED_FILES.iter().filter(|f| f.package == BV) {
             let path = root.0.join(file.path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             // a negative control points this at a mutated copy of the package folder
@@ -153,7 +153,7 @@ impl Bv {
         self.walker.cam.walk.phys.position.x.0 = at[0];
         self.walker.cam.walk.phys.position.y.0 = at[1];
         self.walker.cam.walk.phys.position.z.0 = at[2];
-        let mut snapshot = self.play.forge_snapshot(Some(&self.walker));
+        let mut snapshot = self.play.host_snapshot(Some(&self.walker));
         snapshot.capture_pending = false;
         self.manager.flush_pending_fonts(&mut self.gpu.context);
         {
@@ -2143,7 +2143,7 @@ fn session_recording_replays_round6_close_and_smaller_reopen_body() {
         .flat_map(|line| line.as_bytes().chunks_exact(2))
         .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
         .collect();
-    let rows = crate::fork_ext::session_replay::rows(&fixture).unwrap();
+    let rows = crate::test_build::session_replay::rows(&fixture).unwrap();
     assert_eq!(rows.len(), 5);
     assert!(rows[1].sent);
     for confirmed in [true, false] {

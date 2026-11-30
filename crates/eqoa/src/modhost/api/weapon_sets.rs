@@ -128,7 +128,7 @@ pub fn install(host: &Host) -> mlua::Result<()> {
                 if id == -1 {
                     return Ok(MultiValue::new());
                 }
-                let icon: Table = lua.named_registry_value("__forge_icon_mod")?;
+                let icon: Table = lua.named_registry_value("__host_icon_mod")?;
                 let get: Function = icon.get("GetTexture")?;
                 get.call::<MultiValue>(id)
             })?,

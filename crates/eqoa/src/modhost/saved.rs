@@ -53,7 +53,7 @@ pub(crate) fn reset_test_client() {
 mod tests {
     use super::*;
 
-    /// The host adds nothing of its own to the saved file and migrates nothing. With no table, `toggle_key` leaves the toggles alone (the fork's tests cover the table that lists a key).
+    /// The host adds nothing of its own to the saved file and migrates nothing. With no table, `toggle_key` leaves the toggles alone (the build's tests cover the table that lists a key).
     #[test]
     fn the_host_keeps_no_key_of_its_own_in_the_saved_file() {
         let (mut c, mut text) = (ClientOptions::default(), String::new());

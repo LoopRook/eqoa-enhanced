@@ -15,7 +15,7 @@ fn status(host: &Host, path: &str) -> String {
 
 fn mod_host(id: &str) -> Host {
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
-    let root = crate::fork_ext::example_mods::dir("eqoa_stats_box"); // any mod's folder: the Stats Box, kept as an example
+    let root = crate::test_build::example_mods::dir("eqoa_stats_box"); // any mod's folder: the Stats Box, kept as an example
     Host::for_addon(&DiscoveredAddon {
         id: id.into(),
         name: id.into(),

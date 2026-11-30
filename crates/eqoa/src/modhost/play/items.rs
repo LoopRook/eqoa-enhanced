@@ -233,7 +233,7 @@ pub(super) fn build(play: &Play) -> [Json; 4] {
     [inventory, bank, loot, merchant]
 }
 
-/// The raw state of the item page and the merchant window for the Forge layer: the page's allocation (the
+/// The raw state of the item page and the merchant window for the legacy layer: the page's allocation (the
 /// start menu was built, which builds the page with it), whether it is showing, its tab and lit row; the
 /// merchant window's mode, menu option and list row, while a merchant is open.
 fn windows_raw(play: &Play) -> Json {

@@ -1,6 +1,6 @@
 //! `eqoa.ChatHistory()`: the stock chat-history scroll, for addons that draw
-//! their own chat window (Wereoxxs UI). Enhanced-only; `eqoa` is absent under
-//! FrontiersForge on PCSX2, so addons must guard the call.
+//! their own chat window (Wereoxxs UI). Not part of the game itself: `eqoa` is absent under
+//! other clients, so addons must guard the call.
 use crate::modhost::vm::host::Host;
 use mlua::Table;
 use std::cell::Cell;
@@ -14,7 +14,7 @@ pub fn install(host: &Host) -> mlua::Result<()> {
     };
     let state = host.snapshot.clone();
     // Seed from the count at load so the first call reports no invented jump.
-    let last = Rc::new(Cell::new(crate::fork_ext::chat_history::total()));
+    let last = Rc::new(Cell::new(crate::modhost::chat_history::total()));
     eqoa.set(
         "ChatHistory",
         lua.create_function(move |lua, ()| {
@@ -23,8 +23,8 @@ pub fn install(host: &Host) -> mlua::Result<()> {
                 let steps = snap.total.saturating_sub(last.get());
                 last.set(snap.total);
                 steps.clamp(
-                    -crate::fork_ext::chat_history::MAX_STEPS_PER_CALL,
-                    crate::fork_ext::chat_history::MAX_STEPS_PER_CALL,
+                    -crate::modhost::chat_history::MAX_STEPS_PER_CALL,
+                    crate::modhost::chat_history::MAX_STEPS_PER_CALL,
                 )
             } else {
                 // Stock chat (or no chat mode): keep the baseline current and

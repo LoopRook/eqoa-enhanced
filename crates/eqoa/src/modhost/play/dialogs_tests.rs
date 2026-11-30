@@ -138,7 +138,7 @@ fn rig() -> (Play, Host) {
 
 fn rig_with(live: bool) -> (Play, Host) {
     let mut p = ready(live);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     quests::refresh(&p, None);
     let host = Host::with_test_capabilities(&[
         "eqoa.actions.*",
@@ -700,7 +700,7 @@ fn a2_the_real_dialog_mod_answers_and_leaves_after_disable_and_enable() {
     options::reset_in_memory();
     crate::modhost::controls::reset_in_memory();
     window_takeover::forget_switch_for_test();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     quests::refresh(&p, None);
     CORE.with(|c| c.borrow_mut().view.in_world = true);
     let mut context = Context::create();

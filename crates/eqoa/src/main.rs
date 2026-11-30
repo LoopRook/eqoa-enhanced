@@ -203,6 +203,9 @@ mod openurl;
 mod settings;
 mod texcache;
 mod fork_ext;
+#[cfg(all(test, desktop))]
+#[path = "fork_ext/test_build.rs"]
+mod test_build;
 mod modhost;
 mod texpack;
 mod social;

@@ -1,6 +1,6 @@
 //! `eqoa.inventory`, `eqoa.bank`, `eqoa.loot`, `eqoa.merchant` and `eqoa.items` (spec section 6):
 //! observations and change events only. The containers are the client's own lists, copied by the
-//! source capture (`fork_ext::capture::items`) when a game event or a window change touches
+//! source capture (`build_ext::capture::items`) when a game event or a window change touches
 //! them; this file keeps them in the core view, gives each stack a handle that survives the list
 //! compacting, and answers the Lua calls. No transaction is built here.
 use crate::modhost::vm::host::Host;
@@ -486,7 +486,7 @@ pub(crate) fn is_handle_fresh(spec: &ResolvedItemSpec) -> bool {
     })
 }
 
-/// The record last built for each stack read, by (generation, revision): a mod (or the Forge item
+/// The record last built for each stack read, by (generation, revision): a mod (or the legacy item
 /// objects, which read one property at a time) that asks about the same stack again and again gets the
 /// same read-only table until its container changes.
 #[derive(Default)]
@@ -592,7 +592,7 @@ fn word(id: i32) -> Option<String> {
     })
 }
 thread_local! {static WINDOWS: std::cell::RefCell<Json> = const { std::cell::RefCell::new(Json::Null) };}
-/// The raw state of the item page and the merchant window, as `items_capture` last read it (for the Forge
+/// The raw state of the item page and the merchant window, as `items_capture` last read it (for the legacy
 /// layer, which reads the windows' fields).
 pub(crate) fn set_windows_raw(raw: Json) {
     WINDOWS.with(|w| *w.borrow_mut() = raw);

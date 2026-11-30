@@ -142,3 +142,75 @@ fn the_open_pull_requests_added_lines_do_not_name_the_fork() {
     let added = added_lines_naming_the_fork(&String::from_utf8_lossy(&diff.stdout));
     assert!(added.is_empty(), "added lines of the open pull requests name the fork: {added:?}");
 }
+
+/// The names the host's own files (everything under `modhost/`) may not carry: the fork, its layers, the product and the
+/// older addon API it once imported. The words are read whole (`fork_ext` holds `fork`), and the longer forms the pull
+/// request tool refuses (`forge_`, `looprook`, `frontiersforge`, `enhanced`) anywhere in a line.
+const HOST_FORBIDDEN_WORDS: [&str; 5] = ["fork", "forge", "enhanced", "frontiersforge", "looprook"];
+const HOST_FORBIDDEN_PARTS: [&str; 5] = ["fork_", "forge_", "looprook", "frontiersforge", "enhanced"];
+
+fn host_line_names_the_build(line: &str) -> bool {
+    // `forget` and `forged` are words of their own; every other `forge` or `fork` inside a line is the build's
+    // (`nForge` after an escape, `uiforge`)
+    let low = line.to_ascii_lowercase().replace("forget", "").replace("forgot", "").replace("forged", "");
+    HOST_FORBIDDEN_PARTS.iter().any(|p| low.contains(p)) || low.contains("forge") || low.contains("fork")
+        || line.split(|c: char| !c.is_ascii_alphabetic()).any(|w| HOST_FORBIDDEN_WORDS.iter().any(|f| w.eq_ignore_ascii_case(f)))
+}
+
+fn host_lines_naming_the_build(source: &str) -> Vec<(usize, String)> {
+    source
+        .replace("\r\n", "\n")
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| {
+            let t = line.trim_start();
+            !is_licence_or_attach(line) && !t.starts_with("-- Code in this file published") && host_line_names_the_build(line)
+        })
+        .map(|(i, l)| (i + 1, l.trim().to_string()))
+        .collect()
+}
+
+fn host_sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("the host's folder is read") {
+        let path = entry.expect("a directory entry").path();
+        if path.is_dir() {
+            host_sources(&path, out);
+        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("rs" | "lua")) && path.file_name().is_none_or(|n| n != "seam_names_tests.rs") {
+            out.push(path);
+        }
+    }
+}
+
+/// No line of any file under `modhost/` names the fork, forge, enhanced, frontiersforge or looprook (a licence line and an
+/// attach line aside): the host reads what the build supplies through its slots (`build_slots`) and its test module
+/// (`crate::test_build`), and never by the build's names.
+#[test]
+fn no_line_under_modhost_names_the_build() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("modhost");
+    let mut files = Vec::new();
+    host_sources(&dir, &mut files);
+    assert!(files.len() > 50, "the host's files are found ({} read)", files.len());
+    let mut found = Vec::new();
+    for path in &files {
+        let source = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        for (line, text) in host_lines_naming_the_build(&source) {
+            found.push(format!("{}:{line}: {text}", path.strip_prefix(&dir).unwrap().display()));
+        }
+    }
+    assert!(found.is_empty(), "lines under modhost/ that name the build:\n{}", found.join("\n"));
+}
+
+/// The control for that scan: each word is caught in any case and inside an identifier, a comment or a string; a licence
+/// line, an attach line, a neutral line and the words that only contain one (`forget`, `perform`) are not.
+#[test]
+fn the_host_scan_catches_each_name_and_leaves_the_neutral_lines() {
+    for word in ["fork_ext", "Fork", "forge_snapshot", "FORGE", "Forge", "Enhanced", "ENHANCED", "enhanced.opt", "FrontiersForge", "frontiers_forge", "LoopRook", "uiforge_snd", "\\nForge"] {
+        for line in [format!("    let a = crate::{word}::x();"), format!("/// {word}"), format!("    \"{word}\"")] {
+            assert!(host_line_names_the_build(&line), "{line} is caught");
+            assert_eq!(host_lines_naming_the_build(&line).len(), 1, "{line} is reported");
+        }
+    }
+    assert!(host_lines_naming_the_build("// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT").is_empty(), "a licence line is left out");
+    assert!(host_lines_naming_the_build("#[path = \"../fork_ext/x.rs\"]").is_empty(), "an attach line is left out");
+    assert!(host_lines_naming_the_build("    forget_switch_for_test(); // perform the build's settings").is_empty(), "words that only contain one are not caught");
+}

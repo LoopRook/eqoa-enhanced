@@ -1154,7 +1154,7 @@ fn round7e_fix3_modifier_order_in_a_saved_name_does_not_matter() {
 
 #[test]
 fn round7e_fix3_nothing_listening_means_no_key_work() {
-    use crate::fork_ext::perf_alloc::measure;
+    use crate::test_build::perf_alloc::measure;
     reset();
     bindpage::reset_in_memory();
     let mut rt = runtime();
@@ -1420,10 +1420,12 @@ use crate::modhost::request_toggle;
 use crate::modhost::take_open_request;
 use crate::modhost::take_toggle_request;
 
-const MGR: (&str, &str) = (bindpage::MANAGER_ADDON, bindpage::MANAGER_ID);
+fn mgr() -> (&'static str, &'static str) {
+    (bindpage::manager_addon(), bindpage::MANAGER_ID)
+}
 
 fn mgr_key() -> String {
-    bindpage::get_key(MGR.0, MGR.1).unwrap_or_default()
+    bindpage::get_key(mgr().0, mgr().1).unwrap_or_default()
 }
 
 /// A press and release with the plain-play flag as given; whether the manager asked to toggle.
@@ -1517,7 +1519,7 @@ fn round7e_mgr1_a_key_a_game_control_has_leaves_the_row_empty_and_names_it() {
     settings::set_binds(game);
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "");
-    // a mod's default for it: the first by name has it (the row's id is `enhanced`)
+    // a mod's default for it: the first by name has it (the row's owner sorts between `alpha` and `zeta`)
     mgr_reset();
     let _alpha = bind("alpha", "shift+f10");
     bindpage::register_manager_row();
@@ -1525,7 +1527,7 @@ fn round7e_mgr1_a_key_a_game_control_has_leaves_the_row_empty_and_names_it() {
     mgr_reset();
     let _zeta = bind("zeta", "shift+f10");
     bindpage::register_manager_row();
-    assert_eq!((mgr_key().as_str(), mod_key_of("zeta").as_str()), ("shift+f10", ""), "enhanced sorts first");
+    assert_eq!((mgr_key().as_str(), mod_key_of("zeta").as_str()), ("shift+f10", ""), "the manager row sorts before zeta");
 }
 
 #[test]
@@ -1554,7 +1556,7 @@ fn round7e_mgr1_a_saved_key_a_game_control_has_is_marked_and_does_nothing() {
     let mut game = settings::binds();
     game.bind_key(slot, "shift+f10");
     settings::set_binds(game);
-    testing::put(MOD_KEYS, b"mod.enhanced.mods_addons=shift+f10\n");
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=shift+f10\n", bindpage::manager_addon()).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "shift+f10", "an old saved key is kept as it is");
     assert!(controls_text(ROWS.len()).contains(&"!".into()), "and marked");
@@ -1568,13 +1570,13 @@ fn round7e_mgr1_a_saved_key_a_game_control_has_is_marked_and_does_nothing() {
 fn round7e_mgr1_a_saved_old_default_f10_moves_to_shift_f10_because_f10_is_the_games_now() {
     mgr_reset();
     assert!(settings::binds().row_on("f10").is_some(), "control: F10 is a game control (Settings)");
-    testing::put(MOD_KEYS, b"mod.enhanced.mods_addons=f10\n");
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::manager_addon()).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "shift+f10", "the saved F10 went back to the default");
     assert!(!String::from_utf8_lossy(&testing::kept(MOD_KEYS).unwrap_or_default()).contains("mods_addons=f10"));
     // another key the player chose stays
     mgr_reset();
-    testing::put(MOD_KEYS, b"mod.enhanced.mods_addons=f8\n");
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f8\n", bindpage::manager_addon()).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "f8");
     // F10 given up by the game (Settings moved to a key nobody had): the player's F10 is his
@@ -1583,17 +1585,17 @@ fn round7e_mgr1_a_saved_old_default_f10_moves_to_shift_f10_because_f10_is_the_ga
     let mut game = settings::binds();
     game.bind_key(settings_row, "ctrl+f10");
     settings::set_binds(game);
-    testing::put(MOD_KEYS, b"mod.enhanced.mods_addons=f10\n");
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::manager_addon()).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "f10", "F10 is free of the game: kept");
 }
 
 #[test]
 fn round7e_mgr1_no_key_set_means_no_key_work_and_a_key_survives_a_restart_and_a_cancel() {
-    use crate::fork_ext::perf_alloc::measure;
+    use crate::test_build::perf_alloc::measure;
     mgr_reset();
     bindpage::register_manager_row();
-    assert!(bindpage::set_key(MGR.0, MGR.1, ""));
+    assert!(bindpage::set_key(mgr().0, mgr().1, ""));
     let mut rt = runtime();
     let u = Key::Character("9".into());
     // no key set: F10 and every other key cost no allocation
@@ -1610,7 +1612,7 @@ fn round7e_mgr1_no_key_set_means_no_key_work_and_a_key_survives_a_restart_and_a_
     assert_eq!(allocs, 0, "no key set: nothing on the key path allocates");
     assert!(!take_toggle_request());
     // with the default key set, the other keys still allocate nothing
-    assert!(bindpage::set_key(MGR.0, MGR.1, "f10"));
+    assert!(bindpage::set_key(mgr().0, mgr().1, "f10"));
     let (_, _, allocs, _) = measure(|| {
         for _ in 0..300 {
             rt.scripted_key_based(13003, &u, Some("9"), None, ElementState::Pressed, true);
@@ -1619,9 +1621,9 @@ fn round7e_mgr1_no_key_set_means_no_key_work_and_a_key_survives_a_restart_and_a_
     });
     assert_eq!(allocs, 0, "a key that is not the manager's costs nothing");
     // a key kept across a restart
-    assert!(bindpage::set_key(MGR.0, MGR.1, "f9"));
+    assert!(bindpage::set_key(mgr().0, mgr().1, "f9"));
     let kept = testing::kept(MOD_KEYS).unwrap();
-    assert!(String::from_utf8_lossy(&kept).contains("mod.enhanced.mods_addons=f9"));
+    assert!(String::from_utf8_lossy(&kept).contains(&format!("mod.{}.mods_addons=f9", bindpage::manager_addon())));
     mgr_reset();
     testing::put(MOD_KEYS, &kept);
     bindpage::register_manager_row();
@@ -1638,7 +1640,7 @@ fn round7e_mgr1_no_key_set_means_no_key_work_and_a_key_survives_a_restart_and_a_
 fn round7e_mgr2_a_combo_on_the_manager_row_owns_its_press_with_no_mod_enabled() {
     mgr_reset();
     bindpage::register_manager_row();
-    assert!(bindpage::set_key(MGR.0, MGR.1, "shift+space"));
+    assert!(bindpage::set_key(mgr().0, mgr().1, "shift+space"));
     let mut rt = runtime(); // no mod, no host: nothing is running
     let space = Key::Named(NamedKey::Space);
     // press, and its release, are the row's alone: the game never sees either (taken == released)
@@ -1659,7 +1661,7 @@ fn round7e_mgr2_the_manager_key_does_nothing_where_the_window_would_not_be_usabl
     // the bare default key: nothing, and nothing consumed
     assert!(!press_for_manager_with(&mut rt, SHIFT, &f(10), true), "blocked: Shift+F10 does nothing");
     // a combination: not consumed either, so the game still gets it
-    assert!(bindpage::set_key(MGR.0, MGR.1, "shift+space"));
+    assert!(bindpage::set_key(mgr().0, mgr().1, "shift+space"));
     assert!(!press_consumed(&mut rt, SHIFT, &space, None, &[]), "blocked: not consumed");
     assert!(!take_toggle_request());
     // control: where it is usable the same press is the row's

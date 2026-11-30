@@ -110,10 +110,10 @@ fn a9_mods_trade_ships_off_declares_what_it_uses_and_says_what_it_can_do() {
     fixture();
     let m = manifest(TRADE);
     assert_eq!(m["enabled"], false, "eqoa_trade must ship off");
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&TRADE));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&TRADE));
     for file in ["mod.json", "main.lua", "README.md", "modules/tradeui.lua"] {
         assert!(
-            crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{TRADE}/{file}")),
+            crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{TRADE}/{file}")),
             "{file} must be embedded"
         );
         let bytes = std::fs::read(root(TRADE).join(file)).unwrap();

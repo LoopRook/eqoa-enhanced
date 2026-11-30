@@ -784,14 +784,14 @@ fn perf_review_l1_chat_scroll_preserves_source_order() {
     native_core::discard_deferred();
     let _h = Host::new().unwrap();
     native_core::observe_text("preceding line", [1.; 4]);
-    crate::fork_ext::chat_history::key(19, true);
+    crate::modhost::chat_history::key(19, true);
     native_core::flush_deferred();
     native_core::CORE.with(|c| {
         let c = c.borrow();
         let names = c.events.iter().map(|e| e.name.as_str()).collect::<Vec<_>>();
         assert_eq!(names, ["chat.message", "chat.history_scroll"]);
     });
-    crate::fork_ext::chat_history::key(19, false);
+    crate::modhost::chat_history::key(19, false);
 }
 
 #[test]
@@ -1278,7 +1278,7 @@ fn round_3_hud_layer_draw_calls_and_queue() {
 fn option_test_host(id: &str) -> Host {
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
     // any mod's folder: the Stats Box's, kept as an example (docs/modding/examples) since 2026-11-27
-    let root = crate::fork_ext::example_mods::dir("eqoa_stats_box");
+    let root = crate::test_build::example_mods::dir("eqoa_stats_box");
     Host::for_addon(&DiscoveredAddon {
         id: id.into(),
         name: id.into(),

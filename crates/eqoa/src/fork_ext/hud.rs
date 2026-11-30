@@ -97,7 +97,7 @@ pub(crate) fn ability_bar_shown(stock_modes: bool, mode: i32) -> bool {
 
 /// Taps a chat-history key for addons before the stock window consumes it.
 pub(crate) fn chat_history_key(key: i32, down: bool) {
-    crate::fork_ext::chat_history::key(key, down);
+    crate::modhost::chat_history::key(key, down);
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
@@ -221,7 +221,7 @@ mod asked {
         if shows(Part::Effects) { crate::influence::draw(vui, r, fx); }
     }
     pub(crate) fn draw_chat_window(wnd: &mut crate::chat::WndChat, vui: &Vui, r: &mut dyn crate::ui::Layout, now: u32, dt: f32) {
-        crate::fork_ext::chat_history::tick(dt);
+        crate::modhost::chat_history::tick(dt);
         if !shows(Part::Chat) {
             wnd.mode = 0;
             wnd.set_scroll(0);
@@ -419,14 +419,14 @@ mod tests {
         hidden_wnd.set_scroll(1);
         hidden_wnd.key_down(19);
         hidden_wnd.cues.clear();
-        crate::fork_ext::chat_history::reset();
+        crate::modhost::chat_history::reset();
         chat_history_key(19, true);
         draw_chat_window(&mut hidden_wnd, &vui, &mut r, 25_000, 0.5);
         assert_eq!(r.blits.len() + r.centered.len(), 0, "still no draw calls while hidden");
         assert_eq!(hidden_wnd.text.line(0).unwrap().kind, 0, "text.age still advances while hidden");
         assert!(hidden_wnd.cues.is_empty(), "the hidden stock box makes no scroll cue: its held key was let go");
-        assert!(crate::fork_ext::chat_history::total() >= 2, "the mods' history repeat still advances while hidden");
-        crate::fork_ext::chat_history::reset();
+        assert!(crate::modhost::chat_history::total() >= 2, "the mods' history repeat still advances while hidden");
+        crate::modhost::chat_history::reset();
 
         clear_claims();
         let mut r = BlitRecorder::default();

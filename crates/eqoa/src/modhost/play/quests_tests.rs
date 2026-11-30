@@ -23,7 +23,7 @@ fn ready() -> Play {
     p
 }
 
-fn forge_host(tag: &str) -> Host {
+fn host_host(tag: &str) -> Host {
     let root = std::env::temp_dir().join(format!(
         "eqoa_r6a_{tag}_{}",
         std::process::id()
@@ -52,7 +52,7 @@ fn forge_host(tag: &str) -> Host {
 }
 
 fn frame(p: &Play, w: Option<&crate::walker::Walker>, h: &Host) {
-    h.snapshot.set(p.forge_snapshot(w));
+    h.snapshot.set(p.host_snapshot(w));
     native_events::dispatch(h).unwrap();
 }
 
@@ -216,7 +216,7 @@ fn round6a_quests_dump_add_remove_stale_and_zoning() {
 fn round6a_mastery_uninitialized_dump_and_reply_subops() {
     let mut p = ready();
     let mut w = Play::bundled_ui_walker();
-    let h = forge_host("mastery");
+    let h = host_host("mastery");
     h.execute(
         r#"
         mlog = {}
@@ -229,7 +229,7 @@ fn round6a_mastery_uninitialized_dump_and_reply_subops() {
     frame(&p, Some(&w), &h);
 
     crate::modhost::native_tests::install_field_check(&h).unwrap();
-    // 1. Uninitialized: Mastery counters are nil, skills() unavailable, selected() nil, Forge CMs nil
+    // 1. Uninitialized: Mastery counters are nil, skills() unavailable, selected() nil, legacy CMs nil
     h.execute(
         r#"
         local m, err = eqoa.mastery.get()
@@ -452,11 +452,11 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
     crate::modhost::api::core::fixture_demand(false);
     crate::modhost::api::core::manager_demand(true);
     let mut w = Play::bundled_ui_walker();
-    let h = forge_host("camera");
+    let h = host_host("camera");
 
     // Third person camera state
     w.cam.camera_mode = 3;
-    w.cam.cur.orbit.x = vi::fpu::F::new(-0.5); // raw negative preserved in Forge camera
+    w.cam.cur.orbit.x = vi::fpu::F::new(-0.5); // raw negative preserved in legacy camera
     w.cam.cur.orbit.y = vi::fpu::F::new(0.25);
     w.cam.cur.dist = vi::fpu::F::new(12.0);
     w.eye.position = v3([10.0, 22.0, 30.0]);
@@ -532,7 +532,7 @@ fn round6a_windows_modes_dialogs_hints_and_outside_world() {
     let mut p = super::super::tests::play();
     p.session.self_id = None;
     CORE.with(|c| *c.borrow_mut() = Core::default());
-    let h = forge_host("windows");
+    let h = host_host("windows");
     h.execute(
         r#"
         local w, err = eqoa.windows.get()
@@ -619,7 +619,7 @@ fn round6a_windows_modes_dialogs_hints_and_outside_world() {
     )
     .unwrap();
 
-    // Text dialog (mode 9) -> dialog.kind='text', Forge reports IsTextDialogOpen
+    // Text dialog (mode 9) -> dialog.kind='text', legacy reports IsTextDialogOpen
     p.mode = 9;
     frame(&p, Some(&w), &h);
     h.execute(
@@ -707,7 +707,7 @@ impl IconProvider for TestUiProvider {
 }
 
 #[test]
-fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
+fn round6a_host_icons_merchant_hint_hotbar_items_and_zero_addon() {
     let mut p = ready();
     let w = Play::bundled_ui_walker();
     let mut lines = vec![String::new(); 250];
@@ -738,7 +738,7 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
     p.hud_menus.build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
 
     set_custom_icon_provider(Some(Box::new(TestUiProvider)));
-    let h = forge_host("forge_icons");
+    let h = host_host("host_icons");
 
     // Attach GPU texture cache when a wgpu adapter is available (headless CI may skip GPU upload)
     let _gpu_bridge = crate::modhost::ui::icons::install_test_gpu_for_host(&h);
@@ -755,7 +755,7 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
             local bad_c, bad_cerr = eqoa.icons.class(99)
             assert(bad_c == nil and bad_cerr.code == 'invalid_argument')
 
-            -- Forge UI pinned ui.lua icon helpers (no hallucinated GetDispositionIconTexture)
+            -- legacy UI pinned ui.lua icon helpers (no hallucinated GetDispositionIconTexture)
             "#,
         )
         .unwrap();
@@ -765,7 +765,7 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
 
     h.execute(
         r#"
-        -- Forge merchant GetButtonHint & eqoa MerchantState.button_hint
+        -- legacy merchant GetButtonHint & eqoa MerchantState.button_hint
         assert(eqoa.merchant.get().merchant.button_hint == '|tExit')
 
         -- HotbarSlot.item linked to ItemRef
@@ -779,7 +779,7 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
         local resolved = eqoa.items.get(saved_hotbar_item_ref)
         assert(resolved ~= nil and resolved.name == 'Healing Vial')
 
-        -- Capabilities check (native + Forge additions + known seams/deferrals)
+        -- Capabilities check (native + legacy additions + known seams/deferrals)
         assert(eqoa.capabilities.get('eqoa.quests.list').status == 'supported')
         assert(eqoa.capabilities.get('eqoa.mastery.get').status == 'supported')
         assert(eqoa.capabilities.get('eqoa.camera.get').status == 'supported')
@@ -817,7 +817,7 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
     crate::modhost::api::core::manager_demand(false);
     assert!(!crate::modhost::api::core::capture_requested());
     super::take_view_builds();
-    let _ = p.forge_snapshot(Some(&w));
+    let _ = p.host_snapshot(Some(&w));
     assert_eq!(super::take_view_builds(), 0);
 }
 
@@ -825,7 +825,7 @@ fn round6a_forge_icons_merchant_hint_hotbar_items_and_zero_addon() {
 fn round6a_seam_dialogs_privchat_response_pages_and_confirm_yes_no() {
     let mut p = ready();
     let w = Play::bundled_ui_walker();
-    let h = forge_host("seam_dialogs");
+    let h = host_host("seam_dialogs");
     crate::modhost::native_tests::install_field_check(&h).unwrap();
     let mut lines = vec![String::new(); 300];
     lines[160] = "Close".into();
@@ -936,7 +936,7 @@ fn round6a_seam_dialogs_privchat_response_pages_and_confirm_yes_no() {
 fn round6a_seam_loot_bank_questlog_and_start_menu_rows() {
     let mut p = ready();
     let w = Play::bundled_ui_walker();
-    let h = forge_host("seam_windows");
+    let h = host_host("seam_windows");
     let mut lines = vec![String::new(); 500];
     lines[117] = "TAKE ALL".into();
     lines[118] = "LEAVE ALL".into();
@@ -1096,7 +1096,7 @@ fn round6a_seam_loot_bank_questlog_and_start_menu_rows() {
 fn round6a_seam_trainer_mastery_and_spellbook_rows() {
     let mut p = ready();
     let w = Play::bundled_ui_walker();
-    let h = forge_host("seam_skills");
+    let h = host_host("seam_skills");
     let mut lines = vec![String::new(); 1800];
     for (idx, word) in [
         (76, "Details"),
@@ -1250,7 +1250,7 @@ fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
     let mut p = ready();
     let w = Play::bundled_ui_walker();
     let mut mut_w = Play::bundled_ui_walker();
-    let h = forge_host("m5_items");
+    let h = host_host("m5_items");
     let vui = crate::ui::Vui::new(Default::default(), Default::default(), vec![]);
     let mut null_r = crate::pointer::testing::NullRaster;
     p.words = Some(vui.words.clone());
