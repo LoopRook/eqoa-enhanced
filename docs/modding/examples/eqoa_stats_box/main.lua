@@ -23,7 +23,7 @@ local function flip(who)
     eqoa.log.write("info", "Stats window: " .. who .. " asked; the box is now " .. (now and "on" or "off") .. "; the game's own Stat Window is "
         .. (held and "held back by this mod" or "NOT held back this frame (the HUD is not ready, or Use the game's windows is on)"))
 end
-eqoa.input.bind({ id = "toggle", label = "Toggle Stats Box", default_key = "" }, function() flip("this mod's key") end)
+eqoa.input.bind({ id = "toggle", label = "Toggle Stats", default_key = "" }, function() flip("this mod's key") end)
 eqoa.events.on("hud.piece_requested", function(e)
     local d = e.data
     if d.piece ~= "stat_window" then return end

@@ -16,7 +16,7 @@ What it shows:
   `toggle`, `show` or `hide`) and shows or hides its own box.
 - **Its own switch and key.** The box's switch is the mod's own option (`stats_box`, a row on the Enhanced page while the mod is
   on, flipped by `eqoa.actions.toggle_stats_box`, an action reserved for this mod's id); its own key on the Controls page,
-  "Toggle Stats Box", is unbound until the player binds it.
+  "Toggle Stats", is unbound until the player binds it.
 - **Standing down.** With "Use the game's windows" on the game's window and key are the game's again and the box draws nothing;
   turned off or failing, the mod lets go and the game's window works as it always did (the player's own on/off choice for it is
   kept untouched).
