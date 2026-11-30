@@ -1,0 +1,43 @@
+import tempfile, unittest
+from pathlib import Path
+import check_shared_docs as c
+
+
+def tree(files):
+    d = tempfile.TemporaryDirectory()
+    root = Path(d.name) / "modding"
+    for name, text in files.items():
+        p = root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    return d, root
+
+
+class SharedDocs(unittest.TestCase):
+    def found(self, files):
+        d, root = tree(files)
+        with d:
+            return c.findings(root)
+
+    def test_clean_pages_pass(self):
+        self.assertEqual(self.found({"A.md": "See [b](B.md#x) and [web](https://example.org/a).", "B.md": "Plain `eqoa/1` text. Client 1.0."}), [])
+
+    def test_each_planted_word_fails_and_the_control_does_not(self):
+        for word in ("EQOA Enhanced", "LoopRook", "the bundled mods", "bundled-mods/", "a Fork of it", "forkhud", "FORK-UPDATE-NOTES.md", "FrontiersForge", "UiForge", "Wereoxxs"):
+            self.assertTrue(self.found({"A.md": f"text {word} text"}), word)
+        self.assertEqual(self.found({"A.md": "text about a fortress and a reinforcement"}), [])
+
+    def test_a_version_fails_other_numbers_do_not(self):
+        self.assertTrue(self.found({"A.md": "from 0.7.0 on"}))
+        self.assertTrue(self.found({"a.json": '{"client": "0.7.1"}'}))
+        self.assertEqual(self.found({"A.md": "ids 1.0.2 and 10.7.0.1 and 0.5 seconds"}), [])
+
+    def test_links_must_stay_inside_and_exist(self):
+        self.assertTrue(self.found({"A.md": "[x](../../bundled-mods/m/main.lua)"}))
+        self.assertTrue(self.found({"A.md": "[x](Missing.md)"}))
+        self.assertTrue(self.found({"A.md": "[x](../modding-enhanced/NAMES.md)"}))
+        self.assertEqual(self.found({"A.md": "[x](sub/B.md) [y](#top)", "sub/B.md": "ok"}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
