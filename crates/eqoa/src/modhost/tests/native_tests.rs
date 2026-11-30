@@ -1,3 +1,4 @@
+//! The Controls rows' tests need a mod's `Host`: `option_test_host` makes one from a scratch folder with a one-line script.
 use crate::modhost::vm::host::Host;
 
 pub(crate) const PLAY_EVENTS: &[&str] = &[
@@ -1277,8 +1278,9 @@ fn round_3_hud_layer_draw_calls_and_queue() {
 // Package metadata supplies identity exactly as discovery does in production.
 fn option_test_host(id: &str) -> Host {
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
-    // any mod's folder: the stats window mod's, kept as an example (docs/modding/examples) since 2026-11-27
-    let root = crate::test_build::example_mods::dir("eqoa_stats_box");
+    let root = std::env::temp_dir().join(format!("eqoa-option-test-mod-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
     Host::for_addon(&DiscoveredAddon {
         id: id.into(),
         name: id.into(),

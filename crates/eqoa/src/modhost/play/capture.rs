@@ -112,14 +112,6 @@ impl Play {
         json!({"world_id":world,"place_id":place,"compass_id":compass,"name":name,"cell_x":col,"cell_z":row})
     }
 
-    pub(crate) fn in_world_now(&self) -> bool {
-        self.session.self_id.is_some()
-            && self.disconnected.is_none()
-            && !self.quit
-            && self.hud_ready()
-            && !self.loading_up()
-    }
-
     pub(crate) fn native_view(&self, walker: Option<&crate::walker::Walker>) -> View {
         #[cfg(test)]
         VIEW_BUILDS.with(|n| n.set(n.get() + 1));
