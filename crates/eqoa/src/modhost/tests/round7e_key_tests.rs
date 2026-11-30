@@ -1421,7 +1421,7 @@ use crate::modhost::take_open_request;
 use crate::modhost::take_toggle_request;
 
 fn mgr() -> (&'static str, &'static str) {
-    (bindpage::manager_addon(), bindpage::MANAGER_ID)
+    (bindpage::MANAGER_ADDON, bindpage::MANAGER_ID)
 }
 
 fn mgr_key() -> String {
@@ -1556,7 +1556,7 @@ fn round7e_mgr1_a_saved_key_a_game_control_has_is_marked_and_does_nothing() {
     let mut game = settings::binds();
     game.bind_key(slot, "shift+f10");
     settings::set_binds(game);
-    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=shift+f10\n", bindpage::manager_addon()).as_bytes());
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=shift+f10\n", bindpage::MANAGER_ADDON).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "shift+f10", "an old saved key is kept as it is");
     assert!(controls_text(ROWS.len()).contains(&"!".into()), "and marked");
@@ -1570,13 +1570,13 @@ fn round7e_mgr1_a_saved_key_a_game_control_has_is_marked_and_does_nothing() {
 fn round7e_mgr1_a_saved_old_default_f10_moves_to_shift_f10_because_f10_is_the_games_now() {
     mgr_reset();
     assert!(settings::binds().row_on("f10").is_some(), "control: F10 is a game control (Settings)");
-    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::manager_addon()).as_bytes());
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::MANAGER_ADDON).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "shift+f10", "the saved F10 went back to the default");
     assert!(!String::from_utf8_lossy(&testing::kept(MOD_KEYS).unwrap_or_default()).contains("mods_addons=f10"));
     // another key the player chose stays
     mgr_reset();
-    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f8\n", bindpage::manager_addon()).as_bytes());
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f8\n", bindpage::MANAGER_ADDON).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "f8");
     // F10 given up by the game (Settings moved to a key nobody had): the player's F10 is his
@@ -1585,7 +1585,7 @@ fn round7e_mgr1_a_saved_old_default_f10_moves_to_shift_f10_because_f10_is_the_ga
     let mut game = settings::binds();
     game.bind_key(settings_row, "ctrl+f10");
     settings::set_binds(game);
-    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::manager_addon()).as_bytes());
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::MANAGER_ADDON).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "f10", "F10 is free of the game: kept");
 }
@@ -1623,7 +1623,7 @@ fn round7e_mgr1_no_key_set_means_no_key_work_and_a_key_survives_a_restart_and_a_
     // a key kept across a restart
     assert!(bindpage::set_key(mgr().0, mgr().1, "f9"));
     let kept = testing::kept(MOD_KEYS).unwrap();
-    assert!(String::from_utf8_lossy(&kept).contains(&format!("mod.{}.mods_addons=f9", bindpage::manager_addon())));
+    assert!(String::from_utf8_lossy(&kept).contains(&format!("mod.{}.mods_addons=f9", bindpage::MANAGER_ADDON)));
     mgr_reset();
     testing::put(MOD_KEYS, &kept);
     bindpage::register_manager_row();

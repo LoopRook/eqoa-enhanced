@@ -4255,13 +4255,13 @@ fn round7c_switch_discards_a_staged_unsent_step() {
 }
 
 /// Round 7 Part C fix round 2 L2: the switch goes through the settings store the client reads at start. The
-/// the build's settings file already holds the defaults-migration marker and an unrelated line; turning the switch on
+/// the host's settings file already holds the defaults-migration marker and an unrelated line; turning the switch on
 /// and off keeps both, and after every cache is dropped (a restart: the store alone survives) the client's own
 /// start-up read (which runs the defaults migration) leaves the text alone and the switch reads back.
 #[test]
 fn round7c_game_windows_switch_round_trips_through_the_settings_store() {
     use crate::modhost::api::window_takeover;
-    let file = crate::modhost::build_slots::settings_file();
+    let file = crate::modhost::api::window_takeover::SETTINGS_FILE;
     let seed = "first_run_defaults_applied=on\nunrelated=keep this line\n";
     let restart = || {
         let kept = crate::settings::testing::kept(file);

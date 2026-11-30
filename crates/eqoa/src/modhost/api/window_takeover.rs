@@ -376,9 +376,8 @@ pub(crate) fn take_state_borrows_for_test() -> usize {
 
 /// The build's own settings file (`build_ext/settings.rs`); the switch is its `use_game_windows` line, and
 /// every other line in it is kept as it is.
-fn settings_file() -> &'static str {
-    crate::modhost::build_slots::settings_file()
-}
+/// The host's own settings file (in the settings folder): the switch is its `use_game_windows` line.
+pub(crate) const SETTINGS_FILE: &str = "mods.opt";
 const SWITCH_KEY: &str = "use_game_windows=";
 
 /// Whether this build brings the window takeover a manifest's `eqoa.windows.takeover` capability asks for.
@@ -389,7 +388,7 @@ pub(crate) fn honours(capability: &str) -> bool {
 pub(crate) fn use_game_windows() -> bool {
     USE_GAME_WINDOWS.with(|value| {
         value.get().unwrap_or_else(|| {
-            let saved = crate::settings::read_config(settings_file()).is_some_and(|bytes| {
+            let saved = crate::settings::read_config(SETTINGS_FILE).is_some_and(|bytes| {
                 String::from_utf8_lossy(&bytes)
                     .lines()
                     .any(|line| line.strip_prefix(SWITCH_KEY) == Some("on"))
@@ -401,7 +400,7 @@ pub(crate) fn use_game_windows() -> bool {
 }
 
 fn save_switch(on: bool) {
-    let old = crate::settings::read_config(settings_file()).unwrap_or_default();
+    let old = crate::settings::read_config(SETTINGS_FILE).unwrap_or_default();
     let mut text = String::new();
     for line in String::from_utf8_lossy(&old).lines() {
         if !line.starts_with(SWITCH_KEY) {
@@ -412,7 +411,7 @@ fn save_switch(on: bool) {
     text.push_str(SWITCH_KEY);
     text.push_str(if on { "on" } else { "off" });
     text.push('\n');
-    if let Err(error) = crate::settings::write_config(settings_file(), text.as_bytes()) {
+    if let Err(error) = crate::settings::write_config(SETTINGS_FILE, text.as_bytes()) {
         log(format!("takeover: the game's windows switch was not saved: {error}"));
     }
 }

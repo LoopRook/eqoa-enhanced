@@ -1743,7 +1743,7 @@ mod tests {
         crate::modhost::controls::reset_in_memory();
         crate::modhost::controls::register_manager_row();
         assert!(crate::modhost::controls::set_key(
-            crate::modhost::controls::manager_addon(),
+            crate::modhost::controls::MANAGER_ADDON,
             crate::modhost::controls::MANAGER_ID,
             "shift+space"
         ));

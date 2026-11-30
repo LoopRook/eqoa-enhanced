@@ -15,8 +15,6 @@ pub(crate) fn slots() {
         },
         search_anchor: super::map_toolbar::anchor,
         before_start: prepare,
-        settings_file: "enhanced.opt",
-        manager_owner: "enhanced",
         migrate_config: super::map_migration::migrate,
         client_version: || include_str!("../../../../VERSION").trim().to_string(),
         #[cfg(test)]
@@ -36,6 +34,31 @@ fn set(slots: Slots) {
 fn prepare() {
     super::mods::auto_create_mods_dir();
     super::bundled::install_bundled_mods_if_needed();
+    migrate_host_entries();
+}
+
+/// A player of an earlier build has two entries of the host's under this build's names: the "Use the game's windows"
+/// switch in `enhanced.opt`, and the Mods & Addons key under the owner `enhanced` (with its marker line). Once the host's
+/// own are absent they are copied across; the old lines stay.
+fn migrate_host_entries() {
+    use crate::settings::{read_config, write_config};
+    let text = |name: &str| read_config(name).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let copy = |from: &str, to: &str, lines: &[(&str, &str)]| {
+        let (old, mut new) = (text(from), text(to));
+        let mut changed = false;
+        for (was, is) in lines {
+            if let (false, Some(line)) = (new.lines().any(|l| l.starts_with(is)), old.lines().find(|l| l.starts_with(was))) {
+                new.push_str(&format!("{}{is}{}\n", if new.is_empty() || new.ends_with('\n') { "" } else { "\n" }, &line[was.len()..]));
+                changed = true;
+            }
+        }
+        if changed {
+            let _ = write_config(to, new.as_bytes());
+        }
+    };
+    copy("enhanced.opt", crate::modhost::api::window_takeover::SETTINGS_FILE, &[("use_game_windows=", "use_game_windows=")]);
+    let keys = crate::modhost::controls::KEYS_FILE;
+    copy(keys, keys, &[("mod.enhanced.mods_addons=", "mod.client.mods_addons="), ("migrated.enhanced.mods_addons=", "migrated.client.mods_addons=")]);
 }
 
 #[cfg(all(test, desktop))]
@@ -98,6 +121,44 @@ mod tests {
         super::slots();
         let set = build_slots::SLOTS.read().unwrap().before_start as usize;
         assert_ne!(set, NEUTRAL.before_start as usize, "this build sets its preparation");
+    }
+
+    /// A player of an earlier build keeps the "Use the game's windows" switch and the Mods & Addons key: they were saved under
+    /// this build's names (`enhanced.opt`, the owner `enhanced`) and the host reads its own (`mods.opt`, the owner `client`).
+    /// The migration copies them once (the old lines stay, an entry the host already has is not overwritten). The control:
+    /// without it the same config reads the defaults.
+    #[test]
+    fn an_earlier_builds_switch_and_key_are_copied_to_the_hosts_own_once() {
+        use crate::modhost::{api::window_takeover, controls};
+        let seed = || {
+            crate::settings::testing::reset(false);
+            controls::reset_in_memory();
+            window_takeover::forget_switch_for_test();
+            crate::settings::testing::put("enhanced.opt", b"first_run_defaults_applied=on\nuse_game_windows=on\n");
+            crate::settings::testing::put(controls::KEYS_FILE, b"mod.enhanced.mods_addons=shift+f9\nmigrated.enhanced.mods_addons=marker\nmod.other.thing=f2\n");
+        };
+        let read = || {
+            controls::register_manager_row();
+            (window_takeover::use_game_windows(), controls::get_key(controls::MANAGER_ADDON, controls::MANAGER_ID))
+        };
+        seed();
+        assert_eq!(read(), (false, Some("shift+f10".to_string())), "control: with no migration the host reads its defaults");
+        seed();
+        super::migrate_host_entries();
+        controls::reset_in_memory();
+        window_takeover::forget_switch_for_test();
+        assert_eq!(read(), (true, Some("shift+f9".to_string())), "the switch and the key came across");
+        let kept = String::from_utf8(crate::settings::testing::kept(controls::KEYS_FILE).unwrap()).unwrap();
+        assert!(kept.contains("mod.enhanced.mods_addons=shift+f9") && kept.contains("migrated.client.mods_addons=marker") && kept.contains("mod.other.thing=f2"), "{kept}");
+        // once: a second run neither repeats a line nor overwrites what the host has since saved
+        super::migrate_host_entries();
+        let again = String::from_utf8(crate::settings::testing::kept(controls::KEYS_FILE).unwrap()).unwrap();
+        assert_eq!(again.matches("mod.client.mods_addons=").count(), 1, "{again}");
+        let host = String::from_utf8(crate::settings::testing::kept(window_takeover::SETTINGS_FILE).unwrap()).unwrap();
+        assert_eq!(host.matches("use_game_windows=").count(), 1, "{host}");
+        crate::settings::testing::reset(false);
+        controls::reset_in_memory();
+        window_takeover::forget_switch_for_test();
     }
 
     /// `eqoa mod-api` stamps the build's version (the VERSION file) in the table, not the crate's: the build

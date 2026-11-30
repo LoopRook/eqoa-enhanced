@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::atomic::AtomicU64;
 use vi::ui::{Raster, UI_COLORS, Vui, Window, wide};
 
-const KEYS_FILE: &str = "mod-keys.opt";
+pub(crate) const KEYS_FILE: &str = "mod-keys.opt";
 const LEGACY_KEYS_FILE: &str = "keys.opt";
 const KEY_X: i32 = 280;
 const KEY_W: i32 = 110;
@@ -82,12 +82,7 @@ pub(crate) fn pc_index_rebuilds_for_test() -> u64 {
 /// the client acts on it itself (`manager_wins`, `Runtime::route_key`). Its default key is
 /// this one constant: change it here. An old build reads `mod.<owner>.mods_addons=` as
 /// the entry of a mod it does not have, and ignores it.
-pub(crate) fn manager_addon() -> &'static str {
-    #[cfg(desktop)]
-    return crate::modhost::build_slots::manager_owner();
-    #[cfg(not(desktop))]
-    "client"
-}
+pub(crate) const MANAGER_ADDON: &str = "client";
 pub(crate) const MANAGER_ID: &str = "mods_addons";
 pub(crate) const MANAGER_LABEL: &str = "Mods & Addons";
 pub(crate) const MANAGER_DEFAULT_KEY: &str = "shift+f10";
@@ -96,9 +91,7 @@ pub(crate) const MANAGER_DEFAULT_KEY: &str = "shift+f10";
 /// game (F10 is Settings, F4 the Stat Window): (mod, binding, key). The save is dropped, once, while the game
 /// still has the key, and the binding is on its default again (the manager's is Shift+F10, Map Search's
 /// "Clear map guide" has none). A key the player chose himself, or one the game gave up, is kept.
-fn keys_taken_by_the_game() -> [(&'static str, &'static str, &'static str); 2] {
-    [(manager_addon(), MANAGER_ID, "f10"), ("eqoa_map_search", "clear", "f4")]
-}
+const KEYS_TAKEN_BY_THE_GAME: &[(&str, &str, &str)] = &[(MANAGER_ADDON, MANAGER_ID, "f10"), ("eqoa_map_search", "clear", "f4")];
 
 /// Whether the client is somewhere the Mods & Addons window would not be shown or usable (the
 /// loading screen, the full map, a world change; at character select and with a game window up
@@ -125,11 +118,11 @@ pub(crate) fn any_combo_bound() -> bool {
 
 /// Puts the row among the mod rows (the runtime does this as it starts).
 pub(crate) fn register_manager_row() {
-    register(manager_addon(), MANAGER_ID, MANAGER_DEFAULT_KEY, MANAGER_LABEL);
+    register(MANAGER_ADDON, MANAGER_ID, MANAGER_DEFAULT_KEY, MANAGER_LABEL);
 }
 
 fn is_manager(b: &ModBind) -> bool {
-    b.addon_id == manager_addon() && b.id == MANAGER_ID
+    b.addon_id == MANAGER_ADDON && b.id == MANAGER_ID
 }
 
 /// The key the manager row has now, ready to compare with a key event without making a name
@@ -189,7 +182,7 @@ pub fn register(addon: &str, id: &str, default_key: &str, description: &str) -> 
     let game = crate::settings::with_binds(Clone::clone);
     let mut binds = MOD_BINDS.lock().unwrap();
     let mut stored = load_saved_key(addon, id);
-    if let Some(&(_, _, old)) = keys_taken_by_the_game().iter().find(|(a, i, _)| (*a, *i) == (addon, id)) {
+    if let Some(&(_, _, old)) = KEYS_TAKEN_BY_THE_GAME.iter().find(|(a, i, _)| (*a, *i) == (addon, id)) {
         // once: the first time this binding is registered after the key went to the game, whatever the interface in use
         // then; a key bound afterwards is the player's, whichever interface is in use at a restart
         if !taken_settled(addon, id) {
@@ -1274,7 +1267,7 @@ pub fn save_mod_bind(addon: &str, id: &str, key: &str) -> Result<(), String> {
     write_config(KEYS_FILE, out.as_bytes())
 }
 
-/// The marker line in `mod-keys.opt` that says this binding's saved key was looked at once (`keys_taken_by_the_game`).
+/// The marker line in `mod-keys.opt` that says this binding's saved key was looked at once (`KEYS_TAKEN_BY_THE_GAME`).
 fn taken_marker(addon: &str, id: &str) -> String {
     format!("migrated.{addon}.{id}=keys_taken_by_the_game_2026_11_25")
 }
@@ -1680,11 +1673,11 @@ mod tests {
         crate::settings::testing::put(KEYS_FILE, format!("mod.{}.mods_addons=f10
 mod.eqoa_map_search.clear=f4
 mod.eqoa_map_search.open=f4
-", manager_addon()).as_bytes());
+", MANAGER_ADDON).as_bytes());
         register_manager_row();
         register("eqoa_map_search", "clear", "", "Clear map guide");
         register("eqoa_map_search", "open", "f2", "Open");
-        assert_eq!(get_key(manager_addon(), MANAGER_ID).as_deref(), Some("shift+f10"));
+        assert_eq!(get_key(MANAGER_ADDON, MANAGER_ID).as_deref(), Some("shift+f10"));
         assert_eq!(get_key("eqoa_map_search", "clear").as_deref(), Some(""), "unbound by default");
         assert_eq!(get_key("eqoa_map_search", "open").as_deref(), Some("f4"), "control: another binding's saved key is the player's, kept");
         let kept = String::from_utf8(crate::settings::testing::kept(KEYS_FILE).unwrap()).unwrap();
@@ -1693,10 +1686,10 @@ mod.eqoa_map_search.open=f4
         reset_in_memory();
         crate::settings::testing::put(KEYS_FILE, format!("mod.{}.mods_addons=f8
 mod.eqoa_map_search.clear=f6
-", manager_addon()).as_bytes());
+", MANAGER_ADDON).as_bytes());
         register_manager_row();
         register("eqoa_map_search", "clear", "", "Clear map guide");
-        assert_eq!(get_key(manager_addon(), MANAGER_ID).as_deref(), Some("f8"));
+        assert_eq!(get_key(MANAGER_ADDON, MANAGER_ID).as_deref(), Some("f8"));
         assert_eq!(get_key("eqoa_map_search", "clear").as_deref(), Some("f6"));
         crate::settings::testing::reset(false);
         reset_in_memory();
@@ -1711,15 +1704,15 @@ mod.eqoa_map_search.clear=f6
         interface(true);
         crate::settings::testing::put(KEYS_FILE, format!("mod.{}.mods_addons=f10
 mod.eqoa_map_search.clear=f4
-", manager_addon()).as_bytes());
+", MANAGER_ADDON).as_bytes());
         register_manager_row();
         register("eqoa_map_search", "clear", "", "Clear map guide");
-        assert_eq!(get_key(manager_addon(), MANAGER_ID).as_deref(), Some("shift+f10"), "the first run drops the old save");
+        assert_eq!(get_key(MANAGER_ADDON, MANAGER_ID).as_deref(), Some("shift+f10"), "the first run drops the old save");
         let first = String::from_utf8(crate::settings::testing::kept(KEYS_FILE).unwrap()).unwrap();
-        assert!(!first.contains(&format!("mod.{}.mods_addons=", manager_addon())) && !first.contains("clear=f4"), "{first}");
-        assert!(first.contains(&format!("migrated.{}.mods_addons=", manager_addon())) && first.contains("migrated.eqoa_map_search.clear="), "{first}");
+        assert!(!first.contains(&format!("mod.{}.mods_addons=", MANAGER_ADDON)) && !first.contains("clear=f4"), "{first}");
+        assert!(first.contains(&format!("migrated.{}.mods_addons=", MANAGER_ADDON)) && first.contains("migrated.eqoa_map_search.clear="), "{first}");
         // the player now binds F10 and F4 himself, in the PC interface
-        assert!(set_key(manager_addon(), MANAGER_ID, "f10"));
+        assert!(set_key(MANAGER_ADDON, MANAGER_ID, "f10"));
         assert!(set_key("eqoa_map_search", "clear", "f4"));
         for pc in [false, true, false] {
             // a restart in the other interface, then back (the files stay: not `interface()`)
@@ -1728,7 +1721,7 @@ mod.eqoa_map_search.clear=f4
             register_manager_row();
             register("eqoa_map_search", "clear", "", "Clear map guide");
             let kept = String::from_utf8(crate::settings::testing::kept(KEYS_FILE).unwrap()).unwrap();
-            assert!(kept.contains(&format!("mod.{}.mods_addons=f10", manager_addon())) && kept.contains("mod.eqoa_map_search.clear=f4"), "pc={pc}: {kept}");
+            assert!(kept.contains(&format!("mod.{}.mods_addons=f10", MANAGER_ADDON)) && kept.contains("mod.eqoa_map_search.clear=f4"), "pc={pc}: {kept}");
         }
         crate::settings::testing::reset(false);
         reset_in_memory();
@@ -1740,10 +1733,10 @@ mod.eqoa_map_search.clear=f4
     fn sync_the_old_key_drop_also_runs_first_in_the_controller_and_marks_a_binding_with_no_save() {
         interface(false);
         crate::settings::testing::put(KEYS_FILE, format!("mod.{}.mods_addons=f10
-", manager_addon()).as_bytes());
+", MANAGER_ADDON).as_bytes());
         register_manager_row();
         register("eqoa_map_search", "clear", "", "Clear map guide");
-        assert_eq!(get_key(manager_addon(), MANAGER_ID).as_deref(), Some("shift+f10"));
+        assert_eq!(get_key(MANAGER_ADDON, MANAGER_ID).as_deref(), Some("shift+f10"));
         let kept = String::from_utf8(crate::settings::testing::kept(KEYS_FILE).unwrap()).unwrap();
         assert!(kept.contains("migrated.eqoa_map_search.clear="), "a binding with no saved key is marked too: {kept}");
         assert!(set_key("eqoa_map_search", "clear", "f4"));

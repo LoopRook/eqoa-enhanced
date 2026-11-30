@@ -19,10 +19,6 @@ pub(crate) struct Slots {
     /// What the build does once, as the game starts and before the host does (`overlay`): the mods folder and the
     /// mods it ships. Not run for the command-line tools.
     pub before_start: fn(),
-    /// The file of the build's own settings that holds the host's switches (the window takeover's), in the settings folder.
-    pub settings_file: &'static str,
-    /// The id the Mods & Addons key binding is saved under (`mod.<id>.mods_addons`): it sorts before every mod's id.
-    pub manager_owner: &'static str,
     /// The build's version for the support table.
     pub client_version: fn() -> String,
     /// The file the build's player notes are kept in, beside `Cargo.toml`'s workspace.
@@ -57,8 +53,6 @@ pub(crate) const NEUTRAL: Slots = Slots {
     bundled: none_bundled,
     search_anchor: no_anchor,
     before_start: nothing,
-    settings_file: "mods.opt",
-    manager_owner: "client",
     migrate_config: no_migration,
     client_version: package_version,
     #[cfg(test)]
@@ -116,16 +110,6 @@ pub(crate) fn is_bundled(addon: &DiscoveredAddon) -> bool {
 
 pub(crate) fn search_anchor() -> Option<[f32; 4]> {
     read(|s| (s.search_anchor)())
-}
-
-/// The file of the build's own settings that holds the host's switches.
-pub(crate) fn settings_file() -> &'static str {
-    read(|s| s.settings_file)
-}
-
-/// The id the Mods & Addons key binding is saved under.
-pub(crate) fn manager_owner() -> &'static str {
-    read(|s| s.manager_owner)
 }
 
 /// The build's move of older settings into the mods' own, for the settings folder `config`.
