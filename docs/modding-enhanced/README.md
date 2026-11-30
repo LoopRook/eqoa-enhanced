@@ -15,3 +15,6 @@ Mods Folder**, and the Mods & Addons window is also reached through **Options â†
 Addon Manager**. The bundled mods are in `bundled-mods/`. Release notes are in `FORK-UPDATE-NOTES.md`.
 
 Rule for these pages: a page in `docs/modding/` never links here; this folder links to those pages freely.
+
+HUD: in Enhanced the local report button (the F3/HUD report offer, saved on this machine) is never hidden by
+`eqoa.hud.hide`, whatever a mod hides.

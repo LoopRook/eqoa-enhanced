@@ -376,7 +376,7 @@ fn a1_the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
     bindpage::reset_in_memory();
     // the stats window mod answers the game's own Stat Window key, so its own key is an extra and is unbound until the player binds it
     for (addon, default) in [("eqoa_stats_box", ""), ("eqoa_bag_viewer", "shift+b"), ("eqoa_spellbook", "shift+k"), ("eqoa_quest_journal", "shift+j")] {
-        // the stats window mod is kept as an example (docs/modding/examples) since 2026-11-27; the others are bundled
+        // the stats window mod is kept as an example since 2026-11-27; the others are bundled
         let folder = if addon == "eqoa_stats_box" { crate::test_build::example_mods::dir(addon) } else { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").join(addon) };
         let manifest = std::fs::read_to_string(folder.join("main.lua")).unwrap();
         assert!(manifest.contains(&format!("default_key = \"{default}\"")), "{addon} declares {default}");

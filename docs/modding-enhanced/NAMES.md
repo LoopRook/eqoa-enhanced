@@ -16,11 +16,5 @@ Belongs to the Stats Box mod (id `eqoa_stats_box`, an example in [examples/](exa
 bundled before): it flips that mod's own `stats_box` option; any other mod gets `permission_denied`. It takes
 no arguments and refuses one with `invalid_argument`.
 
-## `eqoa.WeaponSets`
-
-An older Enhanced extension kept as a permanent alias with its old shape: `eqoa.WeaponSets.IsAvailable`,
-`GetCount`, `GetSelected`, `GetIcon`, `GetBadge`, `GetName`, `IsEmpty` and `Use` (sets counted from 0; `Use`
-returns whether the switch was queued; it needs `eqoa.actions.weapon_set`). New mods use
-`eqoa.actions.weapon_set` and `eqoa.hotbar`. This page changes when the weapon-sets branch
-(`feat/weapon-sets-eqoa1`) lands, which replaces the alias with `eqoa.weapon_sets.get()` and
-`eqoa.actions.use_weapon_set`.
+The CamelCase `eqoa.WeaponSets` table was reshaped before the final freeze into `eqoa.weapon_sets.get()` and
+`eqoa.actions.weapon_set`, which are in the shared pages; its old names are gone with no alias.

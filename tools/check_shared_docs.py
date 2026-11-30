@@ -20,7 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SHARED = ROOT / "docs/modding"
 TEXT = {".md", ".json", ".lua", ".txt"}
-WORDS = re.compile(r"(?i)\b(enhanced|looprook|bundled\w*|fork\w*|fork-update-notes|frontiersforge|uiforge|wereoxxs)\b")
+WORDS = re.compile(
+    r"(?i)\b(enhanced|looprook|bundled\w*|fork(?:s|ed|ing|_\w+|-\w+|hud\w*)?|fork-update-notes|frontiersforge|frontiers_forge"
+    r"|uiforge|arpg_ui|avoids_modern_ui|wereoxxs|chathistory|toggle_stats_box)\b"
+)
 VERSION = re.compile(r"(?<![\d.])0\.\d+\.\d+(?![\d.])")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 

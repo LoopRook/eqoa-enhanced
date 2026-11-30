@@ -48,7 +48,7 @@ def retired_ids(bundled_rs=BUNDLED_RS):
     return set(re.findall(r'"([^"]+)"', m.group(1)))
 
 RULE = (
-    "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding-enhanced/examples, uses it (a call or "
+    "A name is proven when a bundled mod, or a once-bundled mod kept in docs/modding/examples, uses it (a call or "
     "reference, a subscribed event, a field it reads); "
     "a name that is the same object under two spellings (`ImGui.X` and `eqoa.imgui.X`) is proven by a use of either; "
     "every other frozen name is provisional; names not listed are proven."

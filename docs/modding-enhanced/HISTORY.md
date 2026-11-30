@@ -25,7 +25,3 @@ Retired in the Enhanced release after 0.7.1 (owner's decision, 2026-11-28). Pack
 Until the retirement a package without a `mod.json` was listed in Mods & Addons with the line "Made for
 FrontiersForge (no mod.json). This client runs eqoa/1 mods only." and no way to enable it. The `entryMode`
 `"frame"` mode of a mod remains and is still the default; new mods set `"once"`.
-
-The same retirement, as the versioning page told it:
-
-Retired in the Enhanced release after 0.7.1 (owner's decision, 2026-11-28). Packages written for FrontiersForge (the PCSX2 tool) and UiForge no longer load: the client has its own mod system, and the layer that ran those packages was not worth keeping up beside it. The `frontiers_forge.*` and `UiForge.*` names were never part of the `eqoa/1` promise; removing them was the one planned exception to "a supported name never disappears", used once, and the frozen record changed in the open (358 names out). The last copy of the layer is kept in the project archive (tag `archive-forge-layer-2026-11`).

@@ -8,7 +8,7 @@ for a key or a result is checked for its names only.
 
 ## 1. Where mods live
 
-The client has a `mods` folder beside its program (the **Mods & Addons** window has a button that opens it). Each mod is one folder inside it:
+The client has a `mods` folder beside its executable. Each mod is one folder inside it:
 
 ```
 mods/

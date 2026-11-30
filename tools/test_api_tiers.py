@@ -116,7 +116,7 @@ class FunctionsAndAliases(unittest.TestCase):
             self.assertEqual(t.tier["eqoa.items.get"], "provisional")
 
     def test_a_once_bundled_mod_kept_as_an_example_still_proves_its_names(self):
-        # the Stats Box left bundled-mods for docs/modding/examples (2026-11-27): the names it proved stay proven
+        # the Stats Box left bundled-mods for docs/modding-enhanced/examples (2026-11-27): the names it proved stay proven
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             make_mod(tmp / "bundled-mods", "a", {"main.lua": "eqoa.items.find(1)\n"})

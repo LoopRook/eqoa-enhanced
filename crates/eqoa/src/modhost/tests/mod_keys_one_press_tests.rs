@@ -440,7 +440,7 @@ fn keys_hud_mod(
     claims: &std::rc::Rc<std::cell::RefCell<crate::modhost::ui::hud_claims::HudClaimsRegistry>>,
 ) -> (Mod, crate::modhost::ui::hud_claims::VisibilityLease) {
     use std::{cell::RefCell, rc::Rc};
-    // a bundled mod, or one kept as an example (the stats window mod, docs/modding/examples, since 2026-11-27)
+    // a bundled mod, or one kept as an example (the stats window mod, since 2026-11-27)
     let dir = if crate::test_build::example_mods::FILES.iter().any(|f| f.package == id) {
         crate::test_build::example_mods::dir(id).parent().unwrap().canonicalize().unwrap()
     } else {
