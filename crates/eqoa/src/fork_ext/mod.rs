@@ -10,6 +10,14 @@ pub(crate) mod chat_history;
 #[path = "chat_history_tests.rs"]
 mod chat_history_tests;
 #[cfg(desktop)]
+#[cfg(test)]
+#[path = "build_names_tests.rs"]
+mod build_names_tests;
+#[cfg(desktop)]
+#[cfg(test)]
+#[path = "docs_tests.rs"]
+mod docs_tests;
+#[cfg(desktop)]
 pub(crate) mod host_slots;
 #[cfg(desktop)]
 pub(crate) mod stats_box_action;

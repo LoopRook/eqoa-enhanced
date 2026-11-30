@@ -16,5 +16,5 @@ Belongs to the Stats Box mod (id `eqoa_stats_box`, an example in [examples/](exa
 bundled before): it flips that mod's own `stats_box` option; any other mod gets `permission_denied`. It takes
 no arguments and refuses one with `invalid_argument`.
 
-The CamelCase `eqoa.WeaponSets` table was reshaped before the final freeze into `eqoa.weapon_sets.get()` and
+The CamelCase `WeaponSets` table was reshaped before the final freeze into `eqoa.weapon_sets.get()` and
 `eqoa.actions.weapon_set`, which are in the shared pages; its old names are gone with no alias.

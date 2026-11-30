@@ -2,7 +2,7 @@
 
 <!-- Generated from docs/modding/eqoa-1-tiers.json by a scan of the published mods. Do not edit by hand. -->
 
-1390 of the 2248 `eqoa/1` names are provisional; 858 are proven.
+1389 of the 2246 `eqoa/1` names are provisional; 857 are proven.
 
 A provisional name works and is covered by the client's automated tests, but no published mod uses it yet, so it has not been exercised in real play. After the final freeze a provisional name may still be corrected, and every correction is listed in the client's update notes. When a mod uses a provisional name in real play it becomes proven and gets the full promise of [VERSIONING.md](VERSIONING.md); a name never goes back from proven to provisional.
 
@@ -131,10 +131,6 @@ A provisional name works and is covered by the client's automated tests, but no 
 - `eqoa.chat.get_channel`
 - `eqoa.chat.ChatMessage` is proven; fields no published mod reads yet: `channel`, `color`, `kind`, `links`, `seq`, `text`, `time`
 - `eqoa.chat.ChatTabs` is proven; fields no published mod reads yet: `tabs`
-
-## ChatHistory
-
-- `eqoa.ChatHistory`
 
 ## client
 

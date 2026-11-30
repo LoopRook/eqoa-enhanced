@@ -23,17 +23,27 @@ fn docs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/modding")
 }
 
-fn page(name: &str) -> String {
-    let path = docs().join(name);
+/// A page of `folder`, read from disk.
+pub(crate) fn page_in(folder: &Path, name: &str) -> String {
+    let path = folder.join(name);
     // a checkout may give the pages either line ending
     std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
         .replace("\r\n", "\n")
 }
 
+fn page(name: &str) -> String {
+    page_in(&docs(), name)
+}
+
 /// The generated surface file: path -> status.
 fn surface() -> BTreeMap<String, String> {
-    let doc: serde_json::Value = serde_json::from_str(&page("eqoa-1-surface.json")).unwrap();
+    surface_in(&docs(), "eqoa-1-surface.json")
+}
+
+/// A generated surface file of `folder`: path -> status.
+pub(crate) fn surface_in(folder: &Path, file: &str) -> BTreeMap<String, String> {
+    let doc: serde_json::Value = serde_json::from_str(&page_in(folder, file)).unwrap();
     doc["capabilities"]
         .as_array()
         .unwrap()

@@ -3,12 +3,12 @@
  "schema_version": 1,
  "rule": "A name is proven when a published mod uses it (a call or reference, a subscribed event, a field it reads); a name that is the same object under two spellings (`ImGui.X` and `eqoa.imgui.X`) is proven by a use of either; every other frozen name is provisional; names not listed are proven.",
  "counts": {
-  "total": 2248,
-  "proven": 858,
-  "provisional": 1390,
+  "total": 2246,
+  "proven": 857,
+  "provisional": 1389,
   "by_kind": {
    "action": {
-    "proven": 88,
+    "proven": 87,
     "provisional": 45
    },
    "event": {
@@ -29,7 +29,7 @@
    },
    "type": {
     "proven": 77,
-    "provisional": 86
+    "provisional": 85
    }
   }
  },
@@ -116,7 +116,6 @@
   "bit.lshift",
   "bit.rshift",
   "bit.tobit",
-  "eqoa.ChatHistory",
   "eqoa.Error.capability",
   "eqoa.Vec2",
   "eqoa.Vec2.x",
