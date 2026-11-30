@@ -478,6 +478,8 @@ fn one_press_stats_box_f1_and_f4_each_flip_the_box_once_on_the_real_key_route() 
     crate::modhost::big_stack(one_press_stats_box_body)
 }
 fn one_press_stats_box_body() {
+    // the Stats Box example calls the build's own `eqoa.actions.toggle_stats_box`: the host starts with no such name
+    crate::modhost::build_slots::use_test_build();
     use crate::binds::Sent;
     let mut context = keys_setup();
     crate::settings::testing::reset(false);

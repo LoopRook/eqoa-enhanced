@@ -1006,6 +1006,8 @@ fn load_hud_mod(tree: &TestDir, id: &str) -> Host {
 #[test]
 
 fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
+    // the Stats Box example calls the build's own `eqoa.actions.toggle_stats_box`: the host starts with no such name
+    crate::modhost::build_slots::use_test_build();
     use winit::keyboard::{Key, NamedKey};
     crate::modhost::ui::toggles::reset_in_memory();
     crate::modhost::controls::reset_in_memory();
