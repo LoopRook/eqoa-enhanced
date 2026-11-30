@@ -138,7 +138,7 @@ fn chat_hides_the_games_chat_in_every_world_with_one_claim() {
         CORE.with(|c| c.borrow_mut().view.in_world = false);
         let a = found("eqoa_chat");
         let host = Host::for_addon(&a).unwrap();
-        host.snapshot.set(crate::play::Play::bundled_ui_fixture().forge_snapshot(None));
+        host.snapshot.set(crate::play::Play::bundled_ui_fixture().host_snapshot(None));
         let claims = Rc::new(RefCell::new(HudClaimsRegistry::new()));
         let lease = VisibilityLease::with_hud_claims(Rc::new(RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
         lease.update(host.snapshot.get().health, true);

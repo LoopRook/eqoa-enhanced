@@ -95,9 +95,9 @@ fn rig(id: &str) -> Rig {
     fixture();
     let m = manifest(id);
     assert_eq!(m["enabled"], false, "{id} ships off");
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&id), "{id} ships in the bundle");
+    assert!(crate::test_build::bundled::PACKAGES.contains(&id), "{id} ships in the bundle");
     for file in ["mod.json", "main.lua", "README.md"] {
-        assert!(crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{id}/{file}")), "{file} ships");
+        assert!(crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{id}/{file}")), "{file} ships");
     }
     let context = context();
     let host = Host::for_addon(&addon(id)).unwrap();
@@ -165,7 +165,7 @@ fn a2_mods_and_addons_labels_the_dialog_mods() {
         "{dialogs:?}"
     );
     assert!(dialogs.contains(&"Provides: NPC dialog window".to_string()), "{dialogs:?}");
-    assert!(crate::fork_ext::bundled::PACKAGES.iter().all(|p| *p != "eqoa_turnin"), "the separate helper is gone");
+    assert!(crate::test_build::bundled::PACKAGES.iter().all(|p| *p != "eqoa_turnin"), "the separate helper is gone");
     // the control: a mod that answers nothing says nothing of the kind (Mana Bars; the Stats Box until it left the bundle)
     assert!(!lines("eqoa_mana_bars").contains(&"Can answer NPC dialogs".to_string()));
 }

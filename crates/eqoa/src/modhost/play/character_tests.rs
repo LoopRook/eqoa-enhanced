@@ -60,7 +60,7 @@ fn rig() -> (Play, Host) {
 }
 
 fn frame(p: &Play, h: &Host) {
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     native_events::dispatch(h).unwrap();
 }
 

@@ -58,7 +58,7 @@ fn round7c_play_records_match_declared_fields() {
             c.mastery_flags.from_dump();
         });
         let host = Host::new().unwrap();
-        p.forge_snapshot(Some(&walker));
+        p.host_snapshot(Some(&walker));
         p.add_chat("Field audit".into(), [1.; 4]);
         crate::modhost::ui::input::observe_report(
             &mut crate::input::Report {
@@ -183,7 +183,7 @@ fn round7c_world_events_come_from_play_changes() {
         )
         .unwrap();
         CORE.with(|c| c.borrow_mut().mastery_flags.from_dump());
-        p.forge_snapshot(Some(&walker));
+        p.host_snapshot(Some(&walker));
         host.execute("assert(eqoa.map.set_guide{world_id=0, entity_id=2002, label='Moss Snake'})")
             .unwrap();
 
@@ -216,9 +216,9 @@ fn round7c_world_events_come_from_play_changes() {
         p.mode = 13;
         p.map.open = true;
         walker.eye.position.x = vi::fpu::F::new(10.);
-        p.forge_snapshot(Some(&walker));
+        p.host_snapshot(Some(&walker));
         p.add_chat("Event audit".into(), [1.; 4]);
-        crate::fork_ext::chat_history::key(19, true);
+        crate::modhost::chat_history::key(19, true);
         native_core::observe_hit(0x100, 2003, -7, Some([255; 3]));
         input::emit_named_key_event("f2", true);
         input::observe_report(
@@ -242,7 +242,7 @@ fn round7c_world_events_come_from_play_changes() {
         );
         native_events::dispatch(&host).unwrap();
         p.session.self_id = None;
-        p.forge_snapshot(None);
+        p.host_snapshot(None);
         native_events::dispatch(&host).unwrap();
 
         host.execute(
@@ -273,12 +273,12 @@ fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
         let world = p.world_id();
         p.map = crate::map::testing::up((640, 448));
         p.map.round4_waypoint(world, None);
-        p.forge_snapshot(None);
+        p.host_snapshot(None);
         let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
         let tick = |p: &mut Play, host: &Host| {
             p.bags_broker_tick();
             native_events::dispatch(host).unwrap();
-            p.forge_snapshot(None);
+            p.host_snapshot(None);
             native_events::dispatch(host).unwrap();
         };
         host.execute(
@@ -382,7 +382,7 @@ impl Play {
         p
     }
 
-    pub(crate) fn enqueue_replay_ui_row(&mut self, row: &crate::fork_ext::session_replay::Row<'_>) {
+    pub(crate) fn enqueue_replay_ui_row(&mut self, row: &crate::test_build::session_replay::Row<'_>) {
         row.enqueue(&mut self.session);
     }
 
@@ -445,7 +445,7 @@ impl Play {
         let mut hp = vec![0; 233];
         hp[28..32].copy_from_slice(&2500_i32.to_le_bytes());
         hp[32..36].copy_from_slice(&3000_i32.to_le_bytes());
-        p.forge_health_mut().receive(&hp);
+        p.host_health_mut().receive(&hp);
         p.self_at = Some(([100., 50., 200.], None));
         p.target = 2002;
         p.target_info = Some(1);
@@ -541,18 +541,18 @@ fn native_state_preserves_signed_stats_full_strings_ids_and_unbounded_lists() {
     p.stats.stat[7] = -8;
     p.stats.stat[8] = 200;
     CORE.with(|c| c.borrow_mut().stats_received = true);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let host = Host::new().unwrap();
     host.execute(r#"local p=assert(eqoa.player.get());assert(p.name=='A full native character name beyond twenty four bytes');assert(p.hp.current==-8);assert(p.target_id==0xfeedbeef);assert(#eqoa.entities.list()==40);assert(eqoa.entities.list()[1].hp_fraction==nil);assert(eqoa.target.get().id==0xfeedbeef);old=eqoa.target.get();assert(eqoa.entities.get(old.ref).ref==old.ref)"#).unwrap();
     CORE.with(|c| c.borrow_mut().reset("zone"));
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     host.execute("local v,e=eqoa.entities.get(old.ref);assert(v==nil and e.code=='stale_handle');assert(old.name=='Creature 39')").unwrap();
 }
 #[test]
 fn native_effects_and_group_use_actual_channels_and_current_roster() {
     let mut p = ready();
     let host = Host::new().unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     host.execute("local v,e=eqoa.effects.list();assert(v==nil and e.code=='unavailable')")
         .unwrap();
     let event = net::session::Event::State {
@@ -581,13 +581,13 @@ fn native_effects_and_group_use_actual_channels_and_current_roster() {
             ..Default::default()
         },
     ];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     host.execute("local e=eqoa.effects.list()[1];assert(e.index==1 and e.icon==123 and e.name=='An actual native effect');local g=eqoa.group.get();assert(g.self_leader==false and #g.members==1 and g.members[1].name=='New leader' and g.members[1].hp_fraction==nil)").unwrap();
 }
 #[test]
 fn native_logical_chat_burst_keeps_source_order_and_full_text() {
     let mut p = ready();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let host = Host::new().unwrap();
     host.execute("messages={};eqoa.events.on('chat.message',function(e) messages[#messages+1]=e.data.text end)").unwrap();
     for i in 0..25 {
@@ -619,7 +619,7 @@ fn native_controller_snapshot_uses_live_report_bytes_and_rotation_is_consumed() 
 #[test]
 fn native_legacy_chat_dispatch_waits_for_game_tick_and_world_readiness() {
     let mut p = ready();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     crate::modhost::api::chat_out::take_outgoing_chat();
     crate::modhost::api::chat_out::queue_outgoing_chat("queued".into());
     begin_iteration(&mut p, false);
@@ -636,9 +636,9 @@ fn native_legacy_chat_dispatch_waits_for_game_tick_and_world_readiness() {
 #[test]
 fn native_cooldowns_capture_whole_record_and_lockout_edges_with_stable_ids() {
     let mut p = ready();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let h = Host::new().unwrap();
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     h.execute("edges={};for _,name in ipairs({'cooldown.started','cooldown.updated','cooldown.ended'}) do eqoa.events.on(name,function(e) edges[#edges+1]={name=e.name,id=e.data.ability_id,key=e.data.display_key,lockout=e.data.lockout,ref=e.data.ability} end) end").unwrap();
     let a = net::dump::Ability {
         id: i64::MAX,
@@ -667,8 +667,8 @@ fn native_cooldowns_capture_whole_record_and_lockout_edges_with_stable_ids() {
     }
     // Reindex after receipt must not change the captured edge identity/key.
     p.abilities.get_mut(&i64::MAX).unwrap().display_index = 22;
-    p.forge_snapshot(None);
-    h.snapshot.set(p.forge_snapshot(None));
+    p.host_snapshot(None);
+    h.snapshot.set(p.host_snapshot(None));
     native_events::dispatch(&h).unwrap();
     h.execute("assert(#edges==3);assert(edges[1].name=='cooldown.started' and edges[1].id=='9223372036854775807' and edges[1].key==17 and edges[1].lockout==5);assert(edges[2].name=='cooldown.updated' and edges[2].lockout==2.5);assert(edges[3].name=='cooldown.ended' and edges[3].lockout==0);assert(eqoa.abilities.get(edges[1].ref).display_key==22)").unwrap();
 }
@@ -677,7 +677,7 @@ fn native_cooldowns_capture_whole_record_and_lockout_edges_with_stable_ids() {
 #[test]
 fn native_chat_context_uses_group_opcode_and_restores_after_capture_is_revoked() {
     let mut p = ready();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let h = Host::new().unwrap();
     let event = net::session::Event::GroupChat {
         from: 0x200,
@@ -717,7 +717,7 @@ fn native_presentation_counter_includes_pregame_without_counting_extra_game_step
 
 
 #[test]
-fn review_fix_h2_forge_target_is_low_byte_while_native_target_is_full_u32() {
+fn review_fix_h2_host_target_is_low_byte_while_native_target_is_full_u32() {
     let mut p = ready();
     p.entities.slots = vec![
         None,
@@ -731,7 +731,7 @@ fn review_fix_h2_forge_target_is_low_byte_while_native_target_is_full_u32() {
             ..Default::default()
         }),
     ];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let host = Host::new().unwrap();
     host.execute("assert(eqoa.entities.find(0x1234).target_id==0xfeedbeef)")
         .unwrap();
@@ -755,7 +755,7 @@ fn review_fix_h3_entity_names_match_case_insensitive_literal_utf8_and_optional_s
             })
         })
         .collect();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let h = Host::new().unwrap();
     h.execute(
         r#"
@@ -790,7 +790,7 @@ fn review_fix_m6_iteration_readiness_does_not_build_a_native_view() {
 #[test]
 fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     use crate::modhost::ui::input;
-    use crate::fork_ext::perf_alloc::measure;
+    use crate::test_build::perf_alloc::measure;
     let mut p = ready();
     crate::modhost::api::core::fixture_demand(false);
     p.entities.slots = (0..200)
@@ -833,14 +833,14 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
             )
         })
         .collect();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let mut report = crate::input::Report::default();
     // Initialize thread-local input/health/iteration services before measuring
     // the steady-state frame. Snapshot-only warmup misses their first use.
     begin_iteration(&mut p, true);
     health_redraw(&mut p, true, false);
     std::hint::black_box(health_hidden(&p));
-    std::hint::black_box(p.forge_snapshot(None));
+    std::hint::black_box(p.host_snapshot(None));
     input::observe_report(&mut report, true, true);
     super::capture::take_view_builds();
     let (_, frame_time, frame_allocs, frame_bytes) = measure(|| {
@@ -848,7 +848,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
             begin_iteration(&mut p, true);
             health_redraw(&mut p, true, false);
             std::hint::black_box(health_hidden(&p));
-            std::hint::black_box(p.forge_snapshot(None));
+            std::hint::black_box(p.host_snapshot(None));
             input::observe_report(&mut report, true, true);
                 }
     });
@@ -858,7 +858,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
             begin_iteration(&mut p, true);
             health_redraw(&mut p, true, false);
             std::hint::black_box(health_hidden(&p));
-            std::hint::black_box(p.forge_snapshot(None));
+            std::hint::black_box(p.host_snapshot(None));
             input::observe_report(&mut report, true, true);
         }
     });
@@ -954,7 +954,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
 #[test]
 fn performance_busy_world_enabled_uses_incremental_typed_packet_updates() {
     use crate::modhost::api::core as native_core;
-    use crate::fork_ext::perf_alloc::measure;
+    use crate::test_build::perf_alloc::measure;
     let mut p = ready();
     native_core::fixture_demand(false);
     p.entities.slots = (0..200)
@@ -997,12 +997,12 @@ fn performance_busy_world_enabled_uses_incremental_typed_packet_updates() {
         })
         .collect();
     let h = Host::new().unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("seen=0;last=-1;eqoa.events.on('entity.changed',function(e) seen=seen+1;last=e.data.after.position.x end)").unwrap();
     super::capture::take_view_builds();
     let (_, frames, allocs, bytes) = measure(|| {
         for _ in 0..300 {
-            std::hint::black_box(p.forge_snapshot(None));
+            std::hint::black_box(p.host_snapshot(None));
         }
     });
     let event = net::session::Event::State {
@@ -1059,7 +1059,7 @@ fn performance_busy_world_enabled_uses_incremental_typed_packet_updates() {
 #[test]
 fn performance_busy_world_disabled_vms_leave_packet_and_frame_capture_quiescent() {
     use crate::modhost::api::core as native_core;
-    use crate::fork_ext::perf_alloc::measure;
+    use crate::test_build::perf_alloc::measure;
     let mut p = ready();
     native_core::fixture_demand(false);
     native_core::manager_demand(false);
@@ -1076,7 +1076,7 @@ fn performance_busy_world_disabled_vms_leave_packet_and_frame_capture_quiescent(
         native_events::clear(host);
     }
     assert!(!native_core::capture_requested());
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let event = net::session::Event::State {
         channel: 1,
         data: vec![],
@@ -1090,7 +1090,7 @@ fn performance_busy_world_disabled_vms_leave_packet_and_frame_capture_quiescent(
             p.mode = if frame % 2 == 0 { 0 } else { 13 };
             begin_iteration(&mut p, true);
             health_redraw(&mut p, true, false);
-            std::hint::black_box(p.forge_snapshot(None));
+            std::hint::black_box(p.host_snapshot(None));
             report.buttons = frame as u16;
             crate::modhost::prepare_controls(&mut report, true, true);
             for _ in 0..2 {
@@ -1128,7 +1128,7 @@ fn native_incremental_packets_preserve_group_target_and_hotbar_records() {
         ..Default::default()
     })];
     let h = Host::new().unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("groups=0;eqoa.events.on('group.changed',function() groups=groups+1 end)")
         .unwrap();
     let event = net::session::Event::GroupRoster {
@@ -1164,7 +1164,7 @@ fn native_incremental_packets_preserve_group_target_and_hotbar_records() {
     let capture = begin_game_event(&p, &event);
     p.target_info = Some(4);
     end_game_event(&p, capture);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("assert(eqoa.target.get().disposition==4)")
         .unwrap();
     let a = net::dump::Ability {
@@ -1198,7 +1198,7 @@ fn native_incremental_packets_preserve_group_target_and_hotbar_records() {
     end_game_event(&p, capture);
     h.execute("assert(eqoa.abilities.find('4660').ref==ability.ref);assert(eqoa.hotbar.list()[1].slots[2].ability==ability.ref)").unwrap();
     native_core::fixture_demand(true);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     native_core::fixture_demand(false);
     h.execute("assert(eqoa.hotbar.list()[1].slots[2].ability==ability.ref)")
         .unwrap();
@@ -1209,7 +1209,7 @@ fn native_incremental_packets_preserve_group_target_and_hotbar_records() {
         creature: Some(net::entity::Creature::default()),
         ..Default::default()
     }));
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let event = net::session::Event::State {
         channel: 1,
         data: vec![],
@@ -1253,9 +1253,9 @@ fn native_quiescent_metadata_matches_requested_snapshots_in_all_menu_modes() {
     for mode in [0, 1, 7, 13, 30, 33, 34, 36, 60] {
         p.mode = mode;
         native_core::fixture_demand(true);
-        let full = p.forge_snapshot(None);
+        let full = p.host_snapshot(None);
         native_core::fixture_demand(false);
-        let minimal = p.forge_snapshot(None);
+        let minimal = p.host_snapshot(None);
         assert_eq!(
             (
                 minimal.in_game,
@@ -1304,13 +1304,13 @@ fn perf_review_m1_motion_tick_and_non_motion_delivery() {
     native_core::fixture_demand(false);
     let h = Host::new().unwrap();
     let mut w = perf_review_walker();
-    p.forge_snapshot(Some(&w));
+    p.host_snapshot(Some(&w));
     h.execute("moves=0;eqoa.events.on('player.changed',function() moves=moves+1 end)")
         .unwrap();
     CORE.with(|c| c.borrow_mut().events.clear());
     for i in 1..=120 {
         w.cam.walk.phys.position.x = vi::fpu::F::new(i as f32);
-        p.forge_snapshot(Some(&w));
+        p.host_snapshot(Some(&w));
     }
     let count = || {
         CORE.with(|c| {
@@ -1325,7 +1325,7 @@ fn perf_review_m1_motion_tick_and_non_motion_delivery() {
     h.execute("assert(eqoa.player.get().position.x==120)")
         .unwrap();
     p.auto_attack = true;
-    p.forge_snapshot(Some(&w));
+    p.host_snapshot(Some(&w));
     assert_eq!(
         count(),
         2,
@@ -1333,12 +1333,12 @@ fn perf_review_m1_motion_tick_and_non_motion_delivery() {
     );
     native_core::iteration(true);
     w.cam.walk.phys.position.x = vi::fpu::F::new(121.);
-    p.forge_snapshot(Some(&w));
+    p.host_snapshot(Some(&w));
     assert_eq!(count(), 3);
     w.cam.walk.phys.position.x = vi::fpu::F::new(122.);
-    p.forge_snapshot(Some(&w));
+    p.host_snapshot(Some(&w));
     native_core::iteration(true);
-    p.forge_snapshot(Some(&w));
+    p.host_snapshot(Some(&w));
     assert_eq!(
         count(),
         4,
@@ -1350,7 +1350,7 @@ fn perf_review_m1_motion_tick_and_non_motion_delivery() {
 #[test]
 fn performance_busy_world_perf_review_m3_moving_player_bound() {
     use crate::modhost::api::core as native_core;
-    use crate::fork_ext::perf_alloc::measure;
+    use crate::test_build::perf_alloc::measure;
     let mut p = ready();
     native_core::fixture_demand(false);
     p.entities.slots = (0..200)
@@ -1389,7 +1389,7 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
         .collect();
     let h = Host::new().unwrap();
     let mut w = perf_review_walker();
-    p.forge_snapshot(Some(&w));
+    p.host_snapshot(Some(&w));
     h.execute("eqoa.events.on('player.changed',function() end)")
         .unwrap();
     super::capture::take_view_builds();
@@ -1398,7 +1398,7 @@ fn performance_busy_world_perf_review_m3_moving_player_bound() {
             native_core::iteration(frame % 4 == 0);
             w.cam.walk.phys.position.x = vi::fpu::F::new(ee::mul(frame as f32, 0.5));
             w.cam.walk.committed.position = w.cam.walk.phys.position;
-            let snap = p.forge_snapshot(Some(&w));
+            let snap = p.host_snapshot(Some(&w));
             h.snapshot.set(snap);
         }
     });
@@ -1426,7 +1426,7 @@ fn perf_review_l5_target_knowledge_survives_a_missing_roster_record() {
     let mut p = ready();
     native_core::fixture_demand(false);
     let h = Host::new().unwrap();
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     h.execute("seen=0;eqoa.events.on('cooldown.started',function(e) assert(e.data.ability==nil and e.data.ability_id==nil and e.data.display_key==17);seen=seen+1 end)").unwrap();
     let event = net::session::Event::AbilityLockout {
         index: 17,
@@ -1457,7 +1457,7 @@ fn perf_review_l5_target_knowledge_survives_a_missing_roster_record() {
         let capture = begin_game_event(&p, &event);
         end_game_event(&p, capture);
     }
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     CORE.with(|c| {
         assert_eq!(
             c.borrow()
@@ -1511,7 +1511,7 @@ fn perf_review_l5_target_knowledge_survives_a_missing_roster_record() {
     let capture = begin_game_event(&p, &event);
     p.abilities.get_mut(&987).unwrap().lockout = 0;
     end_game_event(&p, capture);
-    h.snapshot.set(p.forge_snapshot(None));
+    h.snapshot.set(p.host_snapshot(None));
     native_events::dispatch(&h).unwrap();
     h.execute("assert(seen==2)").unwrap();
     p.target = 0x7777;
@@ -1525,7 +1525,7 @@ fn perf_review_l5_target_knowledge_survives_a_missing_roster_record() {
     let capture = begin_game_event(&p, &event);
     p.target_info = Some(4);
     end_game_event(&p, capture);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("assert(eqoa.target.get()==nil)").unwrap();
     let event = net::session::Event::State {
         channel: 0,
@@ -1577,7 +1577,7 @@ fn live_regression_signed_icon_hashes_keep_modern_slots_separate() {
     });
     p.hud_menus
         .build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
-    let current = p.forge_snapshot(None);
+    let current = p.host_snapshot(None);
     let mut ability = p.abilities[&400].clone();
     ability.icon_front = (0xfedc_ba98u32 as i32) as i64;
     let event = net::session::Event::AbilityAdd {
@@ -1588,7 +1588,7 @@ fn live_regression_signed_icon_hashes_keep_modern_slots_separate() {
     let capture = begin_game_event(&p, &event);
     p.abilities.insert(400, ability);
     end_game_event(&p, capture);
-    host.snapshot.set(p.forge_snapshot(None));
+    host.snapshot.set(p.host_snapshot(None));
     host.execute("assert(eqoa.abilities.find('400').icon_foreground==0xfedcba98)")
         .unwrap();
 }
@@ -1619,12 +1619,12 @@ fn round4b_gate_group_excludes_player_and_keeps_inactive_members_unpositioned() 
             ..Default::default()
         },
     ];
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let host = Host::new().unwrap();
     host.execute("local m=eqoa.group.get().members;assert(#m==2 and m[1].id==0x200 and m[2].id==0x300);assert(m[1].position.x==1);assert(m[2].position==nil and not m[2].active);assert(eqoa.player.get().position==nil)").unwrap();
     p.group.in_group = false;
     super::capture::updates::inactive();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     host.execute("assert(#eqoa.group.get().members==0)")
         .unwrap();
 }
@@ -1717,7 +1717,7 @@ fn player_numeric_hp_uses_native_gauge_byte_not_exact_stat_ratio() {
     p.stats.stat[7] = 90;
     p.stats.stat[8] = 100;
     CORE.with(|c| c.borrow_mut().stats_received = true);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     begin_iteration(&mut p, false);
     let host = Host::new().unwrap();
     native::session(&host.lua).borrow_mut().addon = "eqoa_hud_numbers".into();
@@ -1770,7 +1770,7 @@ fn tot_mod_follows_the_targets_native_channels_including_the_player() {
     .unwrap();
     let render = |p: &mut Play| {
         super::capture::updates::inactive();
-        p.forge_snapshot(None);
+        p.host_snapshot(None);
         begin_iteration(p, false);
         hud_layer::clear_all();
         native_events::render(&host).unwrap();
@@ -2337,7 +2337,7 @@ fn round6b_non_item_chat_command_windows_weapon_sets_and_spellbook() {
 #[test]
 fn power_subscription_is_upstreams_row_alone_whatever_the_mana_mod_says() {
     // since sync 2026-11-15 upstream's Power Bars row asks the server for others' power
-    // (`settings::power_bars`, every frame); the fork's hook must never ask too, or the two
+    // (`settings::power_bars`, every frame); the build's hook must never ask too, or the two
     // would contradict each other every frame
     use crate::modhost::ui::toggles as options;
     crate::settings::testing::reset(false);
@@ -2475,7 +2475,7 @@ fn round4_map_view_projects_native_player_scale_and_rejects_pregame() {
     walker.cam.walk.phys.position.y.0 = 50.0;
     walker.cam.walk.phys.position.z.0 = 200.0;
     let h = Host::new().unwrap();
-    p.forge_snapshot(Some(&walker));
+    p.host_snapshot(Some(&walker));
     h.execute("v=assert(eqoa.map.view{size=200});local x,y,inside=v.project(268,200);assert(math.abs(x-150)<0.01 and math.abs(y-100)<0.01 and inside);local x,z=v.unproject(100,100);assert(math.abs(x-100)<0.01 and math.abs(z-200)<0.01);local _,_,inside=v.project(99999,200);assert(not inside);local bad,e=eqoa.map.view{center={x=0,z=0}};assert(bad==nil and e.code=='invalid_argument')").unwrap();
     h.execute("local x,z=v.unproject(180,180);local _,_,inside=v.project(x,z);assert(not inside,'square corner is outside the visible circle')").unwrap();
     CORE.with(|c| c.borrow_mut().reset("test"));
@@ -2587,10 +2587,10 @@ fn round4_guide_follows_live_entity_and_lost_is_owner_scoped() {
 fn round4_point_guide_rejects_bad_coordinates_and_ends_on_world_loss() {
     let mut p = Play::bundled_ui_fixture();
     let h = Host::new().unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("lost=false;eqoa.events.on('guide.lost',function(e) assert(e.data.reason=='world_left');lost=true end);local v,e=eqoa.map.set_guide{world_id=0,x=0/0,z=0};assert(v==nil and e.code=='invalid_argument');assert(eqoa.map.set_guide{world_id=0,x=1,z=2})").unwrap();
     p.quit = true;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     native_events::dispatch(&h).unwrap();
     h.execute("assert(lost)").unwrap();
     assert_eq!(crate::modhost::api::guides::guide_count(), 0);
@@ -2749,7 +2749,7 @@ fn round4_entity_dots_are_plain_columns_of_the_creatures_the_native_minimap_draw
     .unwrap();
 }
 
-/// With no addon enabled the fork's per-frame hooks in the play phase stay lazy: nothing is captured,
+/// With no addon enabled the build's per-frame hooks in the play phase stay lazy: nothing is captured,
 /// queued or built (the work counters stay at zero), whatever the scene. Under `R4P_PLAY_SAMPLES` (a
 /// small count by default; the timing batch raises it) each hook's mean cost is printed.
 #[test]
@@ -2784,8 +2784,8 @@ fn round4_play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
         }
         eprintln!("R4P play hook (addons off) {label}: {:.4} ms/frame", t.elapsed().as_secs_f64() * 1e3 / n as f64);
     };
-    time("forge_snapshot", &mut || {
-        let s = p.forge_snapshot(Some(&walker));
+    time("host_snapshot", &mut || {
+        let s = p.host_snapshot(Some(&walker));
         assert!(s.capture_pending, "the inactive snapshot says capture is pending");
     });
     time("begin/end_game_event", &mut || {
@@ -2813,7 +2813,7 @@ fn round4_play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
 fn entity_updates_keep_the_list_right_through_removals_and_the_changed_keys_are_exact() {
     use crate::modhost::api::core::{CORE};
     let mut p = Play::bundled_ui_fixture();
-    let _ = p.forge_snapshot(None);
+    let _ = p.host_snapshot(None);
     let creature = |id: u32, x: f32| net::entity::Entity {
         id,
         kind: net::entity::TYPE_CREATURE,
@@ -3164,7 +3164,7 @@ fn round7c_waypoint_writes_require_a_grant() {
     let mut p = ready();
     p.map = crate::map::testing::up((640, 448));
     let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     host.execute(r#"
         local req, err = eqoa.map.set_waypoint{world_id=0, x=25300, z=15200}
         assert(req == nil and err.code == 'permission_denied', 'set requires eqoa.map.waypoint')
@@ -3184,7 +3184,7 @@ fn round7c_waypoint_checks_the_addressed_native_ground_at_dispatch() {
     let mut p = ready();
     p.map = crate::map::testing::up((640, 448));
     let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let set = |p: &mut Play, lua_point: &str| {
         host.execute(&format!("req, err = eqoa.map.set_waypoint{lua_point}")).unwrap();
         p.bags_broker_tick();
@@ -3223,7 +3223,7 @@ fn round7c_disable_clears_every_world_the_mod_still_owns() {
     p.map = crate::map::testing::up((640, 448));
     p.map.round7c_add_calibrated_world(1);
     let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     for world in [0, 1] {
         host.execute(&format!("assert(eqoa.map.set_waypoint{{world_id={world}, x=22000, z=15000}})")).unwrap();
         p.bags_broker_tick();
@@ -3249,7 +3249,7 @@ fn round7c_player_owns_a_pin_replaced_at_the_same_position() {
     assert!(p.map.click([320., 224.], false));
     assert_eq!(p.map.waypoint(0), None);
     let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     host.execute(&format!("assert(eqoa.map.set_waypoint{{world_id=0, x={}, z={}}})", point[0], point[1])).unwrap();
     p.bags_broker_tick();
     assert!(p.map.click([320., 224.], false));
@@ -3272,7 +3272,7 @@ fn round7c_other_mods_identical_pin_survives_disable_in_the_same_step() {
     p.map = crate::map::testing::up((640, 448));
     let first = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
     let second = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     let set = "assert(eqoa.map.set_waypoint{world_id=0, x=22000, z=15000})";
     first.execute(set).unwrap();
     p.bags_broker_tick();
@@ -3298,7 +3298,7 @@ fn round7c_disabled_mods_pin_does_not_return_after_a_logout() {
     let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
     let mut a = ready();
     a.map = crate::map::testing::up((640, 448));
-    a.forge_snapshot(None);
+    a.host_snapshot(None);
     host.execute("assert(eqoa.map.set_waypoint{world_id=0, x=22000, z=15000})").unwrap();
     a.bags_broker_tick();
     assert_eq!(a.map.waypoint(0), Some([22000., 15000.]));
@@ -3307,7 +3307,7 @@ fn round7c_disabled_mods_pin_does_not_return_after_a_logout() {
     assert!(crate::settings::waypoints().is_empty(), "cleared when the world closed");
     let mut b = ready();
     b.map = crate::map::testing::up((640, 448));
-    b.forge_snapshot(None);
+    b.host_snapshot(None);
     b.bags_broker_tick();
     b.map.round7c_read_waypoints();
     b.bags_broker_tick();
@@ -3328,18 +3328,18 @@ fn round7c_mod_pin_ownership_carries_across_characters_until_compared() {
     let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
     let mut a = ready();
     a.map = crate::map::testing::up((640, 448));
-    a.forge_snapshot(None);
+    a.host_snapshot(None);
     host.execute("assert(eqoa.map.set_waypoint{world_id=0, x=22000, z=15000})").unwrap();
     a.bags_broker_tick();
     drop(a);
     let mut b = ready();
     b.map = crate::map::testing::up((640, 448));
-    b.forge_snapshot(None);
+    b.host_snapshot(None);
     b.bags_broker_tick();
     b.bags_broker_tick();
     b.map.round7c_read_waypoints();
     b.bags_broker_tick();
-    b.forge_snapshot(None);
+    b.host_snapshot(None);
     host.execute(r#"
         local w = assert(eqoa.map.get().waypoint, 'the pin shows for the next character')
         assert(w.owner == 'test', 'still the mod pin: ' .. tostring(w.owner))
@@ -3425,7 +3425,7 @@ fn the_stat_window_can_be_rebuilt_from_the_api() {
         p.session.stat_figures = figs;
         // a changed number moves the memoised record too
         p.stats.stat[12] += 1;
-        p.forge_snapshot(None);
+        p.host_snapshot(None);
         let mut expect = crate::statwnd::facts(&p.stats.stat, &p.stats.base);
         expect.figures = figs;
         let got = stat_window_facts_from_lua(&host);
@@ -3454,7 +3454,7 @@ fn the_support_windows_open_when_a_mod_asks() {
 }
 
 #[test]
-fn live_regression_extended_carousel_keeps_stock_forge_and_native_bar_indices() {
+fn live_regression_extended_carousel_keeps_stock_host_and_native_bar_indices() {
     struct Restore(crate::settings::ClientOptions);
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -3505,7 +3505,7 @@ fn live_regression_extended_carousel_keeps_stock_forge_and_native_bar_indices() 
     );
     assert_eq!(p.hud_menus.defs[4].entries[0].id, 410);
     assert_eq!(p.hud_menus.defs[5].entries[0].id, 415);
-    host.snapshot.set(p.forge_snapshot(None));
+    host.snapshot.set(p.host_snapshot(None));
     host.execute(
         r#"
         local bars=eqoa.hotbar.list()
@@ -3520,7 +3520,7 @@ fn live_regression_extended_carousel_keeps_stock_forge_and_native_bar_indices() 
 }
 
 /// A chat line accepted for sending stays queued while a window (mode 60) is up, goes out when it closes, and a line
-/// still queued when the world is lost is dropped and said so. (Through the removed `frontiers_forge.chat` adapter
+/// still queued when the world is lost is dropped and said so. (Through the removed legacy chat adapter
 /// before; now through the queue `eqoa.actions` uses.)
 #[test]
 fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
@@ -3529,7 +3529,7 @@ fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
     let mut p = ready();
     chat::take_outgoing_chat();
     let host = Host::new().unwrap();
-    host.snapshot.set(p.forge_snapshot(None));
+    host.snapshot.set(p.host_snapshot(None));
     let sink = || Some(native::diagnostic_sink(&host.lua));
     assert!(chat::queue_owned(None, "hello".into(), sink()));
     assert_eq!(chat::pending_for_test(), 1);
@@ -3556,11 +3556,11 @@ fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
 fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
     let mut p = Play::bundled_ui_fixture();
     let h = Host::new().unwrap();
-    let first = p.forge_snapshot(None);
+    let first = p.host_snapshot(None);
     assert!(first.in_game);
     h.execute("assert(eqoa.player.get().hp.current == 2500); assert(#eqoa.abilities.list() == 5); assert(eqoa.entities.find(2002) ~= nil); assert(#eqoa.group.get().members == 2)").unwrap();
     super::capture::take_view_builds();
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     assert_eq!(super::capture::take_view_builds(), 0, "second frame must use cache");
     h.execute("name_before = eqoa.entities.find(2002).name").unwrap();
     // Negative control: a cached old frame must fail after a real entity packet.
@@ -3568,8 +3568,8 @@ fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
     let capture = begin_game_event(&p, &event);
     p.entities.slots[1].as_mut().unwrap().creature.as_mut().unwrap().name = "Changed Snake".into();
     end_game_event(&p, capture);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     h.execute("assert(eqoa.entities.find(2002).name == 'Changed Snake' and name_before ~= 'Changed Snake')").unwrap();
     p.session.self_id = None;
-    assert!(!p.forge_snapshot(None).in_game);
+    assert!(!p.host_snapshot(None).in_game);
 }

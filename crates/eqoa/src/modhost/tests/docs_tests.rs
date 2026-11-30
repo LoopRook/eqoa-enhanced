@@ -197,7 +197,7 @@ fn run_package(addon: &DiscoveredAddon, data: PathBuf) -> Result<Vec<String>, St
     let mut context = imgui_context();
     let mut diagnostics = Vec::new();
     for frame in 0..3 {
-        let snapshot = play.forge_snapshot(Some(&walker)).managed();
+        let snapshot = play.host_snapshot(Some(&walker)).managed();
         assert!(snapshot.in_game, "the fixture is in the world");
         host.begin_iteration();
         host.snapshot.set(snapshot);
@@ -563,18 +563,18 @@ fn pins() -> Vec<Pin> {
             "modhost/vm/host.rs", "INSTRUCTION_BUDGET: u32 = 4_000_000",
             "modhost/tests/native_tests.rs", "native_iteration_shares_instruction_budget_across_entry_and_callbacks"),
         pin!(files, "1 MiB", "modhost/vm/file_io.rs", "MAX_BYTES: usize = 1024 * 1024",
-            "modhost/vm/file_io.rs", "forge_modern_io_rejects_traversal_code_other_addons_and_oversized_files"),
+            "modhost/vm/file_io.rs", "host_modern_io_rejects_traversal_code_other_addons_and_oversized_files"),
         pin!(files, "16 MiB", "modhost/vm/sandbox.rs", "size > 16 * 1024 * 1024",
             "modhost/tests/native_tests.rs", "native_storage_quota_combines_private_files_default_settings_and_named_profiles"),
         pin!("Files open at once through `io.open`", "16", "modhost/vm/file_io.rs", "registry.files.len() >= 16",
-            "modhost/vm/file_io.rs", "forge_modern_io_iterator_gc_keeps_memory_budget_and_close_releases_it"),
+            "modhost/vm/file_io.rs", "host_modern_io_iterator_gc_keeps_memory_budget_and_close_releases_it"),
         pin!("HUD draw calls per mod per frame (`eqoa.hud.text` and the like)", "256",
             "modhost/ui/hud_layer.rs", "MAX_COMMANDS_PER_MOD_PER_FRAME: usize = 256",
             "modhost/ui/hud_layer.rs", "text_and_utf16_storage_survive_clear_and_command_limit_rejection"),
         pin!("ImGui calls in one run of a mod's handlers", "131,072", "modhost/ui/imgui.rs", "CALL_BUDGET: usize = 131_072",
             "modhost/tests/docs_tests.rs", "docs_limit_imgui_calls_are_131072_a_run"),
         pin!("Drawn ImGui geometry per mod per frame", "524,288", "modhost/ui/drawlist.rs", "GEOMETRY_LIMIT: usize = 524_288",
-            "modhost/tests/bridge_drawlist_tests.rs", "forge_drawlist_geometry_budget_is_shared_across_invocations_in_one_frame"),
+            "modhost/tests/bridge_drawlist_tests.rs", "host_drawlist_geometry_budget_is_shared_across_invocations_in_one_frame"),
         pin!("ImGui scopes open at once (`Begin`, `BeginChild`, pushes)", "64", "modhost/ui/imgui.rs", "self.stack.len() >= 64",
             "modhost/tests/docs_tests.rs", "docs_limit_imgui_scopes_are_64"),
         pin!(actions, "32", broker, "MAX_QUEUED_PER_VM: usize = 32", broker, rates),
@@ -608,9 +608,9 @@ fn pins() -> Vec<Pin> {
         pin!(commands, "4 KiB", "modhost/vm/exchange.rs", "&mut 256, &mut 4096",
             "modhost/vm/file_io.rs", "round4b_review_commands_preserve_other_events_and_sender_fairness"),
         pin!("Fonts and sounds held", "16 each", "modhost/ui/fonts.rs", "MAX_FONT_HANDLES: usize = 16",
-            "modhost/ui/fonts.rs", "forge_fonts_handle_and_size_limits"),
+            "modhost/ui/fonts.rs", "host_fonts_handle_and_size_limits"),
         pin!("Fonts and sounds held", "16 each", "modhost/ui/sound.rs", "MAX_SOUND_HANDLES: usize = 16",
-            "modhost/ui/sound.rs", "forge_sound_handle_and_file_size_limits"),
+            "modhost/ui/sound.rs", "host_sound_handle_and_file_size_limits"),
         pin!("Imported copies kept", "3", "modhost/vm/player_files.rs", ".skip(3)",
             "modhost/vm/file_io.rs", "round4b_review_import_ids_survive_enable_and_staging_cannot_starve_saves"),
     ]

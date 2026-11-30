@@ -34,7 +34,7 @@ fn text(h: &Host, expr: &str) -> String {
     h.lua.load(format!("return tostring({expr})")).eval().unwrap()
 }
 
-/// The switch lives in the fork's settings file: a test that turns it on must leave it off.
+/// The switch lives in the build's settings file: a test that turns it on must leave it off.
 struct SwitchOff;
 impl Drop for SwitchOff {
     fn drop(&mut self) {
@@ -377,7 +377,7 @@ fn a1_the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
     // the Stats Box answers the game's own Stat Window key, so its own key is an extra and is unbound until the player binds it
     for (addon, default) in [("eqoa_stats_box", ""), ("eqoa_bag_viewer", "shift+b"), ("eqoa_spellbook", "shift+k"), ("eqoa_quest_journal", "shift+j")] {
         // the Stats Box is kept as an example (docs/modding/examples) since 2026-11-27; the others are bundled
-        let folder = if addon == "eqoa_stats_box" { crate::fork_ext::example_mods::dir(addon) } else { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").join(addon) };
+        let folder = if addon == "eqoa_stats_box" { crate::test_build::example_mods::dir(addon) } else { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").join(addon) };
         let manifest = std::fs::read_to_string(folder.join("main.lua")).unwrap();
         assert!(manifest.contains(&format!("default_key = \"{default}\"")), "{addon} declares {default}");
         bindpage::register(addon, if addon == "eqoa_stats_box" { "toggle" } else { "open" }, default, addon);
@@ -456,7 +456,7 @@ fn a1_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match
 }
 
 /// The Lua state has an 8 MiB ceiling (`host.rs`). The new bindings are a few dozen small functions: they must leave
-/// the base host far from it, because the forge host test that tries a 32 MiB string and then loads a module is
+/// the base host far from it, because the legacy host test that tries a 32 MiB string and then loads a module is
 /// the first to notice a host that has grown.
 #[test]
 fn a1_the_new_bindings_leave_the_lua_ceiling_far_away() {

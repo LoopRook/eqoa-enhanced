@@ -44,7 +44,7 @@ mod tests {
         bytes
     }
     #[test]
-    fn forge_game_health_ordered_receipts_reentry_short_packet_and_connect_gap() {
+    fn host_game_health_ordered_receipts_reentry_short_packet_and_connect_gap() {
         let mut state = GameHealth::default();
         assert!(!state.snapshot(true, true).is_available());
         state.receive(&packet(70, 100));
@@ -72,7 +72,7 @@ mod tests {
         assert!(!GameHealth::default().snapshot(true, true).is_available());
     }
     #[test]
-    fn forge_game_health_zero_hp_is_valid_death_and_cache_tracks_both_transitions() {
+    fn host_game_health_zero_hp_is_valid_death_and_cache_tracks_both_transitions() {
         let mut state = GameHealth::default();
         state.receive(&packet(0, 100));
         assert!(state.snapshot(true, true).is_available());

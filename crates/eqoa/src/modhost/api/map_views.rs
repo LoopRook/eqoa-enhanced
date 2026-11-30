@@ -610,7 +610,7 @@ mod tests {
         p.map.open = false;
         let walker = crate::play::Play::bundled_ui_walker();
         let h = Host::new().unwrap();
-        h.snapshot.set(p.forge_snapshot(Some(&walker)));
+        h.snapshot.set(p.host_snapshot(Some(&walker)));
         Textures::install(&bank, &h.lua).unwrap();
         h.lua.set_app_data(bank.clone());
         let claims = Rc::new(RefCell::new(visibility::HudClaimsRegistry::new()));
@@ -683,7 +683,7 @@ mod tests {
         h.execute("for i=1,6 do local w=assert(eqoa.map.view{});assert(w:close()) end")
             .unwrap();
         crate::modhost::ui::hud_layout::set_window_size(1920, 1080);
-        p.forge_snapshot(Some(&walker));
+        p.host_snapshot(Some(&walker));
         h.execute("assert(v.texture==nil)").unwrap();
         crate::modhost::api::events::clear(&h);
         h.execute("assert(v.texture==nil);local x,e=v.project(0,0);assert(x==nil and e.code=='stale_handle')").unwrap();

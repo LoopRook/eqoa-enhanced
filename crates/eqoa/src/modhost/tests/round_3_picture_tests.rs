@@ -6,7 +6,7 @@
 //! native drawing of the same game-shaped state at two window sizes
 //! (640x480 and 1280x720). Committed PNG references execute develop
 //! (`dde6ecc`) drawing: `statbox.rs`'s frame/columns, `Hud::draw_target_of_target`,
-//! the group/target mana gauges and `fork_ext/hud.rs`'s readouts. Without a GPU
+//! the group/target mana gauges and the build's HUD readouts. Without a GPU
 //! adapter the test prints SKIP and returns.
 
 use super::*;
@@ -39,7 +39,7 @@ impl Drop for TestDir {
 fn bundled_tree() -> TestDir {
     let root = TestDir::new();
     // the bundled mods and the Stats Box, an example mod since it left the bundle on 2026-11-27 (docs/modding/examples)
-    for file in crate::fork_ext::example_mods::with_bundled() {
+    for file in crate::test_build::example_mods::with_bundled() {
         let path = root.path().join(file.path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, file.data).unwrap();
@@ -1025,7 +1025,7 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
     mana.execute("assert(eqoa.options.get('mana_bars') == true)")
         .unwrap();
     nums.execute("assert(eqoa.options.get('hud_numbers') and eqoa.options.get('xp_details') and eqoa.options.get('target_hp_percent'))").unwrap();
-    // Change the same item the native Enhanced HUD page changes; Lua must observe it. (The mod's row: an ordinary mod option row
+    // Change the same item the native HUD page of the build changes; Lua must observe it. (The mod's row: an ordinary mod option row
     // since the Stats Box left the bundle on 2026-11-27; it had the fixed item 2000 until then.)
     let rows = crate::modhost::ui::toggles::item_ids_of("eqoa_stats_box");
     assert_eq!(rows.len(), 1, "the row the mod's main.lua registered: {rows:?}");

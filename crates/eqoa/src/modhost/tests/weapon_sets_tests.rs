@@ -40,7 +40,7 @@ fn weapon_sets_api_returns_native_icons_selection_and_availability() {
     )
     .unwrap();
     host.lua
-        .set_named_registry_value("__forge_icon_mod", icon)
+        .set_named_registry_value("__host_icon_mod", icon)
         .unwrap();
     host.lua
         .globals()

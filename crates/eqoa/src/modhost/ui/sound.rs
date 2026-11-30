@@ -1,7 +1,7 @@
 //! Windows MCI-backed sound bank behind the `eqoa.sound` module.
 //!
 //! Implements the services `load_sound`, `play_sound`, `stop_sound`, `is_sound_playing`,
-//! `SetSoundVolume`, and `ReleaseSound` matching the pinned FrontiersForge C++
+//! `SetSoundVolume`, and `ReleaseSound` matching the pinned legacy C++
 //! reference (`audio_manager.cpp` / `core.cpp`). Sound playback is routed through
 //! the Windows Media Control Interface (`winmm.dll`) independently of the shared
 //! `snd`/audio stack.
@@ -50,7 +50,7 @@ fn allocate_bank_owner_id() -> Result<u64, SoundDiagnostic> {
         .map_err(|_| SoundDiagnostic::IdExhausted("bank owner token exhausted"))
 }
 
-/// Checked positive sound identifier corresponding to FrontiersForge `int sound_id`.
+/// Checked positive sound identifier corresponding to legacy `int sound_id`.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 pub struct SoundId(u32);
 
@@ -523,7 +523,7 @@ impl SoundBank {
             };
             self.next_sound_id += 1;
 
-            let alias = format!("uiforge_snd_{:08x}_{}", self.owner_id, sound_id.as_u32());
+            let alias = format!("uihost_snd_{:08x}_{}", self.owner_id, sound_id.as_u32());
             let open_cmd = format!("open \"{}\" type mpegvideo alias {}", canonical_str, alias);
             if let Err(err) = self.backend.send(&open_cmd) {
                 // Linux and macOS: a format that does not play is said by name; no host path is shown to a mod.
@@ -959,13 +959,13 @@ impl SoundBank {
     ) -> LuaResult<()> {
         #[cfg(unix)]
         crate::modhost::vm::rooted::register_addon(addon);
-        let forge = crate::modhost::vm::services::get(lua)?;
+        let legacy = crate::modhost::vm::services::get(lua)?;
         let script_root = addon.script_root.clone();
         let resource_dirs = addon.resource_dirs.clone();
 
         let bank = owner.clone();
         let event_owner = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::LOAD_SOUND,
             lua.create_function(move |lua, path: String| {
                 let mut bank = bank.borrow_mut();
@@ -1022,7 +1022,7 @@ impl SoundBank {
 
         crate::modhost::api::media::sound(lua, owner)?;
         let bank = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::PLAY_SOUND,
             lua.create_function(
                 move |_, (sound_id, options): (Option<i64>, Option<Table>)| {
@@ -1052,7 +1052,7 @@ impl SoundBank {
         )?;
 
         let bank = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::STOP_SOUND,
             lua.create_function(move |_, sound_id: Option<i64>| {
                 let mut bank = bank.borrow_mut();
@@ -1062,7 +1062,7 @@ impl SoundBank {
         )?;
 
         let bank = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::IS_SOUND_PLAYING,
             lua.create_function(move |_, sound_id: Option<i64>| {
                 let mut bank = bank.borrow_mut();
@@ -1072,7 +1072,7 @@ impl SoundBank {
         )?;
 
         let bank = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::SET_SOUND_VOLUME,
             lua.create_function(move |_, (sound_id, volume): (Option<i64>, f32)| {
                 let mut bank = bank.borrow_mut();
@@ -1082,7 +1082,7 @@ impl SoundBank {
         )?;
 
         let bank = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::RELEASE_SOUND,
             lua.create_function(move |_, sound_id: Option<i64>| {
                 let mut bank = bank.borrow_mut();
@@ -1188,7 +1188,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_volume_validation_and_clamping() {
+    fn host_sound_volume_validation_and_clamping() {
         assert_eq!(validate_volume(0.5).unwrap(), 0.5);
         assert_eq!(validate_volume(-0.5).unwrap(), 0.0);
         assert_eq!(validate_volume(1.5).unwrap(), 1.0);
@@ -1211,7 +1211,7 @@ mod tests {
         bank.sounds.insert(
             id,
             SoundRecord {
-                alias: "uiforge_snd_test_1".to_string(),
+                alias: "uihost_snd_test_1".to_string(),
                 canonical_path: PathBuf::from("dummy.wav"),
                 file_size: 100,
                 close_attempts: 0,
@@ -1234,7 +1234,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_path_sanitization_rejects_dangerous_inputs() {
+    fn host_sound_path_sanitization_rejects_dangerous_inputs() {
         assert!(sanitize_path_string("normal_path.wav").is_ok());
         assert!(sanitize_path_string("sub/dir/audio.wav").is_ok());
 
@@ -1273,7 +1273,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_bank_defaults_inactive_and_blocks_playback() {
+    fn host_sound_bank_defaults_inactive_and_blocks_playback() {
         let mut bank = SoundBank::with_owner_id_and_backend(101, Box::new(NoopBackend));
         assert!(!bank.is_active());
         assert!(!bank.play_sound(Some(SoundId(1)), None));
@@ -1293,7 +1293,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_monotonic_id_exhaustion_guard() {
+    fn host_sound_monotonic_id_exhaustion_guard() {
         let mut bank = SoundBank::with_owner_id_and_backend(102, Box::new(NoopBackend));
         bank.set_active(true);
         bank.next_sound_id = MAX_SOUND_ID_U32 + 1;
@@ -1313,7 +1313,7 @@ mod tests {
     /// volume set, stops and is released (the mixer's samples are tested in `sound_mix.rs`). Control: the same bank with a WAV succeeds where the mp3 failed.
     #[test]
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    fn forge_sound_load_refuses_mp3_by_name_and_plays_wav_on_linux_and_macos() {
+    fn host_sound_load_refuses_mp3_by_name_and_plays_wav_on_linux_and_macos() {
         let shared: std::sync::Arc<std::sync::Mutex<crate::modhost::ui::sound_mix::Mixer>> = Default::default();
         let mut bank = SoundBank::with_owner_id_and_backend(102, Box::new(crate::modhost::ui::sound_mix::MixBackend::with_mixer(shared)));
         bank.set_active(true);
@@ -1340,7 +1340,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_nil_and_invalid_handles_are_safe_noops() {
+    fn host_sound_nil_and_invalid_handles_are_safe_noops() {
         let mut bank = SoundBank::with_owner_id_and_backend(103, Box::new(NoopBackend));
         bank.set_active(true);
 
@@ -1360,7 +1360,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_handle_and_file_size_limits() {
+    fn host_sound_handle_and_file_size_limits() {
         let mut bank = SoundBank::with_owner_id_and_backend(104, Box::new(NoopBackend));
         bank.set_active(true);
         let dir = temp_dir("bounds");
@@ -1378,7 +1378,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_close_failure_retains_record_and_bounds() {
+    fn host_sound_close_failure_retains_record_and_bounds() {
         let recorder = RecorderBackend::new(vec![Err("close failed".into())]);
         let mut bank = SoundBank::with_owner_id_and_backend(105, Box::new(recorder));
         bank.set_active(true);
@@ -1387,7 +1387,7 @@ mod tests {
         bank.sounds.insert(
             id,
             SoundRecord {
-                alias: "uiforge_snd_mock_1".to_string(),
+                alias: "uihost_snd_mock_1".to_string(),
                 canonical_path: PathBuf::from("mock.wav"),
                 file_size: 500,
                 close_attempts: MAX_CLOSE_RETRIES,
@@ -1414,7 +1414,7 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
-    fn forge_sound_real_mci_generated_wav_playback_or_explicit_device_skip() {
+    fn host_sound_real_mci_generated_wav_playback_or_explicit_device_skip() {
         let required = native_sound_required();
         let devices = unsafe { waveOutGetNumDevs() };
         if devices == 0 {
@@ -1486,16 +1486,16 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_lua_bindings_contract_and_nil_safety() {
+    fn host_sound_lua_bindings_contract_and_nil_safety() {
         let lua = Lua::new();
-        let uiforge_table = lua.create_table().expect("create table");
+        let uihost_table = lua.create_table().expect("create table");
         let bank = Rc::new(RefCell::new(SoundBank::with_owner_id_and_backend(
             107,
             Box::new(NoopBackend),
         )));
         bank.borrow_mut().set_active(true);
         let script_root = std::env::temp_dir();
-        lua.set_named_registry_value("eqoa_services", uiforge_table.clone()).unwrap();
+        lua.set_named_registry_value("eqoa_services", uihost_table.clone()).unwrap();
         crate::modhost::vm::services::test_global(&lua).unwrap();
         SoundBank::install_for_addon(
             &bank,
@@ -1518,7 +1518,7 @@ mod tests {
             },
         )
         .unwrap();
-        lua.set_named_registry_value("eqoa_services", uiforge_table).unwrap();
+        lua.set_named_registry_value("eqoa_services", uihost_table).unwrap();
         crate::modhost::vm::services::test_global(&lua).unwrap();
 
         let script = r#"
@@ -1543,7 +1543,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_recorder_open_play_stop_volume_release_syntax_and_order() {
+    fn host_sound_recorder_open_play_stop_volume_release_syntax_and_order() {
         let dir = temp_dir("recorder");
         let wav_path = dir.join("silence.wav");
         std::fs::write(&wav_path, generate_minimal_pcm_wav(8)).unwrap();
@@ -1576,11 +1576,11 @@ mod tests {
 
         let log = bank.backend_log();
         assert!(log[0].starts_with("open \""));
-        assert!(log[0].contains("type mpegvideo alias uiforge_snd_"));
+        assert!(log[0].contains("type mpegvideo alias uihost_snd_"));
         assert_eq!(
             log[1],
             format!(
-                "setaudio uiforge_snd_{:08x}_{} volume to 750",
+                "setaudio uihost_snd_{:08x}_{} volume to 750",
                 bank.owner_id,
                 id.as_u32()
             )
@@ -1588,36 +1588,36 @@ mod tests {
         assert_eq!(
             log[2],
             format!(
-                "seek uiforge_snd_{:08x}_{} to start",
+                "seek uihost_snd_{:08x}_{} to start",
                 bank.owner_id,
                 id.as_u32()
             )
         );
         assert_eq!(
             log[3],
-            format!("play uiforge_snd_{:08x}_{}", bank.owner_id, id.as_u32())
+            format!("play uihost_snd_{:08x}_{}", bank.owner_id, id.as_u32())
         );
         assert_eq!(
             log[4],
             format!(
-                "setaudio uiforge_snd_{:08x}_{} volume to 250",
+                "setaudio uihost_snd_{:08x}_{} volume to 250",
                 bank.owner_id,
                 id.as_u32()
             )
         );
         assert_eq!(
             log[5],
-            format!("stop uiforge_snd_{:08x}_{}", bank.owner_id, id.as_u32())
+            format!("stop uihost_snd_{:08x}_{}", bank.owner_id, id.as_u32())
         );
         assert_eq!(
             log[6],
-            format!("close uiforge_snd_{:08x}_{}", bank.owner_id, id.as_u32())
+            format!("close uihost_snd_{:08x}_{}", bank.owner_id, id.as_u32())
         );
     }
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_recorder_restart_replaces_play_and_loop_repeat() {
+    fn host_sound_recorder_restart_replaces_play_and_loop_repeat() {
         let dir = temp_dir("recorder_loop");
         let wav_path = dir.join("silence.wav");
         std::fs::write(&wav_path, generate_minimal_pcm_wav(8)).unwrap();
@@ -1649,12 +1649,12 @@ mod tests {
         let log = bank.backend_log();
         assert_eq!(
             log[3],
-            format!("play uiforge_snd_{:08x}_{}", bank.owner_id, id.as_u32())
+            format!("play uihost_snd_{:08x}_{}", bank.owner_id, id.as_u32())
         );
         assert_eq!(
             log[6],
             format!(
-                "play uiforge_snd_{:08x}_{} repeat",
+                "play uihost_snd_{:08x}_{} repeat",
                 bank.owner_id,
                 id.as_u32()
             )
@@ -1663,7 +1663,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_recorder_failed_close_retains_accounting_and_limits() {
+    fn host_sound_recorder_failed_close_retains_accounting_and_limits() {
         let dir = temp_dir("recorder_close_fail");
         let wav_path = dir.join("silence.wav");
         std::fs::write(&wav_path, generate_minimal_pcm_wav(8)).unwrap();
@@ -1691,7 +1691,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_recorder_quota_rejects_before_os_open() {
+    fn host_sound_recorder_quota_rejects_before_os_open() {
         let dir = temp_dir("recorder_quota");
         let wav_path = dir.join("silence.wav");
         std::fs::write(&wav_path, generate_minimal_pcm_wav(8)).unwrap();
@@ -1702,7 +1702,7 @@ mod tests {
         bank.sounds.insert(
             SoundId::new(1).unwrap(),
             SoundRecord {
-                alias: "uiforge_snd_filler".to_string(),
+                alias: "uihost_snd_filler".to_string(),
                 canonical_path: wav_path.clone(),
                 file_size: 1,
                 close_attempts: 0,
@@ -1713,7 +1713,7 @@ mod tests {
             bank.sounds.insert(
                 SoundId::new(i).unwrap(),
                 SoundRecord {
-                    alias: format!("uiforge_snd_filler_{i}"),
+                    alias: format!("uihost_snd_filler_{i}"),
                     canonical_path: wav_path.clone(),
                     file_size: 1,
                     close_attempts: 0,
@@ -1735,7 +1735,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_recorder_setaudio_seek_failure_ignored_for_play_boolean() {
+    fn host_sound_recorder_setaudio_seek_failure_ignored_for_play_boolean() {
         let dir = temp_dir("recorder_partial");
         let wav_path = dir.join("silence.wav");
         std::fs::write(&wav_path, generate_minimal_pcm_wav(8)).unwrap();
@@ -1761,7 +1761,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_absolute_path_outside_roots_rejected() {
+    fn host_sound_absolute_path_outside_roots_rejected() {
         let dir = temp_dir("abs_contain");
         let script_root = dir.join("addon");
         fs::create_dir_all(&script_root).unwrap();
@@ -1808,7 +1808,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_resource_root_outside_script_root_rejected() {
+    fn host_sound_resource_root_outside_script_root_rejected() {
         let dir = temp_dir("res_escape");
         let script_root = dir.join("addon");
         let external_res = dir.join("external_res");
@@ -1859,16 +1859,16 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_negative_zero_and_overflow_ids_rejected_in_lua() {
+    fn host_sound_negative_zero_and_overflow_ids_rejected_in_lua() {
         let lua = Lua::new();
-        let uiforge_table = lua.create_table().expect("create table");
+        let uihost_table = lua.create_table().expect("create table");
         let bank = Rc::new(RefCell::new(SoundBank::with_owner_id_and_backend(
             301,
             Box::new(NoopBackend),
         )));
         bank.borrow_mut().set_active(true);
         let script_root = std::env::temp_dir();
-        lua.set_named_registry_value("eqoa_services", uiforge_table.clone()).unwrap();
+        lua.set_named_registry_value("eqoa_services", uihost_table.clone()).unwrap();
         crate::modhost::vm::services::test_global(&lua).unwrap();
         SoundBank::install_for_addon(
             &bank,
@@ -1908,7 +1908,7 @@ mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    fn forge_sound_aggregate_budget_rejects_before_os_open() {
+    fn host_sound_aggregate_budget_rejects_before_os_open() {
         let dir = temp_dir("aggregate");
         let wav_path = dir.join("silence.wav");
         fs::write(&wav_path, generate_minimal_pcm_wav(8)).unwrap();
@@ -1931,7 +1931,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_close_retry_limit_retains_record() {
+    fn host_sound_close_retry_limit_retains_record() {
         let recorder = RecorderBackend::new(vec![
             Err("close 1".into()),
             Err("close 2".into()),
@@ -1945,7 +1945,7 @@ mod tests {
         bank.sounds.insert(
             id,
             SoundRecord {
-                alias: "uiforge_snd_retry_1".to_string(),
+                alias: "uihost_snd_retry_1".to_string(),
                 canonical_path: PathBuf::from("retry.wav"),
                 file_size: 100,
                 close_attempts: 0,
@@ -1974,7 +1974,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_diagnostics_ring_bounded_and_deduplicated() {
+    fn host_sound_diagnostics_ring_bounded_and_deduplicated() {
         let mut bank = SoundBank::with_owner_id_and_backend(304, Box::new(NoopBackend));
         bank.set_active(true);
 
@@ -1997,7 +1997,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_stop_query_volume_failure_records_diagnostic() {
+    fn host_sound_stop_query_volume_failure_records_diagnostic() {
         let dir = temp_dir("cmd_fail");
         let wav_path = dir.join("silence.wav");
         fs::write(&wav_path, generate_minimal_pcm_wav(8)).unwrap();
@@ -2035,7 +2035,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_diagnostic_message_truncation() {
+    fn host_sound_diagnostic_message_truncation() {
         let mut bank = SoundBank::with_owner_id_and_backend(306, Box::new(NoopBackend));
         let long_error = "x".repeat(5000);
         bank.record(SoundDiagnostic::MciCommandFailed {
@@ -2049,7 +2049,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_sound_diagnostic_truncation_respects_multibyte_boundary_and_dedup() {
+    fn host_sound_diagnostic_truncation_respects_multibyte_boundary_and_dedup() {
         let mut bank = SoundBank::with_owner_id_and_backend(307, Box::new(NoopBackend));
         // 2034 ASCII bytes followed by a 3-byte UTF-8 character, then more text.
         // With the 13-byte "MCI command \"\"" wrapper, byte 2048 of the full

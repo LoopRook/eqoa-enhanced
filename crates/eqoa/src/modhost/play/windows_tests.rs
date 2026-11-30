@@ -52,7 +52,7 @@ fn rig() -> (Play, Host) {
     };
     p.quests.titles = ["Bat Eyes", "The Militia"].iter().map(|t| crate::ui::wide(t)).collect();
     p.quests.stamp = 7;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     quests::refresh(&p, None);
     let host = Host::with_test_capabilities(&[
         "eqoa.actions.*",
@@ -200,7 +200,7 @@ fn a1_destroy_refuses_what_cannot_be_asked_and_a_yes_for_a_changed_slot() {
     host.execute("assert(closed[1].answer == 'yes' and closed[1].detail.sent == false)").unwrap();
     // dead: nothing is asked
     p.dump.inventory.items[1] = item(900_002, "Iron Ore", 12, 5, -1, -1);
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.destroy(inv.items[2].ref)");
     assert!(confirm::is_open());
     key(NamedKey::Escape);
@@ -210,7 +210,7 @@ fn a1_destroy_refuses_what_cannot_be_asked_and_a_yes_for_a_changed_slot() {
 fn rig3() -> (Play, Host) {
     let (mut p, host) = rig();
     p.dump.inventory.items.push(item(900_003, "Rat Pelt", 13, 3, -1, -1));
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     quests::refresh(&p, None);
     (p, host)
 }
@@ -332,7 +332,7 @@ fn a1_destroy_many_with_a_full_pack_names_twelve_stacks_and_counts_the_rest_so_y
     for n in 0..39 {
         p.dump.inventory.items.push(item(901_000 + n, &format!("Pebble {n:02}"), 100 + n as u32, 1, -1, -1));
     }
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     quests::refresh(&p, None);
     ask(&mut p, &host, "local t = {} for _, it in ipairs(eqoa.inventory.get().items) do t[#t + 1] = it.ref end return eqoa.actions.destroy_many(t)");
     host.execute("assert(results[1].ok == true and results[1].detail.asked == true, tostring(last_err and last_err.message))").unwrap();
@@ -359,7 +359,7 @@ fn a1_destroy_many_refuses_what_cannot_be_asked() {
     quests::refresh(&p, None);
     host.execute("old = eqoa.inventory.get().items[3].ref").unwrap();
     p.dump.inventory.items.retain(|it| it.item.name != "Rat Pelt");
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     quests::refresh(&p, None);
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.destroy_many({inv.items[2].ref, old})");
     host.execute("assert((last_err and last_err.code) == 'stale_handle' or (results[1] and results[1].code == 'stale_handle'))").unwrap();
@@ -655,7 +655,7 @@ fn rig_sell() -> (Play, Host) {
     };
     crate::play::npcw::held::merchant_mut(&mut p.npcw).visible = true;
     p.mode = 10;
-    p.forge_snapshot(None);
+    p.host_snapshot(None);
     quests::refresh(&p, None);
     (p, host)
 }

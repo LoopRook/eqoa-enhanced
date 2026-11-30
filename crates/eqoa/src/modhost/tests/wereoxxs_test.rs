@@ -15,8 +15,8 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc};
 struct ScratchDir(PathBuf);
 
 #[test]
-fn forge_review_reference_requires_explicit_environment() {
-    if std::env::var_os("EQOA_FORGE_REFERENCE").is_none() {
+fn host_review_reference_requires_explicit_environment() {
+    if std::env::var_os("EQOA_LEGACY_REFERENCE").is_none() {
         assert!(
             std::panic::catch_unwind(find_wereoxxs_scripts_root).is_err(),
             "unset reference must fail rather than silently find a developer folder"
@@ -26,7 +26,7 @@ fn forge_review_reference_requires_explicit_environment() {
 
 fn bundled_tree() -> ScratchDir {
     let root = ScratchDir::new();
-    for file in crate::fork_ext::bundled::EMBEDDED_FILES {
+    for file in crate::test_build::bundled::EMBEDDED_FILES {
         let path = root.0.join(file.path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, file.data).unwrap();
@@ -159,12 +159,12 @@ impl Drop for ScratchDir {
 // Fixture tests are explicitly ignored in plain CI runs. Opting in with
 // --include-ignored requires a valid pinned checkout; no developer fallback.
 fn find_wereoxxs_scripts_root() -> PathBuf {
-    let reference = std::env::var_os("EQOA_FORGE_REFERENCE")
-        .expect("needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)");
+    let reference = std::env::var_os("EQOA_LEGACY_REFERENCE")
+        .expect("needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)");
     let scripts = PathBuf::from(reference).join("scripts");
     assert!(
         scripts.join("wereoxxs_ui/wereoxxs_ui.lua").is_file(),
-        "EQOA_FORGE_REFERENCE must contain the pinned scripts tree: {}",
+        "EQOA_LEGACY_REFERENCE must contain the pinned scripts tree: {}",
         scripts.display()
     );
     scripts
@@ -288,7 +288,7 @@ impl TestGpu {
 }
 
 pub(in crate::modhost) fn rich_in_game_snapshot() -> Snapshot {
-    crate::play::Play::bundled_ui_fixture().forge_snapshot(None)
+    crate::play::Play::bundled_ui_fixture().host_snapshot(None)
 }
 
 fn create_test_play() -> crate::play::Play {
@@ -312,13 +312,13 @@ fn create_test_play() -> crate::play::Play {
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
-fn forge_claimed_enter_focuses_addon_input_and_say_window_stays_closed() {
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
+fn host_claimed_enter_focuses_addon_input_and_say_window_stays_closed() {
     replay_live_enter(false);
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
 fn live_regression_enter_after_focus_cleanup_reaches_wereoxxs_not_game_chat() {
     replay_live_enter(true);
 }
@@ -442,8 +442,8 @@ fn replay_live_enter(focus_cleanup: bool) {
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
-fn forge_unclaimed_enter_opens_say_window_as_before() {
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
+fn host_unclaimed_enter_opens_say_window_as_before() {
     use winit::keyboard::{Key, NamedKey};
 
     crate::modhost::ui::input::reset_input_state();
@@ -513,8 +513,8 @@ fn forge_unclaimed_enter_opens_say_window_as_before() {
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
-fn forge_addon_focused_typing_does_not_leak_keys_to_game() {
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
+fn host_addon_focused_typing_does_not_leak_keys_to_game() {
     use winit::keyboard::{Key, NamedKey, SmolStr};
 
     crate::modhost::ui::input::reset_input_state();
@@ -618,8 +618,8 @@ fn forge_addon_focused_typing_does_not_leak_keys_to_game() {
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
-fn forge_claimed_unsuppressed_key_delivers_to_addon_and_reaches_game() {
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
+fn host_claimed_unsuppressed_key_delivers_to_addon_and_reaches_game() {
     use winit::keyboard::{Key, SmolStr};
 
     crate::modhost::ui::input::reset_input_state();
@@ -634,7 +634,7 @@ fn forge_claimed_unsuppressed_key_delivers_to_addon_and_reaches_game() {
     let _bridge = Bridge::install(&host).unwrap();
 
     let setup = r#"
-        local Input = require('frontiers_forge.input')
+        local Input = require('legacy_api.input')
         local ok, err = Input.AcquireKey("tracker", string.byte("w"))
         assert(ok == true and err == nil)
         -- Explicitly DO NOT suppress 'w': addon is watching the key, not taking it from the game
@@ -661,7 +661,7 @@ fn forge_claimed_unsuppressed_key_delivers_to_addon_and_reaches_game() {
 
     // PollKeyEvents still delivers W to the claiming addon
     let poll = r#"
-        local Input = require('frontiers_forge.input')
+        local Input = require('legacy_api.input')
         local events = Input.PollKeyEvents("tracker")
         assert(#events == 1, "owner must receive polled events for claimed key")
         assert(events[1].key == string.byte("w") and events[1].is_down == true)
@@ -679,8 +679,8 @@ fn forge_claimed_unsuppressed_key_delivers_to_addon_and_reaches_game() {
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
-fn forge_dialog_receives_enter_even_when_addon_suppresses_enter() {
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
+fn host_dialog_receives_enter_even_when_addon_suppresses_enter() {
     use winit::keyboard::{Key, NamedKey};
 
     crate::modhost::ui::input::reset_input_state();
@@ -845,8 +845,8 @@ fn test_vui() -> vi::ui::Vui {
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
-fn forge_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat() {
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
+fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat() {
     use crate::modhost::vm::storage::Storage;
 
     crate::modhost::ui::input::reset_input_state();
@@ -967,8 +967,8 @@ fn forge_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat
 }
 
 #[test]
-#[ignore = "needs EQOA_FORGE_REFERENCE (pinned FrontiersForge 4026d5c / UiForge 6f2d125)"]
-fn forge_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
+#[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
+fn host_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
     use crate::modhost::vm::storage::Storage;
     use crate::modhost::ui::hud_claims::published_visibility;
 

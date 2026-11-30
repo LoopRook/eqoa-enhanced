@@ -169,7 +169,7 @@ fn snapshot_json() -> serde_json::Value {
 }
 
 fn game_hook_reads(p: &mut Play, data: &[u8]) {
-    // what the game's own arm does (`play.rs`, the 0x1102 arm) when the fork's hook does not take the reply
+    // what the game's own arm does (`play.rs`, the 0x1102 arm) when the build's hook does not take the reply
     let modes = Modes { recipe: p.mode == 6, experiment: p.mode == 37 };
     let words = words_of(p);
     let out = p.craft.recv(data, modes, &words, 0);
@@ -618,7 +618,7 @@ fn a8_the_tray_follows_the_real_bags_while_the_window_is_open() {
 
 #[test]
 fn a8_the_one_line_in_play_rs_offers_the_reply_to_the_mod_before_the_games_own_arm() {
-    // the arm is not reachable without a whole game loop, so the wiring is checked in the source: the fork's guard
+    // the arm is not reachable without a whole game loop, so the wiring is checked in the source: the build's guard
     // arm comes first, upstream's arm is unchanged after it, and nothing else mentions the hook. Without the guard
     // line the mod's session would miss every reply (the first test above shows what the game's arm alone does).
     let src = include_str!("../../play.rs").replace("\r\n", "\n");

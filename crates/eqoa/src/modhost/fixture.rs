@@ -1,6 +1,6 @@
 //! The one test helper that makes a folder of Lua files a mod this client runs: it writes the `mod.json` next to the
 //! entry script (`<name>.lua`, `main.lua` or `init.lua`, in that order), id and name the folder's name. Host tests used
-//! to put bare script folders in a mods folder (the FrontiersForge layout, which is not read any more); they call
+//! to put bare script folders in a mods folder (the legacy layout, which is not read any more); they call
 //! `eqoa1(root)` after writing their files and before `discover(root)`.
 use std::{fs, path::Path};
 

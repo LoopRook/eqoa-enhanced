@@ -5,7 +5,7 @@
 use mlua::{Lua, Table};
 
 pub(in crate::modhost) fn source(path: &str) -> String {
-    let file = crate::fork_ext::bundled::EMBEDDED_FILES
+    let file = crate::test_build::bundled::EMBEDDED_FILES
         .iter()
         .find(|f| f.path == path)
         .unwrap_or_else(|| panic!("the Bag Viewer ships {path}"));

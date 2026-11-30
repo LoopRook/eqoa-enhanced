@@ -928,7 +928,7 @@ impl Bridge {
         state.active = false;
         state.context = std::ptr::null_mut();
         result?;
-        // UiForge recovers after a successful script run (including a Lua
+        // Legacy UI recovers after a successful script run (including a Lua
         // pcall that caught its own error); only an escaping error disables it.
         // Preserve the real error above, without promoting recovered scopes to
         // a second, fabricated fatal error.
@@ -985,7 +985,7 @@ mod tests {
     use dear_imgui_rs::{Context, sys};
 
     #[test]
-    fn forge_bridge_renders_real_lines_preserves_returns_and_rejects_expired_handles() {
+    fn host_bridge_renders_real_lines_preserves_returns_and_rejects_expired_handles() {
         let mut context = Context::create();
         context
             .set_ini_filename::<std::path::PathBuf>(None)
@@ -1038,7 +1038,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_bridge_retro_health_hearts_slice_contracts() {
+    fn host_bridge_retro_health_hearts_slice_contracts() {
         let mut context = Context::create();
         context
             .set_ini_filename::<std::path::PathBuf>(None)
@@ -1219,7 +1219,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_bridge_image_overloads_and_wgpu_readback() {
+    fn host_bridge_image_overloads_and_wgpu_readback() {
         use dear_imgui_wgpu::{FramebufferExtent, WgpuInitInfo, WgpuRenderer};
         use render::wgpu;
 
@@ -1227,7 +1227,7 @@ mod tests {
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(adapter) => adapter,
             Err(e) => {
-                eprintln!("SKIP forge_bridge_image: no GPU adapter: {e}");
+                eprintln!("SKIP host_bridge_image: no GPU adapter: {e}");
                 return;
             }
         };
@@ -1513,7 +1513,7 @@ mod tests {
             .load("return SERVICES.create_texture_from_memory(raw_tex_bytes, 4, 4)")
             .eval::<mlua::AnyUserData>()
             .unwrap();
-        // Reinstall bank2 onto UiForge
+        // Reinstall bank2 onto legacy UI
         Textures::install(&bank2, &host.lua).unwrap();
         host.lua.globals().set("t2_handle", t2_handle).unwrap();
         // Attempting to release a handle belonging to bank 1 using bank 2's ReleaseTexture must fail with 'foreign'

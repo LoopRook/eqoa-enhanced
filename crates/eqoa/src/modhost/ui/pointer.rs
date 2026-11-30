@@ -359,7 +359,7 @@ mod tests {
         let mut p = crate::play::Play::bundled_ui_fixture();
         p.map.open = true;
         let h = Host::new().unwrap();
-        h.snapshot.set(p.forge_snapshot(None));
+        h.snapshot.set(p.host_snapshot(None));
         h.execute("assert(eqoa.input.capture_text(true))").unwrap();
         let mut capture = crate::modhost::ui::press::Capture::default();
         use crate::modhost::ui::press::{Button, Owner};
@@ -413,7 +413,7 @@ mod tests {
         let mut p = crate::play::Play::bundled_ui_fixture();
         let h = Host::new().unwrap();
         crate::modhost::ui::hud_layout::set_window_size(1920, 1080);
-        h.snapshot.set(p.forge_snapshot(None));
+        h.snapshot.set(p.host_snapshot(None));
         h.execute("r=eqoa.hud.layout().minimap;assert(eqoa.input.claim_pointer(r))")
             .unwrap();
         let rect = crate::modhost::ui::hud_layout::hud_layout_json((1920, 1080));

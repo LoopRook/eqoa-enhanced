@@ -856,7 +856,7 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
         }
         // the change events of crafting, mail, the auction, the raid and the factions: one a step each
         crate::modhost::api::change_events::flush();
-        net::fork_record::drain(&mut _play.session);
+        net::session_record::drain(&mut _play.session);
         // a mod's text box takes the character's stops (an attack, autorun, a follow); the chat line is not one: the
         // game's own chat box keeps them going, so a mod's line does too
         if crate::modhost::ui::input::is_text_capture_active() && !start_chat::chat_line_open() {
@@ -1075,7 +1075,7 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
 /// what is still queued before the world goes.
 pub(in crate::play) fn dropped(_play: &mut Play) {
     #[cfg(desktop)]
-    net::fork_record::drain(&mut _play.session);
+    net::session_record::drain(&mut _play.session);
     // a mod disabled since the last game step: its pins go before the world does (a logout)
     #[cfg(desktop)]
     drain_released_waypoints(_play);
@@ -1652,7 +1652,7 @@ pub(crate) fn frame_library(
 /// repeat on the game's clock, and the window is closed and at its end.
 pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, dt: f32) {
     // others scrolling the same history repeat on the stock clock
-    crate::fork_ext::chat_history::tick(dt);
+    crate::modhost::chat_history::tick(dt);
     if !crate::hideui::shows(crate::hideui::Part::Chat) {
         if wnd.mode != 0 {
             wnd.mode = 0;
@@ -1722,52 +1722,6 @@ pub(super) fn ee_dist_sq(a: [f32; 3], b: [f32; 3]) -> f32 {
     ee::add(ee::add(ee::mul(dx, dx), ee::mul(dy, dy)), ee::mul(dz, dz))
 }
 
-pub(super) use crate::fork_ext::telemetry::{CombatEvent, CombatKind};
-pub(super) struct CombatSnapshot {
-    pub(super) actor: String,
-    pub(super) target: String,
-    pub(super) amount: u32,
-    pub(super) kind: CombatKind,
-}
-impl CombatSnapshot {
-    pub(super) fn event(&self, ts: f64) -> CombatEvent<'_> {
-        CombatEvent {
-            ts,
-            actor: &self.actor,
-            target: &self.target,
-            amount: self.amount,
-            ability: "melee",
-            kind: self.kind,
-        }
-    }
-}
-pub(super) fn snapshot(play: &Play, attacker: u32, amount: i32, defender: u32) -> CombatSnapshot {
-    let me = play.self_id32();
-    let pet = (play.pet_id != u32::MAX).then_some(play.pet_id);
-    let name = |id| {
-        if Some(id) == me {
-            "you".to_string()
-        } else if Some(id) == pet {
-            "pet".to_string()
-        } else {
-            play.entity_name(id)
-                .unwrap_or_else(|| format!("{id:#010x}"))
-        }
-    };
-    let kind = if amount < 0 {
-        CombatKind::Heal
-    } else if Some(attacker) == me || Some(attacker) == pet {
-        CombatKind::Damage
-    } else {
-        CombatKind::DamageTaken
-    };
-    CombatSnapshot {
-        actor: name(attacker),
-        target: name(defender),
-        amount: amount.unsigned_abs(),
-        kind,
-    }
-}
 impl Play {
     pub fn entity_name(&self, id: u32) -> Option<String> {
         if id == 0 || id == u32::MAX {
@@ -1781,7 +1735,7 @@ impl Play {
             .and_then(|e| e.creature.as_ref())
             .map(|c| c.name.clone())
     }
-    pub(in crate::play) fn fork_combat_event(
+    pub(in crate::play) fn host_combat_event(
         &self,
         _attacker: u32,
         _amount: i32,
@@ -1825,13 +1779,13 @@ impl Play {
 impl Play {
     /// What the game's plate over this creature carries besides its name, as `Play::plates` reads it: the quest mark
     /// ("!" to take, "?" to hand in; only while Extended's Quest Markers is on) and a mercenary's hirer tag.
-    pub(crate) fn fork_plate_extras(&self, e: &net::entity::Entity) -> (Option<&'static str>, Option<String>) {
+    pub(crate) fn host_plate_extras(&self, e: &net::entity::Entity) -> (Option<&'static str>, Option<String>) {
         let mark = crate::settings::head_marks().then(|| self.session.head_mark(e.id)).flatten().and_then(net::headmarks::sign);
         (mark, e.creature.as_ref().and_then(|c| self.merc_tag(c)))
     }
 
     #[cfg(desktop)]
-    pub(crate) fn fork_plate_points(&self) -> Vec<(u32, [f32; 3])> {
+    pub(crate) fn host_plate_points(&self) -> Vec<(u32, [f32; 3])> {
         if self.loading.up() {
             return Vec::new();
         }

@@ -292,16 +292,16 @@ impl Textures {
     }
 
     fn install_memory_and_release(owner: &Rc<RefCell<Self>>, lua: &Lua) -> Result<()> {
-        let forge = crate::modhost::vm::services::get(lua)?;
+        let legacy = crate::modhost::vm::services::get(lua)?;
         let bank = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::CREATE_TEXTURE_FROM_MEMORY,
             lua.create_function(
                 move |lua, (bytes, width, height): (mlua::LuaString, u32, u32)| {
                     match upload_and_create_userdata(
                         &bank,
                         lua,
-                        "Forge memory texture",
+                        "Legacy memory texture",
                         width,
                         height,
                         &bytes.as_bytes(),
@@ -331,7 +331,7 @@ impl Textures {
             )?,
         )?;
         let bank = owner.clone();
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::RELEASE_TEXTURE,
             lua.create_function(move |_, handle: AnyUserData| {
                 let handle = handle.borrow::<Handle>()?;
@@ -373,7 +373,7 @@ impl Textures {
         Self::install_memory_and_release(owner, lua)?;
         crate::modhost::ui::icons::attach_icon_cache(lua, owner.clone())?;
 
-        let forge = crate::modhost::vm::services::get(lua)?;
+        let legacy = crate::modhost::vm::services::get(lua)?;
 
         // Shared SERVICES.resources_path: <script_root>/resources
         let shared_res_path = addon
@@ -381,7 +381,7 @@ impl Textures {
             .join("resources")
             .to_string_lossy()
             .to_string();
-        forge.set(crate::modhost::vm::services::RESOURCES_PATH, shared_res_path)?;
+        legacy.set(crate::modhost::vm::services::RESOURCES_PATH, shared_res_path)?;
 
         let bank = owner.clone();
         let addon_data = addon.clone();
@@ -460,13 +460,13 @@ impl Textures {
             )?;
             Ok(value)
         })?;
-        forge.set(crate::modhost::vm::services::LOAD_TEXTURE, load_texture.clone())?;
+        legacy.set(crate::modhost::vm::services::LOAD_TEXTURE, load_texture.clone())?;
 
-        let igraphics: Table = match forge.get(crate::modhost::vm::services::GRAPHICS) {
+        let igraphics: Table = match legacy.get(crate::modhost::vm::services::GRAPHICS) {
             Ok(t) => t,
             Err(_) => {
                 let t = lua.create_table()?;
-                forge.set(crate::modhost::vm::services::GRAPHICS, t.clone())?;
+                legacy.set(crate::modhost::vm::services::GRAPHICS, t.clone())?;
                 t
             }
         };
@@ -525,7 +525,7 @@ impl Textures {
         self.entries.retain(|_, entry| {
             if all || !entry.alive {
                 if let Err(error) = renderer.unregister_external_texture(entry.external) {
-                    eprintln!("Forge texture cleanup: {error}");
+                    eprintln!("Legacy texture cleanup: {error}");
                 }
                 self.allocated_bytes = self.allocated_bytes.saturating_sub(entry.byte_size);
                 false
@@ -739,7 +739,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_grayscale_rgb_and_palette_conversion_and_dimension_limits() {
+    fn host_texture_grayscale_rgb_and_palette_conversion_and_dimension_limits() {
         // 1. Grayscale 8-bit 2x2
         let gray_bytes = vec![100u8, 150, 200, 250];
         let png_gray = encode_test_png(2, 2, png::ColorType::Grayscale, &gray_bytes);
@@ -777,9 +777,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_private_and_shared_png_distinct_colors() {
+    fn host_texture_private_and_shared_png_distinct_colors() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("private_shared_colors");
@@ -817,9 +817,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_explicit_shared_absolute_path_alias() {
+    fn host_texture_explicit_shared_absolute_path_alias() {
         let Some(mut gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("explicit_shared_path");
@@ -979,9 +979,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_nil_and_diagnostics_on_missing_corrupt_unsupported_and_traversal() {
+    fn host_texture_nil_and_diagnostics_on_missing_corrupt_unsupported_and_traversal() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("texture_errors");
@@ -1096,10 +1096,10 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_missing_optional_returns_nil_without_visible_diagnostic_corrupt_png_stays_visible()
+    fn host_texture_missing_optional_returns_nil_without_visible_diagnostic_corrupt_png_stays_visible()
      {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("missing_vs_corrupt");
@@ -1180,9 +1180,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_cumulative_budget_and_release_cleanup() {
+    fn host_texture_cumulative_budget_and_release_cleanup() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("texture_budget");
@@ -1253,9 +1253,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_wgpu_headless_render_and_pixel_readback() {
+    fn host_texture_wgpu_headless_render_and_pixel_readback() {
         let Some(mut gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("wgpu_render_readback");
@@ -1394,9 +1394,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_diagnostics_dedup_full_ring_preserves_all() {
+    fn host_texture_diagnostics_dedup_full_ring_preserves_all() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let textures = Textures::new(&gpu.device, &gpu.queue, gpu.renderer.clone());
@@ -1437,9 +1437,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_early_memory_limit_rejects_before_upload() {
+    fn host_texture_early_memory_limit_rejects_before_upload() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("userdata_rollback");
@@ -1488,9 +1488,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_memory_early_memory_limit_rejects_before_upload() {
+    fn host_texture_memory_early_memory_limit_rejects_before_upload() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let host = Host::new().unwrap();
@@ -1531,9 +1531,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_byte_memory_budget_exhaustion_separate_from_count() {
+    fn host_texture_byte_memory_budget_exhaustion_separate_from_count() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("byte_budget");
@@ -1621,9 +1621,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_id_counter_exhaustion_rejects_without_leak() {
+    fn host_texture_id_counter_exhaustion_rejects_without_leak() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let temp = TempDir::new("id_exhaustion");
@@ -1665,7 +1665,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_platform_path_normalization_preserves_windows_verbatim_and_normalizes_unix() {
+    fn host_texture_platform_path_normalization_preserves_windows_verbatim_and_normalizes_unix() {
         let win_verbatim = r"\\?\C:\Games\EQOA\addons\resources\icon.png";
         let norm_win_verbatim = normalize_path_str(win_verbatim, true);
         assert_eq!(norm_win_verbatim, win_verbatim);
@@ -1691,9 +1691,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_texture_post_upload_userdata_failure_rolls_back_gpu_and_budget() {
+    fn host_texture_post_upload_userdata_failure_rolls_back_gpu_and_budget() {
         let Some(gpu) = TestGpu::try_new() else {
-            eprintln!("SKIP forge_texture: no GPU adapter");
+            eprintln!("SKIP host_texture: no GPU adapter");
             return;
         };
         let host = Host::new().unwrap();

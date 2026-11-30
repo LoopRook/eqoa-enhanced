@@ -70,7 +70,7 @@ pub(crate) struct Session {
     pub(crate) addon: String,
     pub(crate) capabilities: Option<Vec<String>>,
     pub(crate) replaces: Vec<String>,
-    /// The mod is a native `eqoa/1` package (a `mod.json`), not a Forge import.
+    /// The mod is a native `eqoa/1` package (a `mod.json`), not a legacy import.
     pub(crate) native_manifest: bool,
     vm: u64,
     phase: String,
@@ -258,9 +258,6 @@ pub(crate) fn status(lua: &Lua, path: &str) -> Option<&'static str> {
 #[derive(Clone, Copy)]
 pub(crate) enum RefusalShape {
     Native,
-    ForgeNil,
-    ForgeReason,
-    ForgeReasonAndNil,
 }
 
 impl RefusalShape {
@@ -268,9 +265,6 @@ impl RefusalShape {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Native => "native",
-            Self::ForgeNil => "forge_nil",
-            Self::ForgeReason => "forge_reason",
-            Self::ForgeReasonAndNil => "forge_reason_and_nil",
         }
     }
 }
@@ -303,18 +297,7 @@ pub(crate) fn refuse_member(
     let symbol = path.to_owned();
     table.raw_set(
         name,
-        lua.create_function(move |lua, _: MultiValue| {
-            if matches!(shape, RefusalShape::Native) {
-                return error(lua, &symbol, code, reason);
-            }
-            diagnose(lua, &symbol, code, reason);
-            match shape {
-                RefusalShape::ForgeNil => lua.pack_multi(Value::Nil),
-                RefusalShape::ForgeReason => lua.pack_multi((Value::Nil, reason)),
-                RefusalShape::ForgeReasonAndNil => lua.pack_multi((Value::Nil, reason, Value::Nil)),
-                RefusalShape::Native => unreachable!(),
-            }
-        })?,
+        lua.create_function(move |lua, _: MultiValue| error(lua, &symbol, code, reason))?,
     )?;
     let status = if code == "not_yet" {
         "not_yet"
@@ -376,14 +359,14 @@ pub(crate) fn require_capability(
         format!("{symbol} requires capability '{cap}' in mod.json"),
     ))
 }
-/// What a Forge import can make the game do on its own through the helpers it keeps (Forge chat sends, slash
-/// commands and the weapon-set alias). Forge imports declare no capabilities, so these are not gated for them
-/// (compatibility first); Mods & Addons labels every Forge import with them instead.
-pub(crate) const FORGE_IMPORT_ACTIONS: [&str; 3] =
+/// What a legacy import can make the game do on its own through the helpers it keeps (legacy chat sends, slash
+/// commands and the weapon-set alias). Legacy imports declare no capabilities, so these are not gated for them
+/// (compatibility first); Mods & Addons labels every legacy import with them instead.
+pub(crate) const LEGACY_IMPORT_ACTIONS: [&str; 3] =
     ["eqoa.actions.chat", "eqoa.actions.command", "eqoa.actions.weapon_set"];
 
-/// The gate for a legacy alias or Forge helper that acts: a native `eqoa/1` mod (or a test host given
-/// capabilities) passes the same capability gate as the typed action `cap`; a Forge import keeps today's
+/// The gate for a legacy alias or legacy helper that acts: a native `eqoa/1` mod (or a test host given
+/// capabilities) passes the same capability gate as the typed action `cap`; a legacy import keeps today's
 /// behaviour and carries the label instead.
 pub(crate) fn require_acting_capability(
     lua: &Lua,
@@ -413,7 +396,7 @@ pub(crate) fn annotate_host(host: &Host) -> Result<()> {
                 &format!("eqoa.{name}"),
                 "supported",
                 Some(2),
-                "permanent Enhanced compatibility alias",
+                "permanent compatibility alias",
             );
             if let Value::Table(table) = value {
                 for pair in table.pairs::<String, Value>() {
@@ -423,7 +406,7 @@ pub(crate) fn annotate_host(host: &Host) -> Result<()> {
                         &format!("eqoa.{name}.{key}"),
                         "supported",
                         Some(2),
-                        "permanent Enhanced compatibility alias",
+                        "permanent compatibility alias",
                     );
                 }
             }

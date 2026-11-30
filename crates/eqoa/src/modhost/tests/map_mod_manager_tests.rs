@@ -148,7 +148,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     input::reset_input_state();
     let root = Scratch::new();
     let config = Scratch::new();
-    for file in crate::fork_ext::bundled::EMBEDDED_FILES
+    for file in crate::test_build::bundled::EMBEDDED_FILES
         .iter()
         .filter(|f| matches!(f.package, "eqoa_creature_journal" | "eqoa_map_search"))
     {
@@ -198,7 +198,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     hud_layout::set_hud_state(true, true, false, 93, 0);
     let mut play = crate::play::Play::bundled_ui_fixture();
     play.map.mini.up = true; // the stock minimap setting is on; search follows it
-    let mut snapshot = play.forge_snapshot(None);
+    let mut snapshot = play.host_snapshot(None);
     snapshot.capture_pending = false;
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
     let scene = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, (1024, 768), true);
@@ -385,7 +385,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     for mini in [true, false] {
         play.test_map_search_surface(!mini);
         play.map.mini.up = mini;
-        snapshot = play.forge_snapshot(None);
+        snapshot = play.host_snapshot(None);
         snapshot.capture_pending = false;
         let map = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, (1024, 768), mini);
         let mut target = None;
@@ -490,9 +490,9 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
         .unwrap(),
         "footer must report export completion"
     );
-    let forge = config.0.join("Forge.json");
+    let legacy = config.0.join("Legacy.json");
     fs::write(
-        &forge,
+        &legacy,
         r#"{"Footer Imported":{"99999":{"world":0,"level":17,"pos":[11,12,13]}}}"#,
     )
     .unwrap();
@@ -504,7 +504,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
         .instance
         .as_ref()
         .unwrap();
-    j.host.test_player_files(Some(forge), desktop.clone());
+    j.host.test_player_files(Some(legacy), desktop.clone());
     native_core::emit(
         "pointer.pressed",
         serde_json::json!({"x":px+(8.+44.+4.+58.+4.+29.)*k,"y":py+ph-13.*k,"inside_window":true,"button":"left"}), // the Import button's middle
@@ -573,7 +573,7 @@ fn map_search_full_map_hud_scale_body() {
     };
     let root = Scratch::new();
     let config = Scratch::new();
-    for file in crate::fork_ext::bundled::EMBEDDED_FILES.iter().filter(|f| f.package == "eqoa_map_search") {
+    for file in crate::test_build::bundled::EMBEDDED_FILES.iter().filter(|f| f.package == "eqoa_map_search") {
         let path = root.0.join(file.path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         if std::env::var_os("EQOA_R4_TEST_SOURCE").is_some() && file.path.ends_with(".lua") {
@@ -598,7 +598,7 @@ fn map_search_full_map_hud_scale_body() {
         let mut play = crate::play::Play::bundled_ui_fixture();
         play.test_map_search_surface(!minimap);
         play.map.mini.up = minimap;
-        let mut snapshot = play.forge_snapshot(None);
+        let mut snapshot = play.host_snapshot(None);
         snapshot.capture_pending = false;
         let map = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, win, minimap);
         // the mod's VM exists after the manager's first frame; then the panel is opened and a few frames are drawn

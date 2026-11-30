@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 const MAIL_KINDS: [&str; 2] = ["mail_inbox", "mail_compose"];
 const AUCTION_KIND: &str = "auction_search";
 
-/// How long a request waits for its answer before the fork gives up on it (never resends): the game's own windows
+/// How long a request waits for its answer before the build gives up on it (never resends): the game's own windows
 /// wait for ever, a mod's must not.
 const GIVE_UP: Duration = Duration::from_secs(15);
 
@@ -49,7 +49,7 @@ struct Local {
     taking: Option<(u32, Instant)>,
 }
 
-/// A request the fork gave up on. It stays until a fresh page shows the lots again, and until then the same lot is
+/// A request the build gave up on. It stays until a fresh page shows the lots again, and until then the same lot is
 /// not bid on again and the same bank record is not put up again.
 #[derive(Clone)]
 struct Uncertain {

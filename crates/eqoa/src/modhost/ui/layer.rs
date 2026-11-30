@@ -112,10 +112,10 @@ impl Overlay for Layer {
             crate::modhost::api::world_overlays::set_view(view_proj, size);
         }
         let probe = crate::modhost::probe::scope("mods: the world snapshot");
-        let snapshot = play.map_or_else(Default::default, |p| p.forge_snapshot(walker));
+        let snapshot = play.map_or_else(Default::default, |p| p.host_snapshot(walker));
         drop(probe);
         crate::modhost::api::world_overlays::set_plates(
-            play.map(|p| p.fork_plate_points()).unwrap_or_default(),
+            play.map(|p| p.host_plate_points()).unwrap_or_default(),
         );
         let mut encoder = device.create_command_encoder(&Default::default());
         self.runtime.borrow_mut().draw(
@@ -204,7 +204,7 @@ mod tests {
         p.map.open = true;
         p.hud.as_mut().unwrap().1.white = Some(0);
         let h = Host::new().unwrap();
-        h.snapshot.set(p.forge_snapshot(None));
+        h.snapshot.set(p.host_snapshot(None));
         h.execute("assert(eqoa.hud.panel{x=100,y=100,w=80,h=40})")
             .unwrap();
         assert!(hud_layer::has_queued_commands());

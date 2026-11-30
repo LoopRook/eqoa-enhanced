@@ -269,7 +269,7 @@ pub(crate) fn iteration(game_step: bool) {
 }
 // (an iteration has been seen, a game step has passed since the state was last rebuilt)
 thread_local! {static GAME_STEP:std::cell::Cell<(bool,bool)>=const{std::cell::Cell::new((false,false))};}
-/// Whether the game stepped since the last call (the fork's per-frame hook `iteration` says so). Where no
+/// Whether the game stepped since the last call (the build's per-frame hook `iteration` says so). Where no
 /// iteration was ever run (headless tests) every call is a step, as it was before the gate.
 pub(crate) fn take_game_step() -> bool {
     #[cfg(test)]

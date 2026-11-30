@@ -195,6 +195,7 @@ pub(crate) mod weapon_sets_tests;
 #[cfg(test)]
 #[path = "tests/wereoxxs_test.rs"]
 pub(crate) mod wereoxxs_test;
+pub(crate) mod chat_history;
 #[cfg(desktop)]
 pub(crate) mod vm;
 #[cfg(desktop)]
@@ -220,7 +221,6 @@ pub(crate) mod controls;
 mod seam_names_tests;
 #[cfg(test)]
 mod touch_tests;
-// The two the fork's build supplies (what it installs before the host starts), under the host's names.
 /// The mod-author commands (`eqoa mod-api`) where the host is not built: none.
 #[cfg(not(desktop))]
 pub mod tools {

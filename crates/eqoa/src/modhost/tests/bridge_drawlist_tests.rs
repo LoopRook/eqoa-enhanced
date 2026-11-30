@@ -12,7 +12,7 @@ fn context() -> Context {
 }
 
 #[test]
-fn forge_drawlist_handles_reject_ended_child_reopened_window_and_previous_frame() {
+fn host_drawlist_handles_reject_ended_child_reopened_window_and_previous_frame() {
     let mut c = context();
     let h = Host::new().unwrap();
     let b = Bridge::install(&h).unwrap();
@@ -64,7 +64,7 @@ fn forge_drawlist_handles_reject_ended_child_reopened_window_and_previous_frame(
 }
 
 #[test]
-fn forge_drawlist_rejects_foreign_context_and_callback_window_handles_before_ffi() {
+fn host_drawlist_rejects_foreign_context_and_callback_window_handles_before_ffi() {
     let mut first = context();
     let h = Host::new().unwrap();
     let b = Bridge::install(&h).unwrap();
@@ -87,7 +87,7 @@ fn forge_drawlist_rejects_foreign_context_and_callback_window_handles_before_ffi
 }
 
 #[test]
-fn forge_drawlist_geometry_budget_is_shared_across_invocations_in_one_frame() {
+fn host_drawlist_geometry_budget_is_shared_across_invocations_in_one_frame() {
     let mut c = context();
     let h = Host::new().unwrap();
     let b = Bridge::install(&h).unwrap();
@@ -104,12 +104,12 @@ fn forge_drawlist_geometry_budget_is_shared_across_invocations_in_one_frame() {
 }
 
 #[test]
-fn forge_drawlist_one_hundred_realistic_auto_balls_fit_but_large_geometry_is_bounded() {
+fn host_drawlist_one_hundred_realistic_auto_balls_fit_but_large_geometry_is_bounded() {
     let mut c = context();
     let h = Host::new().unwrap();
     let b = Bridge::install(&h).unwrap();
     c.frame();
-    // Unchanged uiforge_example PopulateBalls uses radius10..20 and its
+    // Unchanged uihost_example PopulateBalls uses radius10..20 and its
     // settings permit100 balls. Exercise the worst radius of that real range.
     b.invoke(||h.execute("local d=ImGui.GetBackgroundDrawList();for i=1,100 do d:AddCircleFilled(ImVec2.new(80,80),20,-1) end")).unwrap();
     drop(c.render_legacy());
@@ -120,7 +120,7 @@ fn forge_drawlist_one_hundred_realistic_auto_balls_fit_but_large_geometry_is_bou
 }
 
 #[test]
-fn forge_drawlist_argument_bounds_and_signed_packed_colors() {
+fn host_drawlist_argument_bounds_and_signed_packed_colors() {
     let mut c = context();
     let h = Host::new().unwrap();
     let b = Bridge::install(&h).unwrap();
@@ -151,7 +151,7 @@ fn forge_drawlist_argument_bounds_and_signed_packed_colors() {
 }
 
 #[test]
-fn forge_drawlist_callback_scope_destroyed_userdata_and_context_mismatch() {
+fn host_drawlist_callback_scope_destroyed_userdata_and_context_mismatch() {
     let mut c = context();
     let h = Host::new().unwrap();
     let b = Bridge::install(&h).unwrap();
@@ -212,7 +212,7 @@ fn gpu_case(
     let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
         Ok(a) => a,
         Err(e) => {
-            eprintln!("SKIP forge drawlist GPU: no adapter: {e}");
+            eprintln!("SKIP legacy drawlist GPU: no adapter: {e}");
             return;
         }
     };
@@ -318,7 +318,7 @@ fn black(p: [u8; 4]) -> bool {
 }
 
 #[test]
-fn forge_drawlist_all_shape_families_have_distinct_fill_outline_exterior_gpu() {
+fn host_drawlist_all_shape_families_have_distinct_fill_outline_exterior_gpu() {
     gpu_case(
         |h, b, _, _| {
             b.invoke(|| {
@@ -358,7 +358,7 @@ fn forge_drawlist_all_shape_families_have_distinct_fill_outline_exterior_gpu() {
 }
 
 #[test]
-fn forge_drawlist_child_clip_differs_from_background_gpu() {
+fn host_drawlist_child_clip_differs_from_background_gpu() {
     gpu_case(
         |h, b, _, _| {
             b.invoke(|| {
@@ -404,7 +404,7 @@ fn forge_drawlist_child_clip_differs_from_background_gpu() {
 }
 
 #[test]
-fn forge_drawlist_failed_owner_unwinds_and_healthy_neighbor_gpu_survives() {
+fn host_drawlist_failed_owner_unwinds_and_healthy_neighbor_gpu_survives() {
     gpu_case(
         |h, b, n, nb| {
             assert!(b.invoke(||h.execute("ImGui.Begin('bad');ImGui.BeginChild('c',60,30);local d=ImGui.GetWindowDrawList();ImGui.EndChild();d:AddCircleFilled(ImVec2.new(10,10),5,-1);ImGui.End()")).is_err());

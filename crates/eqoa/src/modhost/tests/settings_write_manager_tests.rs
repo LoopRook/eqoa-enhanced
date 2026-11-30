@@ -1,5 +1,5 @@
 // Included in manager::tests: the manager's own hand-off of a mod's settings to the background writer (needs a GPU,
-// like the other manager tests: without one these return early, as `forge_manager_*` do).
+// like the other manager tests: without one these return early, as `host_manager_*` do).
 
 // The mod saves on its second frame (its first frame ends with the manager's load of the saved settings).
 const SAVES_THEN_HOOKS: &str = r#"
@@ -332,10 +332,10 @@ fn settings_gen_profile_switch_reads_and_writes_target_profile_with_session_iden
 
     manager.enable_profiles(Some(config.0.clone()));
     // Negative control: before profile_boundary, even if the instance was retained across
-    // legacy -> named (both starting near 0/1), the enum variant differs and forces reconfigure.
+    // Legacy -> named (both starting near 0/1), the enum variant differs and forces reconfigure.
     let old_cfg = manager.entries[0].instance.as_ref().unwrap().settings_config.unwrap();
     let new_cfg = manager.current_settings_config();
-    assert_ne!(old_cfg, new_cfg, "legacy and named tokens never collide");
+    assert_ne!(old_cfg, new_cfg, "Legacy and named tokens never collide");
 
     // Enter world on ProfA, save X.
     manager.profile_boundary(&mut gpu.context, Some(hero), "srv");
@@ -745,7 +745,7 @@ fn option_write_reaches_settings_load_in_legacy_storage_and_leaves_named_profile
         if named {
             assert!(matches!(seen(&manager), mlua::Value::String(ref s) if &*s.to_str().unwrap() == "none"), "named: the profile's settings are untouched");
         } else {
-            assert!(matches!(seen(&manager), mlua::Value::Boolean(true)), "legacy: the option written is what load() gives, got {:?}", seen(&manager));
+            assert!(matches!(seen(&manager), mlua::Value::Boolean(true)), "Legacy: the option written is what load() gives, got {:?}", seen(&manager));
         }
         manager.shutdown();
     }

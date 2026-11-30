@@ -2,14 +2,14 @@ use super::*;
 use dear_imgui_rs::Context;
 
 #[test]
-fn forge_review_color_flags_accept_legacy_unused_bits() {
+fn host_review_color_flags_accept_legacy_unused_bits() {
     modern_script(
         "ImGui.Begin('flags');local rgb=ImGui.ColorEdit3('rgb',{0.1,0.2,0.3},1+32768+65536);assert(#rgb==3);assert(not pcall(function() ImGui.ColorEdit3('bad',{0,0,0},1048576+2097152) end));ImGui.End()",
     );
 }
 
 #[test]
-fn forge_review_rounded_flags_translate_legacy_closed() {
+fn host_review_rounded_flags_translate_legacy_closed() {
     modern_script(
         "ImGui.Begin('flags');local d=ImGui.GetWindowDrawList();local a,b=ImVec2.new(0,0),ImVec2.new(40,40);d:AddImageRounded(test_tex,a,b,a,b,-1,5,48+1);assert(not pcall(function() d:AddImageRounded(test_tex,a,b,a,b,-1,5,2) end));ImGui.End()",
     );
@@ -33,7 +33,7 @@ fn modern_script(source: &str) {
 }
 
 #[test]
-fn forge_modern_color_edit3_returns_fresh_rgb_and_changed() {
+fn host_modern_color_edit3_returns_fresh_rgb_and_changed() {
     modern_script(
         "ImGui.Begin('rgb');local input={0.25,0.5,0.75,0.2};local rgb,changed=ImGui.ColorEdit3('color',input);assert(#rgb==3 and rgb~=input and rgb[2]==0.5 and changed==false and input[4]==0.2);local defaults=ImGui.ColorEdit3('defaults',{});assert(#defaults==3 and defaults[1]==0 and defaults[3]==0);ImGui.End()",
     );
@@ -42,14 +42,14 @@ fn forge_modern_color_edit3_returns_fresh_rgb_and_changed() {
 
 
 #[test]
-fn forge_modern_slider_accepts_avoids_literal_percentage_safely() {
+fn host_modern_slider_accepts_avoids_literal_percentage_safely() {
     modern_script(
         "ImGui.Begin('percent');local n,changed=ImGui.SliderFloat('threshold',0.25,0.05,0.9,'25%');assert(n==0.25 and changed==false);assert(not pcall(function() ImGui.SliderFloat('unsafe',0.25,0.05,0.9,'%n') end));ImGui.End()",
     );
 }
 
 #[test]
-fn forge_modern_group_error_recovers_native_stack() {
+fn host_modern_group_error_recovers_native_stack() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -65,7 +65,7 @@ fn forge_modern_group_error_recovers_native_stack() {
 }
 
 #[test]
-fn forge_modern_rounded_image_geometry_budget_and_epoch() {
+fn host_modern_rounded_image_geometry_budget_and_epoch() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -100,14 +100,14 @@ fn forge_modern_rounded_image_geometry_budget_and_epoch() {
 }
 
 #[test]
-fn forge_modern_group_bounds_and_indent_roundtrip() {
+fn host_modern_group_bounds_and_indent_roundtrip() {
     modern_script(
         "ImGui.Begin('layout');local x,y=ImGui.GetCursorPos();ImGui.Indent(17);local ix=ImGui.GetCursorPos();assert(math.abs(ix-x-17)<0.01);ImGui.Unindent(17);local ux=ImGui.GetCursorPos();assert(math.abs(ux-x)<0.01);ImGui.Indent();ImGui.Unindent();ImGui.BeginGroup();ImGui.Dummy(40,20);ImGui.EndGroup();assert(not pcall(ImGui.EndGroup));ImGui.End()",
     );
 }
 
 #[test]
-fn forge_modern_rounded_image_validates_handle_and_draws() {
+fn host_modern_rounded_image_validates_handle_and_draws() {
     modern_script(
         "ImGui.Begin('image');local d=ImGui.GetWindowDrawList();local a,b=ImVec2.new(0,0),ImVec2.new(40,40);assert(not pcall(function() d:AddImageRounded(nil,a,b,a,b,-1,5) end));d:AddImageRounded(test_tex,a,b,ImVec2.new(0,0),ImVec2.new(1,1),-1,5);ImGui.End()",
     );
@@ -129,7 +129,7 @@ fn context() -> Context {
 }
 
 #[test]
-fn forge_bridge_next_begin_overload_open_precedes_draw_and_always_requires_end() {
+fn host_bridge_next_begin_overload_open_precedes_draw_and_always_requires_end() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -173,7 +173,7 @@ fn forge_bridge_next_begin_overload_open_precedes_draw_and_always_requires_end()
 }
 
 #[test]
-fn forge_bridge_next_common_widget_defaults_returns_and_native_scopes() {
+fn host_bridge_next_common_widget_defaults_returns_and_native_scopes() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -233,7 +233,7 @@ fn forge_bridge_next_common_widget_defaults_returns_and_native_scopes() {
 }
 
 #[test]
-fn forge_bridge_next_mismatched_closed_unclosed_scopes_and_quotas_recover() {
+fn host_bridge_next_mismatched_closed_unclosed_scopes_and_quotas_recover() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -330,7 +330,7 @@ fn forge_bridge_next_mismatched_closed_unclosed_scopes_and_quotas_recover() {
 }
 
 #[test]
-fn forge_bridge_next_real_mouse_and_keyboard_change_widget_returns() {
+fn host_bridge_next_real_mouse_and_keyboard_change_widget_returns() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -423,7 +423,7 @@ fn forge_bridge_next_real_mouse_and_keyboard_change_widget_returns() {
 }
 
 #[test]
-fn forge_bridge_next_scope_failure_unwinds_before_healthy_neighbor_gpu_readback() {
+fn host_bridge_next_scope_failure_unwinds_before_healthy_neighbor_gpu_readback() {
     use dear_imgui_wgpu::{FramebufferExtent, WgpuInitInfo, WgpuRenderer};
     use render::wgpu;
     let instance = wgpu::Instance::default();
@@ -539,7 +539,7 @@ fn forge_bridge_next_scope_failure_unwinds_before_healthy_neighbor_gpu_readback(
 }
 
 #[test]
-fn forge_bridge_wereoxxs_widgets_and_stack_unwinding() {
+fn host_bridge_wereoxxs_widgets_and_stack_unwinding() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();
@@ -702,7 +702,7 @@ fn forge_bridge_wereoxxs_widgets_and_stack_unwinding() {
 }
 
 #[test]
-fn forge_recovery_warning_history_and_queue_are_bounded() {
+fn host_recovery_warning_history_and_queue_are_bounded() {
     let mut context = context();
     let host = Host::new().unwrap();
     let bridge = Bridge::install(&host).unwrap();

@@ -1,4 +1,4 @@
-//! Isolated per-addon package loader and resource resolver for Forge addons.
+//! Isolated per-addon package loader and resource resolver for legacy addons.
 
 use crate::modhost::vm::discovery::DiscoveredAddon;
 use mlua::chunk::ChunkMode;
@@ -240,7 +240,7 @@ pub(crate) fn install_package_loader(
         if name == "coroutine" {
             return Err(mlua::Error::runtime("coroutine module is unavailable"));
         }
-        // Consult registered native modules first (e.g. imgui, uiforge, frontiers_forge.player, etc.)
+        // Consult registered native modules first (e.g. imgui)
         if let Some(val) = host_reg.borrow().get(&name) {
             return Ok(val.clone());
         }
@@ -251,14 +251,8 @@ pub(crate) fn install_package_loader(
         if name == "os" {
             return Ok(Value::Table(os_table.clone()));
         }
-        // Unknown frontiers_forge.* fails naming unsupported API
-        if name.starts_with("frontiers_forge.") {
-            return Err(mlua::Error::runtime(format!(
-                "unsupported FrontiersForge API: '{name}'"
-            )));
-        }
-        // imgui / uiforge without host registration
-        if name == "imgui" || name == "uiforge" {
+        // imgui without host registration
+        if name == "imgui" {
             return Err(mlua::Error::runtime(format!(
                 "unsupported reserved module: '{name}'"
             )));
@@ -413,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_two_addons_requiring_same_config_independently() {
+    fn host_package_two_addons_requiring_same_config_independently() {
         let temp = TempDir::new("two_addons_isolated");
         let root = temp.path();
 
@@ -474,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_private_shared_precedence_and_init_fallback() {
+    fn host_package_private_shared_precedence_and_init_fallback() {
         let temp = TempDir::new("precedence_and_init");
         let root = temp.path();
 
@@ -527,7 +521,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_cached_mutable_module_survives_frames() {
+    fn host_package_cached_mutable_module_survives_frames() {
         let temp = TempDir::new("cached_mutable");
         let root = temp.path();
 
@@ -565,7 +559,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_nil_and_false_reload_standard_behavior() {
+    fn host_package_nil_and_false_reload_standard_behavior() {
         let temp = TempDir::new("nil_false_reload");
         let root = temp.path();
 
@@ -612,7 +606,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_cycles_and_error_retry() {
+    fn host_package_cycles_and_error_retry() {
         let temp = TempDir::new("cycles_and_retry");
         let root = temp.path();
 
@@ -668,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_reserved_host_precedence_unsupported_reserved_ffi_bytecode_and_path_rejection()
+    fn host_package_reserved_host_precedence_unsupported_reserved_ffi_bytecode_and_path_rejection()
     {
         let temp = TempDir::new("reserved_and_rejections");
         let root = temp.path();
@@ -714,14 +708,9 @@ mod tests {
             .unwrap();
         assert_eq!(is_in_game, 0);
 
-        // 2. an unknown FrontiersForge module is refused by name (the layer is gone; its stubs went with it)
-        let quest_err = host
-            .lua
-            .load("require('frontiers_forge.quest')")
-            .exec()
-            .unwrap_err()
-            .to_string();
-        assert!(quest_err.contains("unsupported FrontiersForge API: 'frontiers_forge.quest'"), "got: {quest_err}");
+        // 2. an unknown module is a plain not-found, whatever its name
+        let quest_err = host.lua.load("require('retired.quest')").exec().unwrap_err().to_string();
+        assert!(quest_err.contains("retired.quest"), "got: {quest_err}");
 
         // 3. imgui without host module fails naming unsupported reserved module (ignores disk imgui.lua)
         let imgui_err = host
@@ -794,7 +783,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_nested_module_runaway_stops_original_budget() {
+    fn host_package_nested_module_runaway_stops_original_budget() {
         let temp = TempDir::new("runaway_budget");
         let root = temp.path();
 
@@ -824,7 +813,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_resource_precedence_and_containment() {
+    fn host_package_resource_precedence_and_containment() {
         let temp = TempDir::new("resource_resolution");
         let root = temp.path();
 
@@ -898,7 +887,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_registered_host_submodules_precedence_and_ffi_lockdown() {
+    fn host_package_registered_host_submodules_precedence_and_ffi_lockdown() {
         let temp = TempDir::new("host_submodules");
         let root = temp.path();
 
@@ -944,21 +933,13 @@ mod tests {
             "got: {ffi_err}"
         );
 
-        // 4. Unknown reserved module still fails naming unsupported API
-        let unk_err = host
-            .lua
-            .load("require('frontiers_forge.unknown_submodule')")
-            .exec()
-            .unwrap_err()
-            .to_string();
-        assert!(
-            unk_err.contains("unsupported FrontiersForge API: 'frontiers_forge.unknown_submodule'"),
-            "got: {unk_err}"
-        );
+        // 4. an unknown module in a family is a plain not-found too
+        let unk_err = host.lua.load("require('retired.unknown_submodule')").exec().unwrap_err().to_string();
+        assert!(unk_err.contains("retired.unknown_submodule"), "got: {unk_err}");
     }
 
     #[test]
-    fn forge_package_return_overwrites_package_loaded_and_explicit_nil_preserves_nil() {
+    fn host_package_return_overwrites_package_loaded_and_explicit_nil_preserves_nil() {
         let temp = TempDir::new("return_overwrites");
         let root = temp.path();
 
@@ -1043,7 +1024,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_hostile_metatable_does_not_poison_loading_stack() {
+    fn host_package_hostile_metatable_does_not_poison_loading_stack() {
         let temp = TempDir::new("stack_poison");
         let root = temp.path();
 
@@ -1090,7 +1071,7 @@ mod tests {
         assert_eq!(valid_res, "valid");
     }
     #[test]
-    fn forge_package_require_shared_budget_fixture_cannot_exceed_limit() {
+    fn host_package_require_shared_budget_fixture_cannot_exceed_limit() {
         let temp = TempDir::new("shared_budget");
         let root = temp.path();
 
@@ -1130,7 +1111,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_require_bit_and_os_cannot_be_shadowed_by_disk() {
+    fn host_package_require_bit_and_os_cannot_be_shadowed_by_disk() {
         let temp = TempDir::new("anti_shadow_test");
         let root = temp.path();
 
@@ -1179,7 +1160,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_package_table_identity_and_per_host_isolation() {
+    fn host_package_table_identity_and_per_host_isolation() {
         let temp = TempDir::new("identity_isolation");
         let root = temp.path();
         let pkg = root.join("mod_pkg");

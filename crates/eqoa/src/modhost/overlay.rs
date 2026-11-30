@@ -234,7 +234,7 @@ impl Runtime {
     }
     pub(in crate::modhost) fn new(paths: Paths) -> Self {
         if let Some(config) = &paths.config {
-            if let Err(error) = crate::fork_ext::map_migration::migrate(config) {
+            if let Err(error) = crate::modhost::build_slots::migrate_config(config) {
                 eprintln!("journal migration: {error}");
             }
         }
@@ -1014,10 +1014,10 @@ fn replacement_labels(replaces: &[String], can_takeover: bool) -> [Option<String
 /// What Mods & Addons tells the player about a mod before it is enabled: what it can do on its own and
 /// which game windows it replaces. Derived from the manifest only, never from what the mod says.
 pub(crate) fn disclosure_lines(addon: &crate::modhost::vm::discovery::DiscoveredAddon) -> Vec<String> {
-    let forge_import: Vec<String>;
+    let host_import: Vec<String>;
     let caps = if addon.api.is_none() {
-        forge_import = crate::modhost::api::FORGE_IMPORT_ACTIONS.map(str::to_owned).to_vec();
-        &forge_import[..]
+        host_import = crate::modhost::api::LEGACY_IMPORT_ACTIONS.map(str::to_owned).to_vec();
+        &host_import[..]
     } else {
         addon.declared_capabilities().unwrap_or(&[])
     };
@@ -1283,7 +1283,7 @@ mod tests {
         fn new() -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
-                "eqoa-forge-runtime-{}-{}",
+                "eqoa-host-runtime-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
@@ -1304,7 +1304,7 @@ mod tests {
                     .file_name()
                     .unwrap()
                     .to_string_lossy()
-                    .starts_with("eqoa-forge-runtime-")
+                    .starts_with("eqoa-host-runtime-")
             );
             let _ = fs::remove_dir_all(&self.0);
         }
@@ -1312,6 +1312,8 @@ mod tests {
 
     #[test]
     fn round4b_first_start_copies_legacy_journal_without_overwrite() {
+        // the migration is the build's (`build_slots::migrate_config`), whatever ran before on this process
+        crate::modhost::build_slots::use_test_build();
         let mods = Scratch::new();
         let config = Scratch::new();
         let original = config.0.join("journal.json");
@@ -1383,7 +1385,7 @@ mod tests {
         let config = Scratch::new();
         let mut p = crate::play::Play::bundled_ui_fixture();
         p.map.mini.up = true;
-        p.forge_snapshot(None);
+        p.host_snapshot(None);
         // The mod's option is 'default' until its 3rd frame, then 'changed'.
         // Load restores a saved option; Save reports the option and how many
         // times this Lua state was asked to save (a second shutdown would
@@ -1537,7 +1539,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_lazy_missing_empty_disabled_and_diagnostic_roots_need_an_open_request() {
+    fn host_runtime_lazy_missing_empty_disabled_and_diagnostic_roots_need_an_open_request() {
         let root = Scratch::new();
         for path in [root.0.join("missing"), root.0.clone()] {
             let previous_context = unsafe { sys::igGetCurrentContext() };
@@ -1580,7 +1582,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_fixture_selection_config_isolation_and_persisted_intent() {
+    fn host_runtime_fixture_selection_config_isolation_and_persisted_intent() {
         let defaults = Scratch::new();
         let fixture = Scratch::new();
         let config = Scratch::new();
@@ -1615,7 +1617,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_ui_actions_queue_controls_and_settings_selection_without_execution() {
+    fn host_runtime_ui_actions_queue_controls_and_settings_selection_without_execution() {
         let plan = FramePlan::collect(
             vec![
                 Action::Enable("a".into(), true),
@@ -1642,7 +1644,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_health_publication_resets_on_construction_pause_stop_and_drop() {
+    fn host_runtime_health_publication_resets_on_construction_pause_stop_and_drop() {
         use crate::modhost::ui::hud_claims::{publish, published_health_hidden};
         let root = Scratch::new();
         let config = Scratch::new();
@@ -1687,7 +1689,7 @@ mod tests {
         context
             .font_atlas()
             .try_claim_legacy_renderer()
-            .expect("legacy font atlas")
+            .expect("Legacy font atlas")
             .build();
         context.io_mut().set_display_size([800.0, 600.0]);
         context.io_mut().set_delta_time(1.0 / 60.0);
@@ -1883,7 +1885,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_empty_chat_enter_then_tab_targets_without_refocusing() {
+    fn host_runtime_empty_chat_enter_then_tab_targets_without_refocusing() {
         let (forwarded, game_keeps_tab, focused_after) = replay_enter_enter_tab(false);
         assert!(!forwarded, "an unclaimed Tab must not reach ImGui");
         assert!(game_keeps_tab, "gameplay must own the Tab press");
@@ -1902,7 +1904,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_focused_chat_input_still_receives_tab_and_typing() {
+    fn host_runtime_focused_chat_input_still_receives_tab_and_typing() {
         let mut context = headless_imgui_context();
         let mut chat = ChatProbe::default();
         chat_frame(&mut context, &mut chat);
@@ -1936,17 +1938,17 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_reopens_same_context_after_prepare_render_failure() {
+    fn host_runtime_reopens_same_context_after_prepare_render_failure() {
         assert_failure_reopen(RenderFault::PrepareRender);
     }
 
     #[test]
-    fn forge_runtime_reopens_same_context_after_renderer_consumer_failure() {
+    fn host_runtime_reopens_same_context_after_renderer_consumer_failure() {
         assert_failure_reopen(RenderFault::RendererConsumer);
     }
 
     #[test]
-    fn forge_runtime_post_render_failure_cleanup_is_idempotent() {
+    fn host_runtime_post_render_failure_cleanup_is_idempotent() {
         assert_failure_reopen(RenderFault::AfterRender);
     }
 
@@ -1965,7 +1967,7 @@ mod tests {
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(a) => a,
             Err(e) => {
-                eprintln!("SKIP forge_runtime recovery GPU prerequisite: {e}");
+                eprintln!("SKIP host_runtime recovery GPU prerequisite: {e}");
                 return;
             }
         };
@@ -2116,7 +2118,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_real_settings_panel_and_physical_final_target_at_scene_x2_x4() {
+    fn host_runtime_real_settings_panel_and_physical_final_target_at_scene_x2_x4() {
         let root = Scratch::new();
         let config = Scratch::new();
         root.native(r#"
@@ -2133,7 +2135,7 @@ mod tests {
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(a) => a,
             Err(e) => {
-                eprintln!("SKIP forge_runtime GPU prerequisite: {e}");
+                eprintln!("SKIP host_runtime GPU prerequisite: {e}");
                 return;
             }
         };
@@ -2254,7 +2256,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_windows_hidden_during_menus_and_preserved() {
+    fn host_runtime_windows_hidden_during_menus_and_preserved() {
         let root = Scratch::new();
         let config = Scratch::new();
         root.native(
@@ -2271,7 +2273,7 @@ mod tests {
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(a) => a,
             Err(e) => {
-                eprintln!("SKIP forge_runtime_windows_hidden_during_menus_and_preserved: {e}");
+                eprintln!("SKIP host_runtime_windows_hidden_during_menus_and_preserved: {e}");
                 return;
             }
         };
@@ -2454,7 +2456,7 @@ mod tests {
         ];
         // Part C's minimap joins this same check as soon as it is packaged.
         let mut installed = Vec::new();
-        for file in crate::fork_ext::bundled::EMBEDDED_FILES {
+        for file in crate::test_build::bundled::EMBEDDED_FILES {
             if ids.contains(&file.package) {
                 let path = root.0.join(file.path);
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -2514,12 +2516,12 @@ mod tests {
     }
 
     #[test]
-    fn forge_runtime_imgui_ini_window_settings_persistence() {
+    fn host_runtime_imgui_ini_window_settings_persistence() {
         let instance = wgpu::Instance::default();
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(a) => a,
             Err(e) => {
-                eprintln!("SKIP forge_runtime GPU prerequisite: {e}");
+                eprintln!("SKIP host_runtime GPU prerequisite: {e}");
                 return;
             }
         };
@@ -2568,7 +2570,7 @@ mod tests {
         assert_eq!(
             fs::read_to_string(&ini_file).unwrap(),
             legacy_ini,
-            "legacy ini is a read-only migration input"
+            "Legacy ini is a read-only migration input"
         );
         let ini_text = crate::modhost::profiles::Store::new(Some(config.0.clone()))
             .read("Default")

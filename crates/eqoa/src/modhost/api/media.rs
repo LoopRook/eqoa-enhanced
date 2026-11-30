@@ -106,8 +106,8 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
     if lua.named_registry_value::<Table>("eqoa_root").is_err() {
         return Ok(());
     }
-    let forge = crate::modhost::vm::services::get(lua)?;
-    let load: Function = forge.get(crate::modhost::vm::services::LOAD_TEXTURE)?;
+    let legacy = crate::modhost::vm::services::get(lua)?;
+    let load: Function = legacy.get(crate::modhost::vm::services::LOAD_TEXTURE)?;
     bind(
         lua,
         "textures",
@@ -143,7 +143,7 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
             }
         })?,
     )?;
-    let create: Function = forge.get(crate::modhost::vm::services::CREATE_TEXTURE_FROM_MEMORY)?;
+    let create: Function = legacy.get(crate::modhost::vm::services::CREATE_TEXTURE_FROM_MEMORY)?;
     bind(
         lua,
         "textures",
@@ -290,8 +290,8 @@ pub(crate) fn sound(lua: &Lua, owner: &Rc<RefCell<crate::modhost::ui::sound::Sou
                     "native paths must be relative",
                 );
             }
-            let forge = crate::modhost::vm::services::get(lua)?;
-            let load: Function = forge.get(crate::modhost::vm::services::LOAD_SOUND)?;
+            let legacy = crate::modhost::vm::services::get(lua)?;
+            let load: Function = legacy.get(crate::modhost::vm::services::LOAD_SOUND)?;
             let Some(id) = load.call::<Option<u32>>(path)? else {
                 return error(
                     lua,

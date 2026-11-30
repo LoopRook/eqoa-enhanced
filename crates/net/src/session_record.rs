@@ -324,7 +324,7 @@ mod tests {
                 .env_remove("EQOA_RECORD_SESSION")
                 .args([
                     "--exact",
-                    "fork_record::tests::session_recording_is_inert_without_opt_in",
+                    "session_record::tests::session_recording_is_inert_without_opt_in",
                 ])
                 .status()
                 .unwrap();

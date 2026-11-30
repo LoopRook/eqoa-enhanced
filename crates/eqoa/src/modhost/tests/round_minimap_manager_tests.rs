@@ -52,7 +52,7 @@ impl Rm {
         let root = Scratch::new();
         let config = Scratch::new();
         // the bundled mods, and the ones kept as examples (the Stats Box) for the tests that drive them
-        for file in crate::fork_ext::example_mods::with_bundled().filter(|f| want(f.package)) {
+        for file in crate::test_build::example_mods::with_bundled().filter(|f| want(f.package)) {
             let path = root.0.join(file.path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, file.data).unwrap();
@@ -108,7 +108,7 @@ impl Rm {
     /// routes it, then the shared ImGui pass over it.
     fn frame(&mut self) -> wgpu::Texture {
         let phase = crate::modhost::perf::section("frame.snapshot");
-        let mut snapshot = if self.zoning { Snapshot::default() } else { self.play.forge_snapshot(Some(&self.walker)) };
+        let mut snapshot = if self.zoning { Snapshot::default() } else { self.play.host_snapshot(Some(&self.walker)) };
         snapshot.capture_pending = false;
         drop(phase);
         let phase = crate::modhost::perf::section("frame.native minimap");
@@ -1310,12 +1310,12 @@ fn every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics() {
 }
 fn every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics_body() {
     // the bundled mods and the ones kept as examples (the Stats Box, since 2026-11-27): an example a player copies runs clean too
-    let mut packages: Vec<&str> = crate::fork_ext::example_mods::with_bundled().map(|f| f.package).collect();
+    let mut packages: Vec<&str> = crate::test_build::example_mods::with_bundled().map(|f| f.package).collect();
     packages.sort();
     packages.dedup();
     packages.retain(|p| *p != "resources");
     assert_eq!(packages.len(), 24, "the bundled set (twenty-three eqoa_* mods) and the Stats Box example: {packages:?}");
-    assert!(packages.contains(&"eqoa_stats_box") && !crate::fork_ext::bundled::PACKAGES.contains(&"eqoa_stats_box"));
+    assert!(packages.contains(&"eqoa_stats_box") && !crate::test_build::bundled::PACKAGES.contains(&"eqoa_stats_box"));
     let mut failed = Vec::new();
     let mut ran = 0;
     for p in &packages {
@@ -1568,7 +1568,7 @@ impl KeyProbe {
     }
 }
 
-/// The Controls page's own capture, as the page runs it for a row given a key: the fork's hook first (a mod on the key, or a
+/// The Controls page's own capture, as the page runs it for a row given a key: the build's hook first (a mod on the key, or a
 /// mod's row), else upstream's rule for two game rows.
 fn give_key(row: usize, key: &str, pc: bool) -> Option<String> {
     let mut capture = Some(crate::bindpage::Column::Keyboard);

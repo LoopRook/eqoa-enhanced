@@ -96,14 +96,14 @@
             "native navigation still moves empty slots"
         );
         for i in [-1, 0, 5] {
-            assert!(!addon.forge_use_weapon_set(i));
+            assert!(!addon.host_use_weapon_set(i));
         }
         addon.mode = 34;
-        assert!(!addon.forge_use_weapon_set(1));
+        assert!(!addon.host_use_weapon_set(1));
         addon.mode = 38;
-        assert!(addon.forge_use_weapon_set(4));
+        assert!(addon.host_use_weapon_set(4));
         addon.gear.on = false;
-        assert!(!addon.forge_use_weapon_set(4));
+        assert!(!addon.host_use_weapon_set(4));
         assert_eq!(addon.session.record.as_ref().unwrap().len(), 2);
     }
     /// R2 (mode 33) scrolls the chat history for an addon-owned chat window:
@@ -111,7 +111,7 @@
     /// bar on screen. Without a claim both stay stock.
     #[test]
     #[cfg(desktop)]
-    fn forge_chat_history_r2_scrolls_claimed_chat_and_keeps_ability_bar() {
+    fn host_chat_history_r2_scrolls_claimed_chat_and_keeps_ability_bar() {
         use crate::modhost::ui::claims::InstanceToken;
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish_claims};
         struct Discard;
@@ -156,7 +156,7 @@
             fn set_viewport(&mut self, _: [i32; 4]) {}
         }
 
-        crate::fork_ext::chat_history::reset();
+        crate::modhost::chat_history::reset();
         let mut p = play();
         p.loading.wait.take();
         p.hud = Some((
@@ -169,7 +169,7 @@
         // Stock: R2 belongs to the native window; mode 33 keeps the carousel
         // up either way.
         publish_claims(&HudClaimsRegistry::new());
-        let stock = p.forge_snapshot(None).chat_history;
+        let stock = p.host_snapshot(None).chat_history;
         assert!(!stock.active, "stock mode 33 scrolls the native chat");
         assert!(
             crate::hud::modhud::chat_history_keeps_ability_bar(p.mode),
@@ -180,7 +180,7 @@
         let mut reg = HudClaimsRegistry::new();
         reg.disable("chat_window", InstanceToken::next().unwrap(), "wereoxxs_ui");
         publish_claims(&reg);
-        let claimed = p.forge_snapshot(None).chat_history;
+        let claimed = p.host_snapshot(None).chat_history;
         assert!(claimed.active, "claimed chat follows R2");
         assert_eq!(claimed.total, 0, "no invented scroll");
         assert!(
@@ -208,32 +208,32 @@
         p.chat_history_key(19, true);
         draw(&mut wnd, 0.44);
         assert_eq!(
-            p.forge_snapshot(None).chat_history.total,
+            p.host_snapshot(None).chat_history.total,
             1,
             "up steps back once at once"
         );
         draw(&mut wnd, 0.01);
         assert_eq!(
-            p.forge_snapshot(None).chat_history.total,
+            p.host_snapshot(None).chat_history.total,
             2,
             "and repeats after 0.45 s"
         );
         p.chat_history_key(19, false);
         draw(&mut wnd, 1.0);
         assert_eq!(
-            p.forge_snapshot(None).chat_history.total,
+            p.host_snapshot(None).chat_history.total,
             2,
             "release stops the repeat"
         );
         p.chat_history_key(20, true);
         assert_eq!(
-            p.forge_snapshot(None).chat_history.total,
+            p.host_snapshot(None).chat_history.total,
             1,
             "down steps forward"
         );
         draw(&mut wnd, 0.40);
         assert_eq!(
-            p.forge_snapshot(None).chat_history.total,
+            p.host_snapshot(None).chat_history.total,
             1,
             "no repeat before 0.45 s"
         );
@@ -242,21 +242,21 @@
         // Negative controls: another mode ignores the key, and releasing the
         // claim restores stock hiding and stock-only scrolling.
         p.mode = 0;
-        assert!(!p.forge_snapshot(None).chat_history.active);
+        assert!(!p.host_snapshot(None).chat_history.active);
         p.mode = 33;
         p.chat_history_key(150, true);
         assert_eq!(
-            p.forge_snapshot(None).chat_history.total,
+            p.host_snapshot(None).chat_history.total,
             1,
             "non-scroll keys pass through"
         );
         publish_claims(&HudClaimsRegistry::new());
-        assert!(!p.forge_snapshot(None).chat_history.active);
+        assert!(!p.host_snapshot(None).chat_history.active);
         assert!(
             crate::hud::modhud::chat_history_keeps_ability_bar(p.mode),
             "mode 33 keeps the carousel without a claim"
         );
-        crate::fork_ext::chat_history::reset();
+        crate::modhost::chat_history::reset();
     }
     /// Hide UI (`hideui`): a click on the compass opens the map only while
     /// the HUD is shown; hidden, no HUD button is there and the click is the
@@ -303,42 +303,6 @@
         session.self_id = Some(0x100);
         Play::new(session, net::session::Player::default(), Box::default())
     }
-    /// The real path: a player's F3 filing on a server that offered bug
-    /// reports sends the note first, and it names EQOA Enhanced. The control:
-    /// a server that offered none gets no note at all.
-    #[test]
-    #[cfg(desktop)]
-    fn the_note_on_the_wire_is_labelled() {
-        let mut p = play();
-        p.session.record = Some(Vec::new());
-        let notes = |p: &mut crate::play::Play| -> Vec<String> {
-            p.session
-                .record
-                .as_mut()
-                .map(std::mem::take)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|(_, d)| d)
-                .filter(|d| d[..2] == [0x0F, 0x7E])
-                .map(|d| String::from_utf8_lossy(&d[10..]).into_owned())
-                .collect()
-        };
-        p.send_bug_note();
-        assert!(notes(&mut p).is_empty(), "control: no offer, no note");
-        p.session.bug_reports = true;
-        p.send_bug_note();
-        let sent = notes(&mut p);
-        assert_eq!(sent.len(), 1);
-        assert!(
-            sent[0].starts_with("build: ")
-                && sent[0].contains(&format!(
-                    "\nclient: {}\n",
-                    crate::fork_ext::report_label::enhanced_label()
-                )),
-            "{}",
-            sent[0]
-        );
-    }
     #[test]
     #[cfg(desktop)]
     fn mod_profiles_world_entry_uses_character_not_account_and_survives_loading() {
@@ -348,7 +312,7 @@
         p.player.name = "Ari".into();
         p.dump.player.class = 3;
         // The game has a connected character before HUD/HP/loading are ready.
-        let snapshot = p.forge_snapshot(None);
+        let snapshot = p.host_snapshot(None);
         assert!(!snapshot.in_game);
         let identity = Character::new("server.example", snapshot.character.unwrap()).unwrap();
         assert_eq!(identity.name, "ari");
@@ -365,12 +329,12 @@
         assert!(!bytes.contains(account));
         assert!(bytes.contains("ari"));
         p.session.self_id = None;
-        assert!(p.forge_snapshot(None).character.is_none());
+        assert!(p.host_snapshot(None).character.is_none());
         let _ = std::fs::remove_dir_all(root);
     }
     #[test]
     #[cfg(desktop)]
-    fn forge_health_play_snapshot_and_actual_hud_cache_predicate_follow_publication() {
+    fn host_health_play_snapshot_and_actual_hud_cache_predicate_follow_publication() {
         use crate::modhost::ui::hud_claims::{publish, published_health_hidden};
         struct Reset;
         impl Drop for Reset {
@@ -390,10 +354,10 @@
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&0_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        assert!(!p.forge_snapshot(None).managed().in_game);
-        p.forge_health_mut().receive(&bytes);
+        assert!(!p.host_snapshot(None).managed().in_game);
+        p.host_health_mut().receive(&bytes);
         assert!(
-            p.forge_snapshot(None).managed().in_game,
+            p.host_snapshot(None).managed().in_game,
             "zero HP remains an in-game death"
         );
         assert!(!health_redraw(&mut p, false, false));
@@ -409,18 +373,18 @@
             "unchanged claim can replay cache"
         );
         p.session.self_id = None;
-        assert!(!p.forge_snapshot(None).managed().in_game);
+        assert!(!p.host_snapshot(None).managed().in_game);
         assert!(
             health_redraw(&mut p, false, false),
             "connect gap restores health despite previously published claim"
         );
         p.session.self_id = Some(0x100);
-        p.forge_health_mut().reset();
+        p.host_health_mut().reset();
         assert!(
-            !p.forge_snapshot(None).managed().in_game,
+            !p.host_snapshot(None).managed().in_game,
             "same id with reset has no fresh receipt"
         );
-        p.forge_health_mut().receive(&bytes);
+        p.host_health_mut().receive(&bytes);
         assert!(health_redraw(&mut p, false, false));
         publish(false);
         assert!(health_redraw(&mut p, false, false));
@@ -444,21 +408,21 @@
         assert!(health_redraw(&mut p, true, false));
         assert!(health_redraw(&mut p, false, true));
         p.disconnected = Some(0);
-        assert!(!p.forge_snapshot(None).managed().in_game);
+        assert!(!p.host_snapshot(None).managed().in_game);
         p.disconnected = None;
         p.quit = true;
-        assert!(!p.forge_snapshot(None).managed().in_game);
+        assert!(!p.host_snapshot(None).managed().in_game);
         p.quit = false;
         p.loading.wait = initial_loading;
         assert!(
-            !p.forge_snapshot(None).managed().in_game,
+            !p.host_snapshot(None).managed().in_game,
             "loading must not display health overlay"
         );
     }
 
     #[test]
     #[cfg(desktop)]
-    fn forge_play_click_gates_hidden_compass_ability_bar_and_chat_while_keys_and_typing_work() {
+    fn host_play_click_gates_hidden_compass_ability_bar_and_chat_while_keys_and_typing_work() {
         use crate::modhost::ui::claims::InstanceToken;
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish, publish_claims};
         use crate::mouse::Click;
@@ -651,7 +615,7 @@
 
     #[test]
     #[cfg(desktop)]
-    fn forge_addon_manager_open_from_options_exits_mode_34_and_restores_all_hud_elements_and_connect_gap_cache()
+    fn host_addon_manager_open_from_options_exits_mode_34_and_restores_all_hud_elements_and_connect_gap_cache()
      {
         use crate::modhost::ui::claims::InstanceToken;
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish, publish_claims};
@@ -676,10 +640,10 @@
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health_mut().receive(&bytes);
+        p.host_health_mut().receive(&bytes);
         assert!(!health_redraw(&mut p, false, false));
 
-        // Simulate opening Start Menu -> Options -> Extended -> Enhanced (Play.mode == 34),
+        // Simulate opening Start Menu -> Options -> Extended -> the build's page (Play.mode == 34),
         // where ability bars and active effects are suppressed by Play::draw_hud's mode checks.
         p.mode = 34;
         p.apply_camera = false;
@@ -774,7 +738,7 @@
 
         // Reconnect restores readiness and reapplies active claims:
         p.session.self_id = Some(0x100);
-        p.forge_health_mut().receive(&bytes);
+        p.host_health_mut().receive(&bytes);
         assert!(health_redraw(&mut p, false, false));
         assert!(!crate::hud::modhud::compass_visible(&hud_state));
         assert!(!crate::hud::modhud::ability_bar_visible());
@@ -783,58 +747,8 @@
     }
 
     #[test]
-    fn self_pet_and_other_attribution_keep_the_existing_parser_contract() {
-        let mut p = play();
-        p.pet_id = 0x200;
-        for (attacker, amount, defender, actor, target, kind) in [
-            (0x100, 7, 0x300, "you", "0x00000300", CombatKind::Damage),
-            (0x200, 8, 0x100, "pet", "you", CombatKind::Damage),
-            (
-                0x300,
-                9,
-                0x200,
-                "0x00000300",
-                "pet",
-                CombatKind::DamageTaken,
-            ),
-            (0x300, -9, 0x100, "0x00000300", "you", CombatKind::Heal),
-        ] {
-            let event = snapshot(&p, attacker, amount, defender);
-            assert_eq!(
-                (&*event.actor, &*event.target, event.kind),
-                (actor, target, kind)
-            );
-            assert_eq!(event.amount, amount.unsigned_abs());
-        }
-        p.pet_id = u32::MAX;
-        assert_eq!(
-            snapshot(&p, u32::MAX, 7, 0x100).kind,
-            CombatKind::DamageTaken
-        );
-    }
-    #[test]
-    fn combat_snapshot_serializes_entity_names_and_minimum_signed_amount() {
-        let mut p = play();
-        p.entities.slots = vec![Some(net::entity::Entity {
-            id: 0x300,
-            creature: Some(net::entity::Creature {
-                name: "A \"quoted\" name\\tail".to_string(),
-                ..Default::default()
-            }),
-            ..Default::default()
-        })];
-        let event = snapshot(&p, 0x300, i32::MIN, 0x100);
-        let wire = crate::fork_ext::telemetry::json(&event.event(1.25));
-        let value: serde_json::Value = serde_json::from_str(&wire).unwrap();
-        assert_eq!(value["actor"], "A \"quoted\" name\\tail");
-        assert_eq!(value["amount"], 2147483648u64);
-        assert_eq!(value["kind"], "heal");
-        assert_eq!(value["ability"], "melee");
-    }
-
-    #[test]
     #[cfg(desktop)]
-    fn forge_play_steady_frame_does_not_rebuild_atlas() {
+    fn host_play_steady_frame_does_not_rebuild_atlas() {
         let mut p = play();
         let vui = crate::ui::Vui::new(
             Default::default(),
@@ -861,7 +775,7 @@
 
     #[test]
     #[cfg(desktop)]
-    fn forge_snapshot_menu_mode_semantics_match_reference() {
+    fn host_snapshot_menu_mode_semantics_match_reference() {
         let mut p = play();
         let _ = p.loading.wait.take();
         p.hud = Some((
@@ -872,12 +786,12 @@
         let mut bytes = vec![0; 233];
         bytes[28..32].copy_from_slice(&100_i32.to_le_bytes());
         bytes[32..36].copy_from_slice(&100_i32.to_le_bytes());
-        p.forge_health_mut().receive(&bytes);
-        assert!(p.forge_snapshot(None).in_game);
+        p.host_health_mut().receive(&bytes);
+        assert!(p.host_snapshot(None).in_game);
 
         // 1. Mode 0: Normal gameplay (nothing open)
         p.mode = 0;
-        let snap = p.forge_snapshot(None);
+        let snap = p.host_snapshot(None);
         assert!(!snap.start_menu);
         assert_eq!(snap.ui_mode, 0); // normal
         assert!(!snap.ui_busy);
@@ -885,32 +799,32 @@
         // 1b. Busy states in normal mode (matching play.rs:3950: map, map search, search, typing)
         p.map.open = true;
         assert!(
-            p.forge_snapshot(None).ui_busy,
+            p.host_snapshot(None).ui_busy,
             "map.open must report ui_busy == true"
         );
         assert!(
-            p.forge_snapshot(None).start_menu,
+            p.host_snapshot(None).start_menu,
             "the full-screen map must pause addons like a menu"
         );
         p.map.open = false;
 
         crate::modhost::ui::input::testing_text_capture(true);
         assert!(
-            p.forge_snapshot(None).ui_busy,
+            p.host_snapshot(None).ui_busy,
             "mod text capture must report ui_busy == true"
         );
         crate::modhost::ui::input::reset_input_state();
 
         p.search.open = true;
         assert!(
-            p.forge_snapshot(None).ui_busy,
+            p.host_snapshot(None).ui_busy,
             "search.open must report ui_busy == true"
         );
         p.search.open = false;
 
         p.typing = Some(String::from("test input"));
         assert!(
-            p.forge_snapshot(None).ui_busy,
+            p.host_snapshot(None).ui_busy,
             "typing.is_some() must report ui_busy == true"
         );
         p.typing = None;
@@ -955,7 +869,7 @@
 
         for (mode, expected_ui_mode, name) in menu_modes {
             p.mode = mode;
-            let snap = p.forge_snapshot(None);
+            let snap = p.host_snapshot(None);
             assert!(
                 snap.start_menu,
                 "mode {mode} ({name}) must report start_menu == true so addons pause"
@@ -983,7 +897,7 @@
 
         for (mode, expected_ui_mode, name) in non_menu_modes {
             p.mode = mode;
-            let snap = p.forge_snapshot(None);
+            let snap = p.host_snapshot(None);
             assert!(
                 !snap.start_menu,
                 "non-menu mode {mode} ({name}) must not report start_menu == true"
@@ -1051,7 +965,7 @@
 
         // 6. Out of game: everything defaults to inactive
         p.session.self_id = None;
-        let snap = p.forge_snapshot(None);
+        let snap = p.host_snapshot(None);
         assert!(!snap.in_game);
         assert!(!snap.start_menu);
         assert_eq!(snap.ui_mode, 0);
@@ -1060,7 +974,7 @@
 
     #[test]
     #[cfg(desktop)]
-    fn forge_minimap_stays_up_in_chat_history_mode() {
+    fn host_minimap_stays_up_in_chat_history_mode() {
         use crate::modhost::ui::claims::InstanceToken;
         use crate::modhost::ui::hud_claims::{HudClaimsRegistry, publish_claims};
 
@@ -1097,7 +1011,7 @@
             "minimap must stay up in mode 33 with the stock chat"
         );
 
-        // 3. Claim the chat window (e.g. Wereoxxs UI or FrontiersForge mod)
+        // 3. Claim the chat window (e.g. Wereoxxs UI or legacy mod)
         let mut reg = HudClaimsRegistry::new();
         let token = InstanceToken::next().unwrap();
         reg.disable("chat_window", token, "wereoxxs_ui");

@@ -1,6 +1,6 @@
 // Included in manager::tests: exercise the real lifecycle, Lua and GPU bridge.
 #[test]
-fn forge_recovery_caught_error_keeps_addon_running_and_warns_once() {
+fn host_recovery_caught_error_keeps_addon_running_and_warns_once() {
     let Some(mut gpu) = Gpu::new() else {
         return;
     };
@@ -67,7 +67,7 @@ fn forge_recovery_caught_error_keeps_addon_running_and_warns_once() {
 }
 
 #[test]
-fn forge_recovery_distinct_leaks_have_distinct_bounded_diagnostics() {
+fn host_recovery_distinct_leaks_have_distinct_bounded_diagnostics() {
     let Some(mut gpu) = Gpu::new() else {
         return;
     };

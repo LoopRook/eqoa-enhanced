@@ -102,7 +102,7 @@ pub(crate) fn focus(focused: bool) {
         INPUT_STATE.with(|s| {
             let mut state = s.borrow_mut();
             // Claims describe live VM intent, not a held physical key. The
-            // unchanged Forge VM caches AcquireKey success across focus changes.
+            // unchanged legacy VM caches AcquireKey success across focus changes.
             // Keep those leases; only revoke pending input and editor capture.
             // Capture::focus_lost separately releases physical press ownership.
             state.key_events.clear();
@@ -138,7 +138,7 @@ pub fn reset_input_state() {
 }
 
 /// The input state when a world is left (`Core::reset`: a zone, a teleport, a respawn, a disconnect): everything of
-/// `reset_input_state`, except the claims of a FrontiersForge package (its owner names carry `:forge:`). The Forge API
+/// `reset_input_state`, except the claims of a legacy package (its owner names carry `:legacy:`). The legacy API
 /// has no "claims end with the world" rule: a package claims its key hook and its rotated d-pad once and its own code
 /// never claims them again (`Input.Update` only suspends them while the game is not in a world), so a package that
 /// claimed before a zone lost them for good (owner audit 2026-11-24, the ARPG and Wereoxxs ability bars' d-pad). Claims
@@ -147,13 +147,13 @@ pub fn reset_input_state() {
 pub fn reset_input_state_for_world() {
     INPUT_STATE.with(|s| {
         let mut old = s.borrow_mut();
-        let forge = |owner: &String| owner.contains(":forge:");
+        let legacy = |owner: &String| owner.contains(":legacy:");
         let mut kept = InputState::default();
-        kept.hook_claims = old.hook_claims.iter().filter(|o| forge(o)).cloned().collect();
-        kept.key_claims = old.key_claims.iter().filter(|(_, o)| forge(o)).map(|(k, o)| (*k, o.clone())).collect();
+        kept.hook_claims = old.hook_claims.iter().filter(|o| legacy(o)).cloned().collect();
+        kept.key_claims = old.key_claims.iter().filter(|(_, o)| legacy(o)).map(|(k, o)| (*k, o.clone())).collect();
         kept.suppress_shadow = old.suppress_shadow.iter().filter(|(k, _)| kept.key_claims.contains_key(k)).map(|(k, v)| (*k, *v)).collect();
-        kept.dpad_claims = old.dpad_claims.iter().filter(|o| forge(o)).cloned().collect();
-        kept.dpad_requests = old.dpad_requests.iter().filter(|(o, _)| forge(o)).map(|(o, v)| (o.clone(), *v)).collect();
+        kept.dpad_claims = old.dpad_claims.iter().filter(|o| legacy(o)).cloned().collect();
+        kept.dpad_requests = old.dpad_requests.iter().filter(|(o, _)| legacy(o)).map(|(o, v)| (o.clone(), *v)).collect();
         if !kept.hook_claims.is_empty() {
             kept.key_hook_installed = old.key_hook_installed;
             kept.key_hook_desired = old.key_hook_desired;
@@ -450,7 +450,7 @@ fn key_audience(key: &Key, editor: bool) -> Option<Rc<[u64]>> {
 
 const ESCAPE: u8 = 0x1B;
 
-/// Whether a claim's owner is an `eqoa.input.claim` of a mod (`"\u{1f}<vm>:native:<id>"`), not a Forge package's.
+/// Whether a claim's owner is an `eqoa.input.claim` of a mod (`"\u{1f}<vm>:native:<id>"`), not a legacy package's.
 fn native_claim(owner: &str) -> bool {
     owner_vm(owner).is_some() && owner.contains(":native:")
 }
@@ -462,16 +462,16 @@ fn escape_live(owner: &str) -> bool {
 }
 
 /// The mod whose window holds Escape now: the newest claim whose mod can act on it. `None` with no such claim (Escape is
-/// then every mod's, and the game's), or while a Forge package holds Escape.
+/// then every mod's, and the game's), or while a legacy package holds Escape.
 pub(crate) fn escape_holder_vm() -> Option<u64> {
     let line: Vec<String> = INPUT_STATE.with(|s| s.borrow().escape_line.iter().map(|(o, _)| o.clone()).collect());
     line.iter().rev().find(|o| escape_live(o)).and_then(|o| owner_vm(o))
 }
 
 impl InputState {
-    /// `key_claims`' Escape follows the line: the newest claim is the owner on record (what `GetKeyOwner` and a Forge
+    /// `key_claims`' Escape follows the line: the newest claim is the owner on record (what `GetKeyOwner` and a legacy
     /// package's `AcquireKey` see). Who hears an Escape press and whether the game gets it are worked out at the press
-    /// from the claims whose mods can act on it (`escape_holder_vm`, `escape_suppressed`). A Forge package's hold on Escape
+    /// from the claims whose mods can act on it (`escape_holder_vm`, `escape_suppressed`). A legacy package's hold on Escape
     /// is never touched (a mod's claim is refused while one is held: `escape_claimable`).
     fn mirror_escape(&mut self) {
         match self.escape_line.last() {
@@ -809,7 +809,7 @@ pub fn is_text_capture_active() -> bool {
 }
 
 /// Native editors retain their own controls, but typed keys must not activate
-/// another mod's binds or the legacy Forge chat owner's ordinary hotkeys.
+/// another mod's binds or the legacy legacy chat owner's ordinary hotkeys.
 pub(crate) fn mod_binding_allowed(vm: u64) -> bool {
     if !is_text_capture_active() {
         return true;
@@ -966,28 +966,28 @@ mod tests {
 
 
 
-    /// A FrontiersForge package claims its key hook and its rotated d-pad once, and nothing in the Forge API tells it a world
+    /// A legacy package claims its key hook and its rotated d-pad once, and nothing in the legacy API tells it a world
     /// ended: `Core::reset` (a zone, a teleport, a respawn) kept none of them (owner audit 2026-11-24: the ARPG and
-    /// Wereoxxs bars' d-pad rotation was gone after the first zone). A Forge package's claims stay; an eqoa/1 mod's end with
+    /// Wereoxxs bars' d-pad rotation was gone after the first zone). A legacy package's claims stay; an eqoa/1 mod's end with
     /// the world, as the spec says, and its text capture too.
     #[test]
-    fn a_zone_keeps_the_forge_claims_and_ends_the_eqoa_ones() {
-        let forge = "\u{1f}5:forge:arpg".to_string();
+    fn a_zone_keeps_the_host_claims_and_ends_the_eqoa_ones() {
+        let legacy = "\u{1f}5:legacy:arpg".to_string();
         let native = "\u{1f}6:native:1".to_string();
-        let set = |forge: &str, native: &str| {
+        let set = |legacy: &str, native: &str| {
             INPUT_STATE.with(|s| {
                 let mut s = s.borrow_mut();
                 s.key_hook_installed = true;
                 s.key_hook_desired = true;
-                s.hook_claims.insert(forge.to_string());
-                s.key_claims.insert(0x0D, forge.to_string());
+                s.hook_claims.insert(legacy.to_string());
+                s.key_claims.insert(0x0D, legacy.to_string());
                 s.suppress_shadow.insert(0x0D, true);
                 s.key_claims.insert(0x1B, native.to_string());
                 s.suppress_shadow.insert(0x1B, true);
                 s.dpad_installed = true;
                 s.dpad_desired = true;
-                s.dpad_claims.insert(forge.to_string());
-                s.dpad_requests.insert(forge.to_string(), true);
+                s.dpad_claims.insert(legacy.to_string());
+                s.dpad_requests.insert(legacy.to_string(), true);
                 s.dpad_rotated = true;
                 s.text_capture_owners.insert(native.to_string(), Instant::now());
                 s.text_capture = true;
@@ -995,17 +995,17 @@ mod tests {
         };
         // the control: the whole reset (what a test or a new session wants) takes everything
         reset_input_state();
-        set(&forge, &native);
+        set(&legacy, &native);
         reset_input_state();
-        assert!(!is_dpad_rotated() && !is_key_claimed(0x0D), "the full reset takes the Forge claims too");
+        assert!(!is_dpad_rotated() && !is_key_claimed(0x0D), "the full reset takes the legacy claims too");
         // a world left through the client's own path
         reset_input_state();
-        set(&forge, &native);
+        set(&legacy, &native);
         crate::modhost::api::core::CORE.with(|c| c.borrow_mut().reset("zone"));
-        assert!(is_key_claimed(0x0D) && is_dpad_rotated(), "the Forge package's key claim and rotated d-pad stay");
+        assert!(is_key_claimed(0x0D) && is_dpad_rotated(), "the legacy package's key claim and rotated d-pad stay");
         assert!(INPUT_STATE.with(|s| {
             let s = s.borrow();
-            s.key_hook_installed && s.dpad_installed && s.dpad_claims.contains(&forge) && s.hook_claims.contains(&forge) && s.suppress_shadow.get(&0x0D) == Some(&true)
+            s.key_hook_installed && s.dpad_installed && s.dpad_claims.contains(&legacy) && s.hook_claims.contains(&legacy) && s.suppress_shadow.get(&0x0D) == Some(&true)
         }));
         assert!(!is_key_claimed(0x1B), "an eqoa/1 mod's key claim ends with the world");
         assert!(INPUT_STATE.with(|s| !s.borrow().suppress_shadow.contains_key(&0x1B)), "and its suppression with it");

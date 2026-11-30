@@ -3,7 +3,7 @@
 //!
 //! A mod that holds `text_dialog`, `response_dialog`, `group_invite`, `revive_offer` or `summon_offer` (scope `all`
 //! only: the wire names no speaker, so a dialog cannot be proven to answer the mod's own `talk`) gets each such
-//! dialog or offer as a **session** (`window_sessions`) instead of the game's window. This registry is the fork's
+//! dialog or offer as a **session** (`window_sessions`) instead of the game's window. This registry is the build's
 //! own queue behind them, with the game's limits: plain text queues up to eleven behind the one showing; an answerable
 //! dialog has one waiting place and a further one is refused to the server; invitations wait in turn. One dialog
 //! session is up at a time (the game's one window mode), and the next starts when it ends and play is plain (the game's

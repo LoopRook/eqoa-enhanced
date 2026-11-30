@@ -71,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_capture_cursor_exit_cancels_game_drag_but_retains_addon_releases() {
+    fn host_capture_cursor_exit_cancels_game_drag_but_retains_addon_releases() {
         let mut capture = Capture::default();
         let left = Button::Mouse(MouseButton::Left);
         let right = Button::Mouse(MouseButton::Right);
@@ -89,7 +89,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_capture_game_press_keeps_repeats_and_release_when_ui_starts_capturing() {
+    fn host_capture_game_press_keeps_repeats_and_release_when_ui_starts_capturing() {
         let mut capture = Capture::default();
         let a = key(KeyCode::KeyA);
         assert_eq!(capture.press(a, false), Owner::Game);
@@ -105,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_capture_addon_press_keeps_repeats_and_release_after_ui_closes_or_fails() {
+    fn host_capture_addon_press_keeps_repeats_and_release_after_ui_closes_or_fails() {
         let mut capture = Capture::default();
         let a = key(KeyCode::KeyA);
         let b = key(KeyCode::KeyB);
@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_capture_mouse_drag_wheel_and_motion_preserve_initial_game_owner() {
+    fn host_capture_mouse_drag_wheel_and_motion_preserve_initial_game_owner() {
         let mut capture = Capture::default();
         let left = Button::Mouse(MouseButton::Left);
         let right = Button::Mouse(MouseButton::Right);
@@ -149,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_capture_focus_loss_clears_all_owners_and_accepts_fresh_presses() {
+    fn host_capture_focus_loss_clears_all_owners_and_accepts_fresh_presses() {
         let mut capture = Capture::default();
         let a = key(KeyCode::KeyA);
         capture.press(a, true);

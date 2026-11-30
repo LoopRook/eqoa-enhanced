@@ -4,7 +4,7 @@
 //! Stock `VIWndGame` mode 33 (R2 held, or the keyboard's C) gives the chat
 //! window the up and down keys; `VIWndChat` steps a line at once and repeats
 //! after 0.45 s, then every 0.05 s while held. The stock window still consumes
-//! those events when an addon draws its own chat (the fork's HUD wrapper keeps
+//! those events when an addon draws its own chat (the build's HUD wrapper keeps
 //! its state advancing under a null raster), so this module taps the same key
 //! and repeat events and keeps a running count of scroll lines. Addons read
 //! the count through the snapshot; the first call after a frame returns the
@@ -72,7 +72,7 @@ pub(crate) fn key(key: i32, down: bool) {
 
 /// Taps the stock chat's repeat clock (`WndChat::draw`): the first repeat
 /// after 0.45 s, then every 0.05 s while the key is held. Called once a frame
-/// by the fork's chat draw wrapper with the frame's `dt`.
+/// by the build's chat draw wrapper with the frame's `dt`.
 pub(crate) fn tick(dt: f32) {
     let held = HELD.with(|h| h.get());
     if !matches!(held, 19 | 20 | 138 | 139) {

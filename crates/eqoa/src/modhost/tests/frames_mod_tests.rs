@@ -135,10 +135,10 @@ fn a3_frames_mod_ships_off_and_declares_exactly_the_actions_it_calls() {
     // control: the same mod without its action capabilities shows no such line
     let reads: Vec<String> = caps.iter().filter(|c| !c.starts_with("eqoa.actions.")).cloned().collect();
     assert_eq!(crate::modhost::overlay::autonomous_action_label(&reads), None);
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&"eqoa_frames"));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&"eqoa_frames"));
     for file in ["mod.json", "main.lua", "README.md"] {
         assert!(
-            crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("eqoa_frames/{file}")),
+            crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("eqoa_frames/{file}")),
             "{file} ships with the client"
         );
     }

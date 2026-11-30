@@ -78,7 +78,7 @@ pub(in crate::modhost) fn decode(lua: &Lua, value: &Json) -> Result<Value> {
 mod tests {
     use super::*;
     #[test]
-    fn forge_profile_roundtrips_numeric_keys_and_rejects_cycles_and_functions() {
+    fn host_profile_roundtrips_numeric_keys_and_rejects_cycles_and_functions() {
         let lua = Lua::new();
         let value: Value = lua
             .load("return { spacing=60, colors={1,0.5,0,1}, enabled=true }")

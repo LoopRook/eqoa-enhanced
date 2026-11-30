@@ -584,7 +584,7 @@ mod tests {
 
 
     #[test]
-    fn forge_visibility_pending_labels_bounded_and_drop_clears_effective_claims() {
+    fn host_visibility_pending_labels_bounded_and_drop_clears_effective_claims() {
         let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
         let lease = VisibilityLease::new(registry.clone()).unwrap();
         let host = host();
@@ -609,7 +609,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_visibility_pending_ready_two_owners_suspend_disable_and_explicit_enable() {
+    fn host_visibility_pending_ready_two_owners_suspend_disable_and_explicit_enable() {
         let registry = Rc::new(RefCell::new(HealthBarClaimsRegistry::new()));
         let a = VisibilityLease::new(registry.clone()).unwrap();
         let b = VisibilityLease::new(registry.clone()).unwrap();
@@ -677,7 +677,7 @@ mod round4_tests {
         p.map.mini.frame_px = [474.0, 50.0, 586.0, 162.0];
         assert!(crate::modhost::minimap_contains(&p.map, [530.0, 106.0]));
         let h = crate::modhost::vm::host::Host::new().unwrap();
-        let snapshot = p.forge_snapshot(None);
+        let snapshot = p.host_snapshot(None);
         h.snapshot.set(snapshot);
         let lease =
             VisibilityLease::new(Rc::new(RefCell::new(HealthBarClaimsRegistry::new()))).unwrap();

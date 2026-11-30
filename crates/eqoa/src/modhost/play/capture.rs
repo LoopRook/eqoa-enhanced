@@ -142,7 +142,7 @@ impl Play {
             let c = c.borrow();
             (c.stats_received, c.effects_received, c.view.player.clone())
         });
-        let health = self.forge_health().snapshot(connected, ready);
+        let health = self.host_health().snapshot(connected, ready);
         let stats_known = stats_known || health.available;
         let id = self.self_id32();
         let class = self.dump.player.class;
@@ -173,7 +173,7 @@ impl Play {
         let entities=self.entities.slots.iter().flatten().map(|e|{
             let c=e.creature.as_ref();let code=c.map(|c|c.p256);
             let disposition=(e.id==self.target && CORE.with(|c|c.borrow().disposition_target==Some(self.target))).then_some(self.target_info).flatten();
-            let (head_mark, merc_tag) = self.fork_plate_extras(e);
+            let (head_mark, merc_tag) = self.host_plate_extras(e);
             let power_val = if Some(e.id) == id {
                 (self.stats.stat[10] > 0).then(|| ee::div(self.stats.stat[9].clamp(0, self.stats.stat[10]) as f32, self.stats.stat[10] as f32))
             } else {
@@ -204,7 +204,7 @@ impl Play {
         };
         let group = json!({"in_group":self.group.in_group,"self_leader":self.group.in_group.then(||self.group.members.first().is_some_and(|m|Some(m.id)==id)),"members":members,"raid":self.group.raid.iter().map(|m|json!({"id":m.id,"name":m.name,"hp_fraction":ee::div(m.hp as f32,255.0),"power_fraction":ee::div(m.power as f32,255.0)})).collect::<Vec<_>>(),"invites":self.group.invites.iter().map(|i|json!({"id":i.id,"name":i.name})).collect::<Vec<_>>()});
         // Surface hashes are signed protocol words; only -1 is absent.
-        // Preserve high-bit IDs exactly as the legacy Forge snapshot does.
+        // Preserve high-bit IDs exactly as the legacy legacy snapshot does.
         let abilities=self.abilities.values().map(|a|json!({"id":a.id.to_string(),"name":a.name,"description":a.desc,"display_key":a.display_index,"spellbook_slot":(a.slot>=0).then(||a.slot+1),"usable":a.valid!=0,"learned":a.p14!=0,"level":a.level,"range":a.range,"cast_time":a.cast_time,"power_cost":a.power_cost,"icon_background":(a.icon_back != -1).then_some(a.icon_back as u32),"icon_foreground":(a.icon_front != -1).then_some(a.icon_front as u32),"scope":a.scope,"cooldown":a.cooldown,"equipment_mask":a.equip_req,"lockout":ee::div(a.lockout as f32,1000.0)})).collect();
         let bars = self.hud_bars();
         let hotbar=[0,1,4,5,2,3].into_iter().filter(|k|match *k {0|2=>true,1=>bars.abilities>=2,3=>bars.gear,4=>bars.abilities>=3,5=>bars.abilities>=4,_=>false}).enumerate().map(|(index,k)|{

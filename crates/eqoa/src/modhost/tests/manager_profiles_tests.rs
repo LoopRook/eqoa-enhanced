@@ -1682,7 +1682,7 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
     );
     // The update installs the round 3 bundled mods (their real mod.json files),
     // a bundled mod that ships off, and the player's own mod.
-    for file in crate::fork_ext::bundled::EMBEDDED_FILES {
+    for file in crate::test_build::bundled::EMBEDDED_FILES {
         if ["eqoa_hud_numbers/", "eqoa_mana_bars/", "eqoa_target_of_target/"]
             .iter()
             .any(|p| file.path.starts_with(p))

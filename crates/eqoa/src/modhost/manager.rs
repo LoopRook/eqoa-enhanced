@@ -1289,7 +1289,7 @@ mod tests {
         fn new() -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
-                "eqoa-forge-manager-{}-{}",
+                "eqoa-host-manager-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
@@ -1316,7 +1316,7 @@ mod tests {
                     .file_name()
                     .unwrap()
                     .to_string_lossy()
-                    .starts_with("eqoa-forge-manager-")
+                    .starts_with("eqoa-host-manager-")
             );
             let _ = fs::remove_dir_all(&self.0);
         }
@@ -1334,7 +1334,7 @@ mod tests {
             let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
                 Ok(a) => a,
                 Err(e) => {
-                    eprintln!("SKIP forge_manager GPU prerequisite: {e}");
+                    eprintln!("SKIP host_manager GPU prerequisite: {e}");
                     return None;
                 }
             };
@@ -1504,7 +1504,7 @@ mod tests {
     "#;
 
     #[test]
-    fn forge_manager_callbacks_retain_disabled_resources_and_retire_eject_resources() {
+    fn host_manager_callbacks_retain_disabled_resources_and_retire_eject_resources() {
         let Some(mut gpu) = Gpu::new() else {
             return;
         };
@@ -1593,7 +1593,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_order_private_modules_toggle_globals_callbacks_and_persisted_false() {
+    fn host_manager_order_private_modules_toggle_globals_callbacks_and_persisted_false() {
         let Some(mut gpu) = Gpu::new() else {
             return;
         };
@@ -1671,7 +1671,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_gpu_failure_isolation_and_after_render_retirement() {
+    fn host_manager_gpu_failure_isolation_and_after_render_retirement() {
         let Some(mut gpu) = Gpu::new() else {
             return;
         };
@@ -1804,10 +1804,10 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot() {
-        big_stack(forge_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot_body)
+    fn host_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot() {
+        big_stack(host_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot_body)
     }
-    fn forge_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot_body() {
+    fn host_manager_health_pending_cleanup_pause_reload_and_coherent_snapshot_body() {
         let Some(mut gpu) = Gpu::new() else { return };
         let scripts = Scratch::new();
         let config = Scratch::new();
@@ -1939,7 +1939,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_cleanup_and_inactive_callback_errors_force_retirement() {
+    fn host_manager_cleanup_and_inactive_callback_errors_force_retirement() {
         let Some(mut gpu) = Gpu::new() else { return };
         for phase in ["cleanup", "save", "load", "settings"] {
             let scripts = Scratch::new();
@@ -2015,7 +2015,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_reload_compile_failure_keeps_old_vm_and_rescan_retires_only_removed() {
+    fn host_manager_reload_compile_failure_keeps_old_vm_and_rescan_retires_only_removed() {
         let Some(mut gpu) = Gpu::new() else {
             return;
         };
@@ -2263,7 +2263,7 @@ mod tests {
         assert!(!native_core::capture_requested());
     }
 
-    /// 27 bundled mods plus Forge ones need more than the old 16 VMs: 30 all start.
+    /// 27 bundled mods plus legacy ones need more than the old 16 VMs: 30 all start.
     #[test]
     fn thirty_enabled_mods_all_start_and_a_blocked_one_starts_when_a_slot_frees() {
         let Some(mut gpu) = Gpu::new() else {
@@ -2306,7 +2306,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_disabled_defaults_missing_root_and_vm_cap() {
+    fn host_manager_disabled_defaults_missing_root_and_vm_cap() {
         let Some(mut gpu) = Gpu::new() else {
             return;
         };
@@ -2314,7 +2314,7 @@ mod tests {
         let config = Scratch::new();
         let missing = gpu.manager(&scripts.0.join("absent"), Some(config.0.clone()));
         assert!(missing.entries().is_empty());
-        scripts.package("legacy", false, "error('must remain disabled')");
+        scripts.package("Legacy", false, "error('must remain disabled')");
         for n in 0..=MAX_INSTANCES {
             scripts.package(&format!("n{n:02}"), true, "count=(count or 0)+1");
         }
@@ -2341,7 +2341,7 @@ mod tests {
             manager
                 .entries()
                 .into_iter()
-                .find(|e| e.metadata.id == "legacy")
+                .find(|e| e.metadata.id == "Legacy")
                 .unwrap()
                 .status,
             Status::Disabled
@@ -2371,8 +2371,8 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_sound_lifecycle_disable_retains_handles_reenable_plays_and_terminal_closes() {
-        if crate::modhost::ui::sound::skip_without_audio_output("forge_manager_sound_lifecycle") {
+    fn host_manager_sound_lifecycle_disable_retains_handles_reenable_plays_and_terminal_closes() {
+        if crate::modhost::ui::sound::skip_without_audio_output("host_manager_sound_lifecycle") {
             return;
         }
         let Some(mut gpu) = Gpu::new() else {
@@ -2426,7 +2426,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_sound_inactive_callback_playback_blocked() {
+    fn host_manager_sound_inactive_callback_playback_blocked() {
         let Some(mut gpu) = Gpu::new() else {
             return;
         };
@@ -2463,8 +2463,8 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_sound_failed_reload_preserves_old_bank() {
-        if crate::modhost::ui::sound::skip_without_audio_output("forge_manager_sound_failed_reload") {
+    fn host_manager_sound_failed_reload_preserves_old_bank() {
+        if crate::modhost::ui::sound::skip_without_audio_output("host_manager_sound_failed_reload") {
             return;
         }
         let Some(mut gpu) = Gpu::new() else {
@@ -2625,7 +2625,7 @@ mod tests {
         };
         let config = Scratch::new();
         let mods = Scratch::new();
-        crate::fork_ext::bundled::install_bundled_mods(&mods.0, Some(&config.0)).unwrap();
+        crate::test_build::bundled::install_bundled_mods(&mods.0, Some(&config.0)).unwrap();
         // (a disabled bundled package: Target of Target; the Stats Box played this part until it left the bundle, 2026-11-27)
         round7c_bind_older_release(&config.0, &mods.0, &[("eqoa_bag_viewer", true), ("eqoa_target_of_target", false)]);
         let manager = gpu.manager(&mods.0, Some(config.0.clone()));
@@ -2637,7 +2637,7 @@ mod tests {
         drop(manager);
 
         // the player edited a shipped file: no longer the shipped package
-        let edited = crate::fork_ext::bundled::EMBEDDED_FILES
+        let edited = crate::test_build::bundled::EMBEDDED_FILES
             .iter()
             .find(|f| f.package == "eqoa_bag_viewer" && f.path.ends_with(".lua"))
             .unwrap();
@@ -2684,7 +2684,7 @@ mod tests {
         let config = Scratch::new();
         let mods = Scratch::new();
         if install {
-            crate::fork_ext::bundled::install_bundled_mods(&mods.0, Some(&config.0)).unwrap();
+            crate::test_build::bundled::install_bundled_mods(&mods.0, Some(&config.0)).unwrap();
         }
         setup(&mods.0);
         round7c_bind_older_release(&config.0, &mods.0, &[(id, true)]);
@@ -2802,7 +2802,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_manager_successful_migration_is_silent_and_failed_migration_surfaces_diagnostic() {
+    fn host_manager_successful_migration_is_silent_and_failed_migration_surfaces_diagnostic() {
         let Some(mut gpu) = Gpu::new() else {
             return;
         };
@@ -2877,7 +2877,7 @@ mod tests {
         ];
         // the three bundled HUD mods and the Stats Box, now an example (docs/modding/examples): the one of the four with a
         // Controls row, so it is the case that the row goes when the mod is turned off
-        for file in crate::fork_ext::example_mods::with_bundled() {
+        for file in crate::test_build::example_mods::with_bundled() {
             if ids
                 .iter()
                 .any(|id| file.path.starts_with(&format!("{id}/")))
@@ -2923,7 +2923,7 @@ mod tests {
                 items
                     .iter()
                     .all(|item| crate::modhost::ui::toggles::active_mod_item_ids().contains(item)),
-                "{id}: its rows are on the Enhanced page while it is on"
+                "{id}: its rows are on the build's options page while it is on"
             );
             crate::modhost::api::core::CORE.with(|c| c.borrow_mut().view.in_world = true);
             lua(&manager, id)
@@ -2959,10 +2959,10 @@ mod tests {
     }
 
     #[test]
-    fn round6b_frame_mode_and_forge_widget_click_grants_one_gesture_via_manager() {
-        big_stack(round6b_frame_mode_and_forge_widget_click_grants_one_gesture_via_manager_body)
+    fn round6b_frame_mode_and_host_widget_click_grants_one_gesture_via_manager() {
+        big_stack(round6b_frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body)
     }
-    fn round6b_frame_mode_and_forge_widget_click_grants_one_gesture_via_manager_body() {
+    fn round6b_frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body() {
         crate::modhost::api::broker::reset_all_for_test();
         crate::modhost::api::core::CORE.with(|c| {
             let mut core = crate::modhost::api::core::Core::default();
@@ -3010,16 +3010,16 @@ mod tests {
         )
         .unwrap();
 
-        // 2. Forge widget mod (using ImGui.Button in entry and Settings callback).
+        // 2. Legacy widget mod (using ImGui.Button in entry and Settings callback).
         scripts.package(
-            "forge_btn",
+            "host_btn",
             true,
             r#"
             ImGui.SetNextWindowPos(120, 0)
             ImGui.SetNextWindowSize(120, 80)
-            if ImGui.Begin("forge_btn_win") then
-                if ImGui.Button("ForgeDo", 100, 50) then
-                    forge_clicked = (forge_clicked or 0) + 1
+            if ImGui.Begin("host_btn_win") then
+                if ImGui.Button("LegacyDo", 100, 50) then
+                    host_clicked = (host_clicked or 0) + 1
                 end
             end
             ImGui.End()
@@ -3070,7 +3070,7 @@ mod tests {
         );
         assert!(s_req.is_some(), "second action in same callback also succeeds (s_code={s_code:?})");
 
-        // Physical hover + click on Forge mod's ImGui.Button(ForgeDo) inside Manager::frame.
+        // Physical hover + click on legacy mod's ImGui.Button(LegacyDo) inside Manager::frame.
         gpu.context.io_mut().add_mouse_pos_event([170.0, 40.0]);
         gpu.frame(&mut manager);
         gpu.frame(&mut manager);
@@ -3083,11 +3083,11 @@ mod tests {
             .add_mouse_button_event(dear_imgui_rs::MouseButton::Left, false);
         gpu.frame(&mut manager);
 
-        let forge_lua = lua(&manager, "forge_btn");
+        let host_lua = lua(&manager, "host_btn");
         assert_eq!(
-            forge_lua.globals().get::<Option<i32>>("forge_clicked").unwrap(),
+            host_lua.globals().get::<Option<i32>>("host_clicked").unwrap(),
             Some(1),
-            "Forge ImGui.Button clicked cleanly through Manager::frame"
+            "Legacy ImGui.Button clicked cleanly through Manager::frame"
         );
 
         manager.shutdown();

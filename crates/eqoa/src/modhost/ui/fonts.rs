@@ -1,7 +1,7 @@
 //! Safe TrueType font loading, atlas lifecycle management, and ImFont userdata.
 //!
 //! Implements the `load_font` service (`services.rs`), `ImGui.PushFont`, `ImGui.PopFont`, and
-//! `ImGui.SetWindowFontScale` matching FrontiersForge reference semantics:
+//! `ImGui.SetWindowFontScale` matching legacy reference semantics:
 //! - Context requirement: returns `nil` before ImGui context initialization.
 //! - Graceful fallback: missing/corrupt font files return a fallback handle resolving to default font.
 //! - Safe loading: uses `dear_imgui_rs::fonts::atlas::validated::StbTrueTypeFontData` and
@@ -374,11 +374,11 @@ impl FontBank {
     ) -> LuaResult<()> {
         #[cfg(unix)]
         crate::modhost::vm::rooted::register_addon(addon);
-        let forge = crate::modhost::vm::services::get(lua)?;
+        let legacy = crate::modhost::vm::services::get(lua)?;
         let bank = owner.clone();
         let addon_clone = addon.clone();
 
-        forge.set(
+        legacy.set(
             crate::modhost::vm::services::LOAD_FONT,
             lua.create_function(move |lua, (path_str, size_px): (String, Option<f32>)| {
                 let context_initialized = unsafe { !sys::igGetCurrentContext().is_null() };
@@ -419,8 +419,8 @@ impl FontBank {
             return Ok(());
         }
         use crate::modhost::api::{bind, error};
-        let forge = crate::modhost::vm::services::get(lua)?;
-        let load: mlua::Function = forge.get(crate::modhost::vm::services::LOAD_FONT)?;
+        let legacy = crate::modhost::vm::services::get(lua)?;
+        let load: mlua::Function = legacy.get(crate::modhost::vm::services::LOAD_FONT)?;
         bind(
             lua,
             "fonts",
@@ -721,7 +721,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_path_sanitization_rejects_dangerous_inputs() {
+    fn host_fonts_path_sanitization_rejects_dangerous_inputs() {
         assert!(matches!(
             sanitize_path_string(""),
             Err(FontDiagnostic::PathSanitizationFailed(_))
@@ -753,7 +753,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_relative_and_absolute_containment() {
+    fn host_fonts_relative_and_absolute_containment() {
         let dir = temp_test_dir("containment");
         let addon = test_addon(&dir);
 
@@ -793,7 +793,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_uninitialized_context_returns_nil() {
+    fn host_fonts_uninitialized_context_returns_nil() {
         let dir = temp_test_dir("no_ctx");
         let addon = test_addon(&dir);
         let mut bank = FontBank::new(1, 1);
@@ -806,7 +806,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_missing_file_graceful_fallback_and_caching() {
+    fn host_fonts_missing_file_graceful_fallback_and_caching() {
         let dir = temp_test_dir("fallback");
         let addon = test_addon(&dir);
         let mut bank = FontBank::new(1, 1);
@@ -827,7 +827,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_handle_and_size_limits() {
+    fn host_fonts_handle_and_size_limits() {
         let dir = temp_test_dir("limits");
         let addon = test_addon(&dir);
         let mut bank = FontBank::new(1, 1);
@@ -850,7 +850,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_pre_frame_flush_and_render_size_distinction() {
+    fn host_fonts_pre_frame_flush_and_render_size_distinction() {
         #[cfg(not(windows))]
         return;
 
@@ -943,7 +943,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_reverse_unwind_preserves_healthy_neighbor() {
+    fn host_fonts_reverse_unwind_preserves_healthy_neighbor() {
         let dir = temp_test_dir("unwind");
         let addon = test_addon(&dir);
 
@@ -993,7 +993,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_stale_epoch_handle_rejected() {
+    fn host_fonts_stale_epoch_handle_rejected() {
         let dir = temp_test_dir("stale_epoch");
         let addon = test_addon(&dir);
 
@@ -1051,7 +1051,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_fonts_set_window_font_scale() {
+    fn host_fonts_set_window_font_scale() {
         let mut context = Context::create();
         context.set_ini_filename::<PathBuf>(None).unwrap();
         context.io_mut().set_display_size([800.0, 600.0]);

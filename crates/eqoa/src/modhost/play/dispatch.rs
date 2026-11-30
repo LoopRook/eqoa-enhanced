@@ -783,7 +783,7 @@ pub(super) fn dispatch_broker_action(
                     reason: format!("weapon set {} is empty", set + 1),
                 };
             }
-            if !play.forge_use_weapon_set(*set) {
+            if !play.host_use_weapon_set(*set) {
                 return DispatchOutcome::Refused {
                     code: "not_ready",
                     reason: "cannot switch weapon set right now".into(),

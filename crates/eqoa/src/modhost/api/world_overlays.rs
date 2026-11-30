@@ -24,7 +24,7 @@ thread_local! {
     static PLATES: std::cell::RefCell<std::collections::HashMap<u32, [f32; 3]>> = std::cell::RefCell::new(Default::default());
 }
 
-/// The viewer's hook: this frame's plate points (`Play::fork_plate_points`).
+/// The viewer's hook: this frame's plate points (`Play::host_plate_points`).
 pub(crate) fn set_plates(points: Vec<(u32, [f32; 3])>) {
     PLATES.with(|p| {
         let mut p = p.borrow_mut();

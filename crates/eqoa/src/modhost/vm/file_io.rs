@@ -169,7 +169,7 @@ impl UserData for TextFile {
 
 fn registry(lua: &mlua::Lua) -> Option<Rc<RefCell<FileRegistry>>> {
     let handle = lua
-        .named_registry_value::<mlua::AnyUserData>("forge_file_registry")
+        .named_registry_value::<mlua::AnyUserData>("host_file_registry")
         .ok()?;
     Some(handle.borrow::<RegistryHandle>().ok()?.0.clone())
 }
@@ -404,7 +404,7 @@ pub(in crate::modhost) fn install(host: &Host, addon: &DiscoveredAddon, data: Op
         None => {
             let registry = Rc::new(RefCell::new(FileRegistry::default()));
             lua.set_named_registry_value(
-                "forge_file_registry",
+                "host_file_registry",
                 lua.create_userdata(RegistryHandle(registry.clone()))?,
             )?;
             registry
@@ -495,7 +495,7 @@ pub(in crate::modhost) fn install(host: &Host, addon: &DiscoveredAddon, data: Op
                     } else {
                         "io_error"
                     };
-                    // Forge scripts probe optional legacy settings with io.open.
+                    // Legacy scripts probe optional legacy settings with io.open.
                     // A missing file is a normal nil,error result, not an addon
                     // failure. Native eqoa.files keeps its explicit diagnostics.
                     if code != "not_found" {
@@ -1592,9 +1592,9 @@ mod tests {
             "existing export",
         )
         .unwrap();
-        let picked = owner_dir.0.join("Forge.json");
-        let forge = r#"{"Bat":{"42":{"world":0,"level":2,"pos":[1,2,3]}}}"#;
-        fs::write(&picked, forge).unwrap();
+        let picked = owner_dir.0.join("Legacy.json");
+        let legacy = r#"{"Bat":{"42":{"world":0,"level":2,"pos":[1,2,3]}}}"#;
+        fs::write(&picked, legacy).unwrap();
         owner.lua.set_app_data(TestIo {
             pick: Some(picked),
             desktop: desktop.clone(),
@@ -1651,7 +1651,7 @@ mod tests {
         assert!(path.starts_with("imports/"));
         assert_eq!(
             fs::read_to_string(owner_dir.0.join("config/files/data").join(path)).unwrap(),
-            forge
+            legacy
         );
         owner.lua.set_app_data(TestIo {
             pick: None,
@@ -1735,7 +1735,7 @@ mod tests {
     }
 
     #[test]
-    fn live_regression_optional_forge_file_probe_is_not_a_visible_error() {
+    fn live_regression_optional_host_file_probe_is_not_a_visible_error() {
         let (_scratch, host, _addon) = fixture();
         host.execute("local f,err=io.open(resource..'/optional-missing.cfg','r');assert(f==nil and type(err)=='string')").unwrap();
         let diagnostics = crate::modhost::api::finish(&host.lua);
@@ -1754,7 +1754,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_review_writes_stay_buffered_until_close() {
+    fn host_review_writes_stay_buffered_until_close() {
         let (scratch, host, _addon) = fixture();
         let registry = registry(&host.lua).unwrap();
         host.execute("pending=assert(io.open(resource..'/buffer.cfg','w'));for i=1,64 do pending:write('x') end").unwrap();
@@ -1771,7 +1771,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_review_file_flush_gc_and_unload_persist_once() {
+    fn host_review_file_flush_gc_and_unload_persist_once() {
         let (scratch, host, _addon) = fixture();
         let registry = registry(&host.lua).unwrap();
         host.execute("f=assert(io.open(resource..'/flush.cfg','w'));f:write('one');assert(f:flush());assert(f:flush());assert(f:close())").unwrap();
@@ -1815,7 +1815,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_review_reserved_devices_rejected_before_os_open() {
+    fn host_review_reserved_devices_rejected_before_os_open() {
         let (_scratch, host, addon) = fixture();
         for name in [
             "CON",
@@ -1860,7 +1860,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_review_non_ascii_root_never_panics_on_case_comparison() {
+    fn host_review_non_ascii_root_never_panics_on_case_comparison() {
         let (_scratch, _host, mut addon) = fixture();
         addon.script_root = PathBuf::from("C:/\u{130}\u{130}/\u{e9}");
         addon.package_root = addon.script_root.join("pack");
@@ -2259,7 +2259,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_modern_io_roundtrip_lines_write_close_and_overlay_removal() {
+    fn host_modern_io_roundtrip_lines_write_close_and_overlay_removal() {
         let (scratch, host, addon) = fixture();
         host.execute(r#"
             local missing,err=io.open(resource..'/missing.cfg');assert(missing==nil and type(err)=='string')
@@ -2284,7 +2284,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_modern_io_rejects_traversal_code_other_addons_and_oversized_files() {
+    fn host_modern_io_rejects_traversal_code_other_addons_and_oversized_files() {
         let (scratch, host, addon) = fixture();
         host.execute(r#"
             for _,path in ipairs({'C:/Windows/win.ini', resource..'/../../pack.lua', resource..'/../resources/a', resource..'/a:stream', resource..'/../../../other/resources/a'}) do
@@ -2311,7 +2311,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_modern_io_bounds_file_count_before_creating_more_files() {
+    fn host_modern_io_bounds_file_count_before_creating_more_files() {
         let (_scratch, host, _addon) = fixture();
         for i in 1..=64 {
             host.execute(&format!(
@@ -2326,7 +2326,7 @@ mod tests {
     }
 
     #[test]
-    fn forge_modern_io_iterator_gc_keeps_memory_budget_and_close_releases_it() {
+    fn host_modern_io_iterator_gc_keeps_memory_budget_and_close_releases_it() {
         let (_scratch, host, _addon) = fixture();
         host.execute("closed={};for i=1,32 do local f=assert(io.open(legacy));closed[i]=f;f:close() end;iters={}").unwrap();
         for i in 1..=16 {

@@ -331,9 +331,9 @@ fn a8_the_mod_ships_off_says_what_it_provides_and_declares_exactly_what_it_calls
     for line in src.lines().filter(|l| l.contains("eqoa.actions.")) {
         assert!(line.contains("run(") || line.contains("return eqoa.actions."), "an action outside run(): {line}");
     }
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&ID));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&ID));
     for file in ["mod.json", "main.lua", "README.md"] {
-        assert!(crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{ID}/{file}")), "{file} ships");
+        assert!(crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{ID}/{file}")), "{file} ships");
     }
 }
 

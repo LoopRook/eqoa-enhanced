@@ -391,7 +391,7 @@ pub(crate) fn worked_off_thread(lua: &Lua) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn round4_shared_catalogue_retains_forge_pin() {
+    fn round4_shared_catalogue_retains_host_pin() {
         use sha2::{Digest, Sha256};
         let bytes = include_bytes!("../../../../../mods/resources/map-entities.json");
         let hash = format!("{:x}", Sha256::digest(bytes));

@@ -226,7 +226,7 @@ pub(crate) fn install(host: &Host) -> mlua::Result<()> {
     )?;
     Ok(())
 }
-pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result<()> {
+pub(crate) fn scope_legacy(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result<()> {
     for name in [
         "AcquireKeyHook",
         "ReleaseKeyHook",
@@ -244,7 +244,7 @@ pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result
         module.set(
             name,
             lua.create_function(move |lua, mut args: mlua::MultiValue| {
-                let prefix = format!("\u{1f}{}:forge:", bus(lua).borrow().vm);
+                let prefix = format!("\u{1f}{}:legacy:", bus(lua).borrow().vm);
                 let owner = if name == "SetKeySuppressed" && args.len() == 2 {
                     let key = args
                         .front()
@@ -288,7 +288,7 @@ pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result
                         if let Some(Value::String(message)) = result.get(1) {
                             let text = message.to_str()?.to_string();
                             if let Some(start) = text.find('\u{1f}') {
-                                if let Some((_, tail)) = text[start..].split_once(":forge:") {
+                                if let Some((_, tail)) = text[start..].split_once(":legacy:") {
                                     result[1] = Value::String(lua.create_string(format!(
                                         "{}{}",
                                         &text[..start],
@@ -299,7 +299,7 @@ pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result
                         }
                         if let Some(Value::String(owner)) = result.get(2) {
                             let owner = owner.to_str()?.to_string();
-                            if let Some((_, label)) = owner.split_once(":forge:") {
+                            if let Some((_, label)) = owner.split_once(":legacy:") {
                                 result[2] = Value::String(lua.create_string(label)?);
                             }
                         }
@@ -318,7 +318,7 @@ pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result
         module.set(
             name,
             lua.create_function(move |lua, ()| {
-                let prefix = format!("\u{1f}{}:forge:", bus(lua).borrow().vm);
+                let prefix = format!("\u{1f}{}:legacy:", bus(lua).borrow().vm);
                 let label = format!("{prefix}__hook");
                 INPUT_STATE.with(|s| {
                     let mut s = s.borrow_mut();
@@ -363,7 +363,7 @@ pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result
             let owner = get.call::<Option<String>>(key)?;
             Ok(owner.map(|owner| {
                 owner
-                    .split_once(":forge:")
+                    .split_once(":legacy:")
                     .map_or(owner.clone(), |(_, label)| label.to_string())
             }))
         })?,
@@ -379,7 +379,7 @@ pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result
                 t.set(
                     key,
                     owner
-                        .split_once(":forge:")
+                        .split_once(":legacy:")
                         .map_or(owner.clone(), |(_, label)| label.to_string()),
                 )?;
             }

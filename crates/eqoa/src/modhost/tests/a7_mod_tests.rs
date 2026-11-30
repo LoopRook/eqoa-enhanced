@@ -134,10 +134,10 @@ fn a7_social_manifest_capabilities_and_disclosures_are_exact_and_ships_off() {
     fixture();
     let m = manifest(ID);
     assert_eq!(m["enabled"], false, "eqoa_social must ship disabled");
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&ID));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&ID));
     for file in ["mod.json", "main.lua", "README.md"] {
         assert!(
-            crate::fork_ext::bundled::EMBEDDED_FILES
+            crate::test_build::bundled::EMBEDDED_FILES
                 .iter()
                 .any(|f| f.path == format!("{ID}/{file}")),
             "{file} must be embedded"

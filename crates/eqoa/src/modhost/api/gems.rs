@@ -5,7 +5,7 @@ use crate::modhost::api::base::uint;
 use mlua::{Function, Lua, MultiValue, Result, Value};
 use serde_json::json;
 
-/// (name, type, rarity, stat): the 80 entries of the pinned Forge lookup, keys exact (case-sensitive).
+/// (name, type, rarity, stat): the 80 entries of the pinned legacy lookup, keys exact (case-sensitive).
 const GEMS: [(&str, &str, &str, &str); 80] = [
     ("Achroite", "Armorsmithing/Tailoring", "Common", "AR"),
     ("Amblygonite", "Armorsmithing/Tailoring", "Common", "PR"),

@@ -13,6 +13,9 @@ pub(crate) struct Slots {
     pub bundled: fn(&DiscoveredAddon) -> bool,
     /// The map's search toolbar, where the last frame put it: x, y, width, height.
     pub search_anchor: fn() -> Option<[f32; 4]>,
+    /// What the build moves out of an older settings folder into the mods' own, once, where the host starts (a
+    /// folder the build looks after): an error is said and the start goes on.
+    pub migrate_config: fn(&Path) -> Result<(), String>,
     /// What the build does once, as the game starts and before the host does (`overlay`): the mods folder and the
     /// mods it ships. Not run for the command-line tools.
     pub before_start: fn(),
@@ -37,6 +40,10 @@ fn no_anchor() -> Option<[f32; 4]> {
 
 fn nothing() {}
 
+fn no_migration(_: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 fn package_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
@@ -46,6 +53,7 @@ pub(crate) const NEUTRAL: Slots = Slots {
     bundled: none_bundled,
     search_anchor: no_anchor,
     before_start: nothing,
+    migrate_config: no_migration,
     client_version: package_version,
     #[cfg(test)]
     update_notes: "UPDATE-NOTES.md",
@@ -55,10 +63,10 @@ pub(crate) const NEUTRAL: Slots = Slots {
 pub(crate) static SLOTS: RwLock<Slots> = RwLock::new(NEUTRAL);
 
 /// A test's host as this build makes it: the slots the build sets (the one place a host test names the build).
-/// (PR 4a's cut on a tree without the fork drops this function and the host tests that call it.)
+/// (PR 4a's cut on a tree without the build drops this function and the host tests that call it.)
 #[cfg(test)]
 pub(crate) fn use_test_build() {
-    crate::fork_ext::host_slots::slots();
+    crate::test_build::host_slots::slots();
 }
 
 /// For one test's thread, the slots are `slots` until the guard drops: no other thread sees them.
@@ -102,6 +110,11 @@ pub(crate) fn is_bundled(addon: &DiscoveredAddon) -> bool {
 
 pub(crate) fn search_anchor() -> Option<[f32; 4]> {
     read(|s| (s.search_anchor)())
+}
+
+/// The build's move of older settings into the mods' own, for the settings folder `config`.
+pub(crate) fn migrate_config(config: &Path) -> Result<(), String> {
+    read(|s| (s.migrate_config)(config))
 }
 
 /// The build's one-time preparation as the game starts; runs once however often it is asked.

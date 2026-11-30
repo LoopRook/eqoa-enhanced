@@ -375,9 +375,9 @@ fn ships(id: &str) {
     assert_eq!(m["enabled"], false, "{id} ships off");
     assert!(m["provides"].as_array().is_some_and(|p| p.len() == 1), "{id} says what it provides");
     declared_covers_used(id);
-    assert!(crate::fork_ext::bundled::PACKAGES.contains(&id));
+    assert!(crate::test_build::bundled::PACKAGES.contains(&id));
     for file in ["mod.json", "main.lua", "README.md"] {
-        assert!(crate::fork_ext::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{id}/{file}")), "{id}/{file} ships");
+        assert!(crate::test_build::bundled::EMBEDDED_FILES.iter().any(|f| f.path == format!("{id}/{file}")), "{id}/{file} ships");
     }
     // LF line endings (the mutation tests read the source)
     for file in ["mod.json", "main.lua", "README.md"] {
