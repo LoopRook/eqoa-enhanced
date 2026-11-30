@@ -146,7 +146,8 @@ fn the_open_pull_requests_added_lines_do_not_name_the_fork() {
 /// The names the host's own files (everything under `modhost/`) may not carry: the fork, its layers, the product and the
 /// older addon API it once imported. A line is read in words (an escape such as `\n` is no part of a word, and a word
 /// breaks at an underscore, a digit and a lower-to-upper step: `forge_snapshot` holds `forge`, `UiForge` holds `forge`);
-/// a word that only contains one of these (`Ironforge`, `Forkwatch`, `forger`, `forged`, `pitchfork`) is the game's own.
+/// a word that only contains one of these (`Ironforge`, `forger`, `forged`, `pitchfork`) is the game's own; a name that
+/// starts with `fork` (`forkhud`: one word, no break to read) is the fork's.
 const HOST_FORBIDDEN_WORDS: [&str; 6] = ["fork", "forge", "enhanced", "frontiersforge", "uiforge", "looprook"];
 
 fn host_words(line: &str) -> Vec<String> {
@@ -178,7 +179,7 @@ fn host_words(line: &str) -> Vec<String> {
 }
 
 fn host_line_names_the_build(line: &str) -> bool {
-    host_words(line).iter().any(|w| HOST_FORBIDDEN_WORDS.contains(&w.as_str()))
+    host_words(line).iter().any(|w| HOST_FORBIDDEN_WORDS.contains(&w.as_str()) || w.starts_with("fork"))
 }
 
 /// The notice at the top of a file is the only line exempt: an attach line (`#[path = ...]`) under `modhost/` may not point
@@ -269,20 +270,23 @@ fn no_line_under_modhost_names_the_build() {
 }
 
 /// The control for that scan: each name is caught in any case, inside an identifier, a comment, a string, after an escape and in
-/// an attach line; a licence line, a neutral line and the game's own words that contain one (`Ironforge`, `Forkwatch`,
-/// `forger`, `forged`, `forget`, `pitchfork`, `perform`) are not.
+/// an attach line; a licence line, a neutral line and the game's own words that contain one (`Ironforge`,
+/// `forger`, `forged`, `forget`, `pitchfork`, `perform`) are not. Control for the fused name: the line the host's HUD tests
+/// had (`use crate::hud::forkhud::readouts;`) is caught.
 #[test]
 fn the_host_scan_catches_each_name_and_leaves_the_neutral_lines() {
-    for word in ["fork_ext", "Fork", "forge_snapshot", "FORGE", "Forge", "Enhanced", "ENHANCED", "enhanced.opt", "FrontiersForge", "frontiers_forge", "LoopRook", "uiforge_snd", "UiForge", "ForgeReason", "\nForge"] {
+    for word in ["fork_ext", "Fork", "forge_snapshot", "FORGE", "Forge", "Enhanced", "ENHANCED", "enhanced.opt", "FrontiersForge", "frontiers_forge", "forkhud", "ForkHud", "LoopRook", "uiforge_snd", "UiForge", "ForgeReason", "\nForge"] {
         for line in [format!("    let a = crate::{word}::x();"), format!("/// {word}"), format!("    \"{word}\"")] {
             assert!(host_line_names_the_build(&line), "{line} is caught");
             assert_eq!(host_lines_naming_the_build(&line).len(), 1, "{line} is reported");
         }
     }
+    assert!(host_line_names_the_build("    use crate::hud::forkhud::readouts;"), "the old line of the HUD tests is caught");
+    assert!(!host_line_names_the_build("    use crate::test_build::hud::readouts;"), "the line that replaced it is not");
     let attach = "#[path = \"../fork_ext/x.rs\"]";
     assert_eq!(host_lines_naming_the_build(attach).len(), 1, "an attach line into the build's folder is caught");
     assert!(host_lines_naming_the_build("// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT").is_empty(), "a licence line is left out");
-    for neutral in ["Ironforge", "Forkwatch", "forger", "forged", "forget_switch_for_test();", "pitchfork", "perform the settings", "#[path = \"play/x.rs\"]"] {
+    for neutral in ["Ironforge", "forger", "forged", "forget_switch_for_test();", "pitchfork", "perform the settings", "#[path = \"play/x.rs\"]"] {
         assert!(host_lines_naming_the_build(&format!("    {neutral}")).is_empty(), "{neutral} is not caught");
     }
 }

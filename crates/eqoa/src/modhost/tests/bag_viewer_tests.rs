@@ -2137,12 +2137,56 @@ fn round6_l1_loot_batch_keeps_corpse_tab_across_close_and_summary_body() {
 fn session_recording_replays_round6_close_and_smaller_reopen() {
     big_stack(session_recording_replays_round6_close_and_smaller_reopen_body)
 }
+/// One item as the loot window's messages carry it (`net::dump::read_net_item`): quantity, hit points, charges, equip
+/// slot and quick slot as signed varints, the slot or key as a u32, then the item's 23 signed fields, its name and
+/// description as wide strings and its stat count. The values are made up: only the id, the stack size and the
+/// "usable by every class and race" masks matter to what the tests ask.
+fn loot_record(slot: u32, id: i64, name: &str) -> Vec<u8> {
+    let mut w = net::stream::Writer::default();
+    w.signed(1).signed(0).signed(0).signed(-1).signed(-1).u32(slot);
+    // id, value, p08, icon, icon2, wear_slot, p18, no_trade, rent, p24, attack_type, damage, range, level_req,
+    // max_stack, max_hp, durability, class_mask, race_mask, p4c, lore, p58, p54
+    for field in [id, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, 0, 0, 0, 0] {
+        w.signed(field);
+    }
+    w.wide(name).wide("").signed(0);
+    w.data
+}
+
+/// 0x0018, the corpse's items: the opcode, the item count (signed) and a u32, then the records.
+fn corpse_packet(items: &[(u32, i64, &str)]) -> Vec<u8> {
+    let mut w = net::stream::Writer::op(0x18);
+    w.signed(items.len() as i64).u32(0);
+    for (slot, id, name) in items {
+        w.bytes(&loot_record(*slot, *id, name));
+    }
+    w.data
+}
+
+/// A recording of five rows, in the format `session_replay::rows` reads (the magic, then for each row the microseconds
+/// as a u64, the direction, the message type, the length as a u32 and the bytes). The rows: the corpse's two items
+/// (server), the take of the second (the client), the inventory's confirmation, the close, and the smaller reopen.
+fn loot_session_recording() -> Vec<u8> {
+    let first = corpse_packet(&[(0, 7001, "Test Pelt"), (1, 7002, "Test Dust")]);
+    let take = vec![0x19, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00];
+    // 0x003B: the item is in the pack at slot 71
+    let mut added = vec![0x3b, 0x00];
+    added.extend(loot_record(71, 7002, "Test Dust"));
+    let close = vec![0x16, 0x00];
+    let smaller = corpse_packet(&[(0, 7001, "Test Pelt")]);
+    let mut out = net::session_record::MAGIC.to_vec();
+    for (i, (sent, bytes)) in [(false, first), (true, take), (false, added), (false, close), (false, smaller)].into_iter().enumerate() {
+        out.extend((i as u64 * 10_000).to_le_bytes());
+        out.push(sent as u8);
+        out.push(0xfb);
+        out.extend((bytes.len() as u32).to_le_bytes());
+        out.extend(bytes);
+    }
+    out
+}
+
 fn session_recording_replays_round6_close_and_smaller_reopen_body() {
-    let fixture: Vec<u8> = include_str!("round6_loot_recording.hex")
-        .split_whitespace()
-        .flat_map(|line| line.as_bytes().chunks_exact(2))
-        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-        .collect();
+    let fixture = loot_session_recording();
     let rows = crate::test_build::session_replay::rows(&fixture).unwrap();
     assert_eq!(rows.len(), 5);
     assert!(rows[1].sent);
@@ -2169,11 +2213,11 @@ fn session_recording_replays_round6_close_and_smaller_reopen_body() {
         bv.play.bags_replay(&rows[4]); // smaller 0x0018 reopens the corpse
         bv.frames(1);
         assert_eq!(bv.eval::<usize>("#eqoa.loot.get().items"), 1);
-        assert_eq!(bv.eval::<String>("eqoa.loot.get().items[1].name"), "Rat Pelt");
+        assert_eq!(bv.eval::<String>("eqoa.loot.get().items[1].name"), "Test Pelt");
         let log = bv.log();
         if confirmed {
             assert_eq!(log.len(), 1, "{log:?}");
-            assert!(log[0].contains("Skeleton Dust x1, from a decaying skeleton"), "{log:?}");
+            assert!(log[0].contains("Test Dust x1, from a decaying skeleton"), "{log:?}");
         } else {
             assert!(log.is_empty(), "a close and smaller reopen alone gave credit: {log:?}");
         }
@@ -6324,7 +6368,7 @@ fn trade_pass_wait_fallback_control_body() {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // A play of the game: the helpers change his target; the "Auction window is a mod" line stays;
-// the tooltip's long line runs off the edge. (The Lua-only checks are `bag_owner1127h_tests.rs`.)
+// the tooltip's long line runs off the edge. (The Lua-only checks are `bag_tooltip_corpse_tests.rs`.)
 
 fn owner_h_banker_setup(name: &str) -> Option<Bv> {
     let mut bv = trade_setup(name)?;

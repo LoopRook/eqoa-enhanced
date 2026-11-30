@@ -27,8 +27,8 @@ pub(crate) mod autoloot_logic_tests;
 pub(crate) mod bag_helpers_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/batch8_mods_tests.rs"]
-pub(crate) mod batch8_mods_tests;
+#[path = "tests/map_search_bag_fix_tests.rs"]
+pub(crate) mod map_search_bag_fix_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/bag_multi_tests.rs"]
@@ -39,8 +39,8 @@ pub(crate) mod bag_multi_tests;
 pub(crate) mod bag_trade_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/bag_owner1127h_tests.rs"]
-pub(crate) mod bag_owner1127h_tests;
+#[path = "tests/bag_tooltip_corpse_tests.rs"]
+pub(crate) mod bag_tooltip_corpse_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/bag_corpse_tab_tests.rs"]
@@ -65,52 +65,52 @@ pub(crate) mod profiles;
 pub(crate) mod api;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a6_tests.rs"]
-pub(crate) mod a6_tests;
+#[path = "tests/start_menu_chat_tests.rs"]
+pub(crate) mod start_menu_chat_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a13_tests.rs"]
-pub(crate) mod a13_tests;
+#[path = "tests/world_map_takeover_tests.rs"]
+pub(crate) mod world_map_takeover_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/window_conflict_tests.rs"]
 pub(crate) mod window_conflict_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a13_mod_tests.rs"]
-pub(crate) mod a13_mod_tests;
+#[path = "tests/world_map_mod_tests.rs"]
+pub(crate) mod world_map_mod_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a10_tests.rs"]
-pub(crate) mod a10_tests;
+#[path = "tests/mail_auction_api_tests.rs"]
+pub(crate) mod mail_auction_api_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a8_tests.rs"]
-pub(crate) mod a8_tests;
+#[path = "tests/crafting_api_tests.rs"]
+pub(crate) mod crafting_api_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a12_tests.rs"]
-pub(crate) mod a12_tests;
+#[path = "tests/world_overlay_tests.rs"]
+pub(crate) mod world_overlay_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/nameplates_mod_tests.rs"]
 pub(crate) mod nameplates_mod_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a9_mod_tests.rs"]
-pub(crate) mod a9_mod_tests;
+#[path = "tests/trade_mod_tests.rs"]
+pub(crate) mod trade_mod_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/session_contract_tests.rs"]
 pub(crate) mod session_contract_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a1_tests.rs"]
-pub(crate) mod a1_tests;
+#[path = "tests/window_session_tests.rs"]
+pub(crate) mod window_session_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a1_mod_tests.rs"]
-pub(crate) mod a1_mod_tests;
+#[path = "tests/window_mods_tests.rs"]
+pub(crate) mod window_mods_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/click_through_tests.rs"]
@@ -125,16 +125,16 @@ pub(crate) mod menu_routes_tests;
 pub(crate) mod reclaim_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a7_mod_tests.rs"]
-pub(crate) mod a7_mod_tests;
+#[path = "tests/social_mod_tests.rs"]
+pub(crate) mod social_mod_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a2_mod_tests.rs"]
-pub(crate) mod a2_mod_tests;
+#[path = "tests/dialog_mod_tests.rs"]
+pub(crate) mod dialog_mod_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/a5_mod_tests.rs"]
-pub(crate) mod a5_mod_tests;
+#[path = "tests/character_mod_tests.rs"]
+pub(crate) mod character_mod_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/quest_journal_wrap_tests.rs"]
@@ -157,16 +157,16 @@ pub(crate) mod perf_delta_tests;
 pub(crate) mod perf_delta_event_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/round_3_picture_tests.rs"]
-pub(crate) mod round_3_picture_tests;
+#[path = "tests/hud_mod_picture_tests.rs"]
+pub(crate) mod hud_mod_picture_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/round7c_fix_tests.rs"]
-pub(crate) mod round7c_fix_tests;
+#[path = "tests/takeover_fix_tests.rs"]
+pub(crate) mod takeover_fix_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/round7h_tests.rs"]
-pub(crate) mod round7h_tests;
+#[path = "tests/api_corrections_tests.rs"]
+pub(crate) mod api_corrections_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 pub(crate) mod gpu_test;

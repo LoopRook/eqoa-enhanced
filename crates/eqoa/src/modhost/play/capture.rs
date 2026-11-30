@@ -112,14 +112,6 @@ impl Play {
         json!({"world_id":world,"place_id":place,"compass_id":compass,"name":name,"cell_x":col,"cell_z":row})
     }
 
-    pub(crate) fn in_world_now(&self) -> bool {
-        self.session.self_id.is_some()
-            && self.disconnected.is_none()
-            && !self.quit
-            && self.hud_ready()
-            && !self.loading_up()
-    }
-
     pub(crate) fn native_view(&self, walker: Option<&crate::walker::Walker>) -> View {
         #[cfg(test)]
         VIEW_BUILDS.with(|n| n.set(n.get() + 1));
@@ -496,11 +488,11 @@ mod items_tests;
 #[path = "quests_tests.rs"]
 mod quests_tests;
 #[cfg(test)]
-#[path = "r6d_tests.rs"]
-mod r6d_tests;
+#[path = "window_quest_actions_tests.rs"]
+mod window_quest_actions_tests;
 #[cfg(test)]
-#[path = "round7h_play_tests.rs"]
-mod round7h_play_tests;
+#[path = "api_corrections_play_tests.rs"]
+mod api_corrections_play_tests;
 #[cfg(test)]
 #[path = "windows_tests.rs"]
 mod windows_tests;

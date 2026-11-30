@@ -676,7 +676,7 @@ fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
     assert_eq!(hud.pick(mini_pt), None, "hidden minimap must have no click area");
     assert_eq!(hud.pick(meter_view_pt), None, "hidden meter must have no click area");
     assert!(
-        !crate::hud::modhud::skip_pick(Pick::Report),
+        !crate::test_build::hud::skip_pick(Pick::Report),
         "Report button must never be suppressed"
     );
 

@@ -1,4 +1,5 @@
-//! The combat indication adapter; service code only receives plain combat data.
+//! The mod host's part of `Play`: the observer that tells the host what the game does, the snapshot of the world
+//! the host reads each frame, and the two questions the host's keys ask of the play. It reads `Play`; no mod reaches it.
 use super::Play;
 
 /// `tlog!("takeover: ...")`: an always-on takeover diagnostic (see `window_takeover::log`).
@@ -65,8 +66,8 @@ mod map_mod_tests;
 #[path = "play/capture_tests.rs"]
 mod native_tests;
 #[cfg(all(test, desktop))]
-#[path = "play/a4_hud_tests.rs"]
-mod a4_hud_tests;
+#[path = "play/hud_pieces_tests.rs"]
+mod hud_pieces_tests;
 #[cfg(all(test, desktop))]
 #[path = "play/sync_fix_tests.rs"]
 mod sync_fix_tests;
@@ -83,9 +84,9 @@ mod dispatch;
 pub(crate) use api::*;
 #[cfg(test)]
 use dispatch::*;
-/// The host's part of the observer list: what it does at each of the game's
-/// moments (`hooks::Observer`), and the state that belongs to one `Play`'s
-/// lifetime: the health receipt, and the change one event began.
+/// The host's part of the observer list: what it does at each of the game's moments (`hooks::Observer`), and the
+/// state that belongs to one `Play`'s lifetime: the health the server last told (channel 0x42).
+/// The change one event began is held in `capture`, from `event` to `handled`.
 #[cfg(desktop)]
 #[derive(Default)]
 pub(crate) struct HostObserver {
@@ -103,10 +104,10 @@ impl crate::hooks::Observer for HostObserver {
     fn frame(&self, play: &Play, walker: &crate::walker::Walker, lib: &esf::Library, _game_frame: bool) {
         frame_library(play, lib, Some(walker));
     }
-    fn event(&self, play: &Play, event: &net::session::Event) {
+    fn event(&self, _play: &Play, event: &net::session::Event) {
         use net::session::Event;
         // the change this event makes, from the state before it
-        *self.capture.borrow_mut() = Some(begin_game_event(play, event));
+        *self.capture.borrow_mut() = Some(begin_game_event(_play, event));
         match event {
             Event::State { channel: 0x42, data } => self.health.borrow_mut().receive(data),
             Event::Disconnected(_) | Event::WorldEntry { .. } => self.health.borrow_mut().reset(),
@@ -134,9 +135,9 @@ impl crate::hooks::Observer for HostObserver {
     }
 }
 
+#[cfg(desktop)]
 /// The host's observer in `list`, found by upcasting each (`Observer: Any`); `None` when the list has none. The cast is
 /// of the observer itself (`&**o`), not of the `Box` that holds it: a `Box<dyn Observer>` is its own `Any`.
-#[cfg(desktop)]
 fn find_host_observer(list: &[Box<dyn crate::hooks::Observer>]) -> Option<&HostObserver> {
     list.iter().find_map(|o| (&**o as &dyn std::any::Any).downcast_ref::<HostObserver>())
 }
@@ -146,18 +147,21 @@ impl Play {
     fn host_observer(&self) -> &HostObserver {
         find_host_observer(&self.observers).expect("the host's observer is in every play's list")
     }
-    /// The health this play was told of (channel 0x42): the host's observer
-    /// holds it, so it ends with the `Play`.
+    /// The health this play was told of (channel 0x42): the host's observer holds it, so it ends with the `Play`.
     pub(crate) fn host_health(&self) -> std::cell::Ref<'_, crate::modhost::ui::game_health::GameHealth> {
         self.host_observer().health.borrow()
     }
     pub(crate) fn host_health_mut(&self) -> std::cell::RefMut<'_, crate::modhost::ui::game_health::GameHealth> {
         self.host_observer().health.borrow_mut()
     }
-}
-
-#[cfg(desktop)]
-impl Play {
+    /// Whether the world is up: connected, the HUD built and no loading screen over it.
+    pub(crate) fn in_world_now(&self) -> bool {
+        self.session.self_id.is_some()
+            && self.disconnected.is_none()
+            && !self.quit
+            && self.hud_ready()
+            && !self.loading_up()
+    }
     // Same dispatch target as hud_key's gear::MSG arm. Navigation remains native.
     fn host_use_weapon_set(&mut self, set: i64) -> bool {
         if self.session.self_id.is_none()
@@ -175,49 +179,51 @@ impl Play {
         true
     }
 
-    pub(crate) fn host_snapshot(
-        &self,
-        walker: Option<&crate::walker::Walker>,
-    ) -> crate::modhost::vm::host::Snapshot {
+    /// What the host needs of the game each frame: whether the world is ready, which character is playing, whether a
+    /// game window or the map is up, and the health the server last sent.
+    pub(crate) fn host_snapshot(&self, _walker: Option<&crate::walker::Walker>) -> crate::modhost::vm::host::Snapshot {
+        if let Some(snapshot) = self.host_snapshot_capturing(_walker) {
+            return snapshot;
+        }
+        capture::updates::inactive();
+        let connected = self.session.self_id.is_some() && self.disconnected.is_none() && !self.quit;
+        let ready = self.in_world_now();
+        let start_menu = ready
+            && (is_menu_mode(self.mode)
+                || self.map.open
+                || self.start.as_ref().is_some_and(|s| s.menu.visible));
+        let ui_mode = if !ready {
+            0
+        } else if self.mode != 0 {
+            self.mode as u32
+        } else if self.start.as_ref().is_some_and(|s| s.menu.visible) {
+            13
+        } else {
+            0
+        };
+        let ui_busy = ready
+            && (ui_mode != 0
+                || start_menu
+                || self.map.open
+                || crate::modhost::ui::input::is_text_capture_active()
+                || self.search.open
+                || self.typing.is_some());
+        crate::modhost::vm::host::Snapshot {
+            capture_pending: true,
+            character: crate::modhost::profiles::CharacterSnapshot::new(connected, &self.player.name, self.dump.player.class),
+            in_game: ready,
+            start_menu,
+            ui_mode,
+            ui_busy,
+            health: self.host_health().snapshot(connected, ready),
+            ..Default::default()
+        }
+    }
+    /// The snapshot when the mods ask for the full capture: the kept one between two of the game's steps, else rebuilt.
+    /// `None` when no mod asked for it.
+    fn host_snapshot_capturing(&self, walker: Option<&crate::walker::Walker>) -> Option<crate::modhost::vm::host::Snapshot> {
         if !crate::modhost::api::core::capture_requested() {
-            capture::updates::inactive();
-            let connected =
-                self.session.self_id.is_some() && self.disconnected.is_none() && !self.quit;
-            let ready = self.in_world_now();
-            let start_menu = ready
-                && (is_menu_mode(self.mode)
-                    || self.map.open
-                    || self.start.as_ref().is_some_and(|s| s.menu.visible));
-            let ui_mode = if !ready {
-                0
-            } else if self.mode != 0 {
-                self.mode as u32
-            } else if self.start.as_ref().is_some_and(|s| s.menu.visible) {
-                13
-            } else {
-                0
-            };
-            let ui_busy = ready
-                && (ui_mode != 0
-                    || start_menu
-                    || self.map.open
-                    || crate::modhost::ui::input::is_text_capture_active()
-                    || self.search.open
-                    || self.typing.is_some());
-            return crate::modhost::vm::host::Snapshot {
-                capture_pending: true,
-                character: crate::modhost::profiles::CharacterSnapshot::new(
-                    connected,
-                    &self.player.name,
-                    self.dump.player.class,
-                ),
-                in_game: ready,
-                start_menu,
-                ui_mode,
-                ui_busy,
-                health: self.host_health().snapshot(connected, ready),
-                ..Default::default()
-            };
+            return None;
         }
         capture::updates::refresh(self, walker);
         let timed_build = crate::modhost::perf::section("snapshot.build");
@@ -226,12 +232,12 @@ impl Play {
             && let Some(snapshot) = capture::updates::latest()
         {
             drop(timed_build);
-            return snapshot;
+            return Some(snapshot);
         }
         let key = capture::updates::key(self, walker);
         if let Some(snapshot) = capture::updates::cached(key) {
             drop(timed_build);
-            return snapshot;
+            return Some(snapshot);
         }
         let connected = self.session.self_id.is_some() && self.disconnected.is_none() && !self.quit;
         let hud_ready = self.hud_ready() && !self.loading_up();
@@ -291,10 +297,28 @@ impl Play {
         };
         capture::updates::cache(key, snapshot);
         capture::updates::note_build();
-        snapshot
+        Some(snapshot)
+    }
+    /// The Mods & Addons key works only where its window would be shown and usable: not on the loading screen, not with
+    /// the full map up (the window would open unseen behind it), not while the world changes. (Character select, and a
+    /// game window or typing, are not plain play at all.)
+    /// This does NOT change `addon_input_available`, which ordinary mod keys use.
+    pub(crate) fn manager_key_blocked(&mut self) -> bool {
+        self.loading.up() || self.map.open || self.world_change.is_some()
+    }
+    /// Whether a mod's key may act now: plain play, with no game window, search, typing or death in the way.
+    pub(crate) fn addon_input_available(&mut self) -> bool {
+        matches!(self.mode, 0 | 38)
+            && !self.window_up()
+            && !self.search.open
+            && !self.info_wanted()
+            && self.info_window.open <= 0.0
+            && !self.keyboard_typing()
+            && !self.is_dead()
     }
 }
 
+/// The game windows that count as a menu, for the snapshot's `start_menu`.
 fn is_menu_mode(mode: i32) -> bool {
     matches!(
         mode,
@@ -346,11 +370,6 @@ pub(super) fn health_hidden(play: &Play) -> bool {
             .is_available()
             && crate::modhost::ui::hud_claims::published_health_hidden()
     }
-    #[cfg(not(desktop))]
-    {
-        let _ = play;
-        false
-    }
 }
 #[cfg(desktop)]
 fn weapon_sets_requests(play: &mut Play, ready: bool) {
@@ -400,11 +419,6 @@ pub(super) fn hud_stale(play: &mut Play) -> bool {
         let layer_dirty = crate::modhost::ui::hud_layer::take_dirty();
         hud_changed || vis_changed || layer_dirty || options_closed
     }
-    #[cfg(not(desktop))]
-    {
-        let _ = play;
-        false
-    }
 }
 
 /// `hud_stale` with the game's own terms: the whole "is the kept HUD stale" answer, for the tests that drive it.
@@ -415,24 +429,3 @@ pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) 
 #[cfg(test)]
 #[path = "play/tests.rs"]
 mod tests;
-
-#[cfg(desktop)]
-impl Play {
-    /// The Mods & Addons key works only where its window would be shown and usable: not on the
-    /// loading screen, not with the full map up (the window would open unseen behind it), not
-    /// while the world changes. (Character select, and a game window or typing, are not plain play
-    /// at all.) This does NOT change `addon_input_available`, which ordinary mod keys use.
-    pub(crate) fn manager_key_blocked(&mut self) -> bool {
-        self.loading.up() || self.map.open || self.world_change.is_some()
-    }
-    pub(crate) fn addon_input_available(&mut self) -> bool {
-        matches!(self.mode, 0 | 38)
-            && !self.window_up()
-            && !self.search.open
-            && !self.info_wanted()
-            && self.info_window.open <= 0.0
-            && !self.keyboard_typing()
-            && !self.is_dead()
-    }
-}
-

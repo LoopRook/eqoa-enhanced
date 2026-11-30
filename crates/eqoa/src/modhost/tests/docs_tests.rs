@@ -585,7 +585,7 @@ fn pins() -> Vec<Pin> {
         pin!(waits, "10 seconds", broker, "SERVER_TIMEOUT_TICKS: u64 = 300", broker, "round6b_broker_server_timeout_and_subsystem_locks"),
         pin!("Action results kept per mod", "256", broker, "MAX_RETAINED_RESULTS_PER_VM: usize = 256", broker, rates),
         pin!("A chat or command line", "128 UTF-16 units", broker, "encode_utf16().count() >= 128",
-            "modhost/play/r6d_tests.rs", "round7c_typed_chat_rejects_the_native_utf16_cutoff"),
+            "modhost/play/window_quest_actions_tests.rs", "round7c_typed_chat_rejects_the_native_utf16_cutoff"),
         pin!("A waypoint label", "128 bytes", "modhost/api/map_views.rs", "s.as_bytes().len() <= 128",
             "modhost/play/capture_tests.rs", "round7c_mod_moves_and_clears_the_players_own_waypoint"),
         pin!(events, "1,024", "modhost/api/events.rs", "b.pending.len() > 1024",

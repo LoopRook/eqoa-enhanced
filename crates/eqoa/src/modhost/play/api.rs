@@ -260,8 +260,6 @@ pub(crate) fn divert_event(play: &mut Play) {
     trade::post_event(play);
     merc_dye_fishing::post_event(play);
 }
-#[cfg(not(desktop))]
-pub(crate) fn divert_event(_: &mut Play) {}
 
 /// Number Colors' tags (`Session::agree_number_tags`) are asked for while an enabled mod listens to `combat.hit`, whatever
 /// the player's Number Colors rows say: the tag is the only thing that tells a pet's or mercenary's hit from the player's
@@ -270,10 +268,6 @@ pub(crate) fn divert_event(_: &mut Play) {}
 #[cfg(desktop)]
 pub(crate) fn number_tags_wanted() -> bool {
     crate::modhost::api::events::interested("combat.hit")
-}
-#[cfg(not(desktop))]
-pub(crate) fn number_tags_wanted() -> bool {
-    false
 }
 
 /// The Stat Window's offense and defense figures (`Session::agree_stat_figures`) are asked for while a mod holds the
@@ -284,10 +278,6 @@ pub(crate) fn number_tags_wanted() -> bool {
 #[cfg(desktop)]
 pub(crate) fn stat_figures_wanted() -> bool {
     !crate::settings::qol::off(crate::settings::qol::STAT_CAPS) && !crate::hud::modhud::stat_window_visible()
-}
-#[cfg(not(desktop))]
-pub(crate) fn stat_figures_wanted() -> bool {
-    false
 }
 
 #[cfg(desktop)]
@@ -510,10 +500,6 @@ pub(crate) fn end_game_event(play: &Play, capture: GameEventCapture) {
         None => {}
     }
 }
-#[cfg(not(desktop))]
-pub(crate) fn begin_game_event(_: &Play, _: &net::session::Event) {}
-#[cfg(not(desktop))]
-pub(crate) fn end_game_event(_: &Play, _: ()) {}
 #[cfg(desktop)]
 pub(super) struct NoopRaster;
 #[cfg(desktop)]
@@ -574,11 +560,6 @@ pub(crate) fn window_taken(play: &Play, mode: i32) -> bool {
         }
         decision.accepted()
     }
-    #[cfg(not(desktop))]
-    {
-        let _ = (play, mode);
-        false
-    }
 }
 
 pub(crate) fn bank_taken_tick(play: &mut Play, vui: &crate::ui::Vui) -> bool {
@@ -604,11 +585,6 @@ pub(crate) fn bank_taken_tick(play: &mut Play, vui: &crate::ui::Vui) -> bool {
         }
         true
     }
-    #[cfg(not(desktop))]
-    {
-        let _ = (play, vui);
-        false
-    }
 }
 
 pub(crate) fn loot_session_open(play: &Play) -> bool {
@@ -619,10 +595,6 @@ pub(crate) fn loot_session_open(play: &Play) -> bool {
                 crate::modhost::api::window_takeover::TakeoverKind::Loot,
             ))
             && play.npcw.corpse.is_some()
-    }
-    #[cfg(not(desktop))]
-    {
-        play.mode == 1 && play.npcw.corpse.is_some()
     }
 }
 
@@ -635,10 +607,6 @@ pub(crate) fn merchant_session_open(play: &Play) -> bool {
             ))
             && play.npcw.shop.id.is_some()
     }
-    #[cfg(not(desktop))]
-    {
-        play.mode == 10 && play.npcw.shop.id.is_some()
-    }
 }
 
 pub(crate) fn bank_session_open(play: &Play) -> bool {
@@ -648,10 +616,6 @@ pub(crate) fn bank_session_open(play: &Play) -> bool {
             || crate::modhost::api::window_takeover::is_hidden_active(
                 crate::modhost::api::window_takeover::TakeoverKind::Bank,
             )
-    }
-    #[cfg(not(desktop))]
-    {
-        play.mode == 11
     }
 }
 
@@ -1109,10 +1073,6 @@ pub(crate) fn server_window_blocked(what: &'static str) -> bool {
     merc_dye_fishing::blocked(what)
 }
 
-#[cfg(not(desktop))]
-pub(crate) fn server_window_blocked(_: &'static str) -> bool {
-    false
-}
 
 /// Round A11: the server asked to open a mercenary window (`mode` 61 inventory, 62 spells) while a hidden session holds
 /// the game: true means "do not open it now"; it opens when the hidden session ends (`merc_dye_fishing::tick`).
@@ -1121,10 +1081,6 @@ pub(crate) fn merc_open_waits(_play: &mut Play, mode: i32) -> bool {
     merc_dye_fishing::merc_waits(mode)
 }
 
-#[cfg(not(desktop))]
-pub(crate) fn merc_open_waits(_: &mut Play, _: i32) -> bool {
-    false
-}
 
 /// Round A11: a fishing window a mod holds has no drawing; its cast logic runs here, once a frame (the one upstream
 /// line in `fishing_frame`).
@@ -1133,8 +1089,6 @@ pub(crate) fn fishing_hidden_frame(play: &mut Play, walker: &crate::walker::Walk
     merc_dye_fishing::hidden_fishing_frame(play, walker);
 }
 
-#[cfg(not(desktop))]
-pub(crate) fn fishing_hidden_frame(_: &mut Play, _: &crate::walker::Walker) {}
 
 /// Round A11: a fishing session starting while a hidden session holds the game is cancelled as under any window, and
 /// the player is told why in one chat line.
@@ -1143,10 +1097,6 @@ pub(crate) fn fishing_start_blocked(play: &mut Play) -> bool {
     merc_dye_fishing::fishing_blocked(play)
 }
 
-#[cfg(not(desktop))]
-pub(crate) fn fishing_start_blocked(_: &mut Play) -> bool {
-    false
-}
 
 /// Round A10: a mod holds its own auction window, so the auction's search pages are kept (the one line in
 /// `bankplay.rs`: the game keeps a page only while its own search window, mode 39, is up).
@@ -1155,10 +1105,6 @@ pub(crate) fn auction_reading() -> bool {
     mail_auction::auction_reading()
 }
 
-#[cfg(not(desktop))]
-pub(crate) fn auction_reading() -> bool {
-    false
-}
 
 /// Round A8: the server's crafting reply (0x1102), offered to a mod's crafting window before the game's own
 /// reading, which takes it only while the game's recipe book or experiment is up (`craft::reply`). True when a
@@ -1168,10 +1114,6 @@ pub(crate) fn craft_reply(play: &mut Play, data: &[u8]) -> bool {
     craft::reply(play, data)
 }
 
-#[cfg(not(desktop))]
-pub(crate) fn craft_reply(_: &mut Play, _: &[u8]) -> bool {
-    false
-}
 
 /// Clears the pins disabled mods still own, once the map has read the window's pins; until then the
 /// released records wait (for this map's first frame, or the next login's).
@@ -1478,10 +1420,6 @@ pub(crate) fn mastery_node_kept(_play: &Play) -> bool {
     #[cfg(desktop)]
     {
         capture::character::node_kept(_play)
-    }
-    #[cfg(not(desktop))]
-    {
-        false
     }
 }
 

@@ -1265,8 +1265,9 @@ mod tests {
     include!("tests/manager_profiles_tests.rs");
     include!("tests/settings_write_manager_tests.rs");
     include!("tests/manager_scope_recovery_tests.rs");
+    include!("tests/fixture_mod_tests.rs");
     include!("tests/map_mod_manager_tests.rs");
-    include!("tests/round_minimap_manager_tests.rs");
+    include!("tests/minimap_manager_tests.rs");
     include!("tests/bag_viewer_tests.rs");
     include!("tests/bag_multi_window_tests.rs");
     include!("tests/perf_round_tests.rs");

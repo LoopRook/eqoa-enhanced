@@ -533,7 +533,7 @@ upstream's `self.cinder_pool = None;` and the fork's `self.forge_health.reset();
 both are kept, upstream's line unchanged. The script merged one `Play { ... }` literal field by field. Upstream's
 CLAUDE.md did not change.
 
-Follow-up: `modhost/play/a4_hud_tests.rs` built upstream's `dpsmeter::Shown` field by field at two places and did not
+Follow-up: `modhost/play/hud_pieces_tests.rs` built upstream's `dpsmeter::Shown` field by field at two places and did not
 compile against its new fourth rate and `most_rows`; the two fixtures now take the meter's defaults for the fields
 they do not set (tests only).
 

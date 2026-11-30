@@ -78,8 +78,8 @@ impl Rm {
     /// atlas and strings when `$EQOA_ISO` is set; the surfaces and the font are stand-ins).
     fn with_hud(mut self) -> Rm {
         let mut ui = render::ui::Ui::new(&self.gpu.device, render::TARGET_FORMAT, render::DEPTH_FORMAT);
-        let assets = crate::modhost::round_3_picture_tests::test_assets(&mut ui, &self.gpu.device, &self.gpu.queue);
-        self.hud = Some(RmHud { ui, assets, real: crate::map::extension::real_ui(), stand_in: crate::modhost::round_3_picture_tests::test_vui() });
+        let assets = crate::modhost::hud_mod_picture_tests::test_assets(&mut ui, &self.gpu.device, &self.gpu.queue);
+        self.hud = Some(RmHud { ui, assets, real: crate::map::extension::real_ui(), stand_in: crate::modhost::hud_mod_picture_tests::test_vui() });
         self
     }
     /// How many dots the native minimap is drawing.

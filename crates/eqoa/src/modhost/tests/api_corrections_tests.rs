@@ -1,7 +1,7 @@
 //! Round 7H: the last corrections before the `eqoa/1` freeze (the D2 spec pass's list), the parts that need
 //! no `Play`: descriptors that were missing, a record without its fields, the names a failure reports, the
 //! sequence numbers of a core-side loss, and the low items. The `Play`-driven items are in
-//! `modhost/play/round7h_play_tests.rs`.
+//! `modhost/play/api_corrections_play_tests.rs`.
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::core::{CORE, Core};
 use crate::modhost::api::events as native_events;

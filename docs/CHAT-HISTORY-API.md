@@ -97,11 +97,12 @@ R2 is held.
 
 ## Implementation
 
-- `crates/eqoa/src/fork_ext/chat_history.rs`: held key, repeat clock, mode-leave
+- `crates/eqoa/src/modhost/chat_history.rs`: held key, repeat clock, mode-leave
   clear, running count, snapshot.
-- `crates/eqoa/src/fork_ext/hud.rs`: `chat_history_keeps_ability_bar`,
-  `chat_history_keeps_right_hud`, `chat_history_key`, and the `tick` in
-  `draw_chat_window`.
+- `crates/eqoa/src/modhost/hud.rs`: `chat_history_key`, and the `tick` in
+  `draw_chat_window` (the test helper).
+- `crates/eqoa/src/fork_ext/hud_fork.rs`: `chat_history_keeps_ability_bar`,
+  `chat_history_keeps_right_hud`, `ability_bar_shown`.
 - `crates/eqoa/src/play.rs`: one tap in `chat_scroll_key` (mode 33's key path),
   the ability-bar condition and the right-HUD condition.
 - `crates/eqoa/src/fork_ext/addons/chat_history.rs`: the `eqoa.ChatHistory`
