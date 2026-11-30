@@ -409,11 +409,10 @@ fn docs_every_eqoa_name_in_the_pages_exists_in_the_surface_file() {
     let unknown = unknown_names(&pages, &surface());
     assert!(
         unknown.is_empty(),
-        "{} name(s) the pages give that the client does not have, or does not support and the page does not say          (docs/modding/eqoa-1-surface.json):
-{}",
+        "{} name(s) the pages give that the client does not have, or does not support and the page does not say \
+         (docs/modding/eqoa-1-surface.json):\n{}",
         unknown.len(),
-        unknown.join("
-")
+        unknown.join("\n")
     );
 }
 
@@ -427,8 +426,7 @@ fn docs_a_page_naming_a_missing_or_refusing_name_is_caught() {
         .collect();
     let page = |text: &str| vec![("PLANT.md".to_owned(), text.to_owned())];
     assert!(unknown_names(&page("Call `eqoa.player.get()`, see eqoa.player.* and eqoa.camera.old, which is unsupported."), &surface).is_empty());
-    assert_eq!(unknown_names(&page("ok
-Call eqoa.player.gett()."), &surface), ["PLANT.md:2: eqoa.player.gett"]);
+    assert_eq!(unknown_names(&page("ok\nCall eqoa.player.gett()."), &surface), ["PLANT.md:2: eqoa.player.gett"]);
     let refusing = unknown_names(&page("Call eqoa.camera.old()."), &surface);
     assert_eq!(refusing.len(), 1, "{refusing:?}");
     assert!(refusing[0].starts_with("PLANT.md:1: eqoa.camera.old only refuses"), "{refusing:?}");

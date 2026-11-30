@@ -5,6 +5,11 @@ use crate::modhost::vm::host::Host;
 
 // Package metadata supplies identity exactly as discovery does in production.
 fn option_test_host(id: &str) -> Host {
+    option_test_host_with(id, &[])
+}
+
+/// The same host with the capabilities its manifest asks for.
+fn option_test_host_with(id: &str, capabilities: &[&str]) -> Host {
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
     let root = std::env::temp_dir().join(format!("eqoa-option-test-mod-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -20,7 +25,7 @@ fn option_test_host(id: &str) -> Host {
         api: Some("eqoa/1".into()),
         entry_mode: EntryMode::Once,
         capabilities_declared: true,
-        requested_capabilities: Vec::new(),
+        requested_capabilities: capabilities.iter().map(|c| c.to_string()).collect(),
         extensions: Default::default(),
         initially_enabled: true,
         mods_root: None,
@@ -160,19 +165,33 @@ fn stats_box_status_message_matches_the_saved_state() {
 }
 
 
-/// A mod other than the Stats Box example is denied the action, whatever key calls it; the toggle it set for itself stays
-/// its own. (The control, the Stats Box mod's own call, is in the test above: it is not denied there, it reaches storage.)
+/// A mod other than the Stats Box example is denied the action even when it declares the capability: the check that
+/// answers is the owner check (`belongs to eqoa_stats_box`), not the missing declaration. The controls: the same mods
+/// without the declaration are told the declaration is missing (a different message), and the Stats Box mod with the
+/// declaration is not denied by the owner check. Without the owner check in the action, the first loop fails.
 #[test]
 fn another_mod_is_denied_the_stats_box_action() {
     crate::fork_ext::host_slots::slots();
     crate::settings::testing::reset(false);
     crate::modhost::ui::toggles::set_storage_root(None);
     crate::modhost::ui::toggles::reset_in_memory();
+    let call = "local v, e = eqoa.actions.toggle_stats_box(); assert(v == nil, 'the action ran'); assert(e.code == 'permission_denied', tostring(e.code)); assert(e.message:find('%s', 1, true), e.message)";
     for id in ["test", "mod", "third_party"] {
-        let host = option_test_host(id);
-        host.execute("local v, e = eqoa.actions.toggle_stats_box(); assert(v == nil and e.code == 'permission_denied', tostring(e and e.code))")
+        // declared: only the owner check can deny it
+        let declared = option_test_host_with(id, &["eqoa.actions.toggle_stats_box"]);
+        declared.execute(&call.replace("%s", "belongs to eqoa_stats_box")).unwrap();
+        // control: not declared, the denial is the missing declaration
+        let undeclared = option_test_host(id);
+        undeclared.execute(&call.replace("%s", "requires capability")).unwrap();
+        undeclared
+            .execute("local _, e = eqoa.actions.toggle_stats_box(); assert(not e.message:find('belongs to eqoa_stats_box', 1, true), e.message)")
             .unwrap();
     }
+    // control: the owner with the declaration passes the owner check (it may fail later, in storage, never as a denial of owner)
+    let owner = option_test_host_with("eqoa_stats_box", &["eqoa.actions.toggle_stats_box"]);
+    owner
+        .execute("local _, e = eqoa.actions.toggle_stats_box(); assert(e == nil or not e.message:find('belongs to eqoa_stats_box', 1, true), tostring(e and e.message))")
+        .unwrap();
     crate::modhost::ui::toggles::reset_in_memory();
     crate::settings::testing::reset(false);
 }
@@ -196,6 +215,12 @@ fn the_builds_names_are_bound_described_and_noted_as_the_builds() {
     let bound: bool = plain.lua.load("return eqoa.ChatHistory ~= nil or eqoa.actions.toggle_stats_box ~= nil").eval().unwrap();
     assert!(!bound, "no slot, no name");
     assert!(crate::modhost::api::build_names(&plain.lua).is_empty(), "and none noted");
-    let has: bool = plain.lua.load("return eqoa.capabilities.has('eqoa.ChatHistory')").eval().unwrap();
-    assert!(!has, "and it is not a supported name");
+    for name in ["eqoa.ChatHistory", "eqoa.actions.toggle_stats_box"] {
+        let has: bool = plain.lua.load(format!("return eqoa.capabilities.has('{name}')")).eval().unwrap();
+        assert!(!has, "{name} is not a supported name with no slot");
+    }
+    assert!(!crate::modhost::build_slots::honours("eqoa.actions.toggle_stats_box"), "no slot honours it in a manifest");
+    drop(_empty);
+    crate::fork_ext::host_slots::slots();
+    assert!(crate::modhost::build_slots::honours("eqoa.actions.toggle_stats_box"), "control: this build's slot does");
 }

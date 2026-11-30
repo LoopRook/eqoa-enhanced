@@ -4,6 +4,14 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 ## Unreleased
 
+### Names only this build has, for mod authors
+
+- **`eqoa.ChatHistory` and `eqoa.actions.toggle_stats_box` stay in this build, and are now listed in
+  `docs/modding-enhanced/eqoa-1-frozen-enhanced.json`, not in the shared record.** Nothing changes for a mod: both
+  still work as before (`toggle_stats_box` only for the Stats Box example mod). They left `docs/modding/` (the pages,
+  the support table and the frozen record the upstream client can share) because the host does not register them; see
+  `docs/modding-enhanced/NAMES.md`. Test for them with `eqoa.capabilities.has(path)` if your mod also runs on another client.
+
 ### Weapon sets for mod authors
 
 - **`eqoa.WeaponSets` is gone; there is `eqoa.weapon_sets.get()` instead.** It returns `{selected, sets}`, `sets` the five
