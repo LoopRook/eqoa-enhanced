@@ -841,8 +841,8 @@ pub(crate) mod tests {
             .unwrap_or_else(|e| panic!("{file} is not JSON: {e}"))
     }
 
+    /// The update notes of whichever build runs the test (the corrections list is empty today, so the file only has to exist).
     fn update_notes() -> String {
-        crate::modhost::build_slots::use_test_build();
         let name = crate::modhost::build_slots::update_notes();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(name);
         std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{name}: {e}"))
