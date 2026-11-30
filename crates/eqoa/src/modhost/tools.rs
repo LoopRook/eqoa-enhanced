@@ -256,8 +256,7 @@ fn markdown(doc: &Json) -> String {
             || path.contains("DrawList.")
         {
             imgui.push(row);
-        } else if path.starts_with("eqoa.WeaponSets")
-            || path.starts_with("eqoa.ChatHistory")
+        } else if path.starts_with("eqoa.ChatHistory")
             || !path.starts_with("eqoa.")
         {
             aliases.push(row);

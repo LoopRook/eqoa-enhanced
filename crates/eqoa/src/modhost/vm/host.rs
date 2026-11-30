@@ -292,7 +292,6 @@ impl Host {
             addon: Some(addon.clone()),
             host_registry,
         };
-        crate::modhost::api::weapon_sets::install(&host)?;
         crate::modhost::api::chat_history::install(&host)?;
         let legacy = crate::modhost::vm::services::get(&host.lua)?;
         legacy.set(
@@ -324,7 +323,6 @@ impl Host {
             addon: None,
             host_registry: Rc::new(RefCell::new(HashMap::new())),
         };
-        crate::modhost::api::weapon_sets::install(&host)?;
         crate::modhost::api::chat_history::install(&host)?;
         crate::modhost::api::install(&host)?;
         crate::modhost::vm::bit::install_native(&host.lua)?;

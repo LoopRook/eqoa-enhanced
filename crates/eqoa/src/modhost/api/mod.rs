@@ -359,11 +359,10 @@ pub(crate) fn require_capability(
         format!("{symbol} requires capability '{cap}' in mod.json"),
     ))
 }
-/// What a legacy import can make the game do on its own through the helpers it keeps (legacy chat sends, slash
-/// commands and the weapon-set alias). Legacy imports declare no capabilities, so these are not gated for them
-/// (compatibility first); Mods & Addons labels every legacy import with them instead.
-pub(crate) const LEGACY_IMPORT_ACTIONS: [&str; 3] =
-    ["eqoa.actions.chat", "eqoa.actions.command", "eqoa.actions.weapon_set"];
+/// What a legacy import can make the game do on its own through the helpers it keeps (legacy chat sends and slash
+/// commands). Legacy imports declare no capabilities, so these are not gated for them (compatibility first); Mods &
+/// Addons labels every legacy import with them instead.
+pub(crate) const LEGACY_IMPORT_ACTIONS: [&str; 2] = ["eqoa.actions.chat", "eqoa.actions.command"];
 
 /// The gate for a legacy alias or legacy helper that acts: a native `eqoa/1` mod (or a test host given
 /// capabilities) passes the same capability gate as the typed action `cap`; a legacy import keeps today's
@@ -388,7 +387,7 @@ pub(crate) fn require_acting_capability(
 pub(crate) fn annotate_host(host: &Host) -> Result<()> {
     let lua = &host.lua;
     let root: Table = lua.named_registry_value("eqoa_root")?;
-    for name in ["WeaponSets", "ChatHistory"] {
+    for name in ["ChatHistory"] {
         let value: Value = root.raw_get(name)?;
         if !value.is_nil() {
             describe(
@@ -923,6 +922,7 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("gems", "get is_gem format", 5),
 ("group", "get", 2),
 ("hotbar", "list", 2),
+("weapon_sets", "get", 8),
 ("hud", "hide show hidden_by", 2),
 ("hud", "frame layout visible text gauge image panel", 3),
 ("icons", "resource ui info", 2),
@@ -1194,6 +1194,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     crate::modhost::api::craft::install(host)?;
     crate::modhost::api::trade::install(host)?;
     crate::modhost::api::merc_dye_fishing::install(host)?;
+    crate::modhost::api::weapon_sets::install(host)?;
     crate::modhost::api::world_overlays::install(host)?;
     crate::modhost::api::mail_auction::install(host)?;
     crate::modhost::api::social::install(host)?;
@@ -1398,7 +1399,8 @@ pub(in crate::modhost) fn nested_type(path: &str, key: &str) -> Option<&'static 
         ("eqoa.guild.Guild", "members") => Some("eqoa.guild.GuildMember"),
         ("eqoa.who.WhoState", "entries") => Some("eqoa.who.WhoEntry"),
         ("eqoa.lfg.LfgState", "entries") => Some("eqoa.lfg.LfgEntry"),
-        _ => crate::modhost::api::merc_dye_fishing::nested_type(path, key),
+        _ => crate::modhost::api::weapon_sets::nested_type(path, key)
+            .or_else(|| crate::modhost::api::merc_dye_fishing::nested_type(path, key)),
     }
 }
 fn install_fields(lua: &Lua) {

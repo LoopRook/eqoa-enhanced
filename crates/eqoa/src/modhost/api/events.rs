@@ -934,7 +934,6 @@ pub(crate) fn clear(host: &Host) {
     crate::modhost::api::map_waypoint::release_vm(vm);
     crate::modhost::ui::pointer::release_vm(vm);
     crate::modhost::api::chat_out::cancel_vm(vm);
-    crate::modhost::api::weapon_sets::cancel_vm(vm);
     crate::modhost::api::broker::clear_vm(vm, "addon disabled or reloaded");
     crate::modhost::api::window_takeover::release_vm(vm);
     crate::modhost::api::window_conflict::clear_vm(vm);

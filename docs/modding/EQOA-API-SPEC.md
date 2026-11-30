@@ -355,6 +355,16 @@ A mod that hides `stat_window` and draws its own can show every line the game's 
 
 `Effect = {index:uint, icon:uint?, name:string}`. `index` is the 1-based slot and changes when effects shift. The server sends no duration, caster or stack count.
 
+### Weapon sets (round 8)
+
+| Function | Returns |
+|---|---|
+| `eqoa.weapon_sets.get()` | `WeaponSets`: the game's weapon sets as the HUD's weapon-set menu holds them. Takes no argument. `not_in_world` outside the world; `unsupported` on a server that has no weapon sets; `unavailable` until the client has what it needs to read them. |
+
+`WeaponSets = {selected:uint?, sets:WeaponSet[]}`. `sets` always has five entries, `index` 1 to 5: the four saved sets and, last, bare hands, the same numbers `eqoa.actions.weapon_set(set)` takes (§8). `selected` is the index the menu's carousel stands on, nil when it stands on none. It is the menu's selection, not an inferred "worn" set: it does not say the server has equipped anything, and it changes when the player moves through the menu or a mod switches (§8). `WeaponSet = {index:uint, name:string?, ui_icon:uint?, badge:uint?, empty:bool}`: `empty` is true for a saved set with nothing in it (bare hands is never empty); an empty set has no `name`, `ui_icon` or `badge`. `name` is the name the player gave the set, or the game's word for bare hands. `ui_icon` and `badge` are icon ids of the kind `Ability.icon_foreground` and `HotbarSlot.ui_icon` hold, drawn with the icon calls of §5; `badge` is the small mark the game puts over a set (nil when it has none).
+
+There is no `weapon_sets.changed` event. The same menu is the hotbar of kind `"weapon_sets"`, so `hotbar.changed` tells a change of selection, and a set's name and icon change only with the inventory (`inventory.changed`) or when the player saves a set; read `get()` again then, or once a frame (it is a copy of this frame's snapshot, §1 "Freshness"). Switching is `eqoa.actions.weapon_set(set)`, which needs the `eqoa.actions.weapon_set` capability (§8). Reading needs none.
+
 ### Frames: effects with time left, casts, goals and more (round A3)
 
 What a unit-frame mod needs and the client already holds. Everything here is read-only, needs no capability and, unless a row says otherwise, answers `not_in_world` outside the world. Times are seconds counted on the game's 30 Hz clock (`Client.tick`), never on frames drawn.
@@ -1328,7 +1338,7 @@ A mod may make the game do things: target, attack, cast, use and move items, loo
 2. **Every action needs its capability in `mod.json`.** `eqoa.actions.<name>` grants one action; `eqoa.actions.*` grants them all. A mod whose `mod.json` has no `capabilities` list is refused with `not_declared`; a mod with a list that lacks the capability is refused with `permission_denied`. Either refusal also shows as a diagnostic in Mods & Addons.
 3. `eqoa.actions.*` covers only names under `eqoa.actions.`. Window takeover needs `eqoa.windows.takeover` and moving the map waypoint needs `eqoa.map.waypoint`, each listed by its own name (§7).
 4. **Chat lines are judged by the line that is sent, at every entry point.** A line that starts with `/` needs `eqoa.actions.command`; any other line needs `eqoa.actions.chat`. This holds for `eqoa.actions.chat`, `eqoa.actions.command`, a `chat` or `command` step in a batch, and a line typed into the game's chat box with `eqoa.actions.input_text`.
-5. A native mod that uses the legacy alias `eqoa.WeaponSets.Use` needs `eqoa.actions.weapon_set`.
+5. Switching weapon sets is `eqoa.actions.weapon_set` and needs that capability like every action (item 2); reading them, `eqoa.weapon_sets.get()`, needs none.
 6. **Mods act only in the game world.** Outside it (login, character select, loading) every action is refused with `not_in_world`. Mods are not restricted on servers that ask for the game as it was: a player who wants the plain game does not enable mods.
 7. **Reports are never sent by a mod.** A chat or command line whose command is `/bug`, `#bug`, `/feature` or `#feature` (in any letter case, also behind a say, tell, group, guild, shout, reply or similar wrapper) is refused with `permission_denied`, and so is any attempt to operate the game's support and report windows, its report text box or its report confirmation.
 
@@ -1637,7 +1647,7 @@ Retired in the Enhanced release after 0.7.1 (owner's decision, 2026-11-28). Pack
 - A folder or a `.lua` file without a `mod.json` is not a mod. It does not load; Mods & Addons lists it with the line above and no way to enable it.
 - A mod's `entryMode` `"frame"` stays (§3); it is the default, and new mods should set `"once"`.
 
-Two older Enhanced extensions are kept as permanent aliases, with their old shapes: `eqoa.WeaponSets` (`eqoa.WeaponSets.IsAvailable`, `eqoa.WeaponSets.GetCount`, `eqoa.WeaponSets.GetSelected`, `eqoa.WeaponSets.GetIcon`, `eqoa.WeaponSets.GetBadge`, `eqoa.WeaponSets.GetName`, `eqoa.WeaponSets.IsEmpty`, `eqoa.WeaponSets.Use`; sets counted from 0; `Use` returns whether the switch was queued) and `eqoa.ChatHistory()` (returns `{active, steps}`, the polled form of the `chat.history_scroll` event). New mods use `eqoa.actions.weapon_set`, `eqoa.hotbar` and the event instead.
+One older Enhanced extension is kept as a permanent alias, with its old shape: `eqoa.ChatHistory()` (returns `{active, steps}`, the polled form of the `chat.history_scroll` event). New mods use the event instead. (The other, the CamelCase weapon-set table, was reshaped before the final freeze into `eqoa.weapon_sets.get()` and `eqoa.actions.weapon_set`, 2026-11-30: its names, counted from 0, are gone with no alias. Nothing shipped with the client used it.)
 
 ## 12. Round labels
 

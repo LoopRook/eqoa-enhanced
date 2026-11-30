@@ -3573,3 +3573,87 @@ fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
     p.session.self_id = None;
     assert!(!p.host_snapshot(None).in_game);
 }
+
+/// The weapon-set action (`eqoa.actions.weapon_set`, spec section 8) sends what the game's own switch sends, through the
+/// broker, and refuses as the spec says. (This was `eqoa.WeaponSets.Use` before the reshape; the same assertions.)
+/// Negative controls: a set the server has not filled, a window up, a server without weapon sets and a number outside
+/// 1..5 each send nothing.
+#[test]
+#[cfg(desktop)]
+fn weapon_set_action_sends_what_the_games_own_switch_sends() {
+    use crate::modhost::api::broker as action_broker;
+    use crate::modhost::api::core::CORE;
+    use crate::modhost::api::events as native_events;
+    action_broker::reset_all_for_test();
+    crate::modhost::controls::reset_in_memory();
+    let mut native = ready();
+    let mut addon = ready();
+    CORE.with(|c| c.borrow_mut().view.in_world = true);
+    for p in [&mut native, &mut addon] {
+        p.gear.set(1, "set".into(), 10, u32::MAX);
+        p.session.record = Some(Vec::new());
+        p.hud_menus.build(&p.abilities, &p.dump.inventory, &p.gear, p.hud_bars());
+    }
+    native.hud_menus.sel = 3;
+    native.hud_menus.menus[3].sel = 1;
+    native.hud_key(crate::hudmenu::Key::Use);
+
+    let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();
+    host.execute(
+        r#"
+        results = {}
+        eqoa.events.on("action.result", function(e) results[#results + 1] = e.data end)
+        eqoa.input.bind({ id = "go", label = "Go", default_key = "9" }, function() last_req, last_err = next_fn() end)
+        "#,
+    )
+    .unwrap();
+    let run_lua = |p: &mut Play, code: &str| {
+        host.execute(code).unwrap();
+        CORE.with(|c| {
+            c.borrow_mut().emit(
+                "input.key",
+                serde_json::json!({"key":"9","down":true,"repeat":false,"synthetic":false,"text":""}),
+            )
+        });
+        native_events::dispatch(&host).unwrap();
+        begin_iteration(p, true);
+        native_events::dispatch(&host).unwrap();
+    };
+
+    // set 2 (the game's slot 1): the bytes and the menu's selection are the native switch's
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(2) end");
+    assert_eq!(addon.session.record, native.session.record);
+    assert_eq!(addon.session.record.as_ref().unwrap()[0].1, [0x22, 0, 1]);
+    assert_eq!(addon.hud_menus.menus[3].sel, 1);
+    // native navigation still moves empty slots
+    addon.hud_menus.sel = 3;
+    addon.hud_key(crate::hudmenu::Key::Down);
+    assert_eq!(addon.hud_menus.menus[3].sel, 2);
+    let sends = addon.session.record.as_ref().unwrap().len();
+    // numbers outside 1..5 are refused before anything is sent
+    for n in ["0", "6", "-1"] {
+        run_lua(&mut addon, &format!("next_fn = function() return eqoa.actions.weapon_set({n}) end"));
+        host.execute("assert(last_req == nil and (last_err.code == 'invalid_argument' or last_err.code == 'out_of_range'), last_err and last_err.code)").unwrap();
+    }
+    // a set the server has not filled: not_ready, nothing sent
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(3) end");
+    host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
+    // a game window up: not_ready
+    addon.mode = 34;
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(2) end");
+    host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
+    addon.mode = 38;
+    // bare hands, by number and by name
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(5) end");
+    host.execute("assert(results[#results].ok == true)").unwrap();
+    assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 1);
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set('bare_hands') end");
+    host.execute("assert(results[#results].ok == true)").unwrap();
+    assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 2);
+    // a server without weapon sets: unsupported
+    addon.gear.on = false;
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(5) end");
+    host.execute("assert(results[#results].ok == false and results[#results].code == 'unsupported')").unwrap();
+    assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 2, "nothing sent");
+    CORE.with(|c| c.borrow_mut().view.in_world = false);
+}

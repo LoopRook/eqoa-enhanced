@@ -1,7 +1,12 @@
-//! Native menu 3, not an inferred equipped/active weapon set.
+//! The game's weapon sets for a mod: `eqoa.weapon_sets.get()` (spec section 4, "Weapon sets"). It reads native menu 3 of
+//! the HUD (the five slots of `gear`: four saved sets and bare hands), not an inferred equipped/active weapon set.
+//! Switching is the broker's `eqoa.actions.weapon_set` (section 8), which sends what the game's own switch sends.
+use crate::modhost::api::{bind, describe, error, record};
 use crate::modhost::vm::host::Host;
-use mlua::{Function, MultiValue, Table};
-use std::cell::RefCell;
+use mlua::{MultiValue, Result, Value};
+use serde_json::json;
+
+pub(crate) const ROUND: u8 = 8;
 
 #[derive(Clone, Copy)]
 pub struct Slot {
@@ -25,7 +30,10 @@ impl Default for Slot {
 
 #[derive(Clone, Copy, Default)]
 pub struct WeaponSetsSnapshot {
+    /// The sets can be read now.
     pub available: bool,
+    /// The server has no weapon sets (`gear.on` is off): nothing to read, and a switch is `unsupported`.
+    pub unsupported: bool,
     pub selected: i32,
     pub slots: [Slot; crate::gear::ENTRIES],
 }
@@ -39,11 +47,15 @@ impl WeaponSetsSnapshot {
         words: &vi::strtab::StringTable,
         language: i32,
     ) -> Self {
-        if !ready || !gear.on {
+        if !ready {
             return Self::default();
+        }
+        if !gear.on {
+            return Self { unsupported: true, ..Self::default() };
         }
         Self {
             available: true,
+            unsupported: false,
             selected: menus.menus[3].sel,
             slots: std::array::from_fn(|i| {
                 let populated = i == crate::gear::BARE_HANDS as usize || !gear.empty(i as i64);
@@ -66,131 +78,66 @@ impl WeaponSetsSnapshot {
     }
 }
 
-thread_local! { static PENDING: RefCell<Vec<(u64,i64)>> = const { RefCell::new(Vec::new()) }; }
-pub fn take_pending() -> Vec<i64> {
-    PENDING.with(|p| {
-        std::mem::take(&mut *p.borrow_mut())
-            .into_iter()
-            .map(|(_, i)| i)
-            .collect()
-    })
-}
-
-pub(crate) fn cancel_vm(vm: u64) {
-    PENDING.with(|q| q.borrow_mut().retain(|(owner, _)| *owner != vm));
-}
-
-pub fn install(host: &Host) -> mlua::Result<()> {
-    let lua = &host.lua;
-    let eqoa = match lua.globals().get::<Option<Table>>("eqoa")? {
-        Some(t) => t,
-        None => lua.create_table()?,
-    };
-    let api = lua.create_table()?;
-    let state = host.snapshot.clone();
-    api.set(
-        "IsAvailable",
-        lua.create_function(move |_, ()| Ok(state.get().weapon_sets.available))?,
-    )?;
-    let state = host.snapshot.clone();
-    api.set(
-        "GetCount",
-        lua.create_function(move |_, ()| {
-            Ok(if state.get().weapon_sets.available {
-                crate::gear::ENTRIES
-            } else {
-                0
+/// `{index, name, ui_icon, badge, empty}` for each of the five slots. An id is the game's icon id as `Ability.icon_foreground`
+/// gives one (`-1` is absent); a slot with nothing in it has no name, icon or badge.
+fn record_of(s: &WeaponSetsSnapshot) -> serde_json::Value {
+    let id = |v: i32| (v != -1).then_some(v as u32);
+    let sets: Vec<_> = s
+        .slots
+        .iter()
+        .enumerate()
+        .map(|(i, slot)| {
+            json!({
+                "index": i + 1,
+                "name": slot.populated.then(|| String::from_utf8_lossy(&slot.name[..slot.name_len as usize]).into_owned()),
+                "ui_icon": if slot.populated { id(slot.icon) } else { None },
+                "badge": if slot.populated { id(slot.badge) } else { None },
+                "empty": !slot.populated,
             })
-        })?,
-    )?;
-    let state = host.snapshot.clone();
-    api.set(
-        "GetSelected",
-        lua.create_function(move |_, ()| {
-            let s = state.get().weapon_sets;
-            Ok(s.available.then_some(s.selected))
-        })?,
-    )?;
-    for (name, badge) in [("GetIcon", false), ("GetBadge", true)] {
-        let state = host.snapshot.clone();
-        api.set(
-            name,
-            lua.create_function(move |lua, i: i64| {
-                let s = state.get().weapon_sets;
-                let Some(slot) = usize::try_from(i)
-                    .ok()
-                    .and_then(|i| s.slots.get(i))
-                    .filter(|slt| s.available && slt.populated)
-                else {
-                    return Ok(MultiValue::new());
-                };
-                let id = if badge { slot.badge } else { slot.icon };
-                if id == -1 {
-                    return Ok(MultiValue::new());
-                }
-                let icon: Table = lua.named_registry_value("__host_icon_mod")?;
-                let get: Function = icon.get("GetTexture")?;
-                get.call::<MultiValue>(id)
-            })?,
-        )?;
+        })
+        .collect();
+    json!({"selected": (s.selected >= 0).then(|| s.selected + 1), "sets": sets})
+}
+
+pub(crate) fn nested_type(path: &str, key: &str) -> Option<&'static str> {
+    match (path, key) {
+        ("eqoa.weapon_sets.WeaponSets", "sets") => Some("eqoa.weapon_sets.WeaponSet"),
+        _ => None,
+    }
+}
+
+pub fn install(host: &Host) -> Result<()> {
+    let lua = &host.lua;
+    for (path, fields) in [
+        ("eqoa.weapon_sets.WeaponSets", "selected sets"),
+        ("eqoa.weapon_sets.WeaponSet", "index name ui_icon badge empty"),
+    ] {
+        describe(lua, path, "supported", Some(ROUND), "");
+        for field in fields.split_whitespace() {
+            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+        }
     }
     let state = host.snapshot.clone();
-    api.set(
-        "GetName",
-        lua.create_function(move |_, i: i64| {
-            let s = state.get().weapon_sets;
-            Ok(usize::try_from(i)
-                .ok()
-                .and_then(|i| s.slots.get(i))
-                .filter(|slot| s.available && slot.populated)
-                .map(|slot| {
-                    String::from_utf8_lossy(&slot.name[..slot.name_len as usize]).into_owned()
-                }))
-        })?,
-    )?;
-    let state = host.snapshot.clone();
-    api.set(
-        "IsEmpty",
-        lua.create_function(move |_, i: i64| {
-            let s = state.get().weapon_sets;
-            Ok(!s.available
-                || usize::try_from(i)
-                    .ok()
-                    .and_then(|i| s.slots.get(i))
-                    .is_none_or(|slot| !slot.populated))
-        })?,
-    )?;
-    let state = host.snapshot.clone();
-    api.set(
-        "Use",
-        lua.create_function(move |lua, i: i64| {
-            const USE: &str = "eqoa.WeaponSets.Use";
-            if let Err((code, message)) =
-                crate::modhost::api::require_acting_capability(lua, USE, "eqoa.actions.weapon_set")
-            {
-                return crate::modhost::api::error(lua, USE, code, &message);
+    bind(
+        lua,
+        "weapon_sets",
+        "get",
+        lua.create_function(move |lua, args: MultiValue| {
+            const GET: &str = "eqoa.weapon_sets.get";
+            if !args.is_empty() {
+                return error(lua, GET, "invalid_argument", "this function takes no arguments");
             }
-            let snap = state.get();
-            let s = snap.weapon_sets;
-            if !s.available
-                || !matches!(snap.ui_mode, 0 | 38)
-                || usize::try_from(i)
-                    .ok()
-                    .and_then(|i| s.slots.get(i))
-                    .is_none_or(|slot| !slot.populated)
-            {
-                return lua.pack_multi(false);
+            if !crate::modhost::api::core::CORE.with(|c| c.borrow().view.in_world) {
+                return error(lua, GET, "not_in_world", "enter a loaded world first");
             }
-            lua.pack_multi(PENDING.with(|p| {
-                let mut p = p.borrow_mut();
-                if p.len() >= 32 {
-                    return false;
-                }
-                p.push((crate::modhost::api::events::bus(lua).borrow().vm, i));
-                true
-            }))
+            let s = state.get().weapon_sets;
+            if s.unsupported {
+                return error(lua, GET, "unsupported", "this server has no weapon sets");
+            }
+            if !s.available {
+                return error(lua, GET, "unavailable", "the weapon sets are not ready yet");
+            }
+            lua.pack_multi((record(lua, "eqoa.weapon_sets.WeaponSets", &record_of(&s))?, Value::Nil))
         })?,
-    )?;
-    eqoa.set("WeaponSets", api)?;
-    lua.globals().set("eqoa", eqoa)
+    )
 }

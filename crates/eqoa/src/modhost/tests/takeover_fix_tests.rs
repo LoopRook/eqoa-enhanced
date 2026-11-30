@@ -205,7 +205,7 @@ fn round7c_replaces_accepts_game_windows_and_reports_any_other_name() {
 // ---- H2 ----------------------------------------------------------------------------------------
 
 #[test]
-fn round7c_native_weapon_set_alias_passes_the_weapon_set_gate() {
+fn round7c_the_weapon_set_action_passes_the_weapon_set_gate() {
     let temp = TempDir::new("weapon_gate");
     package(&temp.0, "no_list", json!({}));
     let no_list = one(&temp.0);
@@ -215,7 +215,8 @@ fn round7c_native_weapon_set_alias_passes_the_weapon_set_gate() {
         (Some(&["eqoa.actions.chat"][..]), "permission_denied"),
         (None, "not_declared"),
     ] {
-        let _ = crate::modhost::api::weapon_sets::take_pending();
+        crate::modhost::api::broker::reset_all_for_test();
+        crate::modhost::api::core::CORE.with(|c| c.borrow_mut().view.in_world = true);
         // `None`: a native package whose mod.json has no capabilities list
         let host = match caps {
             Some(caps) => Host::with_test_capabilities(caps).unwrap(),
@@ -223,14 +224,13 @@ fn round7c_native_weapon_set_alias_passes_the_weapon_set_gate() {
         };
         host.snapshot.set(weapon_set_snapshot());
         host.execute(
-            "local ok, err = eqoa.WeaponSets.Use(2); result = ok and 'ok' or (err and err.code) or tostring(ok)",
+            "local req, err = eqoa.actions.weapon_set(2); result = req and 'ok' or (err and err.code) or tostring(req)",
         )
         .unwrap();
         let result: String = host.lua.globals().get("result").unwrap();
         assert_eq!(result, expected, "{caps:?}");
-        let pending = crate::modhost::api::weapon_sets::take_pending();
-        assert_eq!(pending.is_empty(), expected != "ok", "{caps:?}: {pending:?}");
     }
+    crate::modhost::api::core::CORE.with(|c| c.borrow_mut().view.in_world = false);
 }
 
 #[test]

@@ -987,7 +987,6 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
             if ready && wheel != 0.0 {
                 _play.map.mini_wheel(wheel);
             }
-            weapon_sets_requests(_play, ready);
             crate::modhost::api::broker::step_tick(snapshot, |kind| {
                 dispatch_broker_action(_play, kind)
             });

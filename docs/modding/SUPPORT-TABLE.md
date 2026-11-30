@@ -719,6 +719,13 @@ Statuses and round labels are the running client's registry claims. Legacy and I
 | `eqoa.trade` | supported | 8 |  |
 | `eqoa.trade.get` | supported | 8 |  |
 
+## eqoa.weapon_sets
+
+| Path | Status | Since round | Reason |
+|---|---|---|---|
+| `eqoa.weapon_sets` | supported | 8 |  |
+| `eqoa.weapon_sets.get` | supported | 8 |  |
+
 ## eqoa.who
 
 | Path | Status | Since round | Reason |
@@ -2189,6 +2196,15 @@ Statuses and round labels are the running client's registry claims. Legacy and I
 | `eqoa.trade.State.revision` | supported | 8 |  |
 | `eqoa.trade.State.seconds_remaining` | supported | 8 |  |
 | `eqoa.trade.State.theirs` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSet` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSet.badge` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSet.empty` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSet.index` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSet.name` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSet.ui_icon` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSets` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSets.selected` | supported | 8 |  |
+| `eqoa.weapon_sets.WeaponSets.sets` | supported | 8 |  |
 | `eqoa.who.WhoEntry` | supported | 8 |  |
 | `eqoa.who.WhoEntry.class_id` | supported | 8 |  |
 | `eqoa.who.WhoEntry.class_name` | supported | 8 |  |
@@ -2613,13 +2629,4 @@ Statuses and round labels are the running client's registry claims. Legacy and I
 | `bit.rshift` | supported | 2 |  |
 | `bit.tobit` | supported | 2 |  |
 | `eqoa.ChatHistory` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.GetBadge` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.GetCount` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.GetIcon` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.GetName` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.GetSelected` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.IsAvailable` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.IsEmpty` | supported | 2 | permanent compatibility alias |
-| `eqoa.WeaponSets.Use` | supported | 2 | permanent compatibility alias |
 | `ffi` | unsupported |  | raw memory and FFI are excluded |
