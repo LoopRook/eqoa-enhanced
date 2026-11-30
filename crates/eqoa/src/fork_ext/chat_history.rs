@@ -200,14 +200,12 @@ pub(crate) fn install(host: &crate::modhost::vm::host::Host) -> mlua::Result<()>
     use std::cell::Cell;
     use std::rc::Rc;
     let lua = &host.lua;
-    let eqoa = match lua.globals().get::<Option<mlua::Table>>("eqoa")? {
-        Some(t) => t,
-        None => lua.create_table()?,
-    };
+    // the API's own root table (the `eqoa` global is a guard over it that refuses a write from Lua)
+    let eqoa: mlua::Table = lua.named_registry_value("eqoa_root")?;
     let state = host.snapshot.clone();
     // Seed from the count at load so the first call reports no invented jump.
     let last = Rc::new(Cell::new(total()));
-    eqoa.set(
+    eqoa.raw_set(
         "ChatHistory",
         lua.create_function(move |lua, ()| {
             let active = active_in(&state.get());
@@ -228,7 +226,6 @@ pub(crate) fn install(host: &crate::modhost::vm::host::Host) -> mlua::Result<()>
             Ok(out)
         })?,
     )?;
-    lua.globals().set("eqoa", eqoa)?;
     crate::modhost::api::describe(lua, "eqoa.ChatHistory", "supported", Some(2), "permanent compatibility alias");
     Ok(())
 }

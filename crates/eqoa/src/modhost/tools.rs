@@ -551,11 +551,10 @@ pub(crate) mod tests {
         in_slot: bool,
     ) -> Json {
         fn fixture(host: &crate::modhost::vm::host::Host) -> mlua::Result<()> {
-            crate::modhost::api::describe(&host.lua, "eqoa.fixture_name", "supported", Some(2), "");
+            crate::modhost::api::describe(&host.lua, "eqoa.player.fixture_name", "supported", Some(2), "");
             Ok(())
         }
-        let mut out = Json::Null;
-        crate::modhost::big_stack(|| {
+        std::thread::Builder::new().stack_size(16 << 20).spawn(move || {
             let scratch = Scratch::new().unwrap();
             let package = scratch.0.join("fixture_names");
             std::fs::create_dir(&package).unwrap();
@@ -577,9 +576,8 @@ pub(crate) mod tests {
                 // the same name, registered by hand after the host is installed: nothing marks it as the build's
                 fixture(&host).unwrap();
             }
-            out = collect_reference(&host, names).unwrap();
-        });
-        out
+            collect_reference(&host, names).unwrap()
+        }).unwrap().join().unwrap()
     }
 
     fn paths(print: &Json) -> BTreeSet<String> {
@@ -596,14 +594,15 @@ pub(crate) mod tests {
     #[test]
     fn a_name_from_the_build_slot_is_left_out_of_the_default_print() {
         let shared = print_of_a_host_with_a_build_name(Names::Shared, true);
-        assert!(!paths(&shared).contains("eqoa.fixture_name"), "the build's name is not in the default print");
-        assert!(!lists_as_child(&shared, "eqoa.fixture_name"), "nor in a parent's children");
+        assert!(!paths(&shared).contains("eqoa.player.fixture_name"), "the build's name is not in the default print");
+        assert!(!lists_as_child(&shared, "eqoa.player.fixture_name"), "nor in a parent's children");
         assert!(paths(&shared).contains("eqoa.player.get"), "the host's own names are");
         let build = print_of_a_host_with_a_build_name(Names::Build, true);
-        assert_eq!(paths(&build), BTreeSet::from(["eqoa.fixture_name".to_string()]), "--build-names prints only the build's");
+        assert_eq!(paths(&build), BTreeSet::from(["eqoa.player.fixture_name".to_string()]), "--build-names prints only the build's");
         // control: outside the slot it is the host's own name
         let outside = print_of_a_host_with_a_build_name(Names::Shared, false);
-        assert!(paths(&outside).contains("eqoa.fixture_name") && lists_as_child(&outside, "eqoa.fixture_name"), "registered outside the slot, it prints");
+        assert!(paths(&outside).contains("eqoa.player.fixture_name"), "registered outside the slot, it prints");
+        assert!(lists_as_child(&outside, "eqoa.player.fixture_name"), "and its parent lists it");
         assert!(paths(&print_of_a_host_with_a_build_name(Names::Build, false)).is_empty(), "and the build has no names of its own then");
     }
 

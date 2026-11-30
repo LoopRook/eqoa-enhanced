@@ -390,13 +390,38 @@ pub(crate) fn unknown_names(pages: &[(String, String)], surface: &BTreeMap<Strin
             }
         }
     }
+    unknown
+}
+
+#[test]
+fn docs_every_eqoa_name_in_the_pages_exists_in_the_surface_file() {
+    let pages: Vec<(String, String)> = HAND_WRITTEN.iter().map(|n| (n.to_string(), page(n))).collect();
+    let unknown = unknown_names(&pages, &surface());
     assert!(
         unknown.is_empty(),
-        "{} name(s) the pages give that the client does not have, or does not support and the page does not say \
-         (docs/modding/eqoa-1-surface.json):\n{}",
+        "{} name(s) the pages give that the client does not have, or does not support and the page does not say          (docs/modding/eqoa-1-surface.json):
+{}",
         unknown.len(),
-        unknown.join("\n")
+        unknown.join("
+")
     );
+}
+
+/// The control of the check above, on a planted page: a name the surface lacks is reported with its page and line; a
+/// name it has, a prefix of names it has and a refusing name the line says refuses are not.
+#[test]
+fn docs_a_page_naming_a_missing_or_refusing_name_is_caught() {
+    let surface: BTreeMap<String, String> = [("eqoa.player.get", "supported"), ("eqoa.camera.old", "unsupported")]
+        .into_iter()
+        .map(|(p, s)| (p.to_owned(), s.to_owned()))
+        .collect();
+    let page = |text: &str| vec![("PLANT.md".to_owned(), text.to_owned())];
+    assert!(unknown_names(&page("Call `eqoa.player.get()`, see eqoa.player.* and eqoa.camera.old, which is unsupported."), &surface).is_empty());
+    assert_eq!(unknown_names(&page("ok
+Call eqoa.player.gett()."), &surface), ["PLANT.md:2: eqoa.player.gett"]);
+    let refusing = unknown_names(&page("Call eqoa.camera.old()."), &surface);
+    assert_eq!(refusing.len(), 1, "{refusing:?}");
+    assert!(refusing[0].starts_with("PLANT.md:1: eqoa.camera.old only refuses"), "{refusing:?}");
 }
 
 /// The part of `text` under the heading that contains `title`, up to the next heading of the same or a
