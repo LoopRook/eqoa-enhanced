@@ -86,10 +86,17 @@ class CheckDiffTests(unittest.TestCase):
         self.assertEqual(up.check_diff(d, ["a.rs"], ["lua", "mlua"]), [])
 
     def test_game_data_paths(self):
-        for p in ["run/eqoa.iso", "Testing Resources/x.txt", "disc.iso", "mods/decrypted_module.rs", "keys/a.pem"]:
+        for p in ["run/eqoa.iso", "Testing Resources/x.txt", "disc.iso", "mods/decrypted_module.rs", "keys/a.pem", "crates/eqoa/src/tests/loot_recording.hex"]:
             d = self.diff({p: ("a\n", "b\n")})
             errs = up.check_diff(d, [p])
             self.assertTrue(any("refused" in e and e.startswith(p) for e in errs), (p, errs))
+
+    def test_a_recorded_session_is_refused_and_a_plain_file_is_not(self):
+        # a recording of the live game is a game-data file (`.hex`); the control is a source file beside it
+        d = self.diff({"src/loot_recording.hex": ("a\n", "b\n"), "src/loot_test.rs": ("a\n", "b\n")})
+        errs = up.check_diff(d, ["src/loot_recording.hex", "src/loot_test.rs"])
+        self.assertTrue(any(e.startswith("src/loot_recording.hex") and "recorded session" in e for e in errs), errs)
+        self.assertFalse(any(e.startswith("src/loot_test.rs") for e in errs), errs)
 
     def test_whitespace_only_and_reorder_hunks(self):
         d = self.diff({"a.rs": ("let x = 1;\nlet y = 2;\n", "let x  =  1;\nlet y = 2;\n")})

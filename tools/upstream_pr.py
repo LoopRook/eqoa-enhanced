@@ -35,7 +35,7 @@ FORK_NAMES = [
 ]
 GAME_DATA_DIRS = ["run/", "Testing Resources/", "Testing_Resources/"]
 GAME_DATA_EXTS = {
-    ".iso", ".bin", ".cue", ".img", ".mdf", ".nrg", ".elf", ".cdi", ".pak", ".esf", ".snd",
+    ".iso", ".bin", ".cue", ".img", ".mdf", ".nrg", ".elf", ".cdi", ".pak", ".esf", ".snd", ".hex",
     ".pem", ".key", ".p12", ".pfx", ".keystore", ".jks",
 }
 GAME_DATA_WORDS = ["decrypted", "credentials", "support.bin", ".env"]
@@ -112,7 +112,7 @@ def _game_data_reason(path):
             return f"is under {d} (game data)"
     ext = os.path.splitext(low)[1]
     if ext in GAME_DATA_EXTS:
-        return f"has extension {ext} (disc, game data or credential file)"
+        return f"has extension {ext} (disc, game data, a recorded session or a credential file)"
     for w in GAME_DATA_WORDS:
         if w in os.path.basename(low):
             return f"looks like game data or a credential ({w})"

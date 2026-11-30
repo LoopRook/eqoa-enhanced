@@ -2137,12 +2137,56 @@ fn round6_l1_loot_batch_keeps_corpse_tab_across_close_and_summary_body() {
 fn session_recording_replays_round6_close_and_smaller_reopen() {
     big_stack(session_recording_replays_round6_close_and_smaller_reopen_body)
 }
+/// One item's record in a loot-window message as the replay reads it, built by hand: `02 00 00 01 01`, the slot or key
+/// as a u32, the item id as a u16, `14 00`, a fixed part of 21 bytes, the name's length as a u32 and its UTF-16 text,
+/// five zeros.
+fn loot_record(slot: u32, id: u32, name: &str) -> Vec<u8> {
+    let mut b = vec![0x02, 0x00, 0x00, 0x01, 0x01];
+    b.extend(slot.to_le_bytes());
+    b.extend((id as u16).to_le_bytes());
+    b.extend([0x14, 0x00]);
+    b.extend([0xc2, 0x3e, 0x00, 0x01, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x02, 0x02, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00]);
+    b.extend((name.chars().count() as u32).to_le_bytes());
+    b.extend(name.encode_utf16().flat_map(u16::to_le_bytes));
+    b.extend([0; 5]);
+    b
+}
+
+/// 0x0018, the corpse's items: twice the item count as a u32 and one zero byte, then the records.
+fn corpse_packet(items: &[(u32, u32, &str)]) -> Vec<u8> {
+    let mut b = vec![0x18, 0x00];
+    b.extend((items.len() as u32 * 2).to_le_bytes());
+    b.push(0);
+    for (slot, id, name) in items {
+        b.extend(loot_record(*slot, *id, name));
+    }
+    b
+}
+
+/// A recording of five rows, in the format `session_replay::rows` reads (the magic, then for each row the microseconds
+/// as a u64, the direction, the message type, the length as a u32 and the bytes). The rows: the corpse's two items
+/// (server), the take of the second (the client), the inventory's confirmation, the close, and the smaller reopen.
+fn loot_session_recording() -> Vec<u8> {
+    let first = corpse_packet(&[(0, 8098, "Test Pelt"), (1, 8100, "Test Dust")]);
+    let take = vec![0x19, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00];
+    // 0x003B: the item is in the pack at slot 71
+    let mut added = vec![0x3b, 0x00];
+    added.extend(loot_record(71, 8100, "Test Dust"));
+    let close = vec![0x16, 0x00];
+    let smaller = corpse_packet(&[(0, 8098, "Test Pelt")]);
+    let mut out = net::session_record::MAGIC.to_vec();
+    for (i, (sent, bytes)) in [(false, first), (true, take), (false, added), (false, close), (false, smaller)].into_iter().enumerate() {
+        out.extend((i as u64 * 10_000).to_le_bytes());
+        out.push(sent as u8);
+        out.push(0xfb);
+        out.extend((bytes.len() as u32).to_le_bytes());
+        out.extend(bytes);
+    }
+    out
+}
+
 fn session_recording_replays_round6_close_and_smaller_reopen_body() {
-    let fixture: Vec<u8> = include_str!("round6_loot_recording.hex")
-        .split_whitespace()
-        .flat_map(|line| line.as_bytes().chunks_exact(2))
-        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-        .collect();
+    let fixture = loot_session_recording();
     let rows = crate::test_build::session_replay::rows(&fixture).unwrap();
     assert_eq!(rows.len(), 5);
     assert!(rows[1].sent);
@@ -2169,11 +2213,11 @@ fn session_recording_replays_round6_close_and_smaller_reopen_body() {
         bv.play.bags_replay(&rows[4]); // smaller 0x0018 reopens the corpse
         bv.frames(1);
         assert_eq!(bv.eval::<usize>("#eqoa.loot.get().items"), 1);
-        assert_eq!(bv.eval::<String>("eqoa.loot.get().items[1].name"), "Rat Pelt");
+        assert_eq!(bv.eval::<String>("eqoa.loot.get().items[1].name"), "Test Pelt");
         let log = bv.log();
         if confirmed {
             assert_eq!(log.len(), 1, "{log:?}");
-            assert!(log[0].contains("Skeleton Dust x1, from a decaying skeleton"), "{log:?}");
+            assert!(log[0].contains("Test Dust x1, from a decaying skeleton"), "{log:?}");
         } else {
             assert!(log.is_empty(), "a close and smaller reopen alone gave credit: {log:?}");
         }
