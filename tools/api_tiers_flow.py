@@ -118,6 +118,7 @@ RETURNS = {
     "eqoa.merc.get": "eqoa.merc.State",
     "eqoa.dye.get": "eqoa.dye.State",
     "eqoa.fishing.get": "eqoa.fishing.State",
+    "eqoa.weapon_sets.get": "eqoa.weapon_sets.WeaponSets",
     "eqoa.trade.get": "eqoa.trade.State",
     "eqoa.duel.get": "eqoa.duel.State",
     "eqoa.blacksmith.get": "eqoa.blacksmith.State",
@@ -197,7 +198,7 @@ def load_nested(rust_dir=RUST_DIR):
         r'\(\s*((?:"[^"]+"|_)(?:\s*\|\s*"[^"]+")*)\s*,\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)\s*,?\s*\)\s*=>\s*Some\("([^"]+)"\)',
         re.S)
     found = 0
-    for name in ("mod.rs", "merc_dye_fishing.rs"):
+    for name in ("mod.rs", "merc_dye_fishing.rs", "weapon_sets.rs"):
         text = (Path(rust_dir) / name).read_text(encoding="utf-8", errors="replace")
         start = text.index("fn nested_type")
         brace = text.index("{", start)

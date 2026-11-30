@@ -769,17 +769,17 @@ class ProducerTables(unittest.TestCase):
         self.assertEqual(self.nested[("_", "position")], "eqoa.Vec3")
         # every `Some("eqoa...")` the Rust's nested_type returns was read
         import re
-        for name in ("mod.rs", "merc_dye_fishing.rs"):
+        for name in ("mod.rs", "merc_dye_fishing.rs", "weapon_sets.rs"):
             text = (FL.RUST_DIR / name).read_text(encoding="utf-8", errors="replace")
             start = text.index("fn nested_type")
             end = text.index("\n}\n", start)
-            rust = set(re.findall(r'=> Some\("(eqoa\.[A-Za-z.]+)"\)', text[start:end]))
+            rust = set(re.findall(r'=> Some\("(eqoa\.[A-Za-z_.]+)"\)', text[start:end]))
             self.assertTrue(rust)
             self.assertEqual(sorted(r for r in rust if r not in set(self.nested.values())), [], name)
 
     def test_negative_control_a_stale_pattern_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for name in ("mod.rs", "merc_dye_fishing.rs"):
+            for name in ("mod.rs", "merc_dye_fishing.rs", "weapon_sets.rs"):
                 (Path(tmp) / name).write_text("fn nested_type() { }\n", encoding="utf-8")
             with self.assertRaises(RuntimeError):
                 FL.load_nested(tmp)
