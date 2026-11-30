@@ -1312,6 +1312,8 @@ mod tests {
 
     #[test]
     fn round4b_first_start_copies_legacy_journal_without_overwrite() {
+        // the migration is the build's (`build_slots::migrate_config`), whatever ran before on this process
+        crate::modhost::build_slots::use_test_build();
         let mods = Scratch::new();
         let config = Scratch::new();
         let original = config.0.join("journal.json");
