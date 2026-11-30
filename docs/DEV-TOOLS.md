@@ -11,6 +11,7 @@ eqoa.exe mod-api
 eqoa.exe mod-api --format json
 eqoa.exe mod-api --format md --out docs/modding/SUPPORT-TABLE.md
 eqoa.exe mod-api --format json --out docs/modding/eqoa-1-surface.json
+eqoa.exe mod-api --build-names --format json
 ```
 
 Markdown is the default. **Use `--out <file>` for reliable exports**; it writes
@@ -25,10 +26,15 @@ If no adapter or device can be acquired, the command exits 1 without writing a
 reference. GPU-dependent reference tests instead print a `SKIP` line and return,
 following the repository's GPU-test convention; other install errors still fail.
 
-Generate both committed files with a Windows release build, the published
-platform; sound capabilities differ elsewhere. Build provenance uses the compiled
-client version and `EQOA_BUILD_COMMIT` stamp (or explicitly says it is unstamped),
-the platform, and the UTC generation date. After changing the API, rebuild the
+The default print lists the names the host registers, the same for every build of
+the client. A build that adds API names of its own (the `extra_api` slot of
+`build_slots.rs`) has them left out of it; `--build-names` prints those, and only
+those (empty for a build that adds none). Generate both committed files with a
+Windows release build, the published platform; sound capabilities differ
+elsewhere. A file written with `--out` names no build: its header is the API, its
+revision, the platform and the UTC generation date, so the same table is the same
+bytes whichever build wrote it. Printed to a terminal it also names the compiled
+client version and the `EQOA_BUILD_COMMIT` stamp (or says it is unstamped). After changing the API, rebuild the
 client, rerun both `--out` commands above, and commit both files.
 
 `round7b_support_table_matches_the_running_client` regenerates the reference

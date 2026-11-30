@@ -294,9 +294,6 @@ impl Play {
                     )
                 })
                 .unwrap_or_default(),
-            chat_history: crate::modhost::chat_history::snapshot(
-                in_game && self.mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat),
-            ),
         };
         capture::updates::cache(key, snapshot);
         capture::updates::note_build();

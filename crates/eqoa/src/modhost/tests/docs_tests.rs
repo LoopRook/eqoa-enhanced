@@ -23,17 +23,27 @@ fn docs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/modding")
 }
 
-fn page(name: &str) -> String {
-    let path = docs().join(name);
+/// A page of `folder`, read from disk.
+pub(crate) fn page_in(folder: &Path, name: &str) -> String {
+    let path = folder.join(name);
     // a checkout may give the pages either line ending
     std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
         .replace("\r\n", "\n")
 }
 
+fn page(name: &str) -> String {
+    page_in(&docs(), name)
+}
+
 /// The generated surface file: path -> status.
 fn surface() -> BTreeMap<String, String> {
-    let doc: serde_json::Value = serde_json::from_str(&page("eqoa-1-surface.json")).unwrap();
+    surface_in(&docs(), "eqoa-1-surface.json")
+}
+
+/// A generated surface file of `folder`: path -> status.
+pub(crate) fn surface_in(folder: &Path, file: &str) -> BTreeMap<String, String> {
+    let doc: serde_json::Value = serde_json::from_str(&page_in(folder, file)).unwrap();
     doc["capabilities"]
         .as_array()
         .unwrap()
@@ -79,7 +89,7 @@ fn fenced(text: &str, language: &str) -> Vec<(usize, String)> {
 }
 
 /// Every `eqoa.a.b...` path written in `text` (identifiers joined by single dots).
-fn eqoa_paths(text: &str) -> BTreeSet<String> {
+pub(crate) fn eqoa_paths(text: &str) -> BTreeSet<String> {
     let bytes = text.as_bytes();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut found = BTreeSet::new();
@@ -364,12 +374,11 @@ const HAND_WRITTEN: [&str; 5] = [
     "AGENT-GUIDE.md",
 ];
 
-#[test]
-fn docs_every_eqoa_name_in_the_pages_exists_in_the_surface_file() {
-    let surface = surface();
+/// The lines of `pages` (label, text) that give an `eqoa.` name the surface does not have, or one that only refuses and
+/// the line does not say so. A name is also known when it is a prefix of names the surface has.
+pub(crate) fn unknown_names(pages: &[(String, String)], surface: &BTreeMap<String, String>) -> Vec<String> {
     let mut unknown = Vec::new();
-    for name in HAND_WRITTEN {
-        let text = page(name);
+    for (name, text) in pages {
         for (index, line) in text.lines().enumerate() {
             for path in eqoa_paths(line) {
                 // a name the client has, or a prefix of names it has
@@ -391,6 +400,13 @@ fn docs_every_eqoa_name_in_the_pages_exists_in_the_surface_file() {
             }
         }
     }
+    unknown
+}
+
+#[test]
+fn docs_every_eqoa_name_in_the_pages_exists_in_the_surface_file() {
+    let pages: Vec<(String, String)> = HAND_WRITTEN.iter().map(|n| (n.to_string(), page(n))).collect();
+    let unknown = unknown_names(&pages, &surface());
     assert!(
         unknown.is_empty(),
         "{} name(s) the pages give that the client does not have, or does not support and the page does not say \
@@ -398,6 +414,22 @@ fn docs_every_eqoa_name_in_the_pages_exists_in_the_surface_file() {
         unknown.len(),
         unknown.join("\n")
     );
+}
+
+/// The control of the check above, on a planted page: a name the surface lacks is reported with its page and line; a
+/// name it has, a prefix of names it has and a refusing name the line says refuses are not.
+#[test]
+fn docs_a_page_naming_a_missing_or_refusing_name_is_caught() {
+    let surface: BTreeMap<String, String> = [("eqoa.player.get", "supported"), ("eqoa.camera.old", "unsupported")]
+        .into_iter()
+        .map(|(p, s)| (p.to_owned(), s.to_owned()))
+        .collect();
+    let page = |text: &str| vec![("PLANT.md".to_owned(), text.to_owned())];
+    assert!(unknown_names(&page("Call `eqoa.player.get()`, see eqoa.player.* and eqoa.camera.old, which is unsupported."), &surface).is_empty());
+    assert_eq!(unknown_names(&page("ok\nCall eqoa.player.gett()."), &surface), ["PLANT.md:2: eqoa.player.gett"]);
+    let refusing = unknown_names(&page("Call eqoa.camera.old()."), &surface);
+    assert_eq!(refusing.len(), 1, "{refusing:?}");
+    assert!(refusing[0].starts_with("PLANT.md:1: eqoa.camera.old only refuses"), "{refusing:?}");
 }
 
 /// The part of `text` under the heading that contains `title`, up to the next heading of the same or a

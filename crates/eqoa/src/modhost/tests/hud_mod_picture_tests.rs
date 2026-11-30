@@ -1006,6 +1006,8 @@ fn load_hud_mod(tree: &TestDir, id: &str) -> Host {
 #[test]
 
 fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
+    // the example mod calls an action only the build registers (its slots): a host starts without it
+    crate::modhost::build_slots::use_test_build();
     use winit::keyboard::{Key, NamedKey};
     crate::modhost::ui::toggles::reset_in_memory();
     crate::modhost::controls::reset_in_memory();
@@ -1336,7 +1338,7 @@ fn round3_capabilities_and_stats_records_match_public_contract() {
     });
     let host = Host::new().unwrap();
     host.execute(r#"
-        for _,name in ipairs({'eqoa.player.stats','eqoa.hud.frame','eqoa.hud.layout','eqoa.hud.visible','eqoa.input.bind','eqoa.options.toggle','eqoa.actions.assist','eqoa.actions.target_target','eqoa.actions.toggle_stats_box','eqoa.windows.open','eqoa.binds.get'}) do
+        for _,name in ipairs({'eqoa.player.stats','eqoa.hud.frame','eqoa.hud.layout','eqoa.hud.visible','eqoa.input.bind','eqoa.options.toggle','eqoa.actions.assist','eqoa.actions.target_target','eqoa.windows.open','eqoa.binds.get'}) do
             assert(eqoa.capabilities.has(name),name)
         end
         local s=eqoa.player.stats()

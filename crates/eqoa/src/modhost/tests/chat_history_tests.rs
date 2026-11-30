@@ -1,58 +1,8 @@
-//! `eqoa.ChatHistory()` and the bundled chat scroller.
-use crate::modhost::vm::host::{Host, Snapshot};
+//! The bundled chat scroller and what chat-history mode keeps on screen.
+use crate::modhost::vm::host::Host;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn chat_history(total: i32, active: bool) -> crate::modhost::chat_history::ChatHistorySnapshot {
-    crate::modhost::chat_history::ChatHistorySnapshot { active, total }
-}
-
-/// The API reports the frame's active flag and the lines scrolled since the
-/// addon's previous call. A stock (unclaimed) chat reports nothing; the
-/// baseline still follows the count so a later claim does not invent a jump.
-#[test]
-fn host_chat_history_api_reports_active_and_step_deltas() {
-    crate::modhost::chat_history::reset();
-    let host = Host::new().unwrap();
-    let set = |total, active| {
-        host.snapshot.set(Snapshot {
-            chat_history: chat_history(total, active),
-            ..Default::default()
-        });
-    };
-
-    set(0, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.active==true); assert(h.steps==0)")
-        .unwrap();
-    set(2, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.active==true); assert(h.steps==2)")
-        .unwrap();
-    set(2, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==0)")
-        .unwrap();
-
-    // Negative control: without an addon-owned chat the API stays inactive
-    // and drops the steps it saw.
-    set(9, false);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.active==false); assert(h.steps==0)")
-        .unwrap();
-    set(12, false);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==0)")
-        .unwrap();
-    set(13, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==1)")
-        .unwrap();
-
-    // A host that missed frames gets a bounded jump, not the whole backlog.
-    // The next call sees none of the excess: it was dropped, not replayed.
-    set(100, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==8)")
-        .unwrap();
-    set(100, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==0)")
-        .unwrap();
-    crate::modhost::chat_history::reset();
-}
 
 fn lua_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else { return };

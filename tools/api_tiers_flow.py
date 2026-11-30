@@ -182,7 +182,6 @@ NESTED_EXTRA = {
 }
 # Record types no function or event in this table produces: provisional, whatever a mod reads by name.
 NO_PRODUCER = {
-    "eqoa.ChatHistory": "only a capability name; no function returns it",
     "eqoa.Error": "typed from the second result of an API call",
     "eqoa.combat.CombatRow": "reached through CombatRecord.rows (Rust table)",
 }

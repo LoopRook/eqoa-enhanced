@@ -19,23 +19,6 @@ pub(crate) fn chat_history_keeps_right_hud(mode: i32) -> bool {
     mode == 33
 }
 
-/// Taps a chat-history key for addons before the stock window consumes it.
-pub(crate) fn chat_history_key(key: i32, down: bool) {
-    crate::modhost::chat_history::key(key, down);
-}
-
-/// Steps the addons' history keys on the game's clock: once for each draw of the chat window, held back or not.
-pub(crate) fn chat_tick(dt: f32) {
-    crate::modhost::chat_history::tick(dt);
-}
-
-/// What the chat window's draw does in play: the history clock stepped, then the window drawn (or held back).
-#[cfg(test)]
-pub(crate) fn draw_chat_window(wnd: &mut crate::chat::WndChat, vui: &vi::ui::Vui, r: &mut dyn crate::ui::Layout, now: u32, dt: f32) {
-    chat_tick(dt);
-    crate::hud::modhud::draw_chat_window(wnd, vui, r, now, dt);
-}
-
 /// Whether the stock HUD carousel draws in this mode. `stock_modes` is the
 /// stock mode list; chat-history mode 33 is added regardless of who owns the
 /// chat window.
@@ -113,19 +96,6 @@ pub(crate) fn skip_pick(what: super::Pick) -> bool { !super::pick_shows(what) }
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The history keys' repeat is on the game's clock: a key held down advances only while `chat_tick` is stepped,
-    /// and its control, the same key with no step, does not.
-    #[test]
-    fn the_history_repeat_advances_only_when_the_clock_is_stepped() {
-        crate::modhost::chat_history::reset();
-        chat_history_key(19, true);
-        let held = crate::modhost::chat_history::total();
-        assert_eq!(held, crate::modhost::chat_history::total(), "control: with no step the count stays");
-        chat_tick(0.5);
-        assert!(crate::modhost::chat_history::total() >= 2 && crate::modhost::chat_history::total() > held, "stepped, it repeats");
-        crate::modhost::chat_history::reset();
-    }
 
     #[test]
     fn number_readouts_keep_text_positions_and_independent_switches() {

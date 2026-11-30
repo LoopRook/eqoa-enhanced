@@ -478,6 +478,8 @@ fn one_press_stats_box_f1_and_f4_each_flip_the_box_once_on_the_real_key_route() 
     crate::modhost::big_stack(one_press_stats_box_body)
 }
 fn one_press_stats_box_body() {
+    // the example mod calls an action only the build registers (its slots): a host starts without it
+    crate::modhost::build_slots::use_test_build();
     use crate::binds::Sent;
     let mut context = keys_setup();
     crate::settings::testing::reset(false);

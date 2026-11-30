@@ -1,0 +1,7 @@
+{
+ "api": "eqoa/1",
+ "schema_version": 1,
+ "supported": [
+  "eqoa.actions.toggle_stats_box"
+ ]
+}

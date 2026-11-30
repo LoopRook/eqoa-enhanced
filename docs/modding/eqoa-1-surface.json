@@ -1473,14 +1473,6 @@
       "status": "supported"
     },
     {
-      "children": [],
-      "path": "eqoa.ChatHistory",
-      "reason": "permanent compatibility alias",
-      "revision": 1,
-      "round": 2,
-      "status": "supported"
-    },
-    {
       "children": [
         "eqoa.Color.a",
         "eqoa.Color.b",
@@ -2070,7 +2062,6 @@
         "eqoa.actions.talk",
         "eqoa.actions.target",
         "eqoa.actions.target_target",
-        "eqoa.actions.toggle_stats_box",
         "eqoa.actions.trade_accept",
         "eqoa.actions.trade_add",
         "eqoa.actions.trade_answer",
@@ -3303,14 +3294,6 @@
     {
       "children": [],
       "path": "eqoa.actions.target_target",
-      "reason": null,
-      "revision": 1,
-      "round": 3,
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.actions.toggle_stats_box",
       "reason": null,
       "revision": 1,
       "round": 3,
@@ -20560,8 +20543,6 @@
     }
   ],
   "metadata": {
-    "client_version": "0.7.1",
-    "commit": "unstamped local build",
     "generated_utc": "2026-11-30",
     "platform": "windows-x86_64"
   },

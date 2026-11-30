@@ -45,6 +45,7 @@ const ACTORS: &[fn(&str) -> bool] = &[
     crate::modhost::api::map_views::honours,
     crate::modhost::api::windows::honours,
     crate::modhost::api::media::honours,
+    crate::modhost::build_slots::honours,
 ];
 
 /// Whether `capability` is one this build brings: not a name of the API's namespace (`eqoa.`), a name the API
