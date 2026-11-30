@@ -119,7 +119,7 @@ class Runner(unittest.TestCase):
         self.assertIn("preflight ok", out.getvalue())
 
     def test_fast_is_a_to_e_and_the_default_adds_the_cargo_checks(self):
-        self.assertEqual([n[0] for n in preflight.FAST_STEPS], ["a footprint", "b bundled manifest", "c api tiers", "d fork names", "e workflow test paths"])
+        self.assertEqual([n[0] for n in preflight.FAST_STEPS], ["a footprint", "b bundled manifest", "c api tiers", "d fork names", "e workflow test paths", "g shared docs"])
         self.assertEqual(len(preflight.CARGO_STEPS), 3)
         self.assertTrue(all(n.startswith("f ") for n, _ in preflight.CARGO_STEPS))
 

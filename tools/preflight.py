@@ -11,6 +11,7 @@
   (c) the API tiers (`api_tiers.py --check`)
   (d) the names a host or pull-request line may not use (a Python copy of the seam-name tests, read from their words)
   (e) every test a workflow names (a filter, a `--skip`) exists in `crates/`
+  (g) the shared mod documentation names no build (`check_shared_docs.py`)
   (f) `cargo check -p eqoa` for the tests, the normal build and wasm32
 
 It stops at the first failure with one line saying why, and prints a table of what ran. Exit 0 only when all ran clean.
@@ -268,6 +269,10 @@ def step_tiers() -> tuple[bool, str]:
     return run([PY, "-X", "utf8", "tools/api_tiers.py", "--check"])
 
 
+def step_shared_docs() -> tuple[bool, str]:
+    return run([PY, "-X", "utf8", "tools/check_shared_docs.py"])
+
+
 def step_names() -> tuple[bool, str]:
     found = fork_name_findings()
     return (not found), (f"{len(found)} line(s) name the fork/build, first: {found[0]}" if found else "")
@@ -312,6 +317,7 @@ FAST_STEPS = [
     ("c api tiers", step_tiers),
     ("d fork names", step_names),
     ("e workflow test paths", step_workflow_tests),
+    ("g shared docs", step_shared_docs),
 ]
 CARGO_STEPS = [
     ("f cargo check --tests", step_cargo(["--tests"])),
