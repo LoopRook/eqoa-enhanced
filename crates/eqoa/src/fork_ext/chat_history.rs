@@ -1,3 +1,4 @@
+// Copyright LoopRook. SPDX-License-Identifier: AGPL-3.0-or-later
 //! Chat-history scrolling, published to addons as `eqoa.ChatHistory()`.
 //!
 //! Stock `VIWndGame` mode 33 (R2 held, or the keyboard's C) gives the chat
@@ -6,22 +7,15 @@
 //! those events when an addon draws its own chat (the build's HUD wrapper keeps
 //! its state advancing under a null raster), so this module taps the same key
 //! and repeat events and keeps a running count of scroll lines. Addons read
-//! the count through the snapshot; the first call after a frame returns the
-//! lines scrolled since the addon's previous call.
+//! the count through `eqoa.ChatHistory()`, a name of this build's own (the host
+//! knows none of it: `install` is this build's `extra_api`); the first call
+//! after a frame returns the lines scrolled since the addon's previous call.
 
 use std::cell::Cell;
 
-/// What an addon frame sees: whether chat history is being scrolled by an
-/// addon-owned chat window, and the running scroll-line count (positive is
-/// back/up, negative is forward/down).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ChatHistorySnapshot {
-    pub active: bool,
-    pub total: i32,
-}
-
 /// Most lines one API call reports. A host that missed frames gets a bounded
 /// jump instead of the whole backlog.
+#[cfg_attr(not(desktop), allow(dead_code))]
 pub(crate) const MAX_STEPS_PER_CALL: i32 = 8;
 
 thread_local! {
@@ -71,8 +65,12 @@ pub(crate) fn key(key: i32, down: bool) {
 
 /// Taps the stock chat's repeat clock (`WndChat::draw`): the first repeat
 /// after 0.45 s, then every 0.05 s while the key is held. Called once a frame
-/// by the build's chat draw wrapper with the frame's `dt`.
-pub(crate) fn tick(dt: f32) {
+/// by the build's chat draw wrapper with the frame's `dt` and the game's mode.
+pub(crate) fn tick(dt: f32, mode: i32) {
+    if mode != 33 || crate::hideui::shows(crate::hideui::Part::Chat) {
+        release_held();
+        return;
+    }
     let held = HELD.with(|h| h.get());
     if !matches!(held, 19 | 20 | 138 | 139) {
         return;
@@ -87,22 +85,16 @@ pub(crate) fn tick(dt: f32) {
 }
 
 /// The running count, for a host to seed its baseline when it loads.
+#[cfg_attr(not(desktop), allow(dead_code))]
 pub(crate) fn total() -> i32 {
     TOTAL.with(|t| t.get())
 }
 
-/// Snapshot for this frame. `active` is mode 33 with an addon-owned chat.
-/// Leaving that mode (dialog, zoning, death, or the claim) may never send a
-/// key-up, so the held repeat is cleared here.
-pub(crate) fn snapshot(active: bool) -> ChatHistorySnapshot {
-    if !active {
-        HELD.with(|h| h.set(0));
-        REPEAT.with(|r| r.set(0.0));
-    }
-    ChatHistorySnapshot {
-        active,
-        total: total(),
-    }
+/// Stops a held repeat: the mode left 33 (a dialog, zoning, death) or the chat came back to the game, and no key-up
+/// is sure to follow. `Play` asks it once a frame through `tick`.
+fn release_held() {
+    HELD.with(|h| h.set(0));
+    REPEAT.with(|r| r.set(0.0));
 }
 
 /// For tests: forget the held key and the count.
@@ -113,25 +105,41 @@ pub(crate) fn reset() {
     TOTAL.with(|t| t.set(0));
 }
 
+/// For tests: the count, set to a value (the API reports the difference from the last call).
+#[cfg(all(test, desktop))]
+pub(crate) fn set_total_for_test(n: i32) {
+    TOTAL.with(|t| t.set(n));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A mod has hidden the game's chat window (what `eqoa.hud.hide` publishes).
+    fn claim_chat() {
+        crate::hideui::hold(crate::hideui::Parts::NONE.with(crate::hideui::Part::Chat));
+    }
+
+    fn unclaim_chat() {
+        crate::hideui::hold(crate::hideui::Parts::NONE);
+    }
 
     /// A key steps at once, repeats while held, and stops on release; down is
     /// the opposite sign. The negative control is a non-scroll key.
     #[test]
     fn chat_history_steps_once_then_repeats_while_held() {
         reset();
+        claim_chat();
         key(19, true);
         assert_eq!(total(), 1, "up steps back at once");
-        tick(0.40);
+        tick(0.40, 33);
         assert_eq!(total(), 1, "no repeat before 0.45 s");
-        tick(0.05);
+        tick(0.05, 33);
         assert_eq!(total(), 2, "first repeat after 0.45 s");
-        tick(0.05);
+        tick(0.05, 33);
         assert_eq!(total(), 3, "then every 0.05 s");
         key(19, false);
-        tick(1.0);
+        tick(1.0, 33);
         assert_eq!(total(), 3, "release stops the repeat");
 
         key(20, true);
@@ -139,9 +147,10 @@ mod tests {
         key(20, false);
 
         key(146, true);
-        tick(1.0);
+        tick(1.0, 33);
         assert_eq!(total(), 2, "a non-scroll key neither steps nor repeats");
         reset();
+        unclaim_chat();
     }
 
     /// Leaving mode 33 without a key-up (a dialog, zoning, death) clears the
@@ -149,17 +158,84 @@ mod tests {
     #[test]
     fn chat_history_stops_repeating_when_the_mode_leaves() {
         reset();
+        claim_chat();
         key(19, true);
         assert_eq!(total(), 1, "up steps at once");
-        snapshot(false);
-        tick(1.0);
+        tick(1.0, 0);
         assert_eq!(total(), 1, "no repeat after the mode leaves 33");
 
         key(19, true);
         assert_eq!(total(), 2, "control: a held key steps at once while active");
-        tick(1.0);
+        tick(1.0, 33);
         assert_eq!(total(), 3, "control: and keeps repeating while active");
         key(19, false);
         reset();
+        unclaim_chat();
     }
+
+    /// With the game's own chat (no mod has hidden it) a held key does not repeat: the count is for a mod that draws
+    /// its own. The control: the same hold with the chat claimed repeats.
+    #[test]
+    fn chat_history_does_not_repeat_for_the_games_own_chat() {
+        reset();
+        key(19, true);
+        tick(1.0, 33);
+        assert_eq!(total(), 1, "the game's own chat: no repeat");
+        key(19, false);
+        claim_chat();
+        key(19, true);
+        tick(1.0, 33);
+        assert_eq!(total(), 3, "control: a claimed chat repeats");
+        key(19, false);
+        reset();
+        unclaim_chat();
+    }
+}
+
+/// Most lines one `eqoa.ChatHistory()` call reports is `MAX_STEPS_PER_CALL`; this installs the call (the build's
+/// `extra_api`, run after the whole API is in place): the chat-history scroll for a mod that draws its own chat window,
+/// described as a permanent alias since the first release. `eqoa` is absent under other clients, so a mod guards it.
+#[cfg(desktop)]
+pub(crate) fn install(host: &crate::modhost::vm::host::Host) -> mlua::Result<()> {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let lua = &host.lua;
+    let eqoa = match lua.globals().get::<Option<mlua::Table>>("eqoa")? {
+        Some(t) => t,
+        None => lua.create_table()?,
+    };
+    let state = host.snapshot.clone();
+    // Seed from the count at load so the first call reports no invented jump.
+    let last = Rc::new(Cell::new(total()));
+    eqoa.set(
+        "ChatHistory",
+        lua.create_function(move |lua, ()| {
+            let active = active_in(&state.get());
+            let now = total();
+            let steps = if active {
+                let steps = now.saturating_sub(last.get());
+                last.set(now);
+                steps.clamp(-MAX_STEPS_PER_CALL, MAX_STEPS_PER_CALL)
+            } else {
+                // The game's own chat (or no chat mode): keep the baseline current and report nothing, so a later
+                // claim starts from here.
+                last.set(now);
+                0
+            };
+            let out = lua.create_table()?;
+            out.set("active", active)?;
+            out.set("steps", steps)?;
+            Ok(out)
+        })?,
+    )?;
+    lua.globals().set("eqoa", eqoa)?;
+    crate::modhost::api::describe(lua, "eqoa.ChatHistory", "supported", Some(2), "permanent compatibility alias");
+    Ok(())
+}
+
+/// Whether a mod's own chat window is scrolling the history this frame: in the game, in chat-history mode (33), with
+/// the game's chat window hidden by a mod.
+#[cfg(desktop)]
+pub(crate) fn active_in(snapshot: &crate::modhost::vm::host::Snapshot) -> bool {
+    snapshot.in_game && snapshot.ui_mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat)
 }

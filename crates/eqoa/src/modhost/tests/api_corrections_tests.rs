@@ -199,21 +199,6 @@ fn round7h_low_no_argument_functions_refuse_an_argument() {
     .unwrap();
 }
 
-/// Low item (the freeze guard's question): the legacy aliases are described because they are bound.
-#[test]
-fn round7h_low_legacy_alias_status_follows_its_binding() {
-    let host = Host::new().unwrap();
-    for alias in ["ChatHistory"] {
-        let bound: bool = host.lua.load(format!("return eqoa.{alias} ~= nil")).eval().unwrap();
-        let described = status(&host, &format!("eqoa.{alias}"));
-        assert_eq!(
-            (bound, described.as_str()),
-            (true, "supported"),
-            "eqoa.{alias}: bound {bound}, described {described}"
-        );
-    }
-}
-
 /// Fix round 1, item 5: the hidden session's idle timeout the spec quotes, 15 seconds (scope `own`), pinned
 /// through a clock seam: still open after 14.9 s without use, ended at 15 s.
 #[test]

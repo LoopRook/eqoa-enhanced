@@ -11829,7 +11829,7 @@ impl Play {
                 let composing = self.mode == 2 && self.edit.purpose == 0x0B0F_0000;
                 let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::Chat);
                 let first = r.ui.quads.len();
-                crate::hud::forkhud::chat_tick(dt);
+                crate::hud::forkhud::chat_tick(dt, self.mode);
                 modplay::chat_hidden_step(c, dt);
                 if crate::hideui::shows(crate::hideui::Part::Chat) {
                     c.draw(vui, &mut r, now, dt);

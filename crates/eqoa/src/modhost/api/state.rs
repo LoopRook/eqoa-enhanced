@@ -1040,40 +1040,6 @@ fn install_math(lua: &Lua) -> Result<()> {
             lua.pack_multi((true, Value::Nil))
         },
     )?;
-    bind(
-        lua,
-        "actions",
-        "toggle_stats_box",
-        lua.create_function(|lua, ()| {
-            let addon = crate::modhost::api::session(lua).borrow().addon.clone();
-            if let Err((code, msg)) = crate::modhost::api::require_capability(
-                lua,
-                "eqoa.actions.toggle_stats_box",
-                "eqoa.actions.toggle_stats_box",
-            ) {
-                return error(lua, "eqoa.actions.toggle_stats_box", code, &msg);
-            }
-            if addon != "eqoa_stats_box" {
-                return error(lua, "eqoa.actions.toggle_stats_box", "permission_denied",
-                    "this compatibility action belongs to eqoa_stats_box; use eqoa.options.set for your own toggles");
-            }
-            let cur = crate::modhost::ui::toggles::get_toggle(&addon, "stats_box").unwrap_or(false);
-            let next = !cur;
-            if let Err(message) = crate::modhost::ui::toggles::set_toggle_persisted(&addon, "stats_box", next) {
-                return error(lua, "eqoa.actions.toggle_stats_box", "io_error", &message);
-            }
-            crate::say(stats_box_message(next));
-            lua.pack_multi((next, Value::Nil))
-        })?,
-    )?;
     Ok(())
 }
 
-/// The native stats window mod toggle's local diagnostic wording.
-pub(crate) fn stats_box_message(shown: bool) -> &'static str {
-    if shown {
-        "stats window shown"
-    } else {
-        "stats window hidden"
-    }
-}

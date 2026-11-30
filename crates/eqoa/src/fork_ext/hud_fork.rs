@@ -21,18 +21,18 @@ pub(crate) fn chat_history_keeps_right_hud(mode: i32) -> bool {
 
 /// Taps a chat-history key for addons before the stock window consumes it.
 pub(crate) fn chat_history_key(key: i32, down: bool) {
-    crate::modhost::chat_history::key(key, down);
+    crate::fork_ext::chat_history::key(key, down);
 }
 
 /// Steps the addons' history keys on the game's clock: once for each draw of the chat window, held back or not.
-pub(crate) fn chat_tick(dt: f32) {
-    crate::modhost::chat_history::tick(dt);
+pub(crate) fn chat_tick(dt: f32, mode: i32) {
+    crate::fork_ext::chat_history::tick(dt, mode);
 }
 
 /// What the chat window's draw does in play: the history clock stepped, then the window drawn (or held back).
 #[cfg(test)]
 pub(crate) fn draw_chat_window(wnd: &mut crate::chat::WndChat, vui: &vi::ui::Vui, r: &mut dyn crate::ui::Layout, now: u32, dt: f32) {
-    chat_tick(dt);
+    chat_tick(dt, 33);
     crate::hud::modhud::draw_chat_window(wnd, vui, r, now, dt);
 }
 
@@ -118,13 +118,15 @@ mod tests {
     /// and its control, the same key with no step, does not.
     #[test]
     fn the_history_repeat_advances_only_when_the_clock_is_stepped() {
-        crate::modhost::chat_history::reset();
+        crate::fork_ext::chat_history::reset();
         chat_history_key(19, true);
-        let held = crate::modhost::chat_history::total();
-        assert_eq!(held, crate::modhost::chat_history::total(), "control: with no step the count stays");
-        chat_tick(0.5);
-        assert!(crate::modhost::chat_history::total() >= 2 && crate::modhost::chat_history::total() > held, "stepped, it repeats");
-        crate::modhost::chat_history::reset();
+        let held = crate::fork_ext::chat_history::total();
+        assert_eq!(held, crate::fork_ext::chat_history::total(), "control: with no step the count stays");
+        crate::hideui::hold(crate::hideui::Parts::NONE.with(crate::hideui::Part::Chat));
+        chat_tick(0.5, 33);
+        crate::hideui::hold(crate::hideui::Parts::NONE);
+        assert!(crate::fork_ext::chat_history::total() >= 2 && crate::fork_ext::chat_history::total() > held, "stepped, it repeats");
+        crate::fork_ext::chat_history::reset();
     }
 
     #[test]

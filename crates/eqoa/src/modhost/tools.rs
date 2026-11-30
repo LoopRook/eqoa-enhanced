@@ -6,7 +6,7 @@ use std::{
     cell::RefCell, collections::BTreeMap, fmt::Write as _, io::Write as _, path::PathBuf, rc::Rc,
 };
 
-const USAGE: &str = "usage: eqoa mod-api [--format md|json] [--out <file>]";
+const USAGE: &str = "usage: eqoa mod-api [--format md|json] [--out <file>] [--build-names]";
 
 #[derive(Debug)]
 struct GraphicsUnavailable(String);
@@ -26,9 +26,11 @@ pub fn run(args: &[String]) -> Option<crate::Result<()>> {
 fn command(args: &[String]) -> crate::Result<()> {
     let mut format = None;
     let mut out = None;
+    let mut build_names = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--build-names" if !build_names => build_names = true,
             "--format" if format.is_none() => {
                 format = Some(args.next().ok_or(USAGE)?.as_str());
                 if !matches!(format, Some("md" | "json")) {
@@ -41,7 +43,13 @@ fn command(args: &[String]) -> crate::Result<()> {
             _ => return Err(USAGE.into()),
         }
     }
-    let reference = reference()?;
+    let names = if build_names { Names::Build } else { Names::Shared };
+    let mut reference = reference_of(names)?;
+    if out.is_none() {
+        // Only a terminal is told which client this is: a file the print writes carries no build, so the same bytes
+        // come out of every build (the committed reference).
+        reference["metadata"] = metadata(reference["metadata"]["generated_utc"].as_str().unwrap_or(""), true);
+    }
     let text = match format.unwrap_or("md") {
         "json" => format!("{}\n", serde_json::to_string_pretty(&reference)?),
         _ => markdown(&reference),
@@ -77,12 +85,24 @@ impl Drop for Scratch {
     }
 }
 
-fn reference() -> crate::Result<Json> {
-    reference_with_instance(render::wgpu::Instance::default())
+/// Which names a print lists: the host's own (what every build of the client has) or the names the running build
+/// adds to them (`build_slots::extra_api`; none for a build that sets none).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Names {
+    Shared,
+    Build,
 }
 
-fn reference_with_instance(instance: render::wgpu::Instance) -> crate::Result<Json> {
-    with_reference_host(instance, collect_reference)
+fn reference() -> crate::Result<Json> {
+    reference_of(Names::Shared)
+}
+
+fn reference_of(names: Names) -> crate::Result<Json> {
+    reference_with_instance(render::wgpu::Instance::default(), names)
+}
+
+fn reference_with_instance(instance: render::wgpu::Instance, names: Names) -> crate::Result<Json> {
+    with_reference_host(instance, |host| collect_reference(host, names))
 }
 
 fn with_reference_host<T>(
@@ -157,21 +177,27 @@ fn with_reference_host<T>(
 }
 
 #[cfg(test)]
-pub(crate) fn metadata_for_test(date: &str) -> Json {
-    metadata(date)
+pub(crate) fn metadata_for_test(date: &str, terminal: bool) -> Json {
+    metadata(date, terminal)
 }
 
-/// Who generated the table: the build's version and commit, the platform and the day.
-fn metadata(date: &str) -> Json {
-    json!({
-        "client_version":crate::modhost::build_slots::client_version(),
-        "commit":crate::update::COMMIT.unwrap_or("unstamped local build"),
+/// Who generated the table: the platform and the day, and for a terminal also the build's version and commit. A file
+/// names no build, so the committed table is the same bytes whichever build wrote it.
+fn metadata(date: &str, terminal: bool) -> Json {
+    let mut out = json!({
         "platform":format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
         "generated_utc":date,
-    })
+    });
+    if terminal {
+        out["client_version"] = crate::modhost::build_slots::client_version().into();
+        out["commit"] = crate::update::COMMIT.unwrap_or("unstamped local build").into();
+    }
+    out
 }
 
-fn collect_reference(host: &crate::modhost::vm::host::Host) -> crate::Result<Json> {
+fn collect_reference(host: &crate::modhost::vm::host::Host, names: Names) -> crate::Result<Json> {
+    let build = crate::modhost::api::build_names(&host.lua);
+    let wanted = |path: &str| build.contains(path) == (names == Names::Build);
     // Read the public Lua API, rather than the private seed/descriptor storage.
     let list: Table = host
         .lua
@@ -180,21 +206,26 @@ fn collect_reference(host: &crate::modhost::vm::host::Host) -> crate::Result<Jso
     let mut rows = Vec::new();
     for row in list.sequence_values::<Table>() {
         let row = row?;
+        let path = row.get::<String>("path")?;
+        if !wanted(&path) {
+            continue;
+        }
         let children: Table = row.get("children")?;
+        let children = children.sequence_values::<String>().collect::<mlua::Result<Vec<_>>>()?;
         rows.push(json!({
-            "path":row.get::<String>("path")?,
+            "path":path,
             "status":row.get::<String>("status")?,
             "revision":row.get::<u32>("revision")?,
             "round":row.get::<Option<u8>>("round")?,
             "reason":row.get::<Option<String>>("reason")?,
-            "children":children.sequence_values::<String>().collect::<mlua::Result<Vec<_>>>()?,
+            "children":children.into_iter().filter(|c| wanted(c)).collect::<Vec<_>>(),
         }));
     }
     rows.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
     let date: String = host.lua.load("return os.date('!%Y-%m-%d')").eval()?;
     Ok(json!({
         "schema_version":1,"api":"eqoa/1",
-        "metadata":metadata(&date),
+        "metadata":metadata(&date, false),
         "capabilities":rows,
     }))
 }
@@ -234,13 +265,18 @@ fn table(out: &mut String, rows: &[&Json]) {
 fn markdown(doc: &Json) -> String {
     let metadata = &doc["metadata"];
     let mut out = String::from("# Mod API support table\n\nGenerated, do not edit.\n\n");
+    out.push_str("- API: eqoa/1 (revision 1)
+");
     for (label, key) in [
         ("Client", "client_version"),
         ("Commit", "commit"),
         ("Platform", "platform"),
         ("Date (UTC)", "generated_utc"),
     ] {
-        writeln!(out, "- {label}: {}", cell(string(metadata, key))).unwrap();
+        // a file names no build (see `metadata`); a terminal's print does
+        if !metadata[key].is_null() {
+            writeln!(out, "- {label}: {}", cell(string(metadata, key))).unwrap();
+        }
     }
     out.push_str("\nGenerated by `eqoa mod-api`. The committed reference is generated on Windows, the published platform; sound differs elsewhere.\n\nStatuses and round labels are the running client's registry claims. Legacy and ImGui parity also rely on bridge tests and bundled UI tests. JSON includes every path, revision and child list. Regeneration: [Developer tools](../DEV-TOOLS.md).\n\n");
     let mut modules: BTreeMap<String, Vec<&Json>> = BTreeMap::new();
@@ -256,9 +292,7 @@ fn markdown(doc: &Json) -> String {
             || path.contains("DrawList.")
         {
             imgui.push(row);
-        } else if path.starts_with("eqoa.ChatHistory")
-            || !path.starts_with("eqoa.")
-        {
+        } else if !path.starts_with("eqoa.") {
             aliases.push(row);
         } else if path.contains(".data.")
             || parts
@@ -399,7 +433,7 @@ mod tests {
             render::wgpu::InstanceDescriptor::new_without_display_handle_from_env();
         descriptor.backends = render::wgpu::Backends::empty();
         let instance = render::wgpu::Instance::new(descriptor);
-        assert!(with_graphics(reference_with_instance(instance)).is_none());
+        assert!(with_graphics(reference_with_instance(instance, Names::Shared)).is_none());
     }
 
     #[test]
@@ -466,6 +500,84 @@ mod tests {
         );
     }
 
+    /// A host whose slots register one name of their own, from a scratch package (no GPU).
+    fn print_of_a_host_with_a_build_name(
+        names: Names,
+        in_slot: bool,
+    ) -> Json {
+        fn fixture(host: &crate::modhost::vm::host::Host) -> mlua::Result<()> {
+            crate::modhost::api::describe(&host.lua, "eqoa.fixture_name", "supported", Some(2), "");
+            Ok(())
+        }
+        let mut out = Json::Null;
+        crate::modhost::big_stack(|| {
+            let scratch = Scratch::new().unwrap();
+            let package = scratch.0.join("fixture_names");
+            std::fs::create_dir(&package).unwrap();
+            std::fs::write(
+                package.join("mod.json"),
+                r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"fixture_names","entry":"main.lua","capabilities":[]}"#,
+            )
+            .unwrap();
+            std::fs::write(package.join("main.lua"), "-- fixture").unwrap();
+            let addon = crate::modhost::vm::discovery::discover(&scratch.0).addons.remove(0);
+            let slots = if in_slot {
+                crate::modhost::build_slots::Slots { extra_api: fixture, ..crate::modhost::build_slots::NEUTRAL }
+            } else {
+                crate::modhost::build_slots::NEUTRAL
+            };
+            let _scoped = crate::modhost::build_slots::Scoped::new(slots);
+            let host = crate::modhost::vm::host::Host::for_addon(&addon).unwrap();
+            if !in_slot {
+                // the same name, registered by hand after the host is installed: nothing marks it as the build's
+                fixture(&host).unwrap();
+            }
+            out = collect_reference(&host, names).unwrap();
+        });
+        out
+    }
+
+    fn paths(print: &Json) -> BTreeSet<String> {
+        print["capabilities"].as_array().unwrap().iter().map(|r| r["path"].as_str().unwrap().to_string()).collect()
+    }
+
+    fn lists_as_child(print: &Json, name: &str) -> bool {
+        print["capabilities"].as_array().unwrap().iter().any(|r| r["children"].as_array().unwrap().iter().any(|c| c == name))
+    }
+
+    /// A name a build registers through its `extra_api` slot is the build's: the default print (the host's table, the same
+    /// for every build) leaves it out, with its place in the parent's children, and `--build-names` prints it alone. The
+    /// control: the same name registered outside the slot is the host's, and the default print has it.
+    #[test]
+    fn a_name_from_the_build_slot_is_left_out_of_the_default_print() {
+        let shared = print_of_a_host_with_a_build_name(Names::Shared, true);
+        assert!(!paths(&shared).contains("eqoa.fixture_name"), "the build's name is not in the default print");
+        assert!(!lists_as_child(&shared, "eqoa.fixture_name"), "nor in a parent's children");
+        assert!(paths(&shared).contains("eqoa.player.get"), "the host's own names are");
+        let build = print_of_a_host_with_a_build_name(Names::Build, true);
+        assert_eq!(paths(&build), BTreeSet::from(["eqoa.fixture_name".to_string()]), "--build-names prints only the build's");
+        // control: outside the slot it is the host's own name
+        let outside = print_of_a_host_with_a_build_name(Names::Shared, false);
+        assert!(paths(&outside).contains("eqoa.fixture_name") && lists_as_child(&outside, "eqoa.fixture_name"), "registered outside the slot, it prints");
+        assert!(paths(&print_of_a_host_with_a_build_name(Names::Build, false)).is_empty(), "and the build has no names of its own then");
+    }
+
+    /// A file a print writes names no client version and no commit; a terminal's print does. The same table is the same
+    /// bytes whichever build wrote it.
+    #[test]
+    fn a_printed_file_names_no_build_and_a_terminal_print_does() {
+        let table = |terminal| {
+            let doc = json!({"metadata":metadata("2000-01-01", terminal),"capabilities":[]});
+            markdown(&doc)
+        };
+        let file = table(false);
+        assert!(file.contains("- API: eqoa/1 (revision 1)") && file.contains("- Platform: ") && file.contains("- Date (UTC): 2000-01-01"), "{file}");
+        assert!(!file.contains("Client:") && !file.contains("Commit:"), "a file names no build: {file}");
+        assert!(metadata("2000-01-01", false)["client_version"].is_null() && metadata("2000-01-01", false)["commit"].is_null());
+        let terminal = table(true);
+        assert!(terminal.contains("- Client: ") && terminal.contains("- Commit: "), "control: a terminal's print names the client: {terminal}");
+    }
+
     #[test]
     fn round7b_command_refuses_invalid_options() {
         for options in [
@@ -473,6 +585,7 @@ mod tests {
             vec!["mod-api", "--out"],
             vec!["mod-api", "--format"],
             vec!["mod-api", "extra"],
+            vec!["mod-api", "--build-names", "--build-names"],
         ] {
             let error = run(&args(&options)).unwrap().unwrap_err().to_string();
             assert!(

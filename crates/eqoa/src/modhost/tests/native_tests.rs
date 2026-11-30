@@ -785,14 +785,14 @@ fn perf_review_l1_chat_scroll_preserves_source_order() {
     native_core::discard_deferred();
     let _h = Host::new().unwrap();
     native_core::observe_text("preceding line", [1.; 4]);
-    crate::modhost::chat_history::key(19, true);
+    crate::test_build::chat_history::key(19, true);
     native_core::flush_deferred();
     native_core::CORE.with(|c| {
         let c = c.borrow();
         let names = c.events.iter().map(|e| e.name.as_str()).collect::<Vec<_>>();
         assert_eq!(names, ["chat.message", "chat.history_scroll"]);
     });
-    crate::modhost::chat_history::key(19, false);
+    crate::test_build::chat_history::key(19, false);
 }
 
 #[test]
@@ -1303,117 +1303,7 @@ fn option_test_host(id: &str) -> Host {
 #[path = "round7e_key_tests.rs"]
 mod round7e_key_tests;
 
-#[test]
-fn failed_option_saves_leave_lua_and_controls_values_unchanged_and_diagnose() {
-    crate::modhost::ui::toggles::set_storage_root(None);
-    crate::settings::testing::reset(true);
-    crate::modhost::ui::toggles::reset_in_memory();
-    let denied = option_test_host("eqoa_stats_box");
-    denied
-        .execute(
-            r#"
-        local direct,direct_err = eqoa.actions.toggle_stats_box()
-        assert(direct == nil and direct_err.code == 'permission_denied')
-    "#,
-        )
-        .unwrap();
-    let mut cap_addon = crate::modhost::vm::discovery::DiscoveredAddon {
-        id: "eqoa_stats_box".into(),
-        name: "eqoa_stats_box".into(),
-        entry: std::env::temp_dir().join("eqoa-option-test-eqoa_stats_box").join("main.lua"),
-        script_root: std::env::temp_dir().join("eqoa-option-test-eqoa_stats_box"),
-        package_root: std::env::temp_dir().join("eqoa-option-test-eqoa_stats_box"),
-        module_dirs: vec![std::env::temp_dir().join("eqoa-option-test-eqoa_stats_box")],
-        resource_dirs: vec![std::env::temp_dir().join("eqoa-option-test-eqoa_stats_box")],
-        api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
-        capabilities_declared: true,
-        requested_capabilities: vec!["eqoa.actions.toggle_stats_box".into()],
-        extensions: Default::default(),
-        initially_enabled: true,
-        mods_root: None,
-    };
-    let host = Host::for_addon(&cap_addon).unwrap();
-    cap_addon.requested_capabilities.clear();
-    host.execute(
-        r#"
-        eqoa.options.toggle({id='stats_box',default=false})
-        local ok,err = eqoa.options.set('stats_box',true)
-        assert(ok == nil and err.code == 'io_error')
-        assert(eqoa.options.get('stats_box') == false)
-        local direct,direct_err = eqoa.actions.toggle_stats_box()
-        assert(direct == nil and direct_err.code == 'io_error')
-        eqoa.input.bind({id='toggle',label='Toggle Stats',default_key='b'}, function()
-            last_state, last_action_err = eqoa.actions.toggle_stats_box()
-        end)
-    "#,
-    )
-    .unwrap();
-    // the mod's option row: an ordinary mod option since the stats window mod left the bundle (2026-11-27; it had the fixed item 2000)
-    let item = crate::modhost::ui::toggles::register_toggle("eqoa_stats_box", "stats_box", "stats_box", false).1;
-    assert!(item > 2005, "a dynamic row, not the retired 2000: {item}");
-    crate::modhost::api::core::CORE.with(|c| {
-        c.borrow_mut().emit(
-            "input.key",
-            serde_json::json!({"key":"b","down":true,"repeat":false,"synthetic":false,"text":""}),
-        )
-    });
-    crate::modhost::api::events::dispatch(&host).unwrap();
-    host.execute(
-        "assert(last_state == nil and last_action_err.code == 'io_error');assert(eqoa.options.get('stats_box') == false)",
-    )
-    .unwrap();
-    assert!(!crate::modhost::ui::toggles::toggle_by_item(item));
-    assert_eq!(crate::modhost::ui::toggles::value_by_item(item), Some(false));
-    assert!(!crate::modhost::ui::toggles::set_toggle(
-        "eqoa_stats_box",
-        "stats_box",
-        true
-    ));
-    assert_eq!(
-        crate::modhost::ui::toggles::get_toggle("eqoa_stats_box", "stats_box"),
-        Some(false)
-    );
-    // the mod's option is its own: the game's own Stat Window setting is never touched by it
-    assert!(!crate::settings::stat_window(), "the game's own Stat Window setting is untouched");
-    let logs = host.drain_logs().unwrap();
-    assert!(
-        logs.iter()
-            .any(|line| line.contains("eqoa.options.set") && line.contains("io_error"))
-    );
-    assert!(logs.iter().any(|line| line.contains("eqoa.actions.toggle_stats_box") && line.contains("io_error")));
-
-    // Positive control: the same API and Controls row work once storage is writable.
-    crate::settings::testing::reset(false);
-    // testing::reset clears bindpage in memory; re-register the Controls bind as the client session would.
-    crate::modhost::controls::register("eqoa_stats_box", "toggle", "b", "Toggle Stats");
-    for expected in [true, false] {
-        crate::modhost::api::core::CORE.with(|c| {
-            c.borrow_mut().emit(
-                "input.key",
-                serde_json::json!({"key":"b","down":true,"repeat":false,"synthetic":false,"text":""}),
-            )
-        });
-        crate::modhost::api::events::dispatch(&host).unwrap();
-        host.execute(&format!(
-            "assert(last_state == {expected} and last_action_err == nil)"
-        ))
-        .unwrap();
-    }
-    host.execute(
-        r#"
-        local ok,save_err = eqoa.options.set('stats_box',true)
-        assert(ok == true and save_err == nil)
-    "#,
-    )
-    .unwrap();
-    assert!(crate::modhost::ui::toggles::toggle_by_item(item));
-    assert_eq!(crate::modhost::ui::toggles::value_by_item(item), Some(false));
-    crate::modhost::ui::toggles::reset_in_memory();
-    crate::settings::testing::reset(false);
-}
-
-/// The promise of the test above for a plain mod option (Mana Bars, on by default), which the stats window mod no longer is: a save that
+/// A plain mod option (Mana Bars, on by default): a save that
 /// fails leaves Lua's value and the menu row unchanged and says so; the same calls work once storage is writable.
 #[test]
 fn failed_option_saves_leave_a_plain_mod_option_unchanged_and_diagnose() {
@@ -1469,24 +1359,13 @@ fn option_and_bind_names_never_redirect_caller_identity() {
             assert(eqoa.options.get('stats_box') == true)
             assert(eqoa.options.set('stats_box',false))
             assert(eqoa.options.get('stats_box') == false)
-            assert(eqoa.input.bind({id='toggle',label='Toggle Stats',default_key='@K@'}, function()
-                other_state, other_err = eqoa.actions.toggle_stats_box()
-            end))
+            assert(eqoa.input.bind({id='toggle',label='Toggle Stats',default_key='@K@'}, function() end))
             assert(eqoa.binds.get('toggle') == '@K@')
             assert(eqoa.binds.register('toggle','@K@','Toggle Stats'))
         "#
             .replace("@K@", key),
         )
         .unwrap();
-        crate::modhost::api::core::CORE.with(|c| {
-            c.borrow_mut().emit(
-                "input.key",
-                serde_json::json!({"key":key,"down":true,"repeat":false,"synthetic":false,"text":""}),
-            )
-        });
-        crate::modhost::api::events::dispatch(&host).unwrap();
-        host.execute("assert(other_state == nil and other_err.code == 'permission_denied')")
-            .unwrap();
         assert_eq!(crate::modhost::ui::toggles::get_toggle(id, "stats_box"), Some(false));
         assert!(crate::modhost::controls::get_key(id, "toggle").is_some());
         // nothing was redirected to the stats window mod: it has no option and no key (it is not running, and since 2026-11-27 it
@@ -1550,18 +1429,6 @@ fn explicit_foreign_option_reads_respect_enabled_state_without_fallback() {
     ));
     crate::modhost::ui::toggles::reset_in_memory();
     crate::settings::testing::reset(false);
-}
-
-#[test]
-fn stats_box_status_message_matches_the_saved_state() {
-    assert_eq!(
-        crate::modhost::api::state::stats_box_message(true),
-        "stats window shown"
-    );
-    assert_eq!(
-        crate::modhost::api::state::stats_box_message(false),
-        "stats window hidden"
-    );
 }
 
 #[test]

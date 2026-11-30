@@ -108,7 +108,7 @@
             fn set_viewport(&mut self, _: [i32; 4]) {}
         }
 
-        crate::modhost::chat_history::reset();
+        crate::test_build::chat_history::reset();
         let mut p = play();
         p.loading.wait.take();
         p.hud = Some((
@@ -121,8 +121,8 @@
         // Stock: R2 belongs to the native window; mode 33 keeps the carousel
         // up either way.
         publish_claims(&HudClaimsRegistry::new());
-        let stock = p.host_snapshot(None).chat_history;
-        assert!(!stock.active, "stock mode 33 scrolls the native chat");
+        let stock = crate::test_build::chat_history::active(&p.host_snapshot(None));
+        assert!(!stock, "stock mode 33 scrolls the native chat");
         assert!(
             crate::test_build::hud::chat_history_keeps_ability_bar(p.mode),
             "stock mode 33 keeps the ability bar up"
@@ -132,9 +132,9 @@
         let mut reg = HudClaimsRegistry::new();
         reg.disable("chat_window", InstanceToken::next().unwrap(), "chat_ui");
         publish_claims(&reg);
-        let claimed = p.host_snapshot(None).chat_history;
-        assert!(claimed.active, "claimed chat follows R2");
-        assert_eq!(claimed.total, 0, "no invented scroll");
+        let claimed = p.host_snapshot(None);
+        assert!(crate::test_build::chat_history::active(&claimed), "claimed chat follows R2");
+        assert_eq!(crate::test_build::chat_history::total(), 0, "no invented scroll");
         assert!(
             crate::test_build::hud::chat_history_keeps_ability_bar(p.mode),
             "the ability bar stays up while the claimed chat is scrolled"
@@ -160,32 +160,32 @@
         p.chat_history_key(19, true);
         draw(&mut wnd, 0.44);
         assert_eq!(
-            p.host_snapshot(None).chat_history.total,
+            crate::test_build::chat_history::total(),
             1,
             "up steps back once at once"
         );
         draw(&mut wnd, 0.01);
         assert_eq!(
-            p.host_snapshot(None).chat_history.total,
+            crate::test_build::chat_history::total(),
             2,
             "and repeats after 0.45 s"
         );
         p.chat_history_key(19, false);
         draw(&mut wnd, 1.0);
         assert_eq!(
-            p.host_snapshot(None).chat_history.total,
+            crate::test_build::chat_history::total(),
             2,
             "release stops the repeat"
         );
         p.chat_history_key(20, true);
         assert_eq!(
-            p.host_snapshot(None).chat_history.total,
+            crate::test_build::chat_history::total(),
             1,
             "down steps forward"
         );
         draw(&mut wnd, 0.40);
         assert_eq!(
-            p.host_snapshot(None).chat_history.total,
+            crate::test_build::chat_history::total(),
             1,
             "no repeat before 0.45 s"
         );
@@ -194,21 +194,21 @@
         // Negative controls: another mode ignores the key, and releasing the
         // claim restores stock hiding and stock-only scrolling.
         p.mode = 0;
-        assert!(!p.host_snapshot(None).chat_history.active);
+        assert!(!crate::test_build::chat_history::active(&p.host_snapshot(None)));
         p.mode = 33;
         p.chat_history_key(150, true);
         assert_eq!(
-            p.host_snapshot(None).chat_history.total,
+            crate::test_build::chat_history::total(),
             1,
             "non-scroll keys pass through"
         );
         publish_claims(&HudClaimsRegistry::new());
-        assert!(!p.host_snapshot(None).chat_history.active);
+        assert!(!crate::test_build::chat_history::active(&p.host_snapshot(None)));
         assert!(
             crate::test_build::hud::chat_history_keeps_ability_bar(p.mode),
             "mode 33 keeps the carousel without a claim"
         );
-        crate::modhost::chat_history::reset();
+        crate::test_build::chat_history::reset();
     }
     /// Hide UI (`hideui`): a click on the compass opens the map only while
     /// the HUD is shown; hidden, no HUD button is there and the click is the

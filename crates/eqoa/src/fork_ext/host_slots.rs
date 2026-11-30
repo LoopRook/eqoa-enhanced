@@ -1,5 +1,5 @@
-//! What this build gives the mod host: the mods it ships, the search toolbar's place, its version and its
-//! notes file, and the mods folder with those mods in it. The host reads `crate::modhost::build_slots` and knows
+//! What this build gives the mod host: the mods it ships, the search toolbar's place, its version, the API names of
+//! its own (`eqoa.ChatHistory`, `eqoa.actions.toggle_stats_box`) and its notes file, and the mods folder with those mods in it. The host reads `crate::modhost::build_slots` and knows
 //! none of this.
 #[cfg(desktop)]
 use crate::modhost::build_slots::{self, Slots};
@@ -17,6 +17,11 @@ pub(crate) fn slots() {
         before_start: prepare,
         migrate_config: super::map_migration::migrate,
         client_version: || include_str!("../../../../VERSION").trim().to_string(),
+        extra_api: |host| {
+            super::chat_history::install(host)?;
+            super::stats_box_action::install(host)
+        },
+        honours: super::stats_box_action::honours,
         #[cfg(test)]
         update_notes: "FORK-UPDATE-NOTES.md",
     });
@@ -216,6 +221,7 @@ mod tests {
         let out = crate::modhost::tools::run(&["mod-api".into(), "--bad".into()]);
         assert!(matches!(out, Some(Err(_))), "the usage error, from the host's command");
         assert_eq!(build_slots::client_version(), want);
-        assert_eq!(crate::modhost::tools::metadata_for_test("2000-01-01")["client_version"], want);
+        assert_eq!(crate::modhost::tools::metadata_for_test("2000-01-01", true)["client_version"], want);
+        assert!(crate::modhost::tools::metadata_for_test("2000-01-01", false)["client_version"].is_null(), "control: a file names no build");
     }
 }

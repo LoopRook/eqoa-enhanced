@@ -21,6 +21,12 @@ pub(crate) struct Slots {
     pub before_start: fn(),
     /// The build's version for the support table.
     pub client_version: fn() -> String,
+    /// Names of the build's own that it adds to the mods' API, called at the end of `api::install` with the host
+    /// whose Lua state has the whole API in place. Every name it describes is noted as the build's (`api::build_names`):
+    /// the support table and the frozen record the host publishes leave them out.
+    pub extra_api: fn(&crate::modhost::vm::host::Host) -> mlua::Result<()>,
+    /// Whether a manifest's capability is one of the names `extra_api` adds (`eqoa.<module>.<name>`).
+    pub honours: fn(&str) -> bool,
     /// The file the build's player notes are kept in, beside `Cargo.toml`'s workspace.
     #[cfg(test)]
     pub update_notes: &'static str,
@@ -44,6 +50,14 @@ fn no_migration(_: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn no_extra_api(_: &crate::modhost::vm::host::Host) -> mlua::Result<()> {
+    Ok(())
+}
+
+fn honours_nothing(_: &str) -> bool {
+    false
+}
+
 fn package_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
@@ -55,6 +69,8 @@ pub(crate) const NEUTRAL: Slots = Slots {
     before_start: nothing,
     migrate_config: no_migration,
     client_version: package_version,
+    extra_api: no_extra_api,
+    honours: honours_nothing,
     #[cfg(test)]
     update_notes: "UPDATE-NOTES.md",
 };
@@ -122,6 +138,16 @@ pub(crate) fn before_start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     let run = read(|s| s.before_start);
     ONCE.call_once(run);
+}
+
+/// The build's own API names, installed on `host` (see `Slots::extra_api`).
+pub(crate) fn extra_api(host: &crate::modhost::vm::host::Host) -> mlua::Result<()> {
+    read(|s| s.extra_api)(host)
+}
+
+/// Whether the build's `extra_api` adds the capability `capability`.
+pub(crate) fn honours(capability: &str) -> bool {
+    read(|s| (s.honours)(capability))
 }
 
 pub(crate) fn client_version() -> String {

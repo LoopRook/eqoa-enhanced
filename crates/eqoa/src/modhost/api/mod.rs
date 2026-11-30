@@ -10,7 +10,6 @@ pub(crate) mod window_conflict;
 pub(crate) mod raid;
 pub(crate) mod change_events;
 pub(crate) mod chat_out;
-pub(crate) mod chat_history;
 pub(crate) mod gems;
 pub(crate) mod guides;
 pub(crate) mod map_views;
@@ -42,7 +41,7 @@ pub(crate) mod weapon_sets;
 use crate::modhost::vm::host::Host;
 use mlua::{Function, Lua, MultiValue, Result, Table, Value};
 use serde_json::{Value as Json, json};
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Instant};
+use std::{cell::RefCell, collections::{BTreeMap, BTreeSet}, rc::Rc, time::Instant};
 
 #[derive(Clone)]
 struct Descriptor {
@@ -86,6 +85,11 @@ pub(crate) struct Session {
     /// Last element records of each list call site, by element id (or position without one): a list
     /// that changed in a few elements rebuilds only those.
     list_cache: std::collections::HashMap<String, std::collections::HashMap<u64, (Json, Value)>>,
+    /// The names the build's own `extra_api` described (`install_build_names`), for the tools that print the
+    /// host's table apart from the build's. Nothing of Lua reads it.
+    build_names: BTreeSet<String>,
+    /// Set while the build's `extra_api` runs: every name described then is the build's.
+    noting: bool,
 }
 
 impl Session {
@@ -108,9 +112,14 @@ impl Session {
             guard_readonly: None,
             record_cache: std::collections::HashMap::new(),
             list_cache: std::collections::HashMap::new(),
+            build_names: BTreeSet::new(),
+            noting: false,
         }
     }
     fn describe(&mut self, path: &str, status: &'static str, round: Option<u8>, reason: &str) {
+        if self.noting {
+            self.build_names.insert(path.into());
+        }
         self.descriptors.insert(
             path.into(),
             Descriptor {
@@ -384,34 +393,19 @@ pub(crate) fn require_acting_capability(
     }
 }
 
-pub(crate) fn annotate_host(host: &Host) -> Result<()> {
-    let lua = &host.lua;
-    let root: Table = lua.named_registry_value("eqoa_root")?;
-    for name in ["ChatHistory"] {
-        let value: Value = root.raw_get(name)?;
-        if !value.is_nil() {
-            describe(
-                lua,
-                &format!("eqoa.{name}"),
-                "supported",
-                Some(2),
-                "permanent compatibility alias",
-            );
-            if let Value::Table(table) = value {
-                for pair in table.pairs::<String, Value>() {
-                    let (key, _) = pair?;
-                    describe(
-                        lua,
-                        &format!("eqoa.{name}.{key}"),
-                        "supported",
-                        Some(2),
-                        "permanent compatibility alias",
-                    );
-                }
-            }
-        }
-    }
-    Ok(())
+/// The build's own names (`build_slots::extra_api`): run after the whole API is installed, with every name it
+/// describes noted as the build's. Always leaves noting off, whatever the slot returns.
+fn install_build_names(host: &Host) -> Result<()> {
+    let shared = session(&host.lua);
+    shared.borrow_mut().noting = true;
+    let result = crate::modhost::build_slots::extra_api(host);
+    shared.borrow_mut().noting = false;
+    result
+}
+
+/// The paths the build's `extra_api` described in this Lua state (none for a build that sets no slot).
+pub(crate) fn build_names(lua: &Lua) -> BTreeSet<String> {
+    session(lua).borrow().build_names.clone()
 }
 
 pub(crate) fn drain(lua: &Lua) -> Vec<String> {
@@ -813,7 +807,6 @@ pub(crate) fn bind(lua: &Lua, module: &str, name: &str, function: Function) -> R
                     | "eqoa.player.stats"
                     | "eqoa.actions.assist"
                     | "eqoa.actions.target_target"
-                    | "eqoa.actions.toggle_stats_box"
                     | "eqoa.target.get"
                     | "eqoa.group.get"
                     | "eqoa.entities.list"
@@ -892,7 +885,7 @@ fn register_descriptor(lua: &Lua, module: &str, name: &str) {
 /// The table is what a manifest's capability is checked against (`registers`).
 pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("abilities", "list get find in_range", 2),
-("actions", "assist target_target toggle_stats_box", 3),
+("actions", "assist target_target", 3),
 (
     "actions",
     "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot weapon_set prepare_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money chat command autorun follow stop camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
@@ -1285,8 +1278,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             lua.pack_multi((true, Value::Nil))
         })?,
     )?;
-    annotate_host(host)?;
-    Ok(())
+    install_build_names(host)
 }
 
 pub(in crate::modhost) fn nested_type(path: &str, key: &str) -> Option<&'static str> {

@@ -1212,7 +1212,6 @@ mod round7a_tests {
             #[test]
             fn $name() {
                 let host = addon_host(stringify!($name));
-                native::annotate_host(&host).unwrap();
                 host.lua.load($code).exec().unwrap();
             }
         };

@@ -4,8 +4,19 @@
 pub mod app_icon;
 #[cfg(desktop)]
 pub mod bundled;
+pub(crate) mod chat_history;
+#[cfg(desktop)]
+#[cfg(test)]
+#[path = "chat_history_tests.rs"]
+mod chat_history_tests;
 #[cfg(desktop)]
 pub(crate) mod host_slots;
+#[cfg(desktop)]
+pub(crate) mod stats_box_action;
+#[cfg(desktop)]
+#[cfg(test)]
+#[path = "stats_box_action_tests.rs"]
+mod stats_box_action_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 pub(crate) mod example_mods;
