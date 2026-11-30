@@ -1,4 +1,4 @@
-# Writing an EQOA Enhanced mod
+# Writing a mod
 
 A mod is a folder with a small manifest and Lua code. It runs inside the game through the `eqoa` API
 (`eqoa/1`). This page takes you from nothing to a working mod. The exact contracts are in
@@ -8,8 +8,7 @@ for a key or a result is checked for its names only.
 
 ## 1. Where mods live
 
-The client has a `mods` folder beside its program (in the game: **Options → Extended → UI → Enhanced →
-Open Mods Folder**). Each mod is one folder inside it:
+The client has a `mods` folder beside its program (the **Mods & Addons** window has a button that opens it). Each mod is one folder inside it:
 
 ```
 mods/
@@ -39,7 +38,7 @@ The quickest start is to copy [`template/`](template/) into `mods`, rename the f
 - `id` is the mod's identity (letters, digits, `_`, `.`, `-`). Make it unique and never change it: saved
   settings and private files are kept under it.
 - `entryMode: "once"` means `main.lua` runs once when the mod is enabled and registers handlers. Use it.
-  (Without it the file runs every frame, a mode kept for older Forge-style code.)
+  (Without it the file runs every frame, a mode kept for older code.)
 - Other fields (`capabilities`, `replaces`, `shares`, `commands`, `permissions`, `enabled`) are in
   [the reference, section 2](EQOA-API-SPEC.md#2-packages-versions-capabilities-and-diagnostics).
 
@@ -65,8 +64,7 @@ global `ImGui`).
 ## 4. Turning it on, reloading, finding errors
 
 1. Start the game and enter the world. Press **Shift+F10** to open **Mods & Addons** (the key is the
-   **Mods & Addons** row on the Controls page and can be changed; the window is also reached through
-   Options → Extended → UI → Enhanced → Addon Manager).
+   **Mods & Addons** row on the Controls page and can be changed).
 2. Click **Rescan folder** if the mod was added while the game was running. New mods start disabled.
 3. The entry for your mod shows what it declares. Click **Enable**.
 4. After changing the code, click **Reload** on the mod: it starts again in a fresh Lua state.
@@ -273,12 +271,11 @@ Things to know:
 - A mod can never send a bug report or type a password.
 - To work at a merchant, banker or corpse without the game's window appearing, see "Taking over a
   window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map-rounds-4-and-6);
-  [the bag viewer](../../bundled-mods/eqoa_bag_viewer/main.lua) does it.
+  the bag viewer in the mods repository does it.
 
 ## 11. Where to go next
 
-- [EXAMPLES.md](EXAMPLES.md): what each bundled mod shows. Start with
-  [the hearts example](../../bundled-mods/eqoa_example_hearts/main.lua).
+- The published mods repository: mods to read and copy. Start with the hearts example.
 - [EQOA-API-SPEC.md](EQOA-API-SPEC.md): the reference.
 - [VERSIONING.md](VERSIONING.md): what will never change under `eqoa/1`.
 - Test in the live game. A mod that loads without warnings is a good start, not proof that it works.

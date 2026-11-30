@@ -1,12 +1,11 @@
-# Modding EQOA Enhanced
+# Modding the client
 
-EQOA Enhanced runs native Lua mods through the `eqoa` API (`eqoa/1`). Start here.
+The client runs native Lua mods through the `eqoa` API (`eqoa/1`). Start here.
 
 | Page | Read it for |
 |---|---|
 | [GETTING-STARTED.md](GETTING-STARTED.md) | The first mod, step by step, and the common patterns |
 | [template/](template/) | A starter folder (`mod.json` + `main.lua`) to copy |
-| [EXAMPLES.md](EXAMPLES.md) | What each bundled mod shows and which API areas it uses, and the example mods in [examples/](examples/) that are not shipped |
 | [EQOA-API-SPEC.md](EQOA-API-SPEC.md) | The reference, as built: every function, record, event, error, and the rules for permissions, windows and keys |
 | [SUPPORT-TABLE.md](SUPPORT-TABLE.md) | Every name with its status, printed by the client itself (`eqoa mod-api`); `eqoa-1-surface.json` is the same list for programs |
 | [VERSIONING.md](VERSIONING.md) | What `eqoa/1` promises, and how to test for features |
@@ -16,7 +15,7 @@ These pages describe the API as the client is built. The support table is genera
 a test keeps it, the reference and the examples in step with the code. If a page and the running client
 ever disagree, the client's own answer wins: ask it with `eqoa.capabilities.get(path)`.
 
-`eqoa/1` is a stable candidate from Enhanced 0.7.0: the guard is on and we do not expect breaking changes.
-The final freeze comes when the API is offered upstream, after upstream has had its say; from then on it
-only grows ([VERSIONING.md](VERSIONING.md)). Names that no shipped mod uses yet are marked provisional
-([PROVISIONAL.md](PROVISIONAL.md)): they may still be corrected after the freeze, with a release-notes entry.
+`eqoa/1` is a stable candidate; final when the upstream client takes it. The guard is on and no breaking
+changes are expected. From the final freeze it only grows ([VERSIONING.md](VERSIONING.md)). Names that no
+published mod uses yet are marked provisional ([PROVISIONAL.md](PROVISIONAL.md)): they may still be
+corrected after the freeze, with an entry in the update notes.
