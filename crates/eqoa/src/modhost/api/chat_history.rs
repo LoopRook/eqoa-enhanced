@@ -1,5 +1,5 @@
 //! `eqoa.ChatHistory()`: the stock chat-history scroll, for addons that draw
-//! their own chat window (Wereoxxs UI). Not part of the game itself: `eqoa` is absent under
+//! their own chat window (a chat UI mod). Not part of the game itself: `eqoa` is absent under
 //! other clients, so addons must guard the call.
 use crate::modhost::vm::host::Host;
 use mlua::Table;

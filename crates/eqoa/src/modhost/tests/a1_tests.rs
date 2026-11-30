@@ -351,7 +351,7 @@ fn a1_mods_and_addons_says_what_a_mod_provides_before_it_is_enabled() {
     assert!(journal.contains(&"Asks you first: drop a quest".to_string()), "{journal:?}");
     // the label never says drop quest acts on its own
     assert!(!journal.iter().any(|l| l.starts_with("Actions: can act on its own") && l.contains("drop_quest")), "{journal:?}");
-    // the control: a mod that provides nothing says nothing (Mana Bars; the Stats Box until it left the bundle)
+    // the control: a mod that provides nothing says nothing (Mana Bars; the stats window mod until it left the bundle)
     assert!(!lines("eqoa_mana_bars").iter().any(|l| l.starts_with("Provides:")));
     // the label comes from the manifest and is shown as written: a bad entry is refused
     let temp = std::env::temp_dir().join(format!("a1-provides-{}", std::process::id()));
@@ -374,15 +374,15 @@ fn a1_mods_and_addons_says_what_a_mod_provides_before_it_is_enabled() {
 fn a1_the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
     use crate::modhost::controls as bindpage;
     bindpage::reset_in_memory();
-    // the Stats Box answers the game's own Stat Window key, so its own key is an extra and is unbound until the player binds it
+    // the stats window mod answers the game's own Stat Window key, so its own key is an extra and is unbound until the player binds it
     for (addon, default) in [("eqoa_stats_box", ""), ("eqoa_bag_viewer", "shift+b"), ("eqoa_spellbook", "shift+k"), ("eqoa_quest_journal", "shift+j")] {
-        // the Stats Box is kept as an example (docs/modding/examples) since 2026-11-27; the others are bundled
+        // the stats window mod is kept as an example (docs/modding/examples) since 2026-11-27; the others are bundled
         let folder = if addon == "eqoa_stats_box" { crate::test_build::example_mods::dir(addon) } else { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").join(addon) };
         let manifest = std::fs::read_to_string(folder.join("main.lua")).unwrap();
         assert!(manifest.contains(&format!("default_key = \"{default}\"")), "{addon} declares {default}");
         bindpage::register(addon, if addon == "eqoa_stats_box" { "toggle" } else { "open" }, default, addon);
     }
-    assert_eq!(bindpage::get_key("eqoa_stats_box", "toggle").as_deref().unwrap_or(""), "", "the Stats Box's own key is unbound by default");
+    assert_eq!(bindpage::get_key("eqoa_stats_box", "toggle").as_deref().unwrap_or(""), "", "the stats window mod's own key is unbound by default");
     assert_eq!(bindpage::get_key("eqoa_bag_viewer", "open").as_deref(), Some("shift+b"));
     assert_eq!(bindpage::get_key("eqoa_spellbook", "open").as_deref(), Some("shift+k"));
     assert_eq!(bindpage::get_key("eqoa_quest_journal", "open").as_deref(), Some("shift+j"));
@@ -396,7 +396,7 @@ fn a1_the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
     bindpage::register("eqoa_y", "dup", "shift+j", "Second journal");
     let holders = ["eqoa_quest_journal", "eqoa_y"].map(|a| bindpage::get_key(a, if a == "eqoa_y" { "dup" } else { "open" }).unwrap());
     assert_eq!(holders.iter().filter(|k| !k.is_empty()).count(), 1, "{holders:?}");
-    // control: with the old default both would want B and one of them would have an empty row (the Stats Box would
+    // control: with the old default both would want B and one of them would have an empty row (the stats window mod would
     // lose it here, by name order: that is what moving it to Y avoids)
     bindpage::reset_in_memory();
     bindpage::register("eqoa_stats_box", "toggle", "b", "old default");

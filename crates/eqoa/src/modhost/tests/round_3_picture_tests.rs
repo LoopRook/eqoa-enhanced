@@ -38,7 +38,7 @@ impl Drop for TestDir {
 
 fn bundled_tree() -> TestDir {
     let root = TestDir::new();
-    // the bundled mods and the Stats Box, an example mod since it left the bundle on 2026-11-27 (docs/modding/examples)
+    // the bundled mods and the stats window mod, an example mod since it left the bundle on 2026-11-27 (docs/modding/examples)
     for file in crate::test_build::example_mods::with_bundled() {
         let path = root.path().join(file.path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -395,7 +395,7 @@ fn bundled_stats_box_picture_comparison() {
         let blank = render_ui_to_pixels(&ui_mod, &device, &queue, size);
         assert!(
             !blank.iter().any(|&b| b != 0),
-            "negative control: disabled stats box draws no pixels"
+            "negative control: disabled stats window draws no pixels"
         );
         host.execute("eqoa.options.set('stats_box', true)").unwrap();
     }
@@ -983,7 +983,7 @@ fn round_3_all_four_mods_per_frame_performance_benchmark() {
     }
 }
 
-/// A mod holds the game's Stat Window, as the Stats Box does in play (the claim is published to the game): the box draws.
+/// A mod holds the game's Stat Window, as the stats window mod does in play (the claim is published to the game): the box draws.
 /// With nobody holding it the window reads as visible, which is the player's "Use the game's windows" to the box, and the
 /// box stands down.
 fn stat_window_is_held() {
@@ -1026,7 +1026,7 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
         .unwrap();
     nums.execute("assert(eqoa.options.get('hud_numbers') and eqoa.options.get('xp_details') and eqoa.options.get('target_hp_percent'))").unwrap();
     // Change the same item the native HUD page of the build changes; Lua must observe it. (The mod's row: an ordinary mod option row
-    // since the Stats Box left the bundle on 2026-11-27; it had the fixed item 2000 until then.)
+    // since the stats window mod left the bundle on 2026-11-27; it had the fixed item 2000 until then.)
     let rows = crate::modhost::ui::toggles::item_ids_of("eqoa_stats_box");
     assert_eq!(rows.len(), 1, "the row the mod's main.lua registered: {rows:?}");
     let stats_item = rows[0];
@@ -1299,7 +1299,7 @@ fn assert_mod_click(id: &str, option: &str, frame_rect: [f32; 4], vertical: &str
 #[test]
 fn menu_values_persist_on_disk_and_reach_reloaded_bundled_lua() {
     // A plain mod option (Mana Bars, on by default): its menu row's value is kept in the mod's own file and reaches the reloaded
-    // Lua. (This used the Stats Box until its switch became the game's own Stat Window setting; its case is the next test.)
+    // Lua. (This used the stats window mod until its switch became the game's own Stat Window setting; its case is the next test.)
     let tree = bundled_tree();
     let config = TestDir::new();
     crate::modhost::ui::toggles::set_storage_root(Some(config.path().to_path_buf()));

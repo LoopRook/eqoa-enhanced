@@ -1,4 +1,4 @@
-// 2026-11-27h, the owner's play of dev 4936f2c0: "I clicked in the auction window and it seems to interact with the addon
+// A play of the game: "I clicked in the auction window and it seems to interact with the addon
 // menu if it's behind it." The client's own window (Mods & Addons) was built BEFORE the pointer was settled for the frame
 // (`pointer_order::begin_frame`), so a click on a mod window drawn in front of it also pressed what lay under it in Mods &
 // Addons. The runtime now builds every frame's windows through `pointer_order::windows_in_order`: the pointer first, then the

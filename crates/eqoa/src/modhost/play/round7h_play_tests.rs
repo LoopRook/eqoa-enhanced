@@ -168,7 +168,7 @@ fn round7h_6_a_dispatched_result_has_no_ok_until_the_outcome_is_known() {
     done(&host);
 }
 
-/// Owner test 2026-11-23: `Ability.valid` (the API's `usable`) is "on a slot", so an ability learned and not yet
+/// a test in play: `Ability.valid` (the API's `usable`) is "on a slot", so an ability learned and not yet
 /// memorized has it 0. `assign_ability` follows the Abilities page's Memorize (`SpellBook::popup_message`): refuses one
 /// already on a slot and one not learned (`p14` 0), and sends the rest. (Before, it refused every ability not
 /// memorized, so a real Memorize never went out.)

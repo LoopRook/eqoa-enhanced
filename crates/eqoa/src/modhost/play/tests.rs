@@ -176,9 +176,9 @@
             "stock mode 33 keeps the ability bar up"
         );
 
-        // Wereoxxs claims the chat window, so the HUD keeps drawing.
+        // A chat UI mod claims the chat window, so the HUD keeps drawing.
         let mut reg = HudClaimsRegistry::new();
-        reg.disable("chat_window", InstanceToken::next().unwrap(), "wereoxxs_ui");
+        reg.disable("chat_window", InstanceToken::next().unwrap(), "chat_ui");
         publish_claims(&reg);
         let claimed = p.host_snapshot(None).chat_history;
         assert!(claimed.active, "claimed chat follows R2");
@@ -1011,10 +1011,10 @@
             "minimap must stay up in mode 33 with the stock chat"
         );
 
-        // 3. Claim the chat window (e.g. Wereoxxs UI or legacy mod)
+        // 3. Claim the chat window (e.g. a chat UI or another mod)
         let mut reg = HudClaimsRegistry::new();
         let token = InstanceToken::next().unwrap();
-        reg.disable("chat_window", token, "wereoxxs_ui");
+        reg.disable("chat_window", token, "chat_ui");
         publish_claims(&reg);
         assert!(!crate::hideui::shows(crate::hideui::Part::Chat));
 

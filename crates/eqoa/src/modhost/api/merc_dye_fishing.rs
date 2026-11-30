@@ -47,7 +47,7 @@ pub(crate) enum A11Action {
     MercEquip { id: u32 },
     MercUnequip { id: u32 },
     MercTake { id: u32 },
-    /// From the owner's potion stock into the pack: the item's id and how many (0 a stack).
+    /// From the player's potion stock into the pack: the item's id and how many (0 a stack).
     MercStock { id: u32, count: u32 },
     /// Memorize onto one of the merc's ten slots (`slot` 0-based here, 1-based in Lua) and clear them all.
     MercSpellSet { slot: u8, spell: u32 },

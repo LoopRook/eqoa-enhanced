@@ -1703,7 +1703,7 @@ mod tests {
         context.io_mut().set_display_size([800.0, 600.0]);
         context.io_mut().set_delta_time(1.0 / 60.0);
         let ui = context.frame();
-        ui.window("wereoxxs chat").build(|| {
+        ui.window("test chat").build(|| {
             if chat.focus_requested {
                 ui.set_keyboard_focus_here();
                 chat.focus_requested = false;
@@ -2533,7 +2533,7 @@ mod tests {
         let config = Scratch::new();
         let ini_file = config.0.join("addons").join("imgui.ini");
         assert!(!ini_file.exists());
-        let legacy_ini = "[Window][WereoxxsChat]\nPos=33,44\nSize=80,80\nCollapsed=0\n\n";
+        let legacy_ini = "[Window][ChatWindow]\nPos=33,44\nSize=80,80\nCollapsed=0\n\n";
         fs::create_dir_all(ini_file.parent().unwrap()).unwrap();
         fs::write(&ini_file, legacy_ini).unwrap();
 
@@ -2561,7 +2561,7 @@ mod tests {
                 .queue_profile(crate::modhost::manager::ProfileAction::Load("Default".into()));
         }
         runtime.step_frame_headless(|ui| {
-            ui.window("WereoxxsChat")
+            ui.window("ChatWindow")
                 .position([250.0, 180.0], dear_imgui_rs::Condition::Always)
                 .size([320.0, 240.0], dear_imgui_rs::Condition::Always)
                 .build(|| {});
@@ -2576,7 +2576,7 @@ mod tests {
             .read("Default")
             .unwrap()
             .layout;
-        assert!(ini_text.contains("[Window][WereoxxsChat]"));
+        assert!(ini_text.contains("[Window][ChatWindow]"));
         assert!(ini_text.contains("Pos=250,180"));
         assert!(ini_text.contains("Size=320,240"));
 
@@ -2586,7 +2586,7 @@ mod tests {
         let mut observed_pos = [0.0, 0.0];
         let mut observed_size = [0.0, 0.0];
         runtime2.step_frame_headless(|ui2| {
-            ui2.window("WereoxxsChat")
+            ui2.window("ChatWindow")
                 .position([10.0, 10.0], dear_imgui_rs::Condition::FirstUseEver)
                 .size([100.0, 100.0], dear_imgui_rs::Condition::FirstUseEver)
                 .build(|| {

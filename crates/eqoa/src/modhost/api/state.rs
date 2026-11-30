@@ -1069,11 +1069,11 @@ fn install_math(lua: &Lua) -> Result<()> {
     Ok(())
 }
 
-/// The native Stats Box toggle's local diagnostic wording.
+/// The native stats window mod toggle's local diagnostic wording.
 pub(crate) fn stats_box_message(shown: bool) -> &'static str {
     if shown {
-        "stats box shown"
+        "stats window shown"
     } else {
-        "stats box hidden"
+        "stats window hidden"
     }
 }

@@ -267,14 +267,14 @@ fn a_take_cut_short_is_asked_again_when_the_server_closed_it_but_not_when_the_pl
     assert!(boolean(&lua3, "logged('you closed it')"), "said why it is left alone");
     run(&lua3, "later(120); kill(9300); poll()");
     assert_eq!(int(&lua3, "#OPENS"), 1, "a corpse the player closed is not asked for again");
-    // left alone, but its items were NOT taken: it is never called "already looted" (owner log 2026-11-24, 0x187fc)
+    // left alone, but its items were NOT taken: it is never called "already looted"
     assert!(boolean(&lua3, "B.auto_left[9300] == true and not (B.auto_done and B.auto_done[9300])"));
     assert!(boolean(&lua3, "logged('skipped, left alone (you closed it before its items were taken)')"));
     assert!(!boolean(&lua3, "logged('skipped, already looted')"), "never already looted for a corpse nothing was taken from");
 }
 
 /// The mark of an older close (another corpse, the player's tab change before this take began) is not a reason to
-/// give up a take that failed because the server closed and listed the corpse again (the owner's log: the take
+/// give up a take that failed because the server closed and listed the corpse again (the log: the take
 /// never went out, then "you closed it: left alone" and "already looted"). It is asked again. (Control: the same
 /// mark made DURING the take is the player's.)
 #[test]
@@ -441,7 +441,7 @@ fn autoloot_fix1_a_corpse_the_player_opened_is_guarded_again_when_the_mod_reopen
     assert!(boolean(&lua, "logged('SHOWN')"), "the mod's own take is guarded: a window showing now is the mod's fault");
 }
 
-// ---- Auto-loot, bags full (owner decision 2026-11-22) -----------------------------------------------------------------
+// ---- Auto-loot, bags full -----------------------------------------------------------------
 
 /// The take ended with items left and the pack has `free` free slots.
 fn take_ends_with_items_left(lua: &Lua, free: usize) {
@@ -637,7 +637,7 @@ fn autoloot_fix2_a_disconnect_forgets_which_way_corpses_were_opened() {
     assert!(boolean(&lua, "B.loot_method == nil and B.keep_req == nil"));
 }
 
-/// Owner 2026-11-25: seeing a finished corpse again said "skipped, already looted" whatever had happened to it (a
+/// Seeing a finished corpse again said "skipped, already looted" whatever had happened to it (a
 /// refusal, a give-up, an empty corpse). Now the line says what became of it, once.
 #[test]
 fn a_corpse_seen_again_says_what_became_of_it_once_and_never_claims_a_loot_that_did_not_happen() {

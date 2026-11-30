@@ -38,8 +38,8 @@ pub(crate) const FRAME_EVENTS: &[&str] = &["buffs.changed", "cast.started", "cas
 /// Round A11's events, driven in `a11_play_tests::a11_the_reads_say_what_the_windows_hold`.
 pub(crate) const A11_EVENTS: &[&str] = &["merc.changed", "dye.changed", "fishing.changed"];
 
-/// The player's key for a HUD piece a mod holds hidden (owner-1126c), driven in `a12_tests`'
-/// `stat_window_the_games_key_is_told_to_the_holder_only` and by the Stats Box in `round_minimap_manager_tests`.
+/// The player's key for a HUD piece a mod holds hidden, driven in `a12_tests`'
+/// `stat_window_the_games_key_is_told_to_the_holder_only` and by the stats window mod in `round_minimap_manager_tests`.
 pub(crate) const HUD_EVENTS: &[&str] = &["hud.piece_requested"];
 
 /// The change events of the systems that were poll-only (`change_events`), driven in `change_events_tests`.
@@ -291,7 +291,7 @@ fn round7c_native_switch_releases_every_holder_and_prevents_reclaims() {
     use crate::modhost::api::window_takeover::{
         TakeoverKind, is_taken, reset_all_for_test, set_use_game_windows, try_accept_open,
     };
-    // The switch governs full replacements only (owner test fix 1, option a): the `all` claims go and cannot
+    // The switch governs full replacements only: the `all` claims go and cannot
     // be made again while it is on; a helper claim (`own`) stays and can still be made.
     let replacing = |caps: &[&str]| {
         use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
@@ -1005,7 +1005,7 @@ fn round_3_stage_a_hud_frame_and_layout_and_visible() {
         assert(#l.group_members == 4, "4 group members")
         assert(l.group_members[1].health ~= nil, "member 1 health")
         assert(l.pet.panel ~= nil, "pet panel")
-        assert(l.stats_box == nil, "stats box removed from layout API")
+        assert(l.stats_box == nil, "stats window removed from layout API")
     "#,
     )
     .unwrap();
@@ -1123,7 +1123,7 @@ fn round_3_stage_a_input_bind_and_fonts_game() {
     // Valid bind registration and HUD layer negative controls outside world
     h.execute(
         r#"
-        local ok, err = eqoa.binds.register("toggle_stats", "b", "Stats Box")
+        local ok, err = eqoa.binds.register("toggle_stats", "b", "Stats")
         assert(ok == true and err == nil, "bind registered via eqoa.binds.register")
 
         -- Negative controls: outside world returns not_in_world
@@ -1277,7 +1277,7 @@ fn round_3_hud_layer_draw_calls_and_queue() {
 // Package metadata supplies identity exactly as discovery does in production.
 fn option_test_host(id: &str) -> Host {
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
-    // any mod's folder: the Stats Box's, kept as an example (docs/modding/examples) since 2026-11-27
+    // any mod's folder: the stats window mod's, kept as an example (docs/modding/examples) since 2026-11-27
     let root = crate::test_build::example_mods::dir("eqoa_stats_box");
     Host::for_addon(&DiscoveredAddon {
         id: id.into(),
@@ -1341,13 +1341,13 @@ fn failed_option_saves_leave_lua_and_controls_values_unchanged_and_diagnose() {
         assert(eqoa.options.get('stats_box') == false)
         local direct,direct_err = eqoa.actions.toggle_stats_box()
         assert(direct == nil and direct_err.code == 'io_error')
-        eqoa.input.bind({id='toggle',label='Toggle Stats Box',default_key='b'}, function()
+        eqoa.input.bind({id='toggle',label='Toggle Stats',default_key='b'}, function()
             last_state, last_action_err = eqoa.actions.toggle_stats_box()
         end)
     "#,
     )
     .unwrap();
-    // the mod's option row: an ordinary mod option since the Stats Box left the bundle (2026-11-27; it had the fixed item 2000)
+    // the mod's option row: an ordinary mod option since the stats window mod left the bundle (2026-11-27; it had the fixed item 2000)
     let item = crate::modhost::ui::toggles::register_toggle("eqoa_stats_box", "stats_box", "stats_box", false).1;
     assert!(item > 2005, "a dynamic row, not the retired 2000: {item}");
     crate::modhost::api::core::CORE.with(|c| {
@@ -1384,7 +1384,7 @@ fn failed_option_saves_leave_lua_and_controls_values_unchanged_and_diagnose() {
     // Positive control: the same API and Controls row work once storage is writable.
     crate::settings::testing::reset(false);
     // testing::reset clears bindpage in memory; re-register the Controls bind as the client session would.
-    crate::modhost::controls::register("eqoa_stats_box", "toggle", "b", "Toggle Stats Box");
+    crate::modhost::controls::register("eqoa_stats_box", "toggle", "b", "Toggle Stats");
     for expected in [true, false] {
         crate::modhost::api::core::CORE.with(|c| {
             c.borrow_mut().emit(
@@ -1411,7 +1411,7 @@ fn failed_option_saves_leave_lua_and_controls_values_unchanged_and_diagnose() {
     crate::settings::testing::reset(false);
 }
 
-/// The promise of the test above for a plain mod option (Mana Bars, on by default), which the Stats Box no longer is: a save that
+/// The promise of the test above for a plain mod option (Mana Bars, on by default), which the stats window mod no longer is: a save that
 /// fails leaves Lua's value and the menu row unchanged and says so; the same calls work once storage is writable.
 #[test]
 fn failed_option_saves_leave_a_plain_mod_option_unchanged_and_diagnose() {
@@ -1467,11 +1467,11 @@ fn option_and_bind_names_never_redirect_caller_identity() {
             assert(eqoa.options.get('stats_box') == true)
             assert(eqoa.options.set('stats_box',false))
             assert(eqoa.options.get('stats_box') == false)
-            assert(eqoa.input.bind({id='toggle',label='Toggle Stats Box',default_key='@K@'}, function()
+            assert(eqoa.input.bind({id='toggle',label='Toggle Stats',default_key='@K@'}, function()
                 other_state, other_err = eqoa.actions.toggle_stats_box()
             end))
             assert(eqoa.binds.get('toggle') == '@K@')
-            assert(eqoa.binds.register('toggle','@K@','Toggle Stats Box'))
+            assert(eqoa.binds.register('toggle','@K@','Toggle Stats'))
         "#
             .replace("@K@", key),
         )
@@ -1487,7 +1487,7 @@ fn option_and_bind_names_never_redirect_caller_identity() {
             .unwrap();
         assert_eq!(crate::modhost::ui::toggles::get_toggle(id, "stats_box"), Some(false));
         assert!(crate::modhost::controls::get_key(id, "toggle").is_some());
-        // nothing was redirected to the Stats Box: it has no option and no key (it is not running, and since 2026-11-27 it
+        // nothing was redirected to the stats window mod: it has no option and no key (it is not running, and since 2026-11-27 it
         // has no built-in row either)
         assert_eq!(
             crate::modhost::ui::toggles::get_toggle("eqoa_stats_box", "stats_box"),
@@ -1554,11 +1554,11 @@ fn explicit_foreign_option_reads_respect_enabled_state_without_fallback() {
 fn stats_box_status_message_matches_the_saved_state() {
     assert_eq!(
         crate::modhost::api::state::stats_box_message(true),
-        "stats box shown"
+        "stats window shown"
     );
     assert_eq!(
         crate::modhost::api::state::stats_box_message(false),
-        "stats box hidden"
+        "stats window hidden"
     );
 }
 

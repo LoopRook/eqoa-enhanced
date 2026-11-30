@@ -1,4 +1,4 @@
-//! Owner test 2026-11-23: the Start menu's entries open the EQOA mods that do their job. With the target mod on,
+//! a test in play: the Start menu's entries open the EQOA mods that do their job. With the target mod on,
 //! choosing the entry sends it the command "open" (`eqoa.mods.send`) and the menu closes, so the mod's window opens
 //! and the game's does not; with the mod off the entry runs the game's own command, as before (the control).
 use crate::modhost::a1_mod_tests::{context, fixture, frames, press, root};
@@ -110,7 +110,7 @@ fn start_menu_social_entries_open_the_page_they_name_and_other_entries_stay_the_
     assert_eq!(action_broker::queued_kinds_for_test(), vec!["menu_command"], "an unmapped entry runs the game's command");
 }
 
-/// Owner test 2026-11-24, the disc's own labels: the chat mode called Guild and the Guild sub-menu are not the guild page, and a sub-menu is browsed, never
+/// a test in play, the disc's own labels: the chat mode called Guild and the Guild sub-menu are not the guild page, and a sub-menu is browsed, never
 /// taken. The old Lua matched the label word alone, so each of these went to a mod, or never opened.
 #[test]
 fn start_menu_routes_by_the_games_command_not_by_a_word_that_other_entries_share() {
@@ -142,7 +142,7 @@ fn start_menu_routes_by_the_games_command_not_by_a_word_that_other_entries_share
     assert!(ws::get(social.vm, "guild").is_none(), "and the guild page did not");
 }
 
-/// Owner test 2026-11-26: "Support ... reads as broken". Request Help and Help Status open the game's own Support windows
+/// a test in play: "Support ... reads as broken". Request Help and Help Status open the game's own Support windows
 /// in one click and the menu closes (open-only: the mod never runs a report route); Send Report is the report editor, which
 /// no mod may open, so it opens nothing and the menu stays with its note.
 #[test]

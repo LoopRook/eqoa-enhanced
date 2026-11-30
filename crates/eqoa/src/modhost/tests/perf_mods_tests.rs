@@ -28,7 +28,7 @@ fn chat_with_long_lines(lines: usize) -> (Host, Bridge, Context) {
     (host, bridge, context)
 }
 
-/// Owner 2026-11-26: the line being typed wraps at the window's inner width (words whole, a long word broken inside), grows
+/// The line being typed wraps at the window's inner width (words whole, a long word broken inside), grows
 /// upward by a row each, to four rows, then shows its last four so the caret at the end stays in view.
 #[test]
 fn owner1126_chat_the_line_being_typed_wraps_inside_the_window_and_grows_upward() {
@@ -211,7 +211,7 @@ fn perf_journal_drops_updates_of_fields_it_does_not_read() {
     assert_eq!(no_list, 1, "an update that does not say what changed is still worked");
 }
 
-// Owner 2026-11-25: long chat lines ran off the window's right edge. They wrap now. Negative control for all of these: the
+// Long chat lines ran off the window's right edge. They wrap now. Negative control for all of these: the
 // old drawing cut each message to one row, so a long line was one row (and `chat_probe.rows` did not exist).
 
 fn drawn_rows(host: &Host) -> Vec<(String, f64)> {

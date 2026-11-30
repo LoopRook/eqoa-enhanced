@@ -114,7 +114,7 @@ impl Bv {
     }
 }
 
-/// The owner's bug (build 4b4626ac): a bank mark could be put on but not taken off. With the real window and real clicks:
+/// A bug seen in play: a bank mark could be put on but not taken off. With the real window and real clicks:
 /// the single menu and the group menu both offer "Unmark bank", the mark is saved, and its corner letter goes at once.
 #[test]
 fn bag_a_bank_mark_can_be_taken_off_from_the_item_menu_and_the_group_menu_with_real_clicks() {

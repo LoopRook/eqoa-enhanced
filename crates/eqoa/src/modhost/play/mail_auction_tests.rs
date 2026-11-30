@@ -1610,7 +1610,7 @@ mod mods {
             p.dump.bank.items.items[1].item.value = 80;
         });
         r.settle();
-        // "Merchants in Bag Viewer" and "Corpses in Bag Viewer" are on by default (the owner, 2026-11-28): they would hold the
+        // "Merchants in Bag Viewer" and "Corpses in Bag Viewer" are on by default: they would hold the
         // bank for the viewer's own tab. These sessions are about the game's own bank and the claim the listing takes and
         // lets go; the options on have their own tests (`bag_trade_tests`, `bag_viewer_tests`)
         r.host.execute("eqoa.options.set('open_npc', false); eqoa.options.set('open_corpse', false); require('trade').poll(true)").unwrap();
@@ -1941,7 +1941,7 @@ mod mods {
         assert!(last.windows(3).any(|w| w == b"Cat"), "the second mail is to Cat: {last:?}");
     }
 
-    // ---- owner's 2026-11-25 round: bank tunar in the Bag Viewer, class and race in the Auction, the header columns ----
+    // ---- round: bank tunar in the Bag Viewer, class and race in the Auction, the header columns ----
 
     /// A control of the Auction window, by label (window pixels).
     fn au_hit(r: &Rig, label: &str) -> (f64, f64) {
@@ -2027,7 +2027,7 @@ mod mods {
         assert_eq!(state_of(&r, "return tostring(require('eqoa_auction_state').layout.search[2].w > 60)"), "true");
     }
 
-    /// Owner 2026-11-26: the Search tab has Seller and Price (from, to) boxes that reach the search, typed in and released
+    /// The Search tab has Seller and Price (from, to) boxes that reach the search, typed in and released
     /// as the Name and Level boxes are (Tab moves on, Enter searches, a click elsewhere ends the typing).
     #[test]
     fn owner1126_auction_seller_and_price_boxes_reach_the_search() {

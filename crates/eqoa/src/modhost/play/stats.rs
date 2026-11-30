@@ -1,4 +1,4 @@
-//! Build-owned player stats computation for the native Stats Box and `eqoa.player.stats()`.
+//! Build-owned player stats computation for the native stats window mod and `eqoa.player.stats()`.
 use net::dump::{ItemList, Stats};
 use serde_json::{Value as Json, json};
 use vi::ui::wide;

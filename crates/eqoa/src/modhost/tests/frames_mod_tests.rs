@@ -257,7 +257,7 @@ fn target_window_queues(host: &Host, bridge: &Bridge, context: &mut Context, act
     false
 }
 
-/// Owner report 2026-11-23: "Invite to group" showed for every target, including monsters and yourself. It is now
+/// "Invite to group" showed for every target, including monsters and yourself. It is now
 /// drawn only for another player who is not already in your group.
 ///
 /// Runs the mod against the fixture with `target_id`/`kind` and, with `member`, that id in the group, then says
@@ -315,7 +315,7 @@ fn a3_frames_mod_shows_an_effects_tip_only_while_the_pointer_is_on_an_effect() {
         .eval()
         .unwrap();
     assert!(buffs.starts_with("2 removable=true"), "the fixture gives the mod two effects: {buffs}");
-    // the pointer is nowhere: no tip, though the first effect can be taken off (the owner's report: the tip was always
+    // the pointer is nowhere: no tip, though the first effect can be taken off (the report: the tip was always
     // over the cursor while the window was up, and over another mod's window)
     frames(&host, &bridge, &mut context, 4);
     assert!(!tooltip_up(), "no tip with the pointer away");
@@ -359,7 +359,7 @@ fn content_height(name: &std::ffi::CStr) -> f32 {
     }
 }
 
-/// Owner test 2026-11-23: the pet's effects showed twice, once in the buff list (the lines whose `whose` is "pet") and
+/// a test in play: the pet's effects showed twice, once in the buff list (the lines whose `whose` is "pet") and
 /// again in the separate Pet section. Each is shown once: the separate section stays only where the buff list has no
 /// pet line. Negative control: with the pet's effect in the list and no section the window is shorter than when the
 /// same effect is in the section (a server with no pet lines in its list), and the old code made it taller than both.
@@ -393,7 +393,7 @@ fn a3_frames_mod_shows_each_pet_effect_once() {
     assert!(host.drain_logs().unwrap().is_empty());
 }
 
-/// Owner test 2026-11-23 (evening): "It was nice having that dimmer pet section instead of the Pet: buttons." The
+/// Found in play (evening): "It was nice having that dimmer pet section instead of the Pet: buttons." The
 /// player's own effects are buttons; the pet's effects are never buttons: they are the dimmer lines of the Pet section,
 /// once each, whether they came in the buff list (`whose` 1) or from the pet strip. Negative control: the old window drew
 /// a pet line of the list as a "Pet:" button and no section, which is a different height from the section's lines.
@@ -479,7 +479,7 @@ fn perf_frames_mod_asks_each_capability_once_and_draws_the_same() {
     assert_eq!(drawn_later, drawn * 30, "and draw the same windows each frame");
 }
 
-/// 2026-11-24, owner's screenshot: EQOA Frames' Casting, Effects and Target windows stayed on top of the game's full map.
+/// EQOA Frames' Casting, Effects and Target windows stayed on top of the game's full map.
 /// Map up: nothing is drawn; map closed: drawn again, the same (control).
 #[test]
 fn hide_under_map_frames_windows_are_not_drawn_while_the_game_map_is_up() {
@@ -498,7 +498,7 @@ fn hide_under_map_frames_windows_are_not_drawn_while_the_game_map_is_up() {
     assert!(host.drain_logs().unwrap().is_empty());
 }
 
-// ---- owner 2026-11-26: the Effects window as a strip of icons ----
+// ---- The Effects window as a strip of icons ----
 
 /// The game's short time under an icon: seconds under a minute, then minutes, then hours.
 fn short_time(seconds: f64) -> String {

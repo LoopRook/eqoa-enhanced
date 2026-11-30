@@ -604,7 +604,7 @@ fn nameplates_crowded_keeps_the_nearest_and_always_the_target() {
     assert!(v70 <= v60 + 400, "70 in range draw about what 60 do ({v70} vs {v60}): the cap holds");
 }
 
-/// Owner's log 2026-11-26: `name plates: a frame failed: ...: attempt to index local 'e' (a nil value)`. The cap's sort ran over
+/// `name plates: a frame failed: ...: attempt to index local 'e' (a nil value)`. The cap's sort ran over
 /// the whole of a table kept from frame to frame, so after a busier frame it named candidates that were no longer there. The
 /// crowd shrinks from 80 to 65, still over the cap, and moves away: the 15 that left were the farthest of the first frame, and
 /// their old distances are nearer than the 65 left now.
@@ -740,7 +740,7 @@ fn hide_under_map_nameplates_draws_nothing_while_the_game_map_is_up() {
     assert!(host.drain_logs().unwrap().is_empty());
 }
 
-/// Owner's test 2026-11-27: the plates were drawn over the game's Options window. With a full-screen game page up (Options,
+/// The plates were drawn over the game's Options window. With a full-screen game page up (Options,
 /// the Start menu and its pages) the plates and numbers are not drawn; a small window over the world (loot, a merchant, a
 /// dialog) leaves them; the page closed, they are back. The mod's own settings window (opened from Options) stays.
 /// Control: the same frame with no window up draws the plate (the negative control is this test against the mod before

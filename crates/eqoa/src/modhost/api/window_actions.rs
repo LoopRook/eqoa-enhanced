@@ -174,7 +174,7 @@ fn row_count(w: &Json) -> i64 {
 pub(crate) const ANSWERS_DIALOGS: [&str; 2] = ["eqoa.actions.dialog_answer", "eqoa.actions.activate_row"];
 
 // Buying a Class Mastery skill (`classmastery.rs`, words 1663/1664) and refunding one (1665/1666) are steps the game
-// itself confirms with a Yes/No box. The owner's rule (2026-11-19/20): an irreversible step keeps its confirmation,
+// itself confirms with a Yes/No box. The rule: an irreversible step keeps its confirmation,
 // which a replacement UI may draw in its own look and a mod may never skip. Round A1 built that confirmation
 // (`confirm.rs`) for destroying an item and dropping a quest; round A5 uses it here: `mastery_buy` and
 // `mastery_refund` never send at once, the client's own question goes to the player (`modhost/play/character.rs`).
@@ -184,7 +184,7 @@ pub(crate) const ANSWERS_DIALOGS: [&str; 2] = ["eqoa.actions.dialog_answer", "eq
 /// grow (summons and resurrection, `p1` 2, get their own kinds in the dialogs round). Declining or cancelling
 /// any prompt is always allowed. Every mod route to the box's answer is `dialog_answer` (`modhost/play.rs`
 /// `dispatch_window_action`: row actions never reach mode 14, text boxes are mode 2, batches have no answer
-/// step), which checks this (owner's rule, round 7H fix 1).
+/// step), which checks this.
 pub(crate) fn prompt_answerable(p1: i32, p2: i32) -> bool {
     matches!((p1, p2), (0, 0x0702_0000))
 }

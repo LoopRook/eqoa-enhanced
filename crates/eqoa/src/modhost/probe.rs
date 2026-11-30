@@ -1,6 +1,6 @@
 //! An always-on probe that names where a slow frame's time went.
 //!
-//! The log's `stall:` line says a frame took 1.3 s and that its `hud` phase did (owner logs 2026-11-24). `hud`
+//! The log's `stall:` line says a frame took 1.3 s and that its `hud` phase did. `hud`
 //! holds the addon manager, every mod's Lua, the profile and settings files, the map, the HUD. This probe
 //! says which part: a section that takes `SLOW` or more writes one line of its own,
 //! `slow: <section> <detail> took N ms`, as it ends, a moment before the `stall:` line.

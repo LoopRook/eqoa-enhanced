@@ -324,7 +324,7 @@ mod tests {
         assert!(queue.take_failures().is_empty(), "taken once");
     }
 
-    /// A background write that takes long is a line of its own in the log (the owner's next log then shows
+    /// A background write that takes long is a line of its own in the log (the next log then shows
     /// how long the disk's syncs take). Control: a quick write says nothing.
     #[test]
     fn write_queue_a_slow_background_write_is_said_in_the_log_and_a_quick_one_is_not() {
@@ -360,7 +360,7 @@ mod tests {
         assert_eq!(*log.lock().unwrap(), vec![1, 2]);
     }
 
-    /// Owner's logs 2026-11-27: every normal quit of the dev builds ended in a panic "threads should not terminate unexpectedly" and
+    /// Every normal quit of the dev builds ended in a panic "threads should not terminate unexpectedly" and
     /// a crash file. At the end of the process Windows ends the idle worker first, and only then drops the main thread's
     /// thread-locals, where this queue is dropped: `join` on a thread the system ended panics in std. A worker ended the same way
     /// (`TerminateThread`, while it sleeps, so that no wait of the condvar is left dangling: that is the test's doing, the

@@ -865,7 +865,7 @@ fn round4b_journal_caps_total_and_import_and_export_truncated_view() {
     }
 }
 
-/// Owner 2026-11-26: creature results took about a second to appear because the whole catalogue was scanned again, a slice
+/// Creature results took about a second to appear because the whole catalogue was scanned again, a slice
 /// a frame, each time the panel opened or a creature came or went. The name index is now built once after a load (not per
 /// keystroke, not per opening) and a query is made only for the names it matches, so the first rows are there within a few
 /// frames of the last key. The control: loading data does rebuild the index (the counter moves), so the "built once" check can fail.
@@ -1338,8 +1338,8 @@ fn round4b_fix_busy_world_max_journal_cost_and_incremental_queries() {
         minimum > 800000,
         "busy callbacks must retain at least 20% of the fatal instruction budget: {minimum}"
     );
-    // The guard stays where 90% of the old 128 MiB heap was, though a mod with files has 256 MiB since 2026-11-26 (owner:
-    // the room was raised, and the mods are to get leaner, not to grow into it).
+    // The guard stays where 90% of the old 128 MiB heap was, though a mod with files has 256 MiB since the room was raised
+    // (the room was raised, and the mods are to get leaner, not to grow into it).
     let heap: usize = 128 * 1024 * 1024;
     eprintln!("R4 B2 Lua memory peak (sampled after each step): search={peak} journal={jpeak} of {heap}");
     // The hosts with files had a 128 MiB heap (JSON_HEAP, now 256 MiB) and the garbage of a load or an index build counts until the

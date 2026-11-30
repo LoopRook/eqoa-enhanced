@@ -51,7 +51,7 @@ impl Rm {
         crate::modhost::ui::hud_layout::set_hud_state(true, true, false, 93, 0);
         let root = Scratch::new();
         let config = Scratch::new();
-        // the bundled mods, and the ones kept as examples (the Stats Box) for the tests that drive them
+        // the bundled mods, and the ones kept as examples (the stats window mod) for the tests that drive them
         for file in crate::test_build::example_mods::with_bundled().filter(|f| want(f.package)) {
             let path = root.0.join(file.path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -824,7 +824,7 @@ fn round_minimap_stays_in_window_coordinates_at_aspects_and_render_scales_body()
 }
 
 /// The round picture, its ring, the hover and the pointer claim follow the game's minimap piece: where it is and
-/// HUD Scale, in the PC interface and the controller one. (Owner's report 2026-11-26: at HUD Scale 85 on the PC
+/// HUD Scale, in the PC interface and the controller one. (at HUD Scale 85 on the PC
 /// interface the picture was drawn at 100% size over a ring that had shrunk, spilling past it.)
 #[test]
 fn round_minimap_follows_hud_scale_in_both_interfaces() {
@@ -903,7 +903,7 @@ fn round_minimap_follows_hud_scale_in_both_interfaces_body() {
     crate::settings::testing::reset(false);
 }
 
-/// The Stats Box (an example mod since 2026-11-27, docs/modding/examples) replaces the game's Stat Window through the API: while
+/// The stats window mod (an example mod since 2026-11-27, docs/modding/examples) replaces the game's Stat Window through the API: while
 /// it holds the window the game's window never shows (the box up or not), the game's own key and `/stats` open and close the box
 /// (`hud.piece_requested`), in both interfaces, and the player's own Stat Window setting is left untouched; with the mod off, or
 /// "Use the game's windows" on, they are the game's. A mod that does not hold the window is not told.
@@ -1065,7 +1065,7 @@ fn round4c_frame_time_with_all_map_mods_in_a_busy_world_body() {
     // the disc's own HUD art when `$EQOA_ISO` is set (the frame, the font): the real minimap chrome
     let real_art = crate::map::extension::use_real_ui(true);
     eprintln!("R4C art: {}", if real_art { "the disc's UI.CSF and SUPPORT atlas" } else { "stand-in (no disc)" });
-    // the round 3 HUD mods still bundled (the Stats Box was the fourth until it left the bundle on 2026-11-27)
+    // the round 3 HUD mods still bundled (the stats window mod was the fourth until it left the bundle on 2026-11-27)
     const ROUND3: [&str; 3] = ["eqoa_target_of_target", "eqoa_mana_bars", "eqoa_hud_numbers"];
     const ROUND4: [&str; 3] = ["eqoa_creature_journal", "eqoa_map_search", "eqoa_round_minimap"];
     let mut results = Vec::new();
@@ -1309,12 +1309,12 @@ fn every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics() {
     big_stack(every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics_body)
 }
 fn every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics_body() {
-    // the bundled mods and the ones kept as examples (the Stats Box, since 2026-11-27): an example a player copies runs clean too
+    // the bundled mods and the ones kept as examples (the stats window mod, since 2026-11-27): an example a player copies runs clean too
     let mut packages: Vec<&str> = crate::test_build::example_mods::with_bundled().map(|f| f.package).collect();
     packages.sort();
     packages.dedup();
     packages.retain(|p| *p != "resources");
-    assert_eq!(packages.len(), 24, "the bundled set (twenty-three eqoa_* mods) and the Stats Box example: {packages:?}");
+    assert_eq!(packages.len(), 24, "the bundled set (twenty-three eqoa_* mods) and the stats window example mod: {packages:?}");
     assert!(packages.contains(&"eqoa_stats_box") && !crate::test_build::bundled::PACKAGES.contains(&"eqoa_stats_box"));
     let mut failed = Vec::new();
     let mut ran = 0;
@@ -1389,7 +1389,7 @@ fn round_minimap_search_button_and_box_keep_the_native_sizes_at_every_scale_body
     }
 }
 
-/// Owner 2026-11-26: the hover card's text follows the UI scale (the World Map's size rule: 11 base pixels times the
+/// The hover card's text follows the UI scale (the World Map's size rule: 11 base pixels times the
 /// client's scale), so it is not tiny on a large window. The control: the old card drew at the default font's one size at
 /// every window, so its height did not grow with the window.
 #[test]
@@ -1529,7 +1529,7 @@ fn addon_perf_line_splits_each_addons_lua_from_its_native_calls_body() {
     crate::modhost::perf::force_for_test(false);
 }
 
-// ---- the owner's test 2026-11-27: the Stats Box's keys ---------------------------------------------------------------------
+// ---- The stats window mod's keys ---------------------------------------------------------------------
 
 /// What one press of physical key `name` does, as the viewer does it: the mod runtime hears the raw key (`input.key`, the mod's
 /// own key fires if the game does not have the name), and the game sees the key its bindings send it on as (`KeyEdge`), where F4
@@ -1583,7 +1583,7 @@ fn give_key(row: usize, key: &str, pc: bool) -> Option<String> {
     note
 }
 
-/// Owner's test 2026-11-27 (Stats Box keys; the Stats Box is an example mod since 2026-11-27). With the mod on, the game's Stat
+/// The stats window mod's keys (it is an example mod, not shipped). With the mod on, the game's Stat
 /// Window key (F4) and the mod's own key (once the player gives it one) each open and close the mod's box once, the game's window
 /// and the player's own Stat Window setting are never touched, and the two rows hold
 /// different keys (F1 and F4) as the player gave them; giving one row the other's key is the Controls page's rule for two rows
@@ -1614,20 +1614,20 @@ fn owner1127a_stats_box_keys_body() {
         assert_eq!(probe.press(&mut rm, "f1", pc), Pressed { mod_box: false, game_window: false, controls: true }, "{note}: F1 is Controls'");
         // the player gives the mod's row F1 (Controls' key): Controls is left with none, and the page says so
         let said = give_key(mod_row, "f1", pc).unwrap_or_default();
-        assert!(said.contains("Toggle Stats Box: F1") && said.contains("Controls has no key now"), "{note}: {said}");
+        assert!(said.contains("Toggle Stats: F1") && said.contains("Controls has no key now"), "{note}: {said}");
         assert_eq!((key_of(stat).as_deref(), key_of(controls).as_deref()), (Some("f4"), Some("")), "{note}: the rows hold F4 and nothing");
         assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: the mod's F1 flips the box once");
         assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: the game's F4 flips the box once, with the mod's row on F1");
         // the mod's row given the game's key swaps (the page's rule): the Stat Window row takes F1, each key still flips the box once
         let said = give_key(mod_row, "f4", pc).unwrap_or_default();
-        assert!(said.contains("Toggle Stats Box: F4") && said.contains("Stat Window: F1"), "{note}: the swap is said: {said}");
+        assert!(said.contains("Toggle Stats: F4") && said.contains("Stat Window: F1"), "{note}: the swap is said: {said}");
         assert_eq!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").as_deref(), Some("f4"));
         assert_eq!(key_of(stat).as_deref(), Some("f1"));
         assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: F4, now the mod's row's");
         assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: F1, now the Stat Window row's, asks the box through the game's key");
         // and the other way: the Stat Window row given F4 back swaps again; the mod's row has F1
         let said = give_key(stat, "f4", pc).unwrap_or_default();
-        assert!(said.contains("Stat Window: F4") && said.contains("Toggle Stats Box: F1"), "{note}: {said}");
+        assert!(said.contains("Stat Window: F4") && said.contains("Toggle Stats: F1"), "{note}: {said}");
         assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: the mod's F1");
         assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: the game's F4");
         // the mod off: F4 is the game's (it turns the game's own window), and the mod's F1 does nothing at all
@@ -1641,7 +1641,7 @@ fn owner1127a_stats_box_keys_body() {
     crate::settings::testing::reset(false);
 }
 
-/// Owner's files 2026-11-27: every "stats box shown" was followed at once by "stats box hidden": one press of the mod's key ran
+/// Every "stats window shown" was followed at once by "stats window hidden": one press of the mod's key ran
 /// `toggle_stats_box` twice. One press of the mod's key, and one press of the game's Stat Window key, flips the box exactly once,
 /// also after the mod was rebuilt (reloaded, disabled and enabled again) as entering the world or loading a profile does it.
 #[test]
@@ -1682,9 +1682,9 @@ fn owner1127a_one_press_body() {
     crate::settings::testing::reset(false);
 }
 
-// ---- the owner's picture 2026-11-27h: a mod window between the minimap's picture and its ring -----------------------------
+// ---- A mod window between the minimap's picture and its ring -----------------------------
 
-/// Owner's picture 2026-11-27h (`1-casting-window-between-minimap-and-ring.png`): the Frames mod's Casting window was hidden
+/// The Frames mod's Casting window was hidden
 /// behind the round minimap's picture but drawn over the ring around it. The minimap is one piece now, under every mod window:
 /// a mod window opened over the circle (here a real ImGui window filled with pure blue, opened after the minimap, as the
 /// Casting window was) covers the picture and the ring alike, and stays over both after the minimap goes away and comes back

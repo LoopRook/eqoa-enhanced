@@ -2626,7 +2626,7 @@ mod tests {
         let config = Scratch::new();
         let mods = Scratch::new();
         crate::test_build::bundled::install_bundled_mods(&mods.0, Some(&config.0)).unwrap();
-        // (a disabled bundled package: Target of Target; the Stats Box played this part until it left the bundle, 2026-11-27)
+        // (a disabled bundled package: Target of Target; the stats window mod played this part until it left the bundle, 2026-11-27)
         round7c_bind_older_release(&config.0, &mods.0, &[("eqoa_bag_viewer", true), ("eqoa_target_of_target", false)]);
         let manager = gpu.manager(&mods.0, Some(config.0.clone()));
         let entry = |id: &str| manager.entries().iter().find(|e| e.metadata.id == id).unwrap().enabled_intent;
@@ -2875,7 +2875,7 @@ mod tests {
             "eqoa_mana_bars",
             "eqoa_hud_numbers",
         ];
-        // the three bundled HUD mods and the Stats Box, now an example (docs/modding/examples): the one of the four with a
+        // the three bundled HUD mods and the stats window mod, now an example (docs/modding/examples): the one of the four with a
         // Controls row, so it is the case that the row goes when the mod is turned off
         for file in crate::test_build::example_mods::with_bundled() {
             if ids
@@ -2915,7 +2915,7 @@ mod tests {
             lua(&manager, id).load(assertion).exec().unwrap();
         }
         for id in ids {
-            // the mod's own rows as it registered them: the fixed bundled ones and the dynamic ones (the Stats Box's, an
+            // the mod's own rows as it registered them: the fixed bundled ones and the dynamic ones (the stats window mod's, an
             // example mod since 2026-11-27, is dynamic): never an empty list, so the checks below are never vacuous
             let items = crate::modhost::ui::toggles::item_ids_of(id);
             assert!(!items.is_empty(), "{id} registered its option rows");

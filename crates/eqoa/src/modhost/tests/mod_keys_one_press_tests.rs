@@ -1,4 +1,4 @@
-// 2026-11-27, the owner's rule: in a mod's window one press of a key does one thing. Esc (or the x) closes or leaves THAT
+// In a mod's window one press of a key does one thing. Esc (or the x) closes or leaves THAT
 // window and nothing else happens; a key typed into a text box is that text box's and nobody else's. Night audit Job B,
 // findings H1 (keys typed into one mod's text box reached every mod), H2 (one mod could hold Escape, so one Esc closed every
 // window, and the window left after another closed let the next Esc through to the Start menu), L3 (Social: Esc while
@@ -429,7 +429,7 @@ fn one_press_l1_body() {
     play.chat_history_key(99, false);
 }
 
-/// The Stats Box mod with the HUD claims its `eqoa.hud.hide("stat_window")` goes to (the runtime publishes them each frame).
+/// The stats window mod mod with the HUD claims its `eqoa.hud.hide("stat_window")` goes to (the runtime publishes them each frame).
 fn keys_stats_box(claims: &std::rc::Rc<std::cell::RefCell<crate::modhost::ui::hud_claims::HudClaimsRegistry>>) -> (Mod, crate::modhost::ui::hud_claims::VisibilityLease) {
     keys_hud_mod("eqoa_stats_box", claims)
 }
@@ -440,7 +440,7 @@ fn keys_hud_mod(
     claims: &std::rc::Rc<std::cell::RefCell<crate::modhost::ui::hud_claims::HudClaimsRegistry>>,
 ) -> (Mod, crate::modhost::ui::hud_claims::VisibilityLease) {
     use std::{cell::RefCell, rc::Rc};
-    // a bundled mod, or one kept as an example (the Stats Box, docs/modding/examples, since 2026-11-27)
+    // a bundled mod, or one kept as an example (the stats window mod, docs/modding/examples, since 2026-11-27)
     let dir = if crate::test_build::example_mods::FILES.iter().any(|f| f.package == id) {
         crate::test_build::example_mods::dir(id).parent().unwrap().canonicalize().unwrap()
     } else {
@@ -465,13 +465,13 @@ fn keys_hud_mod(
     (Mod { host, bridge, vm, dir: None }, lease)
 }
 
-/// The lead's request (owner's logs 2026-11-27: "stats box shown" then "stats box hidden" in pairs). On the real key route
+/// The request ("stats window shown" then "stats window hidden" in pairs). On the real key route
 /// (`Runtime::scripted_key` -> `route_key` -> `input.key` -> the mod's binding; the game's side as the viewer does it:
 /// `KeyEdge`, then `Play::toggle_stat_window` for a key sent on as F4), PC interface, the game's Stat Window setting On, the
 /// mod's own key given F1 on Controls (Controls is left with none): one press of F1 flips the box exactly once, one press of
 /// F4 flips it exactly once, a held key's repeats do not flip it again, and a second mod (a binding with F1 as its default, a
 /// `hud.piece_requested` listener) is never fired or told. "Exactly once" is read twice: from the box's switch, and from the
-/// mod's own log, which writes one "Stats Box: <who> asked" line per flip (so two flips on one press are seen as two lines).
+/// mod's own log, which writes one "stats window mod: <who> asked" line per flip (so two flips on one press are seen as two lines).
 /// Control: the same F1 with the mod's key unbound does nothing to the box.
 #[test]
 fn one_press_stats_box_f1_and_f4_each_flip_the_box_once_on_the_real_key_route() {
@@ -522,10 +522,10 @@ fn one_press_stats_box_body() {
         keys_core::flush_deferred();
         frames(mods, context, 2);
         crate::modhost::ui::hud_claims::publish_claims(&claims.borrow());
-        // (the box's switch was the game's Stat Window setting until the Stats Box left the bundle on 2026-11-27: since then
+        // (the box's switch was the game's Stat Window setting until the stats window mod left the bundle on 2026-11-27: since then
         // it is the mod's own option, and that assertion went with the client's special case)
-        // one line in the mod's log for each flip ("Stats Box: <who> asked; the box is now ...")
-        let flips = stats.host.drain_logs().unwrap().iter().filter(|l| l.contains("Stats Box: ") && l.contains(" asked")).count();
+        // one line in the mod's log for each flip ("stats window mod: <who> asked; the box is now ...")
+        let flips = stats.host.drain_logs().unwrap().iter().filter(|l| l.contains("Stats window: ") && l.contains(" asked")).count();
         assert_eq!(flips, usize::from(box_on() != box_before), "{name}: one log line per flip, and as many flips as the box shows");
         (box_on() != box_before, controls)
     };

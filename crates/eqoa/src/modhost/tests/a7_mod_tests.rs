@@ -331,7 +331,7 @@ fn assert_window_fits_horizontally(name: &str, label: &str) {
     );
 }
 
-/// Owner test 2026-11-23: a group search that came back empty looked the same as one never made ("No group search
+/// a test in play: a group search that came back empty looked the same as one never made ("No group search
 /// results yet"), and "Searching..." was hidden once registration was known. The tab now hears the answer (even an
 /// empty one) and says "Nobody found". Negative control: before any answer the note is the old "No group search results
 /// yet"; the same events with players give a count, not "nobody".

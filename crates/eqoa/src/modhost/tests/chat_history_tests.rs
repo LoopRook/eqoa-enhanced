@@ -1,4 +1,4 @@
-//! `eqoa.ChatHistory()` and the bundled Wereoxxs chat scroller.
+//! `eqoa.ChatHistory()` and the bundled chat scroller.
 use crate::modhost::vm::host::{Host, Snapshot};
 use std::fs;
 use std::path::{Path, PathBuf};

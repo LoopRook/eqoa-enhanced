@@ -529,7 +529,7 @@ fn the_automatic_helpers_do_not_listen_to_the_world_unless_one_is_on() {
     assert!(boolean(&lua, "H.any_auto()"));
 }
 
-/// Owner 2026-11-26: Bank starts ON for a character with no saved choice (a mark to bank is a clear instruction); Sell junk
+/// Bank starts ON for a character with no saved choice (a mark to bank is a clear instruction); Sell junk
 /// and Restock (which sell and spend) start OFF; a saved choice, off included, is kept, and another character is unaffected.
 #[test]
 fn line4_bank_starts_on_for_a_fresh_character_the_others_off_and_a_saved_off_stays_off() {
@@ -561,7 +561,7 @@ fn line4_bank_starts_on_for_a_fresh_character_the_others_off_and_a_saved_off_sta
     assert!(boolean(&bad, "H.auto_on('bank')"), "negative control: an unsaved off comes back on");
 }
 
-/// Owner 2026-11-26: no "Open bank" button; the Bank tab refreshes itself the same way (the mod's hidden bank session)
+/// No "Open bank" button; the Bank tab refreshes itself the same way (the mod's hidden bank session)
 /// whenever a banker is in reach and the tab is shown: once on showing the tab, not every frame, again when the session it
 /// held has ended; out of reach it asks nothing.
 #[test]
@@ -765,7 +765,7 @@ fn fix2_item3_one_ware_that_cannot_be_bought_does_not_stop_the_others_and_a_cut_
 }
 
 /// An item the player takes out of the bank loses its bank mark, whichever way it was taken (the server's own answer is what
-/// is heard); a deposit marks nothing, and what is not taken keeps its mark. (Owner's report 2026-11-26: a withdrawn item was
+/// is heard); a deposit marks nothing, and what is not taken keeps its mark. (a withdrawn item was
 /// banked again at the next visit.)
 #[test]
 fn line3_an_item_taken_out_of_the_bank_loses_its_bank_mark() {

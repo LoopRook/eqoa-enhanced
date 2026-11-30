@@ -193,8 +193,8 @@ pub(crate) mod settings_write_tests;
 pub(crate) mod weapon_sets_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/wereoxxs_test.rs"]
-pub(crate) mod wereoxxs_test;
+#[path = "tests/chat_ui_tests.rs"]
+pub(crate) mod chat_ui_tests;
 pub(crate) mod chat_history;
 #[cfg(desktop)]
 pub(crate) mod vm;

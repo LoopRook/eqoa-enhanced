@@ -138,10 +138,10 @@ pub fn reset_input_state() {
 }
 
 /// The input state when a world is left (`Core::reset`: a zone, a teleport, a respawn, a disconnect): everything of
-/// `reset_input_state`, except the claims of a legacy package (its owner names carry `:legacy:`). The legacy API
+/// `reset_input_state`, except the claims of a package with no `mod.json` (its owner names carry `:legacy:`). The legacy API
 /// has no "claims end with the world" rule: a package claims its key hook and its rotated d-pad once and its own code
 /// never claims them again (`Input.Update` only suspends them while the game is not in a world), so a package that
-/// claimed before a zone lost them for good (owner audit 2026-11-24, the ARPG and Wereoxxs ability bars' d-pad). Claims
+/// claimed before a zone lost them for good. Claims
 /// of the eqoa/1 API (`eqoa.input.claim`, `capture_text`) do end with the world, as the spec says, and the mods claim
 /// them again on `world.entered`.
 pub fn reset_input_state_for_world() {
@@ -423,7 +423,7 @@ pub(crate) fn route_mod_key_based(
 
 // ---- one press does one thing: who hears a key ----------------------------------------------------------------------
 //
-// The owner's rule (2026-11-27): in a mod's window one press of a key does one thing. A key typed into a mod's text box is
+// The rule: in a mod's window one press of a key does one thing. A key typed into a mod's text box is
 // that text box's and no other mod's: while a mod's text editor holds the keyboard (`eqoa.input.capture_text`), `input.key`
 // goes to the mods holding it and to no other. Escape goes to one window: the mod window that holds it (the newest
 // `eqoa.input.claim("Escape")`, or the window the player last clicked), and when that window lets go the next in line
@@ -450,7 +450,7 @@ fn key_audience(key: &Key, editor: bool) -> Option<Rc<[u64]>> {
 
 const ESCAPE: u8 = 0x1B;
 
-/// Whether a claim's owner is an `eqoa.input.claim` of a mod (`"\u{1f}<vm>:native:<id>"`), not a legacy package's.
+/// Whether a claim's owner is an `eqoa.input.claim` of a mod (`"\u{1f}<vm>:native:<id>"`), not a package with no `mod.json`'s.
 fn native_claim(owner: &str) -> bool {
     owner_vm(owner).is_some() && owner.contains(":native:")
 }
@@ -462,16 +462,16 @@ fn escape_live(owner: &str) -> bool {
 }
 
 /// The mod whose window holds Escape now: the newest claim whose mod can act on it. `None` with no such claim (Escape is
-/// then every mod's, and the game's), or while a legacy package holds Escape.
+/// then every mod's, and the game's), or while a package with no `mod.json` holds Escape.
 pub(crate) fn escape_holder_vm() -> Option<u64> {
     let line: Vec<String> = INPUT_STATE.with(|s| s.borrow().escape_line.iter().map(|(o, _)| o.clone()).collect());
     line.iter().rev().find(|o| escape_live(o)).and_then(|o| owner_vm(o))
 }
 
 impl InputState {
-    /// `key_claims`' Escape follows the line: the newest claim is the owner on record (what `GetKeyOwner` and a legacy
+    /// `key_claims`' Escape follows the line: the newest claim is the one on record (what `GetKeyOwner` and a legacy
     /// package's `AcquireKey` see). Who hears an Escape press and whether the game gets it are worked out at the press
-    /// from the claims whose mods can act on it (`escape_holder_vm`, `escape_suppressed`). A legacy package's hold on Escape
+    /// from the claims whose mods can act on it (`escape_holder_vm`, `escape_suppressed`). A package with no `mod.json`'s hold on Escape
     /// is never touched (a mod's claim is refused while one is held: `escape_claimable`).
     fn mirror_escape(&mut self) {
         match self.escape_line.last() {
@@ -809,7 +809,7 @@ pub fn is_text_capture_active() -> bool {
 }
 
 /// Native editors retain their own controls, but typed keys must not activate
-/// another mod's binds or the legacy legacy chat owner's ordinary hotkeys.
+/// another mod's binds or the ordinary hotkeys of the chat's claim.
 pub(crate) fn mod_binding_allowed(vm: u64) -> bool {
     if !is_text_capture_active() {
         return true;
@@ -966,13 +966,13 @@ mod tests {
 
 
 
-    /// A legacy package claims its key hook and its rotated d-pad once, and nothing in the legacy API tells it a world
-    /// ended: `Core::reset` (a zone, a teleport, a respawn) kept none of them (owner audit 2026-11-24: the ARPG and
-    /// Wereoxxs bars' d-pad rotation was gone after the first zone). A legacy package's claims stay; an eqoa/1 mod's end with
+    /// A package with no `mod.json` claims its key hook and its rotated d-pad once, and nothing in the legacy API tells it a world
+    /// ended: `Core::reset` (a zone, a teleport, a respawn) kept none of them (two bar mods and
+    /// the bars' d-pad rotation was gone after the first zone). A package with no `mod.json`'s claims stay; an eqoa/1 mod's end with
     /// the world, as the spec says, and its text capture too.
     #[test]
     fn a_zone_keeps_the_host_claims_and_ends_the_eqoa_ones() {
-        let legacy = "\u{1f}5:legacy:arpg".to_string();
+        let legacy = "\u{1f}5:legacy:bars".to_string();
         let native = "\u{1f}6:native:1".to_string();
         let set = |legacy: &str, native: &str| {
             INPUT_STATE.with(|s| {

@@ -1,4 +1,4 @@
-//! Full integration test suite for the unchanged wereoxxs_ui package.
+//! Full integration test suite for the chat UI package.
 //! Validates discovery, multi-module packaging, full 13-module native adapter surface,
 //! callbacks (Settings, Save, Load, DisableScript, OnEject), multi-frame rendering, and GPU pipeline.
 
@@ -18,7 +18,7 @@ struct ScratchDir(PathBuf);
 fn host_review_reference_requires_explicit_environment() {
     if std::env::var_os("EQOA_LEGACY_REFERENCE").is_none() {
         assert!(
-            std::panic::catch_unwind(find_wereoxxs_scripts_root).is_err(),
+            std::panic::catch_unwind(find_chat_ui_scripts_root).is_err(),
             "unset reference must fail rather than silently find a developer folder"
         );
     }
@@ -141,7 +141,7 @@ impl ScratchDir {
     fn new() -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "eqoa-wereoxxs-test-{}-{}",
+            "eqoa-chat-ui-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
@@ -158,12 +158,12 @@ impl Drop for ScratchDir {
 
 // Fixture tests are explicitly ignored in plain CI runs. Opting in with
 // --include-ignored requires a valid pinned checkout; no developer fallback.
-fn find_wereoxxs_scripts_root() -> PathBuf {
+fn find_chat_ui_scripts_root() -> PathBuf {
     let reference = std::env::var_os("EQOA_LEGACY_REFERENCE")
         .expect("needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)");
     let scripts = PathBuf::from(reference).join("scripts");
     assert!(
-        scripts.join("wereoxxs_ui/wereoxxs_ui.lua").is_file(),
+        scripts.join("chat_ui/chat_ui.lua").is_file(),
         "EQOA_LEGACY_REFERENCE must contain the pinned scripts tree: {}",
         scripts.display()
     );
@@ -193,7 +193,7 @@ impl TestGpu {
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(a) => a,
             Err(e) => {
-                eprintln!("SKIP wereoxxs GPU fixture: {e}");
+                eprintln!("SKIP chat UI GPU fixture: {e}");
                 return None;
             }
         };
@@ -232,7 +232,7 @@ impl TestGpu {
 
     fn render(&mut self) -> usize {
         let target = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("wereoxxs test target"),
+            label: Some("chat UI test target"),
             size: wgpu::Extent3d {
                 width: 1024,
                 height: 768,
@@ -319,7 +319,7 @@ fn host_claimed_enter_focuses_addon_input_and_say_window_stays_closed() {
 
 #[test]
 #[ignore = "needs EQOA_LEGACY_REFERENCE (pinned legacy 4026d5c / legacy UI 6f2d125)"]
-fn live_regression_enter_after_focus_cleanup_reaches_wereoxxs_not_game_chat() {
+fn live_regression_enter_after_focus_cleanup_reaches_the_chat_ui_not_game_chat() {
     replay_live_enter(true);
 }
 
@@ -328,12 +328,12 @@ fn replay_live_enter(focus_cleanup: bool) {
     use winit::keyboard::{Key, KeyCode, NamedKey, PhysicalKey};
 
     crate::modhost::ui::input::reset_input_state();
-    let root = find_wereoxxs_scripts_root();
+    let root = find_chat_ui_scripts_root();
     let disc = discovery::discover(&root);
     let addon = disc
         .addons
         .iter()
-        .find(|a| a.name == "wereoxxs_ui")
+        .find(|a| a.name == "chat_ui")
         .unwrap();
 
     let Some(mut gpu) = TestGpu::new() else {
@@ -360,19 +360,19 @@ fn replay_live_enter(focus_cleanup: bool) {
     let win_table: Table = host.lua.globals().get("windows").unwrap();
     win_table.set("chat", true).unwrap();
 
-    // Frame 2: Pump wereoxxs_ui so PumpEnterKey claims Enter
+    // Frame 2: Pump chat_ui so PumpEnterKey claims Enter
     gpu.begin();
     bridge.invoke(|| host.run_addon(addon)).unwrap();
     gpu.render();
 
-    // Verify Enter is claimed and suppressed by wereoxxs_ui
+    // Verify Enter is claimed and suppressed by chat_ui
     assert!(
         crate::modhost::ui::input::is_key_claimed(0x0D),
-        "Enter must be claimed by wereoxxs_ui"
+        "Enter must be claimed by chat_ui"
     );
     assert!(
         crate::modhost::ui::input::is_key_suppressed(0x0D),
-        "Enter must be suppressed by wereoxxs_ui"
+        "Enter must be suppressed by chat_ui"
     );
 
     if focus_cleanup {
@@ -406,15 +406,15 @@ fn replay_live_enter(focus_cleanup: bool) {
             play.chat_key("", false);
         }
         assert_eq!(play.mode, 0, "physical Enter must not open the game's chat");
-        assert_eq!(owner, Owner::Addon, "Enter down and up belong to Wereoxxs");
+        assert_eq!(owner, Owner::Addon, "Enter down and up belong to the chat UI");
     }
 
-    // Frame 3: wereoxxs_ui runs PumpEnterKey, polls key events, and requests focus
+    // Frame 3: chat_ui runs PumpEnterKey, polls key events, and requests focus
     gpu.begin();
     bridge.invoke(|| host.run_addon(addon)).unwrap();
     gpu.render();
 
-    // Verify that wereoxxs_ui consumed focus_requested via ImGui.SetKeyboardFocusHere()
+    // Verify that chat_ui consumed focus_requested via ImGui.SetKeyboardFocusHere()
     let focus_requested: bool = host
         .lua
         .load("return chat_state.focus_requested")
@@ -447,12 +447,12 @@ fn host_unclaimed_enter_opens_say_window_as_before() {
     use winit::keyboard::{Key, NamedKey};
 
     crate::modhost::ui::input::reset_input_state();
-    let root = find_wereoxxs_scripts_root();
+    let root = find_chat_ui_scripts_root();
     let disc = discovery::discover(&root);
     let addon = disc
         .addons
         .iter()
-        .find(|a| a.name == "wereoxxs_ui")
+        .find(|a| a.name == "chat_ui")
         .unwrap();
 
     let Some(mut gpu) = TestGpu::new() else {
@@ -518,12 +518,12 @@ fn host_addon_focused_typing_does_not_leak_keys_to_game() {
     use winit::keyboard::{Key, NamedKey, SmolStr};
 
     crate::modhost::ui::input::reset_input_state();
-    let root = find_wereoxxs_scripts_root();
+    let root = find_chat_ui_scripts_root();
     let disc = discovery::discover(&root);
     let addon = disc
         .addons
         .iter()
-        .find(|a| a.name == "wereoxxs_ui")
+        .find(|a| a.name == "chat_ui")
         .unwrap();
 
     let Some(mut gpu) = TestGpu::new() else {
@@ -558,7 +558,7 @@ fn host_addon_focused_typing_does_not_leak_keys_to_game() {
     // Enter pressed
     crate::modhost::ui::input::record_key_event(0x0D, true);
 
-    // Frame 3: wereoxxs_ui consumes Enter from PollKeyEvents and calls SetKeyboardFocusHere()
+    // Frame 3: chat_ui consumes Enter from PollKeyEvents and calls SetKeyboardFocusHere()
     gpu.begin();
     bridge.invoke(|| host.run_addon(addon)).unwrap();
     gpu.render();
@@ -623,12 +623,12 @@ fn host_claimed_unsuppressed_key_delivers_to_addon_and_reaches_game() {
     use winit::keyboard::{Key, SmolStr};
 
     crate::modhost::ui::input::reset_input_state();
-    let root = find_wereoxxs_scripts_root();
+    let root = find_chat_ui_scripts_root();
     let disc = discovery::discover(&root);
     let addon = disc
         .addons
         .iter()
-        .find(|a| a.name == "wereoxxs_ui")
+        .find(|a| a.name == "chat_ui")
         .unwrap();
     let host = Host::for_addon(addon).unwrap();
     let _bridge = Bridge::install(&host).unwrap();
@@ -684,12 +684,12 @@ fn host_dialog_receives_enter_even_when_addon_suppresses_enter() {
     use winit::keyboard::{Key, NamedKey};
 
     crate::modhost::ui::input::reset_input_state();
-    let root = find_wereoxxs_scripts_root();
+    let root = find_chat_ui_scripts_root();
     let disc = discovery::discover(&root);
     let addon = disc
         .addons
         .iter()
-        .find(|a| a.name == "wereoxxs_ui")
+        .find(|a| a.name == "chat_ui")
         .unwrap();
 
     let Some(mut gpu) = TestGpu::new() else {
@@ -716,18 +716,18 @@ fn host_dialog_receives_enter_even_when_addon_suppresses_enter() {
     let win_table: Table = host.lua.globals().get("windows").unwrap();
     win_table.set("chat", true).unwrap();
 
-    // Frame 2: Pump wereoxxs_ui so PumpEnterKey claims & suppresses Enter
+    // Frame 2: Pump chat_ui so PumpEnterKey claims & suppresses Enter
     gpu.begin();
     bridge.invoke(|| host.run_addon(addon)).unwrap();
     gpu.render();
 
     assert!(
         crate::modhost::ui::input::is_key_claimed(0x0D),
-        "Enter must be claimed by wereoxxs_ui"
+        "Enter must be claimed by chat_ui"
     );
     assert!(
         crate::modhost::ui::input::is_key_suppressed(0x0D),
-        "Enter must be suppressed by wereoxxs_ui"
+        "Enter must be suppressed by chat_ui"
     );
 
     // Enter key event
@@ -850,13 +850,13 @@ fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat(
     use crate::modhost::vm::storage::Storage;
 
     crate::modhost::ui::input::reset_input_state();
-    let root = find_wereoxxs_scripts_root();
+    let root = find_chat_ui_scripts_root();
     let disc = discovery::discover(&root);
     let addon = disc
         .addons
         .iter()
-        .find(|a| a.id == "wereoxxs_ui")
-        .expect("wereoxxs_ui must be discovered");
+        .find(|a| a.id == "chat_ui")
+        .expect("chat_ui must be discovered");
 
     let Some(mut gpu) = TestGpu::new() else {
         return;
@@ -893,8 +893,8 @@ fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat(
     let mut snap = rich_in_game_snapshot();
     gpu.frame(&mut manager, snap.clone());
 
-    // Enable wereoxxs_ui
-    manager.queue(Command::Enable("wereoxxs_ui".into(), true));
+    // Enable chat_ui
+    manager.queue(Command::Enable("chat_ui".into(), true));
     gpu.frame(&mut manager, snap.clone());
     gpu.frame(&mut manager, snap.clone());
 
@@ -925,7 +925,7 @@ fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat(
     );
 
     // Escape with chat claimed opens the start menu (mode 13).
-    // Wereoxxs's show_while_paused deliberately calls UI.EnableChatWindow,
+    // A chat UI mod's show_while_paused deliberately calls UI.EnableChatWindow,
     // so the Enable call is honoured and the game chat may draw in the start menu (parity).
     snap.start_menu = true;
     snap.ui_mode = 13;
@@ -933,18 +933,18 @@ fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat(
 
     assert!(
         crate::hud::modhud::chat_window_visible(),
-        "Wereoxxs EnableChatWindow during pause/start menu must be honoured"
+        "The chat UI's EnableChatWindow during pause/start menu must be honoured"
     );
     let mut recorder_menu = TestBlitRecorder::default();
     crate::hud::modhud::draw_chat_window(&mut wnd, &vui, &mut recorder_menu, 1000, 0.016);
     assert!(
         !recorder_menu.blits.is_empty(),
-        "game chat may draw in the start menu when Wereoxxs unhides it for pause"
+        "game chat may draw in the start menu when the chat UI unhides it for pause"
     );
 
     // Negative Control: Unclaimed chat (hide_game_chat = false)
     write_profile(&[("hide_game_chat", false)]);
-    manager.queue(Command::Load("wereoxxs_ui".into()));
+    manager.queue(Command::Load("chat_ui".into()));
     snap.start_menu = false;
     snap.ui_mode = 0;
     gpu.frame(&mut manager, snap.clone());
@@ -973,13 +973,13 @@ fn host_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
     use crate::modhost::ui::hud_claims::published_visibility;
 
     crate::modhost::ui::input::reset_input_state();
-    let root = find_wereoxxs_scripts_root();
+    let root = find_chat_ui_scripts_root();
     let disc = discovery::discover(&root);
     let addon = disc
         .addons
         .iter()
-        .find(|a| a.id == "wereoxxs_ui")
-        .expect("wereoxxs_ui must be discovered");
+        .find(|a| a.id == "chat_ui")
+        .expect("chat_ui must be discovered");
 
     let Some(mut gpu) = TestGpu::new() else {
         return;
@@ -1019,8 +1019,8 @@ fn host_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
 
     let snap = rich_in_game_snapshot();
 
-    // Enable wereoxxs_ui and run 2 frames to establish claims
-    manager.queue(Command::Enable("wereoxxs_ui".into(), true));
+    // Enable chat_ui and run 2 frames to establish claims
+    manager.queue(Command::Enable("chat_ui".into(), true));
     gpu.frame(&mut manager, snap.clone());
     gpu.frame(&mut manager, snap.clone());
 
@@ -1035,7 +1035,7 @@ fn host_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
     let entry = manager
         .entries()
         .into_iter()
-        .find(|e| e.metadata.id == "wereoxxs_ui")
+        .find(|e| e.metadata.id == "chat_ui")
         .unwrap();
     assert_eq!(entry.status, Status::Enabled);
 
@@ -1049,7 +1049,7 @@ fn host_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
     let failed_entry = manager
         .entries()
         .into_iter()
-        .find(|e| e.metadata.id == "wereoxxs_ui")
+        .find(|e| e.metadata.id == "chat_ui")
         .unwrap();
     assert_eq!(failed_entry.status, Status::Failed);
 

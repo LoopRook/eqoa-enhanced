@@ -79,7 +79,7 @@ pub(crate) fn owned_by(vm: u64, current: impl Fn(i32) -> Option<[f32; 2]>) -> Op
     })
 }
 
-/// `world`'s pin was taken away by its owner's own `clear_waypoint`.
+/// `world`'s pin was taken away by the owning mod's own `clear_waypoint`.
 pub(crate) fn cleared(world: i32) {
     OWNED.with(|pins| pins.borrow_mut().retain(|pin| pin.world != world));
 }

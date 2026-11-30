@@ -428,7 +428,7 @@ fn a7_guild_roster_motd_rank_actions_wire_parity_and_no_disband_or_quit() {
     let host = host_all();
     step(&mut p, &host);
 
-    // Owner requirement: disband and quit keep the game's own prompt and are NOT offered on eqoa.actions.
+    // Disband and quit keep the game's own prompt and are NOT offered on eqoa.actions.
     host.execute(
         r#"
         for _, bad in ipairs({"guild_disband", "guild_quit", "guild_leave", "disband_guild", "quit_guild"}) do

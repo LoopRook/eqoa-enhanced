@@ -137,7 +137,7 @@ impl Bv {
         // Auto-loot looks at the world every frame in the tests (a quarter second apart in play; the crowd tests in
         // `bv_busy_scene` keep the real interval)
         self.lua().load("require('bags').AUTO_POLL_SECS = 0").exec().unwrap();
-        // "Corpses in Bag Viewer" and "Merchants in Bag Viewer" are on by default (the owner, 2026-11-28): they hold the
+        // "Corpses in Bag Viewer" and "Merchants in Bag Viewer" are on by default: they hold the
         // loot, merchant and bank windows whole and open the window for what the player opens. These sessions are about the
         // window with the game's own windows and an idle viewer holding nothing; a test of the options on turns them on
         // (`trade_option`), and `bag_trade_tests` and `items_tests` cover them.
@@ -517,7 +517,7 @@ fn a_bag_viewer_tooltip_body() {
     let tail = &helm[at + 1..];
     assert_eq!(tail.len(), 3, "{helm:?}");
     assert!(tail.iter().all(|l| l.ends_with("|muted")) && tail[2].ends_with("...|muted"), "{helm:?}");
-    // owner test 2026-11-23: a misc or crafting item (no wear slot) has no class or race rule, so its card says nothing
+    // a test in play: a misc or crafting item (no wear slot) has no class or race rule, so its card says nothing
     // about classes or races (it used to say "All classes"); the gear above keeps its lines.
     // Negative control: the cards above (the sword, ring, robe, cloak, helm are gear) still carry their Class lines
     for (slot, name) in [(2, "Healing Potion"), (7, "Rat Pelt")] {
@@ -550,7 +550,7 @@ fn a_bag_viewer_tooltip_body() {
     bv.clean();
 }
 
-/// Owner test 2026-11-23: a mix of crafting and misc items was dimmed. The class, race and level rules (`can_use`)
+/// a test in play: a mix of crafting and misc items was dimmed. The class, race and level rules (`can_use`)
 /// are the game's for gear only (`wear_slot != -1`); so only gear the character cannot use is dimmed.
 #[test]
 fn a_bag_viewer_dims_only_gear_the_character_cannot_use_never_crafting_or_misc_items() {
@@ -2828,7 +2828,7 @@ fn round65_bag_viewer_auto_loot_option_takes_all_but_junk_on_killed_target_body(
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-/// Owner 2026-11-25: Auto-loot switched on AFTER the kill. Your hits are remembered whether or not Auto-loot is on, so a
+/// Auto-loot switched on AFTER the kill. Your hits are remembered whether or not Auto-loot is on, so a
 /// corpse of your own recent kill that is already lying there is taken when it is switched on.
 #[test]
 fn owner1125b_auto_loot_switched_on_after_the_kill_takes_your_recent_kill() {
@@ -2982,7 +2982,7 @@ fn round65_fix_bag_viewer_auto_loot_waits_while_in_combat_body() {
     bv.frames(2);
 
     // auto-attack on a live creature is a fight; the game leaves it on after the creature dies, and then it is not
-    // (fix round 6, owner log 2026-11-19: corpses waited "in combat (auto-attack is on)" long after the kill)
+    // (fix round 6, a log of the live game: corpses waited "in combat (auto-attack is on)" long after the kill)
     bv.play.bags_spawn_npc(9203, "a rat", 0, 1, [2.0, 0.0, 0.0]);
     bv.play.bags_spawn_npc(9204, "a second rat", 0, 1, [3.0, 0.0, 0.0]);
     bv.play.bags_target_sync(9203);
@@ -3077,7 +3077,7 @@ fn round65_fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses_body() {
     assert_eq!(declared, used, "declared actions must equal the actions the mod calls");
 }
 
-/// Owner test of round 6.5 (a, b): the corpse button opens the nearest corpse into the Corpse tab and SHOWS its
+/// The corpse button opens the nearest corpse into the Corpse tab and SHOWS its
 /// items, without the game's window and without taking anything; stale loot-request bookkeeping (a request the
 /// server never answered) must not turn the mod's open into a native window.
 #[test]
@@ -3169,7 +3169,7 @@ fn r65fix2_open_corpse(stale: bool) {
     crate::modhost::loot_source::clear();
 }
 
-/// Owner test (c): a merchant that never answers the talk must end the step visibly after the server timeout,
+/// A merchant that never answers the talk must end the step visibly after the server timeout,
 /// not stay on "Opening merchant...".
 #[test]
 fn round65_fix2_unanswered_merchant_talk_fails_visibly() {
@@ -3221,7 +3221,7 @@ fn round65_fix2_unanswered_merchant_talk_fails_visibly_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-/// Owner test (d): a banker who does not answer (out of the server's reach) is told in the result line, for the
+/// A banker who does not answer (out of the server's reach) is told in the result line, for the
 /// open and for a bank action.
 #[test]
 fn round65_fix2_unanswered_bank_requests_fail_visibly() {
@@ -3338,8 +3338,8 @@ fn bv_churn(bv: &mut Bv, tick: usize) {
     }
 }
 
-/// Runs `n` frames in a busy world (a creature in every twentieth slot changing each frame: 35 updates a frame, what the
-/// owner's log shows in a crowded zone)
+/// Runs `n` frames in a busy world (a creature in every twentieth slot changing each frame: 35 updates a frame, what a
+/// log shows in a crowded zone)
 /// and returns what the Bag Viewer cost.
 fn bv_cost(bv: &mut Bv, n: usize) -> BvCost {
     bv_cost_with(bv, n, &mut |_, _| {})
@@ -3415,7 +3415,7 @@ fn bv_busy_scene() -> Option<Bv> {
     Some(bv)
 }
 
-/// Owner log 2026-11-18: with the Bags window open the `hud` time went from about 10 to 22 ms a frame, 7-10 ms of it
+/// a log of the live game: with the Bags window open the `hud` time went from about 10 to 22 ms a frame, 7-10 ms of it
 /// the Bag Viewer's, nearly all of it `eqoa.entities.list` (each call clones and compares every creature in the
 /// zone; the window asked for the list four times a frame). The window, open on a 100-slot pack beside a corpse and
 /// a merchant in a 700-creature zone, must ask for the list at most about twice a second, and cost less per frame
@@ -3498,12 +3498,12 @@ fn round65_fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone_body() {
 
 // ---- Round 6.5 fix round 4, item 2: every open a mod causes stays hidden -------------------------------------------
 
-/// Owner log 2026-11-18: after a hidden open_loot the game's own corpse window showed during auto-loot and batches
+/// a log of the live game: after a hidden open_loot the game's own corpse window showed during auto-loot and batches
 /// ("takeover: loot window left to the game (no request of the holder is waiting for this window ...)"). The live
 /// server closes the corpse after each take (0x0016); the broker asks for it again (0x0015) and the answer (0x0018)
 /// must be the mod's, like the first one: the game's window never shows, and no line of the takeover log says it
 /// was left to the game. `auto_loot` is how the batch starts (the button, or Auto-loot after a kill); `relist` is how
-/// the server goes on after a take: it lists the corpse again by itself right behind its close (what the owner's
+/// the server goes on after a take: it lists the corpse again by itself right behind its close (what the
 /// log shows: no client request before those lists), or only after the broker asks for it (0x0015).
 fn r65fix4_hidden_batch(auto_loot: bool, relist: bool) {
     crate::modhost::api::broker::reset_all_for_test();
@@ -4343,7 +4343,7 @@ fn round65_fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row_body
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 5: Auto-loot stopped for good after the owner's live test (2026-11-18) -------------------
+// ---- Round 6.5 fix round 5: Auto-loot stopped for good after a live test -------------------
 
 /// A creature of yours killed at `pos`: you target it, hit it, it dies (its corpse is where it stood).
 fn r65fix5_kill(bv: &mut Bv, id: u32, pos: [f32; 3]) {
@@ -4361,7 +4361,7 @@ fn r65fix5_asked(log: &[String], id: u32) -> bool {
     log.iter().any(|l| l.contains(&needle))
 }
 
-/// The owner's live sequence (r65-retest3 log, lines 403-483): a corpse with coin only, a corpse the server answers
+/// the live sequence (r65-retest3 log, lines 403-483): a corpse with coin only, a corpse the server answers
 /// with "Out of range." and nothing else (then the player's own Loot click on it, unanswered too), a corpse the player
 /// opens and closes in the game's own window, Take all on a later corpse; then every kill after it must still be
 /// auto-looted.
@@ -4717,9 +4717,9 @@ fn round65_fix5_item2_auto_loot_decisions_are_in_the_game_log_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 6: owner live tests of d221531e (2026-11-19) ---------------------------------------------
+// ---- Round 6.5 fix round 6: live tests of d221531e ---------------------------------------------
 
-/// Item 1, owner log r65-retest4 lines 828-862: the ant died while the player was fighting; the player's attack key on
+/// Item 1, from a log (r65-retest4 lines 828-862): the ant died while the player was fighting; the player's attack key on
 /// the dead target (the game's `attack_press` on a corpse, the only native 0x0015) opened it in the game's own window
 /// (mode 1), and Auto-loot then burned its three tries on "cannot open corpse right now". The corpse it wants is open:
 /// it takes from that session (no open of its own), and says so.
@@ -4802,7 +4802,7 @@ fn round65_fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-/// Item A, owner log eqoa.log 980-1146: the server opened corpses at 3 and 6 units and said "Out of range." at 11, 12,
+/// Item A, from a log (eqoa.log 980-1146): the server opened corpses at 3 and 6 units and said "Out of range." at 11, 12,
 /// 13 and 15; Auto-loot (reach 15) gave up after three refusals. The reach now starts at 9.5 (just under the server's 10) and is learned from the
 /// answers: a kill 12 units off waits ("walk closer"), and opens once the player is within reach.
 #[test]
@@ -4819,7 +4819,7 @@ fn round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body() {
     assert!(!r65fix5_asked(&log, 9050), "12 units is beyond the reach not yet learned (9.5): {log:#?}");
     let alog = r65fix5_auto_log(&bv);
     assert!(alog.iter().any(|l| l.contains("0x235a: waiting: walk closer (12 units; server reach ~10 units)")), "{alog:#?}");
-    bv.play.bags_player_at([6.0, 0.0, 0.0]); // 6 units: what the owner's server opened
+    bv.play.bags_player_at([6.0, 0.0, 0.0]); // 6 units: what the live server opened
     r65fix5_tick(&mut bv);
     let log = crate::modhost::api::window_takeover::take_log_for_test();
     assert!(r65fix5_asked(&log, 9050), "within reach: {log:#?}");
@@ -4831,7 +4831,7 @@ fn round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-/// Item A with the owner's own order (11, 12, 13, 15 refused in a row): four refusals in a row never give up; the corpse
+/// Item A with the live order (11, 12, 13, 15 refused in a row): four refusals in a row never give up; the corpse
 /// opens when the player comes within the learned reach.
 #[test]
 fn round65_fix6_item_a_four_refusals_in_a_row_still_loot_when_closer() {
@@ -4845,7 +4845,7 @@ fn round65_fix6_item_a_four_refusals_in_a_row_still_loot_when_closer_body() {
     r65fix5_kill(&mut bv, 9051, [20.0, 0.0, 0.0]);
     for d in [15.0f32, 13.0, 12.0, 11.0] {
         bv.play.bags_player_at([20.0 - d, 0.0, 0.0]);
-        // what the owner's server answered: the mod forgets nothing, it only waits for the player to come closer
+        // what the live server answered: the mod forgets nothing, it only waits for the player to come closer
         r65fix5_tick(&mut bv);
         let log = crate::modhost::api::window_takeover::take_log_for_test();
         assert!(r65fix5_asked(&log, 9051), "asked from {d} units (nearer than any refusal so far): {log:#?}");
@@ -4870,7 +4870,7 @@ fn round65_fix6_item_a_four_refusals_in_a_row_still_loot_when_closer_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-/// Item 2, owner log r65-retest4: with Auto-loot on in a crowd the mod cost 2.2-4.3 ms a frame, `player.get` 6-25 times
+/// Item 2, from a log (r65-retest4): with Auto-loot on in a crowd the mod cost 2.2-4.3 ms a frame, `player.get` 6-25 times
 /// a frame and 53-70 event deliveries a frame (every creature update, every move of the player). Auto-loot on, window
 /// closed, 700 creatures with 35 updates a frame, the player walking and hits landing every frame: at most 3 event
 /// deliveries and one `player.get` a frame, and (release build) under 0.5 ms a frame.
@@ -4917,7 +4917,7 @@ fn round65_fix6_item2_auto_loot_on_in_a_crowd_is_cheap_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-/// Owner test fix 1 (owner, 2026-11-20: "single item selling should work"): Sell 1 and Sell stack are offered
+/// Sell 1 and Sell stack are offered
 /// whenever a merchant is within reach. With no merchant window open, Bag Viewer talks to the nearest merchant
 /// itself through the hidden session (as Sell junk does), sells, and the game's merchant window (mode 10)
 /// never shows, nor when the server answers the sale with the merchant's list again. With the game's merchant
@@ -5277,7 +5277,7 @@ fn a0_bag_viewer_helper_switches_marks_and_buttons_are_drawn_and_clickable_body(
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-/// 2026-11-24, owner's screenshot: with the game's full map up (M) the Bags window stayed on top of it. Under the map the
+/// With the game's full map up (M) the Bags window stayed on top of it. Under the map the
 /// window draws nothing and takes no click; when the map closes it is drawn again, on the same tab. Auto-loot's poll is not
 /// this window and keeps running (it is not drawing). Control: the same click, map closed, does select the tab.
 #[test]
@@ -5320,7 +5320,7 @@ fn hide_under_map_bag_viewer_body() {
     bv.clean();
 }
 
-/// What the owner's log 2026-11-24 showed (corpse 0x187fc): Auto-loot opens a corpse, the server lists it, the mod asks
+/// What the log 2026-11-24 showed (corpse 0x187fc): Auto-loot opens a corpse, the server lists it, the mod asks
 /// for Take all, and the server closes and lists the corpse again (it does so after the coin it hands over). Replayed
 /// at 60 drawn frames a second with the game stepping on every other frame. `gap` frames pass between the open's list
 /// and the close, `relist_after` frames between the close and the second list. Returns (did the Take all go out, the
@@ -5848,7 +5848,7 @@ fn trade_window_bank_body() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The owner's log findings (2026-11-27, `eqoa-audit-owner-logs-2026-11-27.md` M2): the game's own merchant window opened
+// the log findings (2026-11-27, `eqoa-audit-owner-logs-2026-11-27.md` M2): the game's own merchant window opened
 // three times with no claim held, right after declining the junk sale and twice right after Escape. One press of Esc
 // leaves the mod's window and nothing else opens; the merchant's late list is never the game's window.
 
@@ -6323,7 +6323,7 @@ fn trade_pass_wait_fallback_control_body() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The owner's play on build 4936f2c0 (2026-11-27): the helpers change his target; the "Auction window is a mod" line stays;
+// A play of the game: the helpers change his target; the "Auction window is a mod" line stays;
 // the tooltip's long line runs off the edge. (The Lua-only checks are `bag_owner1127h_tests.rs`.)
 
 fn owner_h_banker_setup(name: &str) -> Option<Bv> {

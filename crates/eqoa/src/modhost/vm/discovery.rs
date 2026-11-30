@@ -417,7 +417,7 @@ fn discover_script_root(script_root: &Path, canonical_root: &Path, ctx: &mut Dis
         }
     }
 
-    // 2. Subdirectories: Native package or Legacy package
+    // 2. Subdirectories: A package with a `mod.json` or one without
     for subdir in subdirs {
         let dir_name = subdir
             .file_name()
@@ -469,7 +469,7 @@ fn discover_script_root(script_root: &Path, canonical_root: &Path, ctx: &mut Dis
                 ctx,
             );
         } else {
-            // Layout 2: Legacy package directory (precedence: <package>.lua, main.lua, init.lua)
+            // Layout 2: a package directory with no `mod.json` (precedence: <package>.lua, main.lua, init.lua)
             parse_legacy_package(&canonical_pkg, &dir_name, ctx);
         }
     }

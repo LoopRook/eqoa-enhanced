@@ -1,7 +1,7 @@
 //! File writes of a mod (`eqoa.files.*`, option toggles) without a disk sync on the frame.
 //!
 //! The atomic replace in `storage.rs` writes a temporary file, `sync_all`s it, then renames it. The sync is
-//! the slow part (over a second on the owner's disk) and it ran on the frame thread. Here the frame does the
+//! the slow part (over a second on a slow disk) and it ran on the frame thread. Here the frame does the
 //! cheap part (temporary file, bytes, rename) and the sync of that file moves to a background thread
 //! (`write_queue.rs`).
 //!
