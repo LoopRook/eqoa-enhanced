@@ -76,7 +76,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     "enter a loaded world first",
                 );
             }
-            let Some(world) = crate::modhost::api::state::uint(&t.get::<Value>("world_id")?, 255) else {
+            let Some(world) = crate::modhost::api::base::uint(&t.get::<Value>("world_id")?, 255) else {
                 return error(
                     lua,
                     "eqoa.map.set_guide",
@@ -86,7 +86,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             };
             let entity = match t.get::<Value>("entity_id")? {
                 Value::Nil => None,
-                v => match crate::modhost::api::state::uint(&v, u32::MAX as u64)
+                v => match crate::modhost::api::base::uint(&v, u32::MAX as u64)
                     .filter(|n| *n > 0 && *n < u32::MAX as u64)
                 {
                     Some(id) => Some(id as u32),

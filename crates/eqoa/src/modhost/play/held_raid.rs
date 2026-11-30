@@ -7,12 +7,12 @@
 
 use super::Play;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 use crate::modhost::api::window_takeover::{self, TakeoverKind};
 
 /// Refreshes the mod-readable raid, ready-check and loot-roll snapshots from `play`.
 pub(crate) fn snapshot_raid(_play: &Play) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         use crate::modhost::api::raid::{
             LootRollEntry, RaidMemberSnap, RaidSnapshot, ReadyCheckSnap,
@@ -97,7 +97,7 @@ pub(super) fn run_strips(
     _r: &mut dyn vi::ui::Raster,
     _now: i64,
 ) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         if crate::modhost::api::core::capture_requested()
             || window_takeover::has_activity()
@@ -160,7 +160,7 @@ pub(super) fn run_strips(
         }
         true
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         false
     }
@@ -168,7 +168,7 @@ pub(super) fn run_strips(
 
 /// Seam 9 in `Play::roll_key`: hidden strips take no keys.
 pub(super) fn roll_key(_play: &mut Play, _key: i32, _down: bool) -> Option<bool> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         if !window_takeover::has_activity() {
             return None;
@@ -237,7 +237,7 @@ pub(super) fn roll_key(_play: &mut Play, _key: i32, _down: bool) -> Option<bool>
         }
         Some(true)
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         None
     }
@@ -245,7 +245,7 @@ pub(super) fn roll_key(_play: &mut Play, _key: i32, _down: bool) -> Option<bool>
 
 /// Seam 10 in `Play::roll_point`: hidden strips take no clicks.
 pub(super) fn roll_point(_play: &mut Play, _f: [f32; 2]) -> Option<bool> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         if !window_takeover::has_activity() {
             return None;
@@ -274,7 +274,7 @@ pub(super) fn roll_point(_play: &mut Play, _f: [f32; 2]) -> Option<bool> {
         }
         Some(false)
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         None
     }
@@ -283,11 +283,11 @@ pub(super) fn roll_point(_play: &mut Play, _f: [f32; 2]) -> Option<bool> {
 /// A mod holds `raid_roll`: the native roll strips are not up, so they take no wheel and cover no point
 /// (`Play::roll_wheel`, `Play::rolls_cover`).
 pub(super) fn roll_taken() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         window_takeover::has_activity() && window_takeover::is_taken(TakeoverKind::RaidRoll)
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         false
     }
@@ -295,7 +295,7 @@ pub(super) fn roll_taken() -> bool {
 
 /// Optional guard in `Play::rolls_up`: taken strips do not count as native strips up.
 pub(super) fn rolls_up(_play: &Play) -> Option<bool> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         if !window_takeover::has_activity() {
             return None;
@@ -310,14 +310,14 @@ pub(super) fn rolls_up(_play: &Play) -> Option<bool> {
                 || (!ready_taken && _play.raid.ready.is_open()),
         )
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         None
     }
 }
 
 /// Answers an open ready check through `Play`'s private `make_ready`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn answer_ready(
     play: &mut Play,
     id: u32,
@@ -347,7 +347,7 @@ pub(crate) fn answer_ready(
 }
 
 /// Answers an open loot roll through `Play`'s private `make_roll`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 pub(crate) fn answer_roll(
     play: &mut Play,
     id: u32,

@@ -66,6 +66,12 @@ fn ref_arg(lua: &Lua, symbol: &str, v: &Value) -> std::result::Result<String, Re
     }
 }
 
+/// Whether this build brings the window sessions and focus a manifest's `eqoa.windows.session` or
+/// `eqoa.windows.focus` capability asks for (`discovery`).
+pub(crate) fn honours(capability: &str) -> bool {
+    matches!(capability, "eqoa.windows.session" | "eqoa.windows.focus")
+}
+
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
     // the record shapes

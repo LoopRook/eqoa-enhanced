@@ -45,9 +45,13 @@ pub fn enabled_mods_addons_string() -> String {
     }
 
     // Discovered Lua addons in mods/
+    #[cfg(desktop)]
     let mods_root = crate::fork_ext::mods::mods_dir();
+    #[cfg(desktop)]
     let discovery = crate::modhost::vm::discovery::discover(&mods_root);
+    #[cfg(desktop)]
     let storage = crate::modhost::vm::storage::Storage::new(crate::settings::config_dir());
+    #[cfg(desktop)]
     for addon in discovery.addons {
         let is_enabled = match crate::modhost::vm::storage::Storage::key(&addon) {
             Ok(key) => storage
@@ -281,7 +285,10 @@ pub fn desktop_dir() -> Option<PathBuf> {
             return Some(p);
         }
     }
-    crate::modhost::desktop_dir::desktop_dir()
+    #[cfg(desktop)]
+    return crate::modhost::desktop_dir::desktop_dir();
+    #[cfg(not(desktop))]
+    None
 }
 
 /// Reveals the saved file in the platform's file manager with the file selected.

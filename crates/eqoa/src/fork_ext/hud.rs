@@ -11,12 +11,12 @@ use vi::ui::{Raster, Vui};
 /// A mod holds the game's own Stat Window (F4, `/stats`): it is not drawn, takes no click, and F4 does nothing.
 /// The player's "Use the game's windows" switch gives the game's window back whatever a mod holds.
 pub(crate) fn stat_window_visible() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         crate::modhost::api::window_takeover::use_game_windows()
             || !crate::modhost::ui::hud_claims::effective_visibility().stat_window
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         true
     }
@@ -48,7 +48,7 @@ fn stat_window_held(ask: StatAsk) -> bool {
     if stat_window_visible() {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     crate::modhost::api::window_sessions::queue_event(
         "hud.piece_requested",
         serde_json::json!({
@@ -60,7 +60,7 @@ fn stat_window_held(ask: StatAsk) -> bool {
             },
         }),
     );
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     let _ = ask;
     true
 }
@@ -168,11 +168,11 @@ pub(crate) fn draw(vui: &crate::ui::Vui, ui: &mut UiRaster<'_>, _s: &HudState, t
     // the group's patches this frame was given, for the tests of where they are filled from
     #[cfg(test)]
     PATCHES_DRAWN.with(|p| *p.borrow_mut() = Some(_s.patches.iter().map(|m| (m.id, m.pos)).collect()));
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         crate::modhost::ui::hud_layer::draw_with_target_alpha(vui, ui, target_alpha);
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     {
         let _ = (vui, ui, target_alpha);
     }
@@ -316,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_visibility_queries_mirror_claims() {
         clear_claims();
         assert!(compass_visible(&HudState::default()));
@@ -362,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_active_effects_wrapper_draws_only_while_unclaimed() {
         let vui = test_vui();
         let mut fx = net::dump::Effects::default();
@@ -387,7 +387,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_chat_window_wrapper_draws_only_while_unclaimed() {
         let vui = test_vui();
         let mut wnd = crate::chat::WndChat::new();
@@ -435,7 +435,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_menus_wrapper_draws_only_ability_bars_while_unclaimed() {
         use crate::hudmenu::HudMenus;
         let vui = test_vui();
@@ -474,7 +474,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_health_visibility_suppresses_only_health_gauge_and_percent_label() {
         clear_claims();
         let state = HudState {
@@ -587,7 +587,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_compass_hides_at_draw_site_on_widescreen() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -653,7 +653,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_power_bar_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -692,7 +692,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_exp_bars_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -751,7 +751,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_group_panel_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -793,7 +793,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_pet_panel_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -835,7 +835,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_target_nameplate_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -881,7 +881,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_group_compass_marks_hides_at_draw_site() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -925,7 +925,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_default_no_addon_quad_count_1280x720() {
         let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let Some((mut ui, device, queue)) = layer_with_device() else {
@@ -992,7 +992,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_claims_draw_again_after_pause_reload_and_shutdown() {
         use crate::modhost::ui::claims::HealthSnapshot;
         use crate::modhost::vm::host::Snapshot;
@@ -1163,7 +1163,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn utility_bar_clicks_do_nothing_while_an_addon_hides_the_bars() {
         use crate::hudmenu::{Bars, Entry, Key, MenuDef, UtilityLayout, UPPER_LEFT_AT};
         crate::settings::testing::reset(false);
@@ -1188,7 +1188,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     fn forge_hud_carousel_item_and_weapon_menus_hide_when_ability_bars_claimed() {
         let vui = test_vui();
         let name = |_msg: u32, _id: i64| -> Vec<u16> { Vec::new() };

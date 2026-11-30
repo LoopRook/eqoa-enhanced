@@ -2136,6 +2136,11 @@ thread_local! {
     static DISPATCH_CLAIMS: Cell<[bool; 3]> = const { Cell::new([false; 3]) };
 }
 
+/// Whether this build brings the actions a manifest's `eqoa.actions.<name>` capability asks for (`discovery`).
+pub(crate) fn honours(capability: &str) -> bool {
+    capability.starts_with("eqoa.actions.")
+}
+
 /// Runs `f` as the dispatch of `vm`'s action (what a test needs to call a dispatch function directly).
 #[cfg(test)]
 pub(crate) fn with_dispatch_for_test<R>(vm: u64, addon: &str, f: impl FnOnce() -> R) -> R {

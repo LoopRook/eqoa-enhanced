@@ -248,7 +248,7 @@ pub(crate) fn scope_forge(lua: &mlua::Lua, module: &mlua::Table) -> mlua::Result
                 let owner = if name == "SetKeySuppressed" && args.len() == 2 {
                     let key = args
                         .front()
-                        .and_then(|v| crate::modhost::api::state::uint(v, 255))
+                        .and_then(|v| crate::modhost::api::base::uint(v, 255))
                         .unwrap_or(0) as u8;
                     INPUT_STATE
                         .with(|s| {

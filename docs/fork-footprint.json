@@ -105,9 +105,9 @@
       "reason": "Reviewed native-only mlua and Dear ImGui spike dependencies, Win32_System_Com for Shell known-folder CoTaskMemFree, plus existing fork/release settings; license metadata follows upstream (AGPL-3.0-or-later since ab32f96)."
     },
     "crates/eqoa/build.rs": {
-      "added": 11,
+      "added": 13,
       "deleted": 3,
-      "reason": "One hook into fork_ext/app_icon_ico for the owner-supplied program icon: stage the chosen .ico in OUT_DIR and feed its images to the unchanged SIZES/dib/ico/resources path. Stack and linker behavior unchanged."
+      "reason": "One hook into fork_ext/app_icon_ico for the owner-supplied program icon: stage the chosen .ico in OUT_DIR and feed its images to the unchanged SIZES/dib/ico/resources path. Stack and linker behavior unchanged. 4a prep item 8 (2026-11-29): the host's one cfg name, `desktop` (windows, linux, macos), is set by two lines here and replaces 'not wasm32' for the host, so Android, which has no Lua or Dear ImGui window code, builds without it."
     },
     "crates/eqoa/src/bindpage.rs": {
       "added": 7,
@@ -165,9 +165,9 @@
       "reason": "Map controls and focus/input behavior."
     },
     "crates/eqoa/src/main.rs": {
-      "added": 8,
+      "added": 12,
       "deleted": 0,
-      "reason": "mod hooks; (the declaration the overlay and observer lines need). Fork module alias for moved report core and CLI-login redaction hook; upstream logfile lifecycle remains unchanged. Round 7 Part B: owner-approved single mod-api dispatch hook into fork_ext::modtools (question 6, round-7-plan). WP 6 (2026-11-29): `pub(crate) use fork_ext as modhost;`, the neutral name the host's lines in the game's own files use (+1/-0); the modtools dispatch line is renamed in place."
+      "reason": "mod hooks; (the declaration the overlay and observer lines need). Fork module alias for moved report core and CLI-login redaction hook; upstream logfile lifecycle remains unchanged. Round 7 Part B: owner-approved single mod-api dispatch hook into fork_ext::modtools (question 6, round-7-plan). WP 6 (2026-11-29): `pub(crate) use fork_ext as modhost;`, the neutral name the host's lines in the game's own files use (+1/-0); the modtools dispatch line is renamed in place. 4a prep item 1 (2026-11-29): the fork's slots are set by two cfg-gated lines in run() around the tool dispatch (host_slots::slots() before it, host_slots::install() after it), so the host's modhost::overlay() and modhost::tools::run are its own and the fork no longer wraps them."
     },
     "crates/eqoa/src/options.rs": {
       "added": 29,

@@ -379,6 +379,11 @@ pub(crate) fn take_state_borrows_for_test() -> usize {
 const SETTINGS_FILE: &str = "enhanced.opt";
 const SWITCH_KEY: &str = "use_game_windows=";
 
+/// Whether this build brings the window takeover a manifest's `eqoa.windows.takeover` capability asks for.
+pub(crate) fn honours(capability: &str) -> bool {
+    capability == "eqoa.windows.takeover"
+}
+
 pub(crate) fn use_game_windows() -> bool {
     USE_GAME_WINDOWS.with(|value| {
         value.get().unwrap_or_else(|| {
@@ -424,7 +429,7 @@ pub(crate) fn forget_switch_for_test() {
 pub(crate) fn set_use_game_windows(on: bool) {
     USE_GAME_WINDOWS.with(|value| value.set(Some(on)));
     save_switch(on);
-    crate::modhost::ui::hud_claims::sync_held();
+    crate::modhost::ui::hud_parts::sync_held();
     if on {
         // round A1: every window a mod has open closes at once (told to its mod), a question it asked is
         // answered No, and the held corpse, merchant and bank sessions end with the claims released below

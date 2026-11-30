@@ -189,7 +189,7 @@ fn run_package(addon: &DiscoveredAddon, data: PathBuf) -> Result<Vec<String>, St
         std::rc::Rc::new(std::cell::RefCell::new(crate::modhost::ui::hud_claims::HudClaimsRegistry::new())),
     )
     .map_err(|e| e.to_string())?;
-    crate::modhost::ui::hud_claims::install_hud_api(&host, &visibility).map_err(|e| e.to_string())?;
+    crate::modhost::ui::hud_parts::install_hud_api(&host, &visibility).map_err(|e| e.to_string())?;
     let entry = host.compile_addon_entry(addon).map_err(|e| e.to_string())?;
     let bridge = Bridge::install(&host).map_err(|e| e.to_string())?;
     crate::modhost::api::events::clear(&host);

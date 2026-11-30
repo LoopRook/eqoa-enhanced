@@ -457,7 +457,7 @@ impl Manager {
     }
     pub fn flush_pending_fonts(&mut self, context: &mut dear_imgui_rs::Context) {
         let _probe = crate::modhost::probe::scope("mod fonts built");
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         {
             let epoch = crate::modhost::ui::fonts::current_context_epoch();
             let mut diags = Vec::new();
@@ -654,7 +654,7 @@ impl Manager {
         )
         .map_err(|e| e.to_string())?;
         visibility.update(self.snapshot.health, false);
-        crate::modhost::ui::hud_claims::install_hud_api(&host, &visibility)
+        crate::modhost::ui::hud_parts::install_hud_api(&host, &visibility)
             .map_err(|e| e.to_string())?;
         let function = host
             .compile_addon_entry(metadata)

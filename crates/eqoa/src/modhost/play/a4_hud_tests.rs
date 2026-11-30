@@ -217,7 +217,7 @@ fn attach_hud_visibility(
     ));
     let hud_claims = std::rc::Rc::new(std::cell::RefCell::new(HudClaimsRegistry::new()));
     let lease = crate::modhost::ui::hud_claims::VisibilityLease::with_hud_claims(health, hud_claims.clone()).unwrap();
-    crate::modhost::ui::hud_claims::install_hud_api(host, &lease).unwrap();
+    crate::modhost::ui::hud_parts::install_hud_api(host, &lease).unwrap();
     lease.update(health_snap, true);
     publish_claims(&hud_claims.borrow());
     (hud_claims, lease)

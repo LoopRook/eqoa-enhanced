@@ -1,7 +1,7 @@
 //! `eqoa.gems`: the crafting gems the game's players know by name. Static shipped metadata (name,
 //! craft, rarity, stat), not anything the server sends; a server's own gem names stay unknown.
 use crate::modhost::api::{bind, error, record};
-use crate::modhost::api::state::uint;
+use crate::modhost::api::base::uint;
 use mlua::{Function, Lua, MultiValue, Result, Value};
 use serde_json::json;
 

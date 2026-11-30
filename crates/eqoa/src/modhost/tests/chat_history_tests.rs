@@ -261,7 +261,7 @@ fn clear_claims() {
 /// held to read the chat history) keeps it too, whether or not an addon owns
 /// the chat window: the native history box sits below the bar.
 #[test]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 fn forge_chat_history_keeps_ability_bar_in_mode_33_always() {
     use crate::hudmenu::HudMenus;
 

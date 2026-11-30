@@ -13,7 +13,7 @@ impl Map {
         self.read_waypoints();
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     pub(crate) fn api_validate_waypoint(
         &self,
         world: i32,
@@ -76,7 +76,7 @@ impl Map {
             (m.world, m.at.map(f32::to_bits), &m.from).hash(&mut h);
         }
         crate::modhost::build_slots::search_anchor().map(|a| a.map(f32::to_bits)).hash(&mut h);
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         crate::modhost::api::map_waypoint::hash_owner(&mut h);
         h.finish()
     }
@@ -110,7 +110,7 @@ impl Map {
 
 /// The mod that put `world`'s waypoint at `at`, and its label; none for the player's own pin.
 fn waypoint_owner(world: i32, at: [f32; 2]) -> (Option<String>, Option<String>) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     if let Some((owner, label)) = crate::modhost::api::map_waypoint::owner(world, Some(at)) {
         return (Some(owner), label);
     }

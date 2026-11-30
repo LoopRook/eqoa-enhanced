@@ -857,7 +857,7 @@ fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_wh
         h.snapshot.set(snapshot);
         let lease = crate::modhost::ui::hud_claims::VisibilityLease::with_hud_claims(health.clone(), claims.clone()).unwrap();
         lease.update(snapshot.health, true);
-        crate::modhost::ui::hud_claims::install_hud_api(h, &lease).unwrap();
+        crate::modhost::ui::hud_parts::install_hud_api(h, &lease).unwrap();
         leases.push(lease);
     }
     host.run_addon(&round).unwrap();

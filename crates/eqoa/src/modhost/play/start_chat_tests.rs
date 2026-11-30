@@ -1339,7 +1339,7 @@ impl Rig {
         let lease = VisibilityLease::with_hud_claims(std::rc::Rc::new(std::cell::RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
         let health = host.snapshot.get().health;
         lease.update(health, true);
-        crate::modhost::ui::hud_claims::install_hud_api(&host, &lease).unwrap();
+        crate::modhost::ui::hud_parts::install_hud_api(&host, &lease).unwrap();
         let bridge = crate::modhost::ui::imgui::Bridge::install(&host).unwrap();
         crate::modhost::api::core::CORE.with(|c| c.borrow_mut().view.in_world = true); // (the fixture above may have changed it)
         host.run_addon(&a).unwrap();

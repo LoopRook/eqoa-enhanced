@@ -137,7 +137,7 @@ fn with_reference_host<T>(
         crate::modhost::ui::claims::HealthBarClaimsRegistry::new(),
     )))?;
     visibility.update(host.snapshot.get().health, false);
-    crate::modhost::ui::hud_claims::install_hud_api(&host, &visibility)?;
+    crate::modhost::ui::hud_parts::install_hud_api(&host, &visibility)?;
     let _entry = host.compile_addon_entry(addon)?;
     let _bridge = crate::modhost::ui::imgui::Bridge::install(&host)?;
 

@@ -600,43 +600,43 @@ impl IconCache {
 // Safe library & atlas representation (100% safe Rust, zero raw pointers)
 // -----------------------------------------------------------------------------
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 use std::sync::atomic::AtomicU64;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static ATLAS_CLONE_COUNT: AtomicU64 = AtomicU64::new(0);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static SAFE_LIBRARY_CLONE_COUNT: AtomicU64 = AtomicU64::new(0);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static LOOKUP_ATTEMPT_COUNT: AtomicU64 = AtomicU64::new(0);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 static RESOURCE_CALL_COUNT: AtomicU64 = AtomicU64::new(0);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn atlas_clone_count() -> u64 {
     ATLAS_CLONE_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn safe_library_clone_count() -> u64 {
     SAFE_LIBRARY_CLONE_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn lookup_attempt_count() -> u64 {
     LOOKUP_ATTEMPT_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn resource_call_count() -> u64 {
     RESOURCE_CALL_COUNT.load(Ordering::Relaxed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn reset_test_counters() {
     ATLAS_CLONE_COUNT.store(0, Ordering::Relaxed);
@@ -653,7 +653,7 @@ pub struct SafeAtlas {
 
 impl Clone for SafeAtlas {
     fn clone(&self) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         ATLAS_CLONE_COUNT.fetch_add(1, Ordering::Relaxed);
         Self {
             entries: self.entries.clone(),
@@ -671,7 +671,7 @@ pub struct SafeLibrary {
 
 impl Clone for SafeLibrary {
     fn clone(&self) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(desktop)]
         SAFE_LIBRARY_CLONE_COUNT.fetch_add(1, Ordering::Relaxed);
         Self {
             surfaces: self.surfaces.clone(),
@@ -928,7 +928,7 @@ pub fn snapshot_size_bytes() -> usize {
 }
 
 #[allow(dead_code)]
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(desktop)]
 #[allow(dead_code)]
 pub fn clone_snapshot_arc() -> Option<Arc<SafeLibrary>> {
     SAFE_LIBRARY.with(|sl| sl.borrow().clone())
@@ -1049,7 +1049,7 @@ pub fn update_live_data(lib: &esf::Library, atlas: Option<Arc<SafeAtlas>>, prefe
                     // Look up surfaces first WITHOUT calling make_mut
                     let mut newly_decoded = Vec::new();
                     for id in needed {
-                        #[cfg(not(target_arch = "wasm32"))]
+                        #[cfg(desktop)]
                         LOOKUP_ATTEMPT_COUNT.fetch_add(1, Ordering::Relaxed);
                         let dict_id = id as i32;
                         if let Some((c, s)) = lib.surface(dict_id) {
@@ -1163,11 +1163,11 @@ fn install_native(
                         "enter a loaded world first",
                     );
                 }
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(desktop)]
                 if name == "resource" {
                     RESOURCE_CALL_COUNT.fetch_add(1, Ordering::Relaxed);
                 }
-                let Some(hash) = crate::modhost::api::state::uint(&hash, u32::MAX as u64) else {
+                let Some(hash) = crate::modhost::api::base::uint(&hash, u32::MAX as u64) else {
                     return error(
                         lua,
                         &format!("eqoa.icons.{name}"),
@@ -1201,7 +1201,7 @@ fn install_native(
                             let mut rgba = [0; 4];
                             for (i, key) in ["r", "g", "b", "a"].into_iter().enumerate() {
                                 let Some(v) =
-                                    crate::modhost::api::state::number(&color.get::<Value>(key)?)
+                                    crate::modhost::api::base::number(&color.get::<Value>(key)?)
                                         .filter(|v| (0.0..=1.0).contains(v))
                                 else {
                                     return error(
@@ -1263,7 +1263,7 @@ fn install_native(
         "icons",
         "info",
         lua.create_function(|lua, hash: Value| {
-            let Some(hash) = crate::modhost::api::state::uint(&hash, u32::MAX as u64) else {
+            let Some(hash) = crate::modhost::api::base::uint(&hash, u32::MAX as u64) else {
                 return error(
                     lua,
                     "eqoa.icons.info",
@@ -1297,7 +1297,7 @@ fn install_native(
             let cache = cache.clone();
             let textures = textures.clone();
             move |lua, class_id: Value| {
-                let Some(id) = crate::modhost::api::state::uint(&class_id, 14) else {
+                let Some(id) = crate::modhost::api::base::uint(&class_id, 14) else {
                     return error(
                         lua,
                         "eqoa.icons.class",

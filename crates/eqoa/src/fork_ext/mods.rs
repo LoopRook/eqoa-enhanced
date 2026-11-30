@@ -30,16 +30,16 @@ static RUNNING_PARSER: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Native mods always live beside the executable, even before the folder exists.
 pub fn mods_dir() -> PathBuf {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     return crate::modhost::vm::folder::mods_dir();
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(desktop))]
     PathBuf::from("mods")
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 use crate::modhost::vm::folder::native_mods_dir;
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 mod portable_root_tests {
     #[test]
     fn forge_mods_native_root_is_executable_relative_without_existing_folder() {

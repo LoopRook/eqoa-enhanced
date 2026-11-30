@@ -37,7 +37,7 @@ thread_local! {
 
 fn step(back: bool) {
     TOTAL.with(|t| t.set(t.get().saturating_add(if back { 1 } else { -1 })));
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         let active = crate::modhost::api::core::CORE.with(|c| c.borrow().view.in_world)
             && !crate::hideui::shows(crate::hideui::Part::Chat);

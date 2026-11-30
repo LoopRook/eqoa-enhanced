@@ -187,6 +187,11 @@ fn waypoint_ready(lua: &mlua::Lua, symbol: &str) -> std::result::Result<(), (&'s
     crate::modhost::api::require_capability(lua, symbol, "eqoa.map.waypoint")
 }
 
+/// Whether this build brings the waypoint a manifest's `eqoa.map.waypoint` capability asks for.
+pub(crate) fn honours(capability: &str) -> bool {
+    capability == "eqoa.map.waypoint"
+}
+
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
     crate::modhost::api::describe(lua, "eqoa.map.waypoint", "supported", Some(7), "capability to set or clear a personal waypoint");
@@ -615,7 +620,7 @@ mod tests {
         )
         .unwrap();
         lease.update(h.snapshot.get().health, true);
-        visibility::install_hud_api(&h, &lease).unwrap();
+        crate::modhost::ui::hud_parts::install_hud_api(&h, &lease).unwrap();
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {

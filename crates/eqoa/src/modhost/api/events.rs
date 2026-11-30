@@ -415,7 +415,7 @@ pub(crate) fn install(host: &Host, once_mode: bool) -> Result<()> {
         "events",
         "after",
         lua.create_function(|lua, (seconds, callback): (Value, Function)| {
-            let Some(seconds) = crate::modhost::api::state::number(&seconds).filter(|s| *s >= 0.0) else {
+            let Some(seconds) = crate::modhost::api::base::number(&seconds).filter(|s| *s >= 0.0) else {
                 return error(
                     lua,
                     "eqoa.events.after",
