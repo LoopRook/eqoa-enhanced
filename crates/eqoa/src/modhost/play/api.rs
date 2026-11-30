@@ -1585,11 +1585,8 @@ pub(crate) fn frame_library(
         crate::modhost::ui::icons::update_live_data(_lib, atlas, &prefetch_ids);
     }
 }
-/// A chat window whose part is held back goes on stepping: the history keys
-/// repeat on the game's clock, and the window is closed and at its end.
-pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, dt: f32) {
-    // others scrolling the same history repeat on the stock clock
-    crate::modhost::chat_history::tick(dt);
+/// A chat window whose part is held back goes on stepping: it is closed and at its end.
+pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, _dt: f32) {
     if !crate::hideui::shows(crate::hideui::Part::Chat) {
         if wnd.mode != 0 {
             wnd.mode = 0;

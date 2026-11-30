@@ -56,3 +56,20 @@ pub(crate) fn measure<T>(f: impl FnOnce() -> T) -> (T, std::time::Duration, u64,
         BYTES.with(|b| b.get()),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::measure;
+
+    /// The meter counts what a measured scope allocates, and its control: an empty scope counts nothing, and what is
+    /// allocated before the scope is not counted in it.
+    #[test]
+    fn the_meter_counts_what_a_scope_allocates_and_nothing_outside_it() {
+        let before = vec![0u8; 1 << 16];
+        let (kept, _, count, bytes) = measure(|| vec![0u8; 4096]);
+        assert!(count >= 1 && bytes >= 4096, "the scope's allocation is counted: {count} allocations, {bytes} bytes");
+        let (_, _, count, bytes) = measure(|| {});
+        assert_eq!((count, bytes), (0, 0), "control: an empty scope counts nothing, whatever was allocated before it");
+        assert_eq!(before.len() + kept.len(), (1 << 16) + 4096);
+    }
+}

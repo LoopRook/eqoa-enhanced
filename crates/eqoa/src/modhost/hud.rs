@@ -68,11 +68,6 @@ thread_local! {
     pub(crate) static PATCHES_DRAWN: std::cell::RefCell<Option<Vec<(u32, Option<[f32; 3]>)>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Taps a chat-history key for addons before the stock window consumes it.
-pub(crate) fn chat_history_key(key: i32, down: bool) {
-    crate::modhost::chat_history::key(key, down);
-}
-
 
 pub(crate) fn draw(vui: &crate::ui::Vui, ui: &mut UiRaster<'_>, _s: &HudState, target_alpha: f32) {
     // the group's patches this frame was given, for the tests of where they are filled from
@@ -130,7 +125,6 @@ mod asked {
         if shows(Part::Effects) { crate::influence::draw(vui, r, fx); }
     }
     pub(crate) fn draw_chat_window(wnd: &mut crate::chat::WndChat, vui: &Vui, r: &mut dyn crate::ui::Layout, now: u32, dt: f32) {
-        crate::modhost::chat_history::tick(dt);
         if !shows(Part::Chat) {
             wnd.mode = 0;
             wnd.set_scroll(0);
@@ -324,19 +318,14 @@ mod tests {
         assert_eq!(r.blits.len() + r.centered.len(), 0, "chat window does not draw when claimed");
         assert!(hidden_wnd.contains([422.0, 440.0]), "open/close state still advances while hidden");
         // Hold R2 scroll-up key (19) and step 0.5s while hidden. Upstream's `set_scroll(0)` (the wrapper's, every hidden
-        // frame) now lets go of the held key, so the hidden stock box makes no scroll cue of its own (it used to
-        // repeat the cue behind the player's back); the mods' history repeat runs on its own clock and still advances.
+        // frame) lets go of the held key, so the hidden stock box makes no scroll cue of its own.
         hidden_wnd.set_scroll(1);
         hidden_wnd.key_down(19);
         hidden_wnd.cues.clear();
-        crate::modhost::chat_history::reset();
-        chat_history_key(19, true);
         draw_chat_window(&mut hidden_wnd, &vui, &mut r, 25_000, 0.5);
         assert_eq!(r.blits.len() + r.centered.len(), 0, "still no draw calls while hidden");
         assert_eq!(hidden_wnd.text.line(0).unwrap().kind, 0, "text.age still advances while hidden");
         assert!(hidden_wnd.cues.is_empty(), "the hidden stock box makes no scroll cue: its held key was let go");
-        assert!(crate::modhost::chat_history::total() >= 2, "the mods' history repeat still advances while hidden");
-        crate::modhost::chat_history::reset();
 
         clear_claims();
         let mut r = BlitRecorder::default();

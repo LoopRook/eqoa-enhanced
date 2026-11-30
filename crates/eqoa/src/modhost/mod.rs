@@ -9,6 +9,8 @@ pub mod tools;
 pub(crate) mod overlay;
 #[cfg(desktop)]
 pub(crate) mod perf;
+#[cfg(all(test, desktop))]
+pub(crate) mod perf_alloc;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "tests/change_events_tests.rs"]

@@ -113,7 +113,7 @@ pub(in crate::modhost) fn observe_allocations(enabled: bool) -> [u64; 4] {
 fn hud_call<R>(phase: usize, f: impl FnOnce() -> R) -> R {
     #[cfg(test)]
     if OBSERVE_ALLOCATIONS.with(|v| v.get()) {
-        let (result, _, allocations, _) = crate::test_build::perf_alloc::measure(f);
+        let (result, _, allocations, _) = crate::modhost::perf_alloc::measure(f);
         PHASE_ALLOCATIONS.with(|v| {
             let mut phases = v.get();
             phases[phase] += allocations;
@@ -652,7 +652,7 @@ mod tests {
                 .extend("Non-ASCII target \u{1f40a}".encode_utf16())
         });
         clear_addon("text_reuse");
-        let (_, _, allocations, _) = crate::test_build::perf_alloc::measure(|| {
+        let (_, _, allocations, _) = crate::modhost::perf_alloc::measure(|| {
             for frame in 0..8 {
                 for _ in 0..MAX_COMMANDS_PER_MOD_PER_FRAME {
                     queue_command("text_reuse", command("Non-ASCII target \u{1f40a}")).unwrap();
