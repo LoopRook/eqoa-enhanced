@@ -4,6 +4,7 @@
 
     python tools/preflight.py          # everything (cargo checks included, shared target dir)
     python tools/preflight.py --fast   # (a)-(e): no cargo, a few seconds
+    python tools/preflight.py --no-touch  # the cargo checks without touching the sources first
 
   (a) the fork footprint (`check_fork_footprint.py --base <reviewed_base>`)
   (b) the bundled mods' manifest (`update_bundled_manifest.py --check`)
@@ -277,6 +278,22 @@ def step_workflow_tests() -> tuple[bool, str]:
     return (not stale), (f"{len(stale)} stale test path(s), first: {stale[0]}" if stale else "")
 
 
+def touch_sources(root: Path = ROOT) -> int:
+    """Make this worktree's sources the newest: cargo's freshness is the file's time against the build's, and the shared
+    target dir holds builds of every worktree, so a crate that another branch built a moment ago reads as up to date
+    over THIS branch's older source (a false red or green: `texture_of` not found in a crate that has it). Returns the
+    number of files touched."""
+    n = 0
+    for path in (root / "crates").rglob("*.rs"):
+        if "target" not in path.parts and path.parent.name != "target":
+            try:
+                path.touch()
+                n += 1
+            except OSError:
+                pass
+    return n
+
+
 def cargo_env() -> dict:
     env = dict(os.environ)
     env.setdefault("CARGO_TARGET_DIR", str(Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Paseo" / "targets" / "shared"))
@@ -325,7 +342,11 @@ def run_steps(steps, out=sys.stdout) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--fast", action="store_true", help="(a)-(e) only: no cargo")
+    ap.add_argument("--no-touch", action="store_true", help="do not touch this worktree's sources before the cargo checks")
     args = ap.parse_args(argv)
+    if not args.fast and not args.no_touch:
+        # see touch_sources: the shared target dir's builds are other worktrees'
+        print(f"touched {touch_sources()} source files so cargo builds this worktree's, not another's")
     return run_steps(FAST_STEPS + ([] if args.fast else CARGO_STEPS))
 
 

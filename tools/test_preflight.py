@@ -126,6 +126,26 @@ class Runner(unittest.TestCase):
     def test_the_reviewed_base_is_read_from_the_footprint_file(self):
         self.assertRegex(preflight.reviewed_base(), r"^[0-9a-f]{7,40}$")
 
+    def test_touching_makes_this_worktrees_sources_the_newest(self):
+        import os
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            src = tmp / "crates" / "x" / "src"
+            src.mkdir(parents=True)
+            keep = tmp / "crates" / "x" / "target"
+            keep.mkdir()
+            old = src / "lib.rs"
+            old.write_text("fn a() {}")
+            built = keep / "built.rs"
+            built.write_text("fn b() {}")
+            os.utime(old, (1_000_000, 1_000_000))
+            os.utime(built, (1_000_000, 1_000_000))
+            self.assertEqual(preflight.touch_sources(tmp), 1, "the source is touched, a file under target/ is not")
+            self.assertGreater(old.stat().st_mtime, 2_000_000)
+            self.assertEqual(int(built.stat().st_mtime), 1_000_000, "control: the one under target/ kept its time")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_the_cargo_steps_use_the_shared_target_dir(self):
         import os
         env = preflight.cargo_env()
