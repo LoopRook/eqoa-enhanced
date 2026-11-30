@@ -77,6 +77,9 @@ mod api_codes_tests;
 #[cfg(all(test, desktop))]
 #[path = "play/stat_window_hide_tests.rs"]
 mod stat_window_hide_tests;
+#[cfg(all(test, desktop))]
+#[path = "play/number_tags_tests.rs"]
+mod number_tags_tests;
 #[path = "play/api.rs"]
 mod api;
 #[path = "play/dispatch.rs"]

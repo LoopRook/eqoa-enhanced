@@ -203,7 +203,7 @@
         let vui = crate::ui::Vui::new(Default::default(), Default::default(), atlas);
         let mut wnd = crate::chat::WndChat::new();
         let draw = |wnd: &mut crate::chat::WndChat, dt: f32| {
-            crate::hud::modhud::draw_chat_window(wnd, &vui, &mut Discard, 0, dt);
+            crate::test_build::hud::draw_chat_window(wnd, &vui, &mut Discard, 0, dt);
         };
         p.chat_history_key(19, true);
         draw(&mut wnd, 0.44);
