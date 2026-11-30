@@ -676,7 +676,7 @@ pub(super) fn dispatch_broker_action(
             match kind.as_str() {
                 "summary" | "trainer" | "skills" => {
                     play.trainer_open = true;
-                    play.trainer_from_hud = true;
+                    trainer_opened_by_host();
                     play.mode = 12;
                 }
                 "map" => {

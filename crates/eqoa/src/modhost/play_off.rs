@@ -47,6 +47,10 @@ pub(crate) fn mastery_node_kept(_: &Play) -> bool {
     false
 }
 pub(in crate::play) fn dropped(_: &mut Play) {}
+pub(crate) fn trainer_from_host_clear() {}
+pub(crate) fn take_trainer_from_host() -> bool {
+    false
+}
 pub(crate) fn begin_iteration(_: &mut Play, _: bool) {}
 pub(crate) fn apply_camera(_: &mut Play, _: &mut crate::walker::Walker) {}
 pub(crate) fn npcw_requests(_: &Play, _: &mut Vec<crate::loot::LootOut>, _: &mut Vec<crate::merchant::MerchantOut>) {}

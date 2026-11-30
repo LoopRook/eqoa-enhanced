@@ -252,6 +252,23 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Game
     }
 }
 
+thread_local! {
+    static TRAINER_BY_HOST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// The Summary was opened by a mod (the `summary`, `trainer` or `skills` window): closed, it goes back to the world, not
+/// to the start menu (`Play`'s close of the trainer asks `take_trainer_from_host`).
+pub(crate) fn trainer_opened_by_host() {
+    TRAINER_BY_HOST.with(|f| f.set(true));
+}
+/// The game's own opening of the Summary (`OpenTrainer`) is not a mod's.
+pub(crate) fn trainer_from_host_clear() {
+    TRAINER_BY_HOST.with(|f| f.set(false));
+}
+/// Whether the Summary being closed was opened by a mod; the answer is given once.
+pub(crate) fn take_trainer_from_host() -> bool {
+    TRAINER_BY_HOST.with(|f| f.replace(false))
+}
+
 /// Round A2: right after the game handled a packet and before its window state is read (`end_game_event`), a dialog or
 /// offer the packet opened or queued is taken for the mod that holds its kind. The one upstream line for A2.
 #[cfg(desktop)]
@@ -1011,7 +1028,7 @@ pub(crate) fn begin_iteration(_play: &mut Play, _game_step: bool) {
                     && _play.death.is_none()
                 {
                     _play.trainer_open = true;
-                    _play.trainer_from_hud = true;
+                    trainer_opened_by_host();
                     _play.mode = 12;
                 }
             }
@@ -1733,5 +1750,24 @@ impl Play {
                 name_at: p.name_at,
             })
         }))
+    }
+}
+
+#[cfg(test)]
+mod trainer_flag_tests {
+    use super::*;
+
+    /// A Summary a mod opened is told once to the close that follows; the game's own opening clears it, and with no mod's
+    /// opening there is nothing to tell (the control).
+    #[test]
+    fn the_summary_a_mod_opened_goes_back_to_the_world_once() {
+        trainer_from_host_clear();
+        assert!(!take_trainer_from_host(), "control: nothing a mod opened");
+        trainer_opened_by_host();
+        assert!(take_trainer_from_host(), "a mod opened it");
+        assert!(!take_trainer_from_host(), "told once");
+        trainer_opened_by_host();
+        trainer_from_host_clear();
+        assert!(!take_trainer_from_host(), "the game's own opening clears it");
     }
 }
