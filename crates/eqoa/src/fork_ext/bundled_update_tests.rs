@@ -243,7 +243,7 @@ fn install_saying(i: &Install) -> (Result<InstallResult, String>, Vec<String>) {
 }
 
 /// MEDIUM-2: a retired folder taken out is also taken off the record. A player who later copies the example
-/// (docs/modding/examples/eqoa_stats_box) into his mods folder has made his own mod: never removed and never reported,
+/// (docs/modding-enhanced/examples/eqoa_stats_box) into his mods folder has made his own mod: never removed and never reported,
 /// on an install that once had the bundled copy; even an exact old shipped copy put back is his. Red before the fix:
 /// the id stayed on the record, so the example was reported as "changes of yours" at every start and the old copy was
 /// taken out again.

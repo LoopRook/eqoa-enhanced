@@ -903,7 +903,7 @@ fn round_minimap_follows_hud_scale_in_both_interfaces_body() {
     crate::settings::testing::reset(false);
 }
 
-/// The stats window mod (an example mod since 2026-11-27, docs/modding/examples) replaces the game's Stat Window through the API: while
+/// The stats window mod (an example mod since 2026-11-27) replaces the game's Stat Window through the API: while
 /// it holds the window the game's window never shows (the box up or not), the game's own key and `/stats` open and close the box
 /// (`hud.piece_requested`), in both interfaces, and the player's own Stat Window setting is left untouched; with the mod off, or
 /// "Use the game's windows" on, they are the game's. A mod that does not hold the window is not told.

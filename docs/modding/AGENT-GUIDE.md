@@ -1,17 +1,17 @@
-# Agent guide: building a mod from an owner brief
+# Agent guide: building a mod from a brief
 
-One page for an AI agent. The owner describes what they want to see in the game; you build a mod.
+One page for an AI agent. The requester describes what they want to see in the game; you build a mod.
 
 ## 1. Before you write anything
 
-1. Restate the brief as what the player will see, in five lines or fewer. Wait for the owner's yes if the
+1. Restate the brief as what the player will see, in five lines or fewer. Wait for the requester's yes if the
    mod adds a window or changes the HUD.
-2. Pick the closest bundled mod from [EXAMPLES.md](EXAMPLES.md) and read its `main.lua`.
+2. Pick the closest published mod from the mods repository and read its `main.lua`.
 3. List the API areas you need and look each up in [EQOA-API-SPEC.md](EQOA-API-SPEC.md). Then check the
    generated [SUPPORT-TABLE.md](SUPPORT-TABLE.md) (or ask the running client with
-   `eqoa.capabilities.get(path)`). Treat `not_yet` and `unsupported` as "cannot be built"; tell the owner
+   `eqoa.capabilities.get(path)`). Treat `not_yet` and `unsupported` as "cannot be built"; tell the requester
    rather than faking it. Never invent function names. Prefer proven names: those on the provisional list
-   ([PROVISIONAL.md](PROVISIONAL.md)) work but no shipped mod uses them yet, so they may still be corrected
+   ([PROVISIONAL.md](PROVISIONAL.md)) work but no published mod uses them yet, so they may still be corrected
    after the final freeze.
 
 ## 2. Start from the template
@@ -48,12 +48,12 @@ reference, section 2.
   Enable. Errors and unsupported calls show there (`[Warnings: N]`) and in `mods/addons_error.log`. Zero
   warnings is the bar; an `unknown_symbol` diagnostic is a misspelt name.
 - Toggle it off and on; zone; log out and in. It must release everything and not crash.
-- You cannot play the game for the owner. Report what you ran and what you could not: "loaded with no
+- You cannot play the game for the requester. Report what you ran and what you could not: "loaded with no
   errors; not seen in the live game" is an honest report.
 
 ## 5. Report in a player's terms
 
-What the owner will see, where to turn it on, what it does when something is missing (no target, no data),
+What the requester will see, where to turn it on, what it does when something is missing (no target, no data),
 and what was and was not tested. Do not paste API names at them.
 
 ## Never

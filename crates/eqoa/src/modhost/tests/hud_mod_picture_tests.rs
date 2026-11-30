@@ -38,7 +38,7 @@ impl Drop for TestDir {
 
 fn bundled_tree() -> TestDir {
     let root = TestDir::new();
-    // the bundled mods and the stats window mod, an example mod since it left the bundle on 2026-11-27 (docs/modding/examples)
+    // the bundled mods and the stats window mod, an example mod since it left the bundle on 2026-11-27
     for file in crate::test_build::example_mods::with_bundled() {
         let path = root.path().join(file.path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

@@ -49,13 +49,13 @@ pub const PACKAGES: &[&str] = &[
 
 /// Mods the client shipped and no longer does: the Quest Turn-in Helper (folded into the Dialog Window mod, 2026-11-23)
 /// and the Stats Box (2026-11-27: the game's own Stat Window is the one players use; the mod is kept as an example in
-/// `docs/modding/examples/`). A folder of one that this client's bundler installed (recorded in `bundled.json`) and whose
+/// `docs/modding-enhanced/examples/`). A folder of one that this client's bundler installed (recorded in `bundled.json`) and whose
 /// every file is still byte for byte a version the client shipped is taken out at start (`retire_leftovers`), so a
 /// profile that still has the mod on loads nothing and the game works as without it, and it is taken off the record. A
 /// folder with any file the player changed or added is the player's own mod now: kept, said once, taken off the record;
 /// so is a copy the player makes later (it is never on the record), and one the bundler never installed. A removal the
 /// system refuses is said with its reason and tried again at the next start. `tools/api_tiers.py` reads this list: an
-/// example in `docs/modding/examples/` proves `eqoa/1` names only if it is one of these.
+/// example in `docs/modding-enhanced/examples/` proves `eqoa/1` names only if it is one of these.
 ///
 /// The three FrontiersForge UIs (Wereoxxs UI, ARPG UI, Avoids' Modern UI) joined the list on 2026-11-28 (the client
 /// runs `eqoa/1` mods only). Their shipped hashes stay in `bundled_shipped_hashes.txt` so an untouched copy is
@@ -1003,7 +1003,7 @@ pub(crate) fn install_bundled_mods_saying(
 /// - a folder with anything the player changed or added (or that is not a plain folder) is kept and taken off the record:
 ///   it is the player's own mod from then on, never removed and never reported again;
 /// - a recorded folder that is gone is taken off the record, so a copy the player makes later (the example in
-///   `docs/modding/examples/`) is his own mod, whatever its bytes.
+///   `docs/modding-enhanced/examples/`) is his own mod, whatever its bytes.
 /// Returns (removed, kept, could not be removed with the reason). Nothing the player made is ever removed.
 fn retire_leftovers(
     mods_dir: &Path,

@@ -356,12 +356,11 @@ fn docs_a_misspelt_name_in_an_example_is_caught() {
     });
 }
 
-const HAND_WRITTEN: [&str; 6] = [
+const HAND_WRITTEN: [&str; 5] = [
     "EQOA-API-SPEC.md",
     "GETTING-STARTED.md",
     "README.md",
     "VERSIONING.md",
-    "EXAMPLES.md",
     "AGENT-GUIDE.md",
 ];
 
