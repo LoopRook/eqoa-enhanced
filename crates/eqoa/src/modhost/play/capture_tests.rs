@@ -218,7 +218,7 @@ fn round7c_world_events_come_from_play_changes() {
         walker.eye.position.x = vi::fpu::F::new(10.);
         p.host_snapshot(Some(&walker));
         p.add_chat("Event audit".into(), [1.; 4]);
-        crate::test_build::chat_history::key(19, true);
+        crate::modhost::chat_history::key(19, true);
         native_core::observe_hit(0x100, 2003, -7, Some([255; 3]));
         input::emit_named_key_event("f2", true);
         input::observe_report(

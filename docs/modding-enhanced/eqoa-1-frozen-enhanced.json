@@ -2,7 +2,6 @@
  "api": "eqoa/1",
  "schema_version": 1,
  "supported": [
-  "eqoa.ChatHistory",
   "eqoa.actions.toggle_stats_box"
  ]
 }

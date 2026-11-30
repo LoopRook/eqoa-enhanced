@@ -1,5 +1,5 @@
 //! What this build gives the mod host: the mods it ships, the search toolbar's place, its version, the API names of
-//! its own (`eqoa.ChatHistory`, `eqoa.actions.toggle_stats_box`) and its notes file, and the mods folder with those mods in it. The host reads `crate::modhost::build_slots` and knows
+//! its own (`eqoa.actions.toggle_stats_box`) and its notes file, and the mods folder with those mods in it. The host reads `crate::modhost::build_slots` and knows
 //! none of this.
 #[cfg(desktop)]
 use crate::modhost::build_slots::{self, Slots};
@@ -17,10 +17,7 @@ pub(crate) fn slots() {
         before_start: prepare,
         migrate_config: super::map_migration::migrate,
         client_version: || include_str!("../../../../VERSION").trim().to_string(),
-        extra_api: |host| {
-            super::chat_history::install(host)?;
-            super::stats_box_action::install(host)
-        },
+        extra_api: super::stats_box_action::install,
         honours: super::stats_box_action::honours,
         #[cfg(test)]
         update_notes: "FORK-UPDATE-NOTES.md",

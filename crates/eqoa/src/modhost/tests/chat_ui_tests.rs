@@ -913,7 +913,7 @@ fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat(
     wnd.mode = 33;
     wnd.set_scroll(1);
     let mut recorder_history = TestBlitRecorder::default();
-    crate::test_build::hud::draw_chat_window(&mut wnd, &vui, &mut recorder_history, 1000, 0.016);
+    crate::hud::modhud::draw_chat_window_stepped(&mut wnd, &vui, &mut recorder_history, 1000, 0.016);
     assert_eq!(
         recorder_history.blits.len(),
         0,
@@ -936,7 +936,7 @@ fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat(
         "The chat UI's EnableChatWindow during pause/start menu must be honoured"
     );
     let mut recorder_menu = TestBlitRecorder::default();
-    crate::test_build::hud::draw_chat_window(&mut wnd, &vui, &mut recorder_menu, 1000, 0.016);
+    crate::hud::modhud::draw_chat_window_stepped(&mut wnd, &vui, &mut recorder_menu, 1000, 0.016);
     assert!(
         !recorder_menu.blits.is_empty(),
         "game chat may draw in the start menu when the chat UI unhides it for pause"
@@ -959,7 +959,7 @@ fn host_escape_and_history_keys_with_chat_claimed_do_not_draw_or_open_game_chat(
     wnd.mode = 33;
     wnd.set_scroll(1);
     let mut recorder_unclaimed = TestBlitRecorder::default();
-    crate::test_build::hud::draw_chat_window(&mut wnd, &vui, &mut recorder_unclaimed, 1000, 0.016);
+    crate::hud::modhud::draw_chat_window_stepped(&mut wnd, &vui, &mut recorder_unclaimed, 1000, 0.016);
     assert!(
         !recorder_unclaimed.blits.is_empty(),
         "game chat history MUST draw when unclaimed"

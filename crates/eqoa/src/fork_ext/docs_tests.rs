@@ -48,7 +48,7 @@ fn every_eqoa_name_in_the_builds_pages_exists_in_a_surface_file() {
 fn every_name_the_build_adds_is_named_in_names_md() {
     let (_, own) = folders();
     let added = surface_in(&own, "eqoa-1-surface-enhanced.json");
-    assert!(added.len() >= 2, "the build's own names are read ({})", added.len());
+    assert!(!added.is_empty(), "the build's own names are read ({})", added.len());
     let names = page_in(&own, "NAMES.md");
     assert!(unnamed(&added, &names).is_empty(), "names the build adds that NAMES.md does not give: {:?}", unnamed(&added, &names));
     let partial = names.replace("eqoa.actions.toggle_stats_box", "eqoa.actions.nothing");

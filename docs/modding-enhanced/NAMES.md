@@ -5,11 +5,6 @@ These names are registered by the Enhanced build alone. They are not in the shar
 record is `eqoa-1-frozen-enhanced.json` in this folder, once the record is split. A mod that uses one of them
 runs only on Enhanced; test for it with `eqoa.capabilities.has(path)` first.
 
-## `eqoa.ChatHistory()`
-
-Returns `{active, steps}`: the polled form of the `chat.history_scroll` event (`active:bool`, `steps:int`; the
-player pressed the chat-history keys while the game's own chat window is up). New mods use the event.
-
 ## `eqoa.actions.toggle_stats_box`
 
 Belongs to the Stats Box mod (id `eqoa_stats_box`, an example in [examples/](examples/) since 2026-11-27,

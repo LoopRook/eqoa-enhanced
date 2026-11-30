@@ -4,11 +4,6 @@
 pub mod app_icon;
 #[cfg(desktop)]
 pub mod bundled;
-pub(crate) mod chat_history;
-#[cfg(desktop)]
-#[cfg(test)]
-#[path = "chat_history_tests.rs"]
-mod chat_history_tests;
 #[cfg(desktop)]
 #[cfg(test)]
 #[path = "build_names_tests.rs"]

@@ -196,29 +196,26 @@ fn another_mod_is_denied_the_stats_box_action() {
     crate::settings::testing::reset(false);
 }
 
-/// The names the build adds are bound because they are described, and noted as the build's: `eqoa.ChatHistory` and the
-/// Stats Box action are in the build's own names and `api::build_names` has exactly them. The control: a host with the
-/// slots empty has neither name and notes none.
+/// The name the build adds is bound because it is described, and noted as the build's: the Stats Box action is the
+/// build's own name and `api::build_names` has exactly it. The control: a host with the slots empty has no such name and
+/// notes none.
 #[test]
 fn the_builds_names_are_bound_described_and_noted_as_the_builds() {
     crate::fork_ext::host_slots::slots();
     let host = Host::new().unwrap();
-    for (path, lua) in [("eqoa.ChatHistory", "eqoa.ChatHistory"), ("eqoa.actions.toggle_stats_box", "eqoa.actions.toggle_stats_box")] {
-        let bound: bool = host.lua.load(format!("return {lua} ~= nil")).eval().unwrap();
-        assert_eq!((bound, status(&host, path).as_str()), (true, "supported"), "{path}");
-    }
+    let path = "eqoa.actions.toggle_stats_box";
+    let bound: bool = host.lua.load(format!("return {path} ~= nil")).eval().unwrap();
+    assert_eq!((bound, status(&host, path).as_str()), (true, "supported"), "{path}");
     let noted: Vec<String> = crate::modhost::api::build_names(&host.lua).into_iter().collect();
-    assert_eq!(noted, ["eqoa.ChatHistory", "eqoa.actions.toggle_stats_box"]);
+    assert_eq!(noted, ["eqoa.actions.toggle_stats_box"]);
     // the control: the same host with the slots empty
     let _empty = crate::modhost::build_slots::Scoped::new(crate::modhost::build_slots::NEUTRAL);
     let plain = Host::new().unwrap();
-    let bound: bool = plain.lua.load("return eqoa.ChatHistory ~= nil or eqoa.actions.toggle_stats_box ~= nil").eval().unwrap();
+    let bound: bool = plain.lua.load("return eqoa.actions.toggle_stats_box ~= nil").eval().unwrap();
     assert!(!bound, "no slot, no name");
     assert!(crate::modhost::api::build_names(&plain.lua).is_empty(), "and none noted");
-    for name in ["eqoa.ChatHistory", "eqoa.actions.toggle_stats_box"] {
-        let has: bool = plain.lua.load(format!("return eqoa.capabilities.has('{name}')")).eval().unwrap();
-        assert!(!has, "{name} is not a supported name with no slot");
-    }
+    let has: bool = plain.lua.load("return eqoa.capabilities.has('eqoa.actions.toggle_stats_box')").eval().unwrap();
+    assert!(!has, "it is not a supported name with no slot");
     assert!(!crate::modhost::build_slots::honours("eqoa.actions.toggle_stats_box"), "no slot honours it in a manifest");
     drop(_empty);
     crate::fork_ext::host_slots::slots();

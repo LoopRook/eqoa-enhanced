@@ -4,13 +4,15 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 ## Unreleased
 
-### Names only this build has, for mod authors
+### Chat history and the Stats Box action, for mod authors
 
-- **`eqoa.ChatHistory` and `eqoa.actions.toggle_stats_box` stay in this build, and are now listed in
-  `docs/modding-enhanced/eqoa-1-frozen-enhanced.json`, not in the shared record.** Nothing changes for a mod: both
-  still work as before (`toggle_stats_box` only for the Stats Box example mod). They left `docs/modding/` (the pages,
-  the support table and the frozen record the upstream client can share) because the host does not register them; see
-  `docs/modding-enhanced/NAMES.md`. Test for them with `eqoa.capabilities.has(path)` if your mod also runs on another client.
+- **`eqoa.ChatHistory()` is retired; listen to the `chat.history_scroll` event.** The event is the host's now (the same in
+  every build) and works as before: with the game's chat hidden by your mod, the chat-history key (C, or R2) with Up and
+  Down gives `{active, steps}`. No mod that shipped with the client used the call. See `docs/CHAT-HISTORY-API.md`.
+- **`eqoa.actions.toggle_stats_box` stays in this build, and is now listed in
+  `docs/modding-enhanced/eqoa-1-frozen-enhanced.json`, not in the shared record.** Nothing changes for a mod (it works
+  only for the Stats Box example mod). It left `docs/modding/` because the shared host does not register it; see
+  `docs/modding-enhanced/NAMES.md`. Test for it with `eqoa.capabilities.has(path)` if your mod also runs on another client.
 
 ### Weapon sets for mod authors
 

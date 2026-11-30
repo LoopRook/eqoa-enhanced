@@ -1,61 +1,8 @@
-//! `eqoa.ChatHistory()` and the bundled chat scroller.
-use crate::modhost::vm::host::{Host, Snapshot};
+//! The bundled chat scroller and what chat-history mode keeps on screen.
+use crate::modhost::vm::host::Host;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-
-/// The API reports the frame's active flag and the lines scrolled since the
-/// addon's previous call. A stock (unclaimed) chat reports nothing; the
-/// baseline still follows the count so a later claim does not invent a jump.
-#[test]
-fn host_chat_history_api_reports_active_and_step_deltas() {
-    crate::fork_ext::host_slots::slots();
-    super::chat_history::reset();
-    // a mod's chat window has taken the game's chat: the history is the mod's while the game is in chat-history mode
-    crate::hideui::hold(crate::hideui::Parts::NONE.with(crate::hideui::Part::Chat));
-    let host = Host::new().unwrap();
-    let set = |total, active| {
-        super::chat_history::set_total_for_test(total);
-        host.snapshot.set(Snapshot {
-            in_game: active,
-            ui_mode: if active { 33 } else { 0 },
-            ..Default::default()
-        });
-    };
-
-    set(0, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.active==true); assert(h.steps==0)")
-        .unwrap();
-    set(2, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.active==true); assert(h.steps==2)")
-        .unwrap();
-    set(2, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==0)")
-        .unwrap();
-
-    // Negative control: without an addon-owned chat the API stays inactive
-    // and drops the steps it saw.
-    set(9, false);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.active==false); assert(h.steps==0)")
-        .unwrap();
-    set(12, false);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==0)")
-        .unwrap();
-    set(13, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==1)")
-        .unwrap();
-
-    // A host that missed frames gets a bounded jump, not the whole backlog.
-    // The next call sees none of the excess: it was dropped, not replayed.
-    set(100, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==8)")
-        .unwrap();
-    set(100, true);
-    host.execute("local h=eqoa.ChatHistory(); assert(h.steps==0)")
-        .unwrap();
-    crate::hideui::hold(crate::hideui::Parts::NONE);
-    super::chat_history::reset();
-}
 
 fn lua_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else { return };

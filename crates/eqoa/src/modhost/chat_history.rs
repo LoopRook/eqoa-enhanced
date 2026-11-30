@@ -1,30 +1,21 @@
-// Copyright LoopRook. SPDX-License-Identifier: AGPL-3.0-or-later
-//! Chat-history scrolling, published to addons as `eqoa.ChatHistory()`.
+//! Chat-history scrolling, published to mods as the `chat.history_scroll` event.
 //!
 //! Stock `VIWndGame` mode 33 (R2 held, or the keyboard's C) gives the chat
 //! window the up and down keys; `VIWndChat` steps a line at once and repeats
 //! after 0.45 s, then every 0.05 s while held. The stock window still consumes
-//! those events when an addon draws its own chat (the build's HUD wrapper keeps
-//! its state advancing under a null raster), so this module taps the same key
-//! and repeat events and keeps a running count of scroll lines. Addons read
-//! the count through `eqoa.ChatHistory()`, a name of this build's own (the host
-//! knows none of it: `install` is this build's `extra_api`); the first call
-//! after a frame returns the lines scrolled since the addon's previous call.
+//! those events when a mod draws its own chat (the chat window's step keeps its
+//! state advancing under a null raster), so this module taps the same key and
+//! repeat events and keeps a running count of scroll lines. Each step is told to the mods as the `chat.history_scroll` event (`{active, steps}`), which a mod that
+//! draws its own chat window scrolls by.
 
 use std::cell::Cell;
-
-/// Most lines one API call reports. A host that missed frames gets a bounded
-/// jump instead of the whole backlog.
-#[cfg_attr(not(desktop), allow(dead_code))]
-pub(crate) const MAX_STEPS_PER_CALL: i32 = 8;
 
 thread_local! {
     /// The scroll key the stock window is repeating (19, 20, 138 or 139).
     static HELD: Cell<i32> = const { Cell::new(0) };
     /// Seconds until the next repeat, as `WndChat::draw` keeps it.
     static REPEAT: Cell<f32> = const { Cell::new(0.0) };
-    /// Signed lines scrolled since the addon runtime started. Monotonic, so a
-    /// snapshot can be built more than once a frame without losing a step.
+    /// Signed lines scrolled since the mod runtime started.
     static TOTAL: Cell<i32> = const { Cell::new(0) };
 }
 
@@ -65,9 +56,9 @@ pub(crate) fn key(key: i32, down: bool) {
 
 /// Taps the stock chat's repeat clock (`WndChat::draw`): the first repeat
 /// after 0.45 s, then every 0.05 s while the key is held. Called once a frame
-/// by the build's chat draw wrapper with the frame's `dt` and the game's mode.
+/// by the chat window's step each frame with the frame's `dt` and the game's mode.
 pub(crate) fn tick(dt: f32, mode: i32) {
-    if mode != 33 || crate::hideui::shows(crate::hideui::Part::Chat) {
+    if !scrolling_for_mods(mode) {
         release_held();
         return;
     }
@@ -85,9 +76,15 @@ pub(crate) fn tick(dt: f32, mode: i32) {
 }
 
 /// The running count, for a host to seed its baseline when it loads.
-#[cfg_attr(not(desktop), allow(dead_code))]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn total() -> i32 {
     TOTAL.with(|t| t.get())
+}
+
+/// Whether a mod's own chat window has the history this frame: the game is in chat-history mode (33) and a mod has
+/// taken the game's chat window.
+pub(crate) fn scrolling_for_mods(mode: i32) -> bool {
+    mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat)
 }
 
 /// Stops a held repeat: the mode left 33 (a dialog, zoning, death) or the chat came back to the game, and no key-up
@@ -103,12 +100,6 @@ pub(crate) fn reset() {
     HELD.with(|h| h.set(0));
     REPEAT.with(|r| r.set(0.0));
     TOTAL.with(|t| t.set(0));
-}
-
-/// For tests: the count, set to a value (the API reports the difference from the last call).
-#[cfg(all(test, desktop))]
-pub(crate) fn set_total_for_test(n: i32) {
-    TOTAL.with(|t| t.set(n));
 }
 
 #[cfg(test)]
@@ -190,49 +181,50 @@ mod tests {
         reset();
         unclaim_chat();
     }
-}
 
-/// Most lines one `eqoa.ChatHistory()` call reports is `MAX_STEPS_PER_CALL`; this installs the call (the build's
-/// `extra_api`, run after the whole API is in place): the chat-history scroll for a mod that draws its own chat window,
-/// described as a permanent alias since the first release. `eqoa` is absent under other clients, so a mod guards it.
-#[cfg(desktop)]
-pub(crate) fn install(host: &crate::modhost::vm::host::Host) -> mlua::Result<()> {
-    use std::cell::Cell;
-    use std::rc::Rc;
-    let lua = &host.lua;
-    // the API's own root table (the `eqoa` global is a guard over it that refuses a write from Lua)
-    let eqoa: mlua::Table = lua.named_registry_value("eqoa_root")?;
-    let state = host.snapshot.clone();
-    // Seed from the count at load so the first call reports no invented jump.
-    let last = Rc::new(Cell::new(total()));
-    eqoa.raw_set(
-        "ChatHistory",
-        lua.create_function(move |lua, ()| {
-            let active = active_in(&state.get());
-            let now = total();
-            let steps = if active {
-                let steps = now.saturating_sub(last.get());
-                last.set(now);
-                steps.clamp(-MAX_STEPS_PER_CALL, MAX_STEPS_PER_CALL)
+    /// The history key is a clock: a key held down advances only while `tick` is stepped, and its control, the same key
+    /// with no step, does not.
+    #[test]
+    fn the_history_repeat_advances_only_when_the_clock_is_stepped() {
+        reset();
+        claim_chat();
+        key(19, true);
+        let held = total();
+        assert_eq!(held, total(), "control: with no step the count stays");
+        tick(0.5, 33);
+        assert!(total() >= 2 && total() > held, "stepped, it repeats");
+        key(19, false);
+        reset();
+        unclaim_chat();
+    }
+
+    /// With no build's slots set, a claimed chat in mode 33 with the history key and Up emits `chat.history_scroll` to the
+    /// mods (`{active:true, steps:1}`). The control: with the game's own chat the same press is told as `active:false`,
+    /// `steps:0`, so no mod scrolls.
+    #[test]
+    fn a_claimed_chat_in_mode_33_tells_the_mods_without_any_build_slot() {
+        let _empty = crate::modhost::build_slots::Scoped::new(crate::modhost::build_slots::NEUTRAL);
+        use crate::modhost::api::core as native_core;
+        let told = |claimed: bool| {
+            reset();
+            native_core::CORE.with(|c| *c.borrow_mut() = native_core::Core::default());
+            native_core::discard_deferred();
+            let _host = crate::modhost::vm::host::Host::new().unwrap();
+            native_core::CORE.with(|c| c.borrow_mut().view.in_world = true);
+            if claimed {
+                claim_chat();
             } else {
-                // The game's own chat (or no chat mode): keep the baseline current and report nothing, so a later
-                // claim starts from here.
-                last.set(now);
-                0
-            };
-            let out = lua.create_table()?;
-            out.set("active", active)?;
-            out.set("steps", steps)?;
-            Ok(out)
-        })?,
-    )?;
-    crate::modhost::api::describe(lua, "eqoa.ChatHistory", "supported", Some(2), "permanent compatibility alias");
-    Ok(())
-}
-
-/// Whether a mod's own chat window is scrolling the history this frame: in the game, in chat-history mode (33), with
-/// the game's chat window hidden by a mod.
-#[cfg(desktop)]
-pub(crate) fn active_in(snapshot: &crate::modhost::vm::host::Snapshot) -> bool {
-    snapshot.in_game && snapshot.ui_mode == 33 && !crate::hideui::shows(crate::hideui::Part::Chat)
+                unclaim_chat();
+            }
+            key(19, true);
+            native_core::flush_deferred();
+            key(19, false);
+            unclaim_chat();
+            native_core::CORE.with(|c| {
+                c.borrow().events.iter().filter(|e| e.name == "chat.history_scroll").map(|e| (*e.data).clone()).collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(told(true), [serde_json::json!({"active":true,"steps":1})], "claimed: the mods are told to scroll back one line");
+        assert_eq!(told(false), [serde_json::json!({"active":false,"steps":0})], "control: the game's own chat: told, and nothing to scroll");
+    }
 }

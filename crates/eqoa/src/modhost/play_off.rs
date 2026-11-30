@@ -56,7 +56,8 @@ pub(crate) fn apply_camera(_: &mut Play, _: &mut crate::walker::Walker) {}
 pub(crate) fn npcw_requests(_: &Play, _: &mut Vec<crate::loot::LootOut>, _: &mut Vec<crate::merchant::MerchantOut>) {}
 pub(crate) fn bank_requests(_: &Play, _: &mut Vec<crate::bank::BankOut>) {}
 // The body is the desktop one.
-pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, _dt: f32) {
+pub(crate) fn chat_history_key(_: i32, _: bool) {}
+pub(crate) fn chat_hidden_step(wnd: &mut crate::chat::WndChat, _dt: f32, _mode: i32) {
     if !crate::hideui::shows(crate::hideui::Part::Chat) {
         if wnd.mode != 0 {
             wnd.mode = 0;

@@ -124,6 +124,12 @@ mod asked {
     pub(crate) fn draw_active_effects(vui: &Vui, r: &mut dyn Raster, fx: &net::dump::Effects) {
         if shows(Part::Effects) { crate::influence::draw(vui, r, fx); }
     }
+    /// The chat window's draw in play, for the tests: the history keys' clock stepped (as in chat-history mode, 33), then the
+    /// window drawn or held back.
+    pub(crate) fn draw_chat_window_stepped(wnd: &mut crate::chat::WndChat, vui: &Vui, r: &mut dyn crate::ui::Layout, now: u32, dt: f32) {
+        crate::modhost::chat_history::tick(dt, 33);
+        draw_chat_window(wnd, vui, r, now, dt);
+    }
     pub(crate) fn draw_chat_window(wnd: &mut crate::chat::WndChat, vui: &Vui, r: &mut dyn crate::ui::Layout, now: u32, dt: f32) {
         if !shows(Part::Chat) {
             wnd.mode = 0;

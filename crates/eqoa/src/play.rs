@@ -5748,7 +5748,7 @@ impl Play {
         if self.roll_key(key, down) {
             return;
         }
-        crate::hud::forkhud::chat_history_key(key, down);
+        modplay::chat_history_key(key, down);
         let took = self.wnd_chat.as_mut().is_some_and(|c| {
             let pane = c.history_mut();
             if down { pane.key_down(key) } else { pane.key_up(key) }
@@ -11829,8 +11829,7 @@ impl Play {
                 let composing = self.mode == 2 && self.edit.purpose == 0x0B0F_0000;
                 let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::Chat);
                 let first = r.ui.quads.len();
-                crate::hud::forkhud::chat_tick(dt, self.mode);
-                modplay::chat_hidden_step(c, dt);
+                modplay::chat_hidden_step(c, dt, self.mode);
                 if crate::hideui::shows(crate::hideui::Part::Chat) {
                     c.draw(vui, &mut r, now, dt);
                 } else {

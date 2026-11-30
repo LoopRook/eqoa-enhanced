@@ -49,6 +49,10 @@ pub(crate) mod bag_tooltip_corpse_tests;
 pub(crate) mod bag_corpse_tab_tests;
 #[cfg(desktop)]
 #[cfg(test)]
+#[path = "tests/chat_history_tests.rs"]
+pub(crate) mod chat_history_tests;
+#[cfg(desktop)]
+#[cfg(test)]
 #[path = "tests/docs_tests.rs"]
 pub(crate) mod docs_tests;
 #[cfg(desktop)]
@@ -193,6 +197,7 @@ pub(crate) mod weapon_sets_tests;
 #[cfg(test)]
 #[path = "tests/chat_ui_tests.rs"]
 pub(crate) mod chat_ui_tests;
+pub(crate) mod chat_history;
 #[cfg(desktop)]
 pub(crate) mod vm;
 #[cfg(desktop)]

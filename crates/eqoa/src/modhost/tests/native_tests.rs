@@ -785,14 +785,14 @@ fn perf_review_l1_chat_scroll_preserves_source_order() {
     native_core::discard_deferred();
     let _h = Host::new().unwrap();
     native_core::observe_text("preceding line", [1.; 4]);
-    crate::test_build::chat_history::key(19, true);
+    crate::modhost::chat_history::key(19, true);
     native_core::flush_deferred();
     native_core::CORE.with(|c| {
         let c = c.borrow();
         let names = c.events.iter().map(|e| e.name.as_str()).collect::<Vec<_>>();
         assert_eq!(names, ["chat.message", "chat.history_scroll"]);
     });
-    crate::test_build::chat_history::key(19, false);
+    crate::modhost::chat_history::key(19, false);
 }
 
 #[test]

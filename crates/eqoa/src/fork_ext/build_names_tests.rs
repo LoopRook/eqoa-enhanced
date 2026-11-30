@@ -1,6 +1,6 @@
 // Copyright LoopRook. SPDX-License-Identifier: AGPL-3.0-or-later
 //! The twin of the host's table and guard tests, for the names this build adds to the mods' API
-//! (`eqoa.ChatHistory`, `eqoa.actions.toggle_stats_box`): their print (`eqoa mod-api --build-names`) is the committed file in
+//! (`eqoa.actions.toggle_stats_box`): its print (`eqoa mod-api --build-names`) is the committed file in
 //! `docs/modding-enhanced`, and the build's frozen record (`eqoa-1-frozen-enhanced.json`) only grows. The host's own
 //! record and table leave these names out (`docs/modding`). Like the host's, these run on Windows with a graphics adapter.
 use crate::modhost::tools::{FROZEN_POLICY, build_names_print_for_test, frozen_violations};
