@@ -1422,7 +1422,7 @@ pub(crate) fn install_test_gpu_for_host(
 }
 
 #[cfg(test)]
-mod round7a_tests {
+mod icon_texture_tests {
     use super::*;
     #[test]
     fn real_addon_texture_install_serves_icon_textures() {

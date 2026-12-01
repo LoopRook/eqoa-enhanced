@@ -94,7 +94,7 @@ fn case_9_draw_list_methods_are_described_from_their_registration() {
 /// Item 10: `eqoa.options.button` returns an `eqoa.options.Button` whose fields are declared.
 #[test]
 fn case_10_option_button_record_has_declared_fields() {
-    let host = mod_host("round7h_button");
+    let host = mod_host("button_mod");
     crate::modhost::native_tests::install_field_check(&host).unwrap();
     host.execute(
         r#"

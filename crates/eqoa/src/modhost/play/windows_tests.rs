@@ -597,7 +597,7 @@ fn fix1_the_full_map_is_not_plain_play_for_the_controller_or_a_new_window() {
     ws::apply_pad(&mut r);
     assert_eq!(r.buttons, bit::CROSS | bit::UP, "nothing is masked behind the map");
     host.execute("local ok, e = eqoa.windows.focus(s.ref); assert(ok == nil and e.code == 'not_ready', e and e.code)").unwrap();
-    // an ordinary mod key's rule is not what this changes (round7e_mgr2 keeps that)
+    // an ordinary mod key's rule is not what this changes (the manager's key tests keep that)
     assert!(p.addon_input_available());
 }
 

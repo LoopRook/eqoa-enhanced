@@ -1493,7 +1493,7 @@ fn master_loot_read_actions_and_refusals() {
 }
 
 // =========================================================================
-// 5. Bundled demo mod: eqoa_target_frame_demo
+// 5. A bundled demo mod
 // =========================================================================
 
 #[test]

@@ -669,7 +669,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod round4_tests {
+mod minimap_claim_tests {
     use super::*;
     #[test]
     fn minimap_claim_uses_play_health_and_releases_without_hiding_compass() {
