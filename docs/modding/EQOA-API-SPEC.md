@@ -38,7 +38,7 @@ This is the reference for the native Lua mod API of the client, **as built**: ev
 - a field the client does not know is nil. Absent is never reported as 0, -1 or an empty string: zero health is a real value, unknown health is nil;
 - a function that changes something returns `true, nil` or `nil, Error`;
 - nothing in `eqoa` raises a Lua error for an ordinary failure. (Passing a wrong type where a table or function is required can raise in a few functions; ImGui misuse raises as ImGui does.)
-- these take no arguments, and refuse one with `invalid_argument`: `eqoa.client.get`, `eqoa.client.display`, `eqoa.player.get`, `eqoa.player.stats`, `eqoa.target.get`, `eqoa.group.get`, `eqoa.raid.get`, `eqoa.raid.ready_check`, `eqoa.raid.loot_rolls`, `eqoa.entities.list`, `eqoa.abilities.list`, `eqoa.hotbar.list`, `eqoa.effects.list`, `eqoa.chat.get_channel`, `eqoa.combat.get_counters`, `eqoa.input.get`, `eqoa.fonts.default`, `eqoa.settings.load`, `eqoa.actions.assist`, `eqoa.actions.target_target`. Other functions ignore arguments they do not take.
+- these take no arguments, and refuse one with `invalid_argument`: `eqoa.client.get`, `eqoa.client.display`, `eqoa.player.get`, `eqoa.player.stats`, `eqoa.target.get`, `eqoa.group.get`, `eqoa.raid.get`, `eqoa.raid.ready_check`, `eqoa.raid.loot_rolls`, `eqoa.entities.list`, `eqoa.abilities.list`, `eqoa.hotbar.list`, `eqoa.effects.list`, `eqoa.chat.channel`, `eqoa.combat.counters`, `eqoa.input.get`, `eqoa.fonts.default`, `eqoa.settings.load`, `eqoa.actions.assist`. Other functions ignore arguments they do not take.
 
 **Error codes**
 
@@ -62,9 +62,9 @@ This is the reference for the native Lua mod API of the client, **as built**: ev
 | `unknown_symbol` | A diagnostic only: the mod read a name that is not part of the API. |
 | `io_error`, `failed` | A file could not be read or written; any other failure. |
 
-**Which code for which situation.** One situation answers with one code throughout (before the freeze, later additions were aligned to it). What the first published version answered is kept: where a function answers a situation with another code, it keeps that answer, and the last column lists it.
+**Which code for which situation.** One situation answers with one code throughout. Where a function answers a situation with another code, the last column lists it.
 
-| Situation | Code | Kept as first published |
+| Situation | Code | Exceptions |
 |---|---|---|
 | A bad argument: a wrong type (a Lua number where an `Id` string is read back, for example), a malformed value, a value outside a documented list; a number outside its range | `invalid_argument`; `out_of_range` | |
 | A well-formed request for something that is not offered: a feature this server does not have (jumping, weapon sets, group search, the mercenary windows, the auction, mail that carries items, item links), a row, command, answer or filter the window or game does not have, a window or session of a kind the call does not work on | `unsupported` | `open_window("auction")` answers `not_ready` where the server offers no auction (§8). |
@@ -84,7 +84,7 @@ More codes may be added; treat one you do not know as a failure.
 
 **Handles expire.** A handle names one thing in one world. All handles go stale when the world changes (zoning, respawn, logout, disconnect); an `EntityRef` also when its entity leaves or its slot is reused; an `ItemRef` when the stack is gone or its corpse or merchant session ends; every `QuestRef` when the journal changes; a `WindowRef` when its window closes or changes page. A record you already hold stays readable as a copy; using its expired handle returns `stale_handle`. After `state.reset` (§3), fetch everything again.
 
-**Where functions work.** Functions that read the world or act in it need the character in the world and otherwise return `not_in_world`; this is the default for anything about the player, entities, items, windows and actions. Pure helpers (`eqoa.math`, `eqoa.capabilities`, `eqoa.settings`, `eqoa.files`, `eqoa.log`, `eqoa.gems`) work at any time. Rows say so where it is not obvious. `eqoa.client.get().in_world` tells which state you are in.
+**Where functions work.** Functions that read the world or act in it need the character in the world and otherwise return `not_in_world`; this is the default for anything about the player, entities, items, windows and actions. Pure helpers (`eqoa.math`, `eqoa.capabilities`, `eqoa.settings`, `eqoa.files`, `eqoa.log`) work at any time. Rows say so where it is not obvious. `eqoa.client.get().in_world` tells which state you are in.
 
 ## 2. Packages, versions, capabilities and diagnostics
 
@@ -258,7 +258,7 @@ Every event is an `Event = {name:string, seq:uint, time:number, tick:uint, frame
 | `shared.changed` | `{mod:string, path:string}` | A file another mod shares was saved or removed (§5). |
 | `mod.command` | `{from:string, command:string, args}` | Another mod sent a command (§5). |
 
-Two shapes of change event exist. The older ones (`inventory.changed` and the other container, core and quest events above) carry `{before, after, changed}`. Every system change event added since (`merc.changed` and the five above, and any later one for a system a mod reads with a `get`/`list` call) carries `{revision:uint, open:bool}`: that is the shape a new system's change event follows, and a mod reads the state with the matching call. `seconds_remaining` of `LootRollItem` and `ReadyCheckData` is `number?`: present in what `eqoa.raid.loot_rolls()` and `eqoa.raid.ready_check()` return, nil in the `data` of a `raid_roll` or `raid_ready` window session (its strip counts down on its own).
+A change event has one of two shapes, by what changed. A record that changed (`inventory.changed` and the other container, core and quest events above) carries the difference, `{before, after, changed}`. A window's state (`merc.changed` and the five above, and any such event for a system a mod reads with a `get`/`list` call) carries `{revision:uint, open:bool}`, and a mod reads the state with the matching call. `seconds_remaining` of `LootRollItem` and `ReadyCheck` is `number?`: present in what `eqoa.raid.loot_rolls()` and `eqoa.raid.ready_check()` return, nil in the `data` of a `raid_roll` or `raid_ready` window session (its strip counts down on its own).
 
 Delivery limits (§9): the client keeps up to 1,024 undelivered events (2 MiB) per mod and delivers up to 256 per frame; beyond that the oldest are discarded and `events.dropped` then `state.reset` tell the mod. All of a mod's Lua in one frame shares one budget of 4 million instructions; exceeding it stops the mod. A disabled mod receives nothing.
 
@@ -295,7 +295,7 @@ These functions read the client's own state. They need no capability. Unless a r
 | `experience:uint`, `experience_debt:uint` | Raw counters, not percentages. |
 | `hp:Vital?`, `power:Vital?` | `Vital = {current:int, maximum:int, base:int}`. nil until the server has sent the character's stats. |
 | `hp_fraction:number?` | The health bar's own value, 0..1 (nil without an entity record). It can read 0 where `Entity.hp_fraction` of the same character is nil: this one is the bar, that one only a measured value. |
-| `attributes:Attributes?` | `{base:SevenStats, total:SevenStats}`, where `SevenStats = {strength, stamina, agility, dexterity, wisdom, intelligence, charisma}` (ints). |
+| `attributes:Attributes?` | `{base:BaseStats, total:BaseStats}`, where `BaseStats = {strength, stamina, agility, dexterity, wisdom, intelligence, charisma}` (ints). |
 | `armor:int?`, `resists:Resists?` | Armor, and `Resists = {base, poison, disease, fire, cold, lightning, arcane}`: `base` is the base resistance, the others the bonuses on top of it. |
 | `position:Vec3?`, `velocity:Vec3?`, `speed:number?`, `horizontal_speed:number?`, `heading:number?` | Where the character is and how it moves: game units, units per second, radians. nil until the character exists in the world. |
 | `target_id:uint?`, `pet_id:uint?`, `has_pet:bool` | The selected target's and the pet's ids. |
@@ -332,10 +332,10 @@ A mod that hides `stat_window` and draws its own can show every line the game's 
 
 ### Group
 
-`eqoa.group.get()` returns `Group = {in_group:bool, self_leader:bool?, members:Member[], raid:RaidMember[], invites:Invite[]}`. Outside a group it is still a record, with `in_group = false`, no members and `self_leader` nil. `members` never includes the player. `raid` is filled from the server's raid list whether or not `in_group` is true.
+`eqoa.group.get()` returns `Group = {in_group:bool, self_leader:bool?, members:Member[], raid:RaidMember[] (the `RaidMember` of `eqoa.raid`, §7; its `group`, `merc`, `leader`, `helper` and `assist` are nil here), invites:Invite[]}`. Outside a group it is still a record, with `in_group = false`, no members and `self_leader` nil. `members` never includes the player. `raid` is filled from the server's raid list whether or not `in_group` is true.
 
 - `Member = {entity:EntityRef?, id:uint, name:string, active:bool, hp_fraction:number?, power:number?, position:Vec3?, world_id:int?}`. A member the client does not see keeps its place in the list with `active = false`; its position and world are nil unless the server reports them. A member can be in another world: compare `world_id` before measuring a distance. For a member the client does not see, `world_id` is the server's byte read as signed (-128..127).
-- `RaidMember = {id:uint, name:string, hp_fraction:number, power_fraction:number}`; `Invite = {id:uint, name:string}`.
+- `Invite = {id:uint, name:string}`.
 
 ### Abilities, hotbars, cooldowns and effects
 
@@ -361,9 +361,9 @@ A mod that hides `stat_window` and draws its own can show every line the game's 
 |---|---|
 | `eqoa.weapon_sets.get()` | `WeaponSets`: the game's weapon sets as the HUD's weapon-set menu holds them. Takes no argument. `not_in_world` outside the world; `unsupported` on a server that has no weapon sets; `unavailable` until the client has what it needs to read them. |
 
-`WeaponSets = {selected:uint?, sets:WeaponSet[]}`. `sets` always has five entries, `index` 1 to 5: the four saved sets and, last, bare hands, the same numbers `eqoa.actions.weapon_set(set)` takes (§8). `selected` is the index the menu's carousel stands on, nil when it stands on none. It is the menu's selection, not an inferred "worn" set: it does not say the server has equipped anything, and it changes when the player moves through the menu or a mod switches (§8). `WeaponSet = {index:uint, name:string?, ui_icon:uint?, badge:uint?, empty:bool}`: `empty` is true for a saved set with nothing in it (bare hands is never empty); an empty set has no `name`, `ui_icon` or `badge`. `name` is the name the player gave the set, or the game's word for bare hands. `ui_icon` and `badge` are icon ids of the kind `Ability.icon_foreground` and `HotbarSlot.ui_icon` hold, drawn with the icon calls of §5; `badge` is the small mark the game puts over a set (nil when it has none).
+`WeaponSets = {selected:uint?, sets:WeaponSet[]}`. `sets` always has five entries, `index` 1 to 5: the four saved sets and, last, bare hands, the same numbers `eqoa.actions.use_weapon_set(set)` takes (§8). `selected` is the index the menu's carousel stands on, nil when it stands on none. It is the menu's selection, not an inferred "worn" set: it does not say the server has equipped anything, and it changes when the player moves through the menu or a mod switches (§8). `WeaponSet = {index:uint, name:string?, ui_icon:uint?, badge:uint?, empty:bool}`: `empty` is true for a saved set with nothing in it (bare hands is never empty); an empty set has no `name`, `ui_icon` or `badge`. `name` is the name the player gave the set, or the game's word for bare hands. `ui_icon` and `badge` are icon ids of the kind `Ability.icon_foreground` and `HotbarSlot.ui_icon` hold, drawn with the icon calls of §5; `badge` is the small mark the game puts over a set (nil when it has none).
 
-There is no `weapon_sets.changed` event. The same menu is the hotbar of kind `"weapon_sets"`, so `hotbar.changed` tells a change of selection, and a set's name and icon change only with the inventory (`inventory.changed`) or when the player saves a set; read `get()` again then, or once a frame (it is a copy of this frame's snapshot, §1 "Freshness"). Switching is `eqoa.actions.weapon_set(set)`, which needs the `eqoa.actions.weapon_set` capability (§8). Reading needs none.
+There is no `weapon_sets.changed` event. The same menu is the hotbar of kind `"weapon_sets"`, so `hotbar.changed` tells a change of selection, and a set's name and icon change only with the inventory (`inventory.changed`) or when the player saves a set; read `get()` again then, or once a frame (it is a copy of this frame's snapshot, §1 "Freshness"). Switching is `eqoa.actions.use_weapon_set(set)`, which needs the `eqoa.actions.use_weapon_set` capability (§8). Reading needs none.
 
 ### Frames: effects with time left, casts, goals and more
 
@@ -385,7 +385,7 @@ What a unit-frame mod needs and the client already holds. Everything here is rea
 - `PetEffect = {index:uint, name:string, icon:uint, time_left:number}`.
 - `Cast = {caster_id:uint, caster:EntityRef?, target_id:uint?, targets:uint[], effect:uint, duration:number, remaining:number, fraction:number, own:bool}`. `effect` is the game's effect id; `duration` and `remaining` are seconds, `fraction` is how much of it has passed (0..1). `own` is true for the player's own cast. **What the client is told**: a cast's start and its length. It is not told when a cast is interrupted, resisted or lands, and it does not tell the cast's ability from the effect. So a cast ends in the client's records when its time is up, when the caster begins another, when the caster leaves view, or when the player dies; `fraction` is a clock, not a result. A cast with no time (`duration` 0) is announced and not listed. **Melee rounds are not casts**: the server announces a round of fighting in the same packet as a spell (its time is the swing's delay, 3 to 6 seconds), but its effect is one of the swing effects (`Attack1` to `Attack4`, `Range1` to `Range4`), so the client reports no cast and no event for it, for the player or any other creature.
 - `QuestGoals = {title:string, ability:bool, quest:QuestRef?, goals:QuestGoal[]}` and `QuestGoal = {text:string, have:uint, need:uint, done:bool}`. `need` is 0 for a thing to do with nothing to count (`done` is then false). `quest` is the journal's entry with the same title, or nil. The journal itself (`eqoa.quests.list`) still holds titles only.
-- `Training = {points:int, stat_cap:int, caps:SevenStats}`: the points the Character Summary's trainer spends, the cap the level sets, and `caps`, the cap each stat is held under (the level's cap plus what Class Mastery raises that stat by: the number the trainer checks a point against). Zero points is a real value. Spending points is `eqoa.actions.train_stats` (§8).
+- `Training = {points:int, stat_cap:int, caps:BaseStats}`: the points the Character Summary's trainer spends, the cap the level sets, and `caps`, the cap each stat is held under (the level's cap plus what Class Mastery raises that stat by: the number the trainer checks a point against). Zero points is a real value. Spending points is `eqoa.actions.train_stats` (§8).
 - `Breath = {fraction:number, underwater:bool?}`: the server's breath value as 0..1 (the game draws the gauge only under water). `underwater` is nil when the client has no body to ask.
 - `TargetInfo = {id:uint, title:string?, guild:string?, consider:Consider?}` and `Consider = {code:int, name:string?, color:Color?}`. The title and guild are the server's words for a player target and come with the server's description of the target (nil before it arrives, and for targets that have none). `consider` is the colour the game's own target ring takes: `name` is `"red"`, `"yellow"`, `"grey"`, `"blue"`, `"light_blue"` or `"green"` for codes 0 to 5 (`name` and `color` are nil for a code the client does not know), and nil entirely before the server has described the target. Where the colours fall on levels is the server's decision.
 - `RaidRole = {id:uint, name:string, group:uint?, role:string, class_id:int, leader:bool, helper:bool, main_assist:bool, merc:bool}`. `group` is the member's group in the raid from 1, nil where the server sends none. `role` is `"tank"` (Warrior, Paladin, Shadow Knight), `"healer"` (Druid, Shaman, Cleric), `"damage"` (every other class) or `"merc"` for a mercenary, as the raid list's icons name them. The three flags are the raid's marks and need a server that sends the raid's state (all false otherwise). This is a read only; the raid's commands are not part of `eqoa/1` yet.
@@ -412,9 +412,9 @@ Neither read has an event: a mod reads them each frame, or after it has asked.
 |---|---|
 | `eqoa.chat.history(limit:uint=100, before_seq:uint?)` | `ChatMessage[]`, oldest first: the latest `limit` messages (0..1000; a larger limit is refused with `invalid_argument`, not cut down), optionally only those before `before_seq`. The client keeps the last 1,000 messages of the current world (design intent, §9). |
 | `eqoa.chat.tabs()`, `eqoa.chat.reply_to()` | The player's chat tabs and the last tell's sender; see "The Start menu and the chat line" (§7). |
-| `eqoa.chat.get_channel()` | The channel the player's chat line sends to: `"say"`, `"group"`, `"shout"`, `"guild"` or `"other"`. Corrected as a bug fix: earlier builds reported group and shout the wrong way round (the game's `/g` is channel 2 and `/s` channel 3); it now names the channel the line really goes to, as `set_channel` and the `chat_entry` session's `channel` always did. The names are unchanged; only the wrong pairing is fixed. |
+| `eqoa.chat.channel()` | The channel the player's chat line sends to: `"say"`, `"group"`, `"shout"`, `"guild"` or `"other"`: the channel the line really goes to (the game's `/g` is channel 2 and `/s` channel 3), the same names as `set_channel` and the `chat_entry` session's `channel`. |
 | `eqoa.chat.channel_name(channel:string)` | A display label: Say, Party, Guild, Shout, Tell, System; "Unknown Message Type" for anything else. Works outside the world. |
-| `eqoa.combat.get_counters()` | `Counters = {received:uint, dropped:uint}`: combat events delivered to this mod and lost to a full queue, since it was enabled. Works outside the world. |
+| `eqoa.combat.counters()` | `Counters = {received:uint, dropped:uint}`: combat events delivered to this mod and lost to a full queue, since it was enabled. Works outside the world. |
 
 `ChatMessage = {seq:uint, time:number, text:string, color:Color, channel:string, sender:string?, kind:string, links:ChatLink[]}` (`kind` and `links`: the line kind the chat tabs sort by, and the item links it carried; §7). `text` is the whole logical line, not wrapped. `channel` is `"group"`, `"system"` or `"unknown"` in this client (`unknown` covers say, shout, guild and tells, which the client's chat observer does not tell apart). **More values may be added**: a line that reads `unknown` today may get its own channel later, so treat any value you do not know as `unknown`. `sender` is the player who spoke the line, as the game's own chat reads it (the name a click on it opens a tell to, without any tag before it: `/tell <sender> `): nil for a line no player speaks (a creature's, a system line, your own tell to someone) and for your own lines. It is the game's reading of the text, so a creature named like a player is nil only while the client has it in view. (`channel_code` and `outgoing` are declared `unsupported` and read as nil.) The `chat.message` event carries one `ChatMessage` per line as it arrives; a mod enabled later can read the retained history but gets events only for new lines.
 
@@ -481,7 +481,6 @@ Drawing in the HUD's own style, in the game's HUD pass (under the game's windows
 | `eqoa.input.rotate_dpad(active:bool)` | Turns the controller's D-pad a quarter turn (up becomes right) for layouts that need it. World only. |
 | `eqoa.input.pointer()` | `Pointer = {x:number, y:number, inside_window:bool}`: the mouse in window pixels. `inside_window` is `false` while the pointer is outside the game window, and also while another window is in front of this mod's claimed window at the pointer (see `claim_pointer`): a mod draws no hover or tooltip there. |
 | `eqoa.input.claim_pointer(rect)` | Keeps clicks and the wheel inside `rect = {x, y, width, height}` (window pixels) from the game for this frame and the next; call it every frame for each area. A `Rect` from `eqoa.hud.layout()` can be passed as it is. At most 32 areas per mod per frame (`quota`; design intent). Claims end when the pointer leaves the window or the window loses focus. The player's Move HUD drag goes first. **Windows have an order.** Claimed windows are ordered by Dear ImGui's own display order, the order the windows are drawn in (a window that opens later is in front; a press on a claimed window brings it to the front). A click or wheel turn at a point goes to the front-most claimed window there and to nothing behind it (other mods, the game); a real ImGui window (`ImGui.Begin` with inputs) in front of a claimed window takes the click alone, and a claimed window in front of a real ImGui window hides the pointer from it. Call `claim_pointer` from inside the window's own `ImGui.Begin` ... `End` so the claim takes that window's place. |
-| `eqoa.input.minimap_wheel(steps:number)` | Passes wheel steps to the game's minimap zoom. More than 20 either way in one call is `invalid_argument` (design intent, §9). |
 
 `Pad = {buttons:string[], left:Vec2, right:Vec2, raw_left:RawAxes, raw_right:RawAxes}`: `buttons` lists the pressed buttons by name (`select`, `l3`, `r3`, `start`, `up`, `right`, `down`, `left`, `l2`, `r2`, `l1`, `r1`, `triangle`, `circle`, `cross`, `square`); the sticks are -1..1 with right and down positive; `RawAxes = {x, y}` are the game's own 0..255 values (128 at rest).
 
@@ -552,7 +551,7 @@ Every `Begin...` needs its `End...`. An error inside a frame unwinds the open sc
 | `eqoa.math.degrees(radians)`, `eqoa.math.radians(degrees)` | Conversions. |
 | `eqoa.math.normalize(angle)`, `eqoa.math.signed_angle(a, b)` | An angle brought into [0, 2π); the shortest turn from `a` to `b`, in [-π, π). |
 | `eqoa.math.facing(position:Vec3, heading:number, destination:Vec3, tolerance:number)` | Whether someone at `position` facing `heading` looks at `destination` within `tolerance` radians (0..π). |
-| `eqoa.math.is_bit_zero(value:uint, mask:uint)` | `(value & mask) == 0`. The global `bit` library (`tobit`, `bnot`, `band`, `bor`, `bxor`, `lshift`, `rshift`, `arshift`) is also available. |
+| (the global `bit` library) | `tobit`, `bnot`, `band`, `bor`, `bxor`, `lshift`, `rshift` and `arshift`, for the flag fields the API returns. |
 
 `TextureInfo = {texture:Texture, width:uint, height:uint}`. Pass `texture` to `ImGui.Image`, the draw list's image methods, or `eqoa.hud.image`.
 
@@ -606,7 +605,7 @@ For data too big to handle in one frame, the client reads, parses and writes JSO
 | Function | Returns |
 |---|---|
 | `eqoa.files.load_json(path:string)` | A request number. The result arrives as `resource.ready {kind="json", request, value}` or `resource.failed {kind="json", request, error}`. `not_found` at once for a missing private file. At most two loads at a time per mod (`quota`). |
-| `eqoa.files.save_json_async(path:string, value)` | A request number. The value is copied at the call and written later; the result is `resource.ready {kind="json_saved", request}` or `resource.failed`. A private path only. Saves to one path are merged: if you save again before the last one was written, only the newest is written and reported, so track the latest request. Saving to a second path while one is in flight is `quota`. |
+| `eqoa.files.save_json(path:string, value)` | A request number. The value is copied at the call and written later; the result is `resource.ready {kind="json_saved", request}` or `resource.failed`. A private path only. Saves to one path are merged: if you save again before the last one was written, only the newest is written and reported, so track the latest request. Saving to a second path while one is in flight is `quota`. |
 | `eqoa.files.null` | The value that stands for JSON `null` in loaded data and in values to save. |
 
 A loaded value is an ordinary, changeable Lua table; arrays (also empty ones) remember that they are arrays and are saved as arrays. A value to save follows the settings rules above, plus `eqoa.files.null`. A file may be up to 16 MiB, the top value and up to 32 levels of nesting below it, and two million values to load, and 14 MiB to save (§9). A large value is handed to Lua over several frames; how it is sliced is design intent, not part of the promise.
@@ -704,10 +703,6 @@ All four return `nil, Error{code="not_in_world"}` outside the world and `invalid
 
 `eqoa.items.slots`, `eqoa.items.stats` and `eqoa.items.attack_types` are read-only tables of the game's IDs by snake_case name (for example `eqoa.items.slots.head`, `eqoa.items.stats.str`, `eqoa.items.attack_types.bow`). The names are listed in the [support table](SUPPORT-TABLE.md). `eqoa.items.slots.none` is 4294967295.
 
-### Gems
-
-`eqoa.gems.get(name:string)` returns `Gem = {type:string, rarity:string, stat:string}` for a gem in the client's built-in list, by exact, case-sensitive name, or `nil, nil`. `eqoa.gems.is_gem(name)` is the same test as a bool. `eqoa.gems.format(name, amount:uint, formatter:function?)` returns a display string: by default `name .. " x" .. amount`, followed by `" (type, rarity, stat)"` for a known gem; a `formatter(name, amount)` supplies the first part instead (an error inside it is returned as `failed`). The list is shipped data, not something the server confirms. All three work outside the world.
-
 ### Item events
 
 `inventory.changed`, `bank.changed`, `loot.changed` and `merchant.changed` each carry `{before:Container?, after:Container?, changed:string[], cause:string}` and fire once per change. `before` is nil when the container appears and `after` is nil when it goes. `changed` names the container fields that differ. `cause` is:
@@ -760,18 +755,18 @@ The game's own name plates, floating damage numbers and target rings are hidden 
 
 ### Reading the game's windows
 
-`eqoa.windows.get()` always answers, also outside the world (then `mode = "none"`, `native_mode = 0`, nothing open):
+`eqoa.windows.get()` always answers, also outside the world (then `mode = "none"`, `game_mode = 0`, nothing open):
 
-`Windows = {mode:string, native_mode:int, busy:bool, start_menu_open:bool, any_window_open:bool, active:WindowRef?, windows:Window[]}`
+`Windows = {mode:string, game_mode:int, busy:bool, start_menu_open:bool, any_window_open:bool, active:WindowRef?, windows:Window[]}`
 
-- `mode` names what has the game's controls; `native_mode` is the game's own number for it (table below).
+- `mode` names what has the game's controls; `game_mode` is the game's own number for it (table below).
 - `windows` lists what is up: the window of the mode, then any overlays (`inventory`, `map`, `search`, `typing`). The last one has `focused = true`.
 - `any_window_open` is true when `windows` is not empty. `busy` is true when the mode is not plain play (`normal` or `manual_camera`), the start menu is up or any window is open: plain-play keys do not reach the game then.
 - `active` is the `WindowRef` of the focused window (the last one in `windows`), nil when nothing is open.
 
 `windows.changed` carries `{before:Windows, after:Windows, changed:string[]}` when the final state of a client iteration differs from the last.
 
-| `native_mode` | `mode` and `Window.kind` | | `native_mode` | `mode` and `Window.kind` |
+| `game_mode` | `mode` and `Window.kind` | | `game_mode` | `mode` and `Window.kind` |
 |---|---|---|---|---|
 | 0 | `normal` | | 27 | `gm_buff_pc` |
 | 1 | `loot` | | 28 | `mail_tell` |
@@ -820,10 +815,9 @@ Three more kinds name the game's yes/no offers: `group_invite`, `revive_offer` a
 | Function | Returns |
 |---|---|
 | `eqoa.windows.find(kind:string)` | The first window of that kind, or `nil, nil`. |
-| `eqoa.windows.get_window(ref:WindowRef)` | That window now, or `stale_handle`. |
+| `eqoa.windows.window(ref:WindowRef)` | That window now, or `stale_handle`. |
 | `eqoa.windows.format_hint(button:string, label:string)` | The game's hint text for a button, in its `\|glyph label` form. `invalid_argument` for an unknown button name. Button names: `select`, `l3`, `r3`, `start`, `up`, `right`, `down`, `left`, `l2`, `r2`, `l1`, `r1`, `triangle`, `circle`, `cross`, `square`. |
 | `eqoa.windows.parse_hint(text:string)` | `ButtonHint[]` from such text, in order; plain text between glyphs comes back with `button = "text"`. |
-| `eqoa.windows.open(name:string)` | Opens the Character Summary: `name` must be `"summary"`. Returns `true`; needs no capability; `not_in_world` outside the world. Other windows are opened with `eqoa.actions.open_window` (§8). |
 
 Operating a window (rows, dialogs, text boxes) is done with actions (§8).
 
@@ -841,11 +835,11 @@ Operating a window (rows, dialogs, text boxes) is done with actions (§8).
 
 `RaidMember = {id:uint, name:string, hp_fraction:number, power_fraction:number, group:uint, merc:bool, leader:bool, helper:bool, assist:bool}`.
 
-`ReadyCheckSession = {kind:"raid_ready", origin:"server", revision:uint, data:ReadyCheckData}` with `ReadyCheckData = {id:uint, asker:string, seconds_remaining:number?, duration:number, deadline_ms:int, choices:string[]}`.
+`ReadyCheckSession = {kind:"raid_ready", origin:"server", revision:uint, data:ReadyCheck}` with `ReadyCheck = {id:uint, asker:string, seconds_remaining:number?, duration:number, deadline_ms:int, choices:string[]}`.
 
-`LootRollSession = {kind:"raid_roll", origin:"server", revision:uint, data:LootRollData}` with `LootRollData = {rolls:LootRollItem[]}` and `LootRollItem = {id:uint, item_name:string, item_id:Id, icon:uint?, may_need:bool, choices:string[], seconds_remaining:number?, duration:number, deadline_ms:int}`.
+`LootRollSession = {kind:"raid_roll", origin:"server", revision:uint, data:LootRolls}` with `LootRolls = {rolls:LootRollItem[]}` and `LootRollItem = {id:uint, item_name:string, item_id:Id, icon:uint?, may_need:bool, choices:string[], seconds_remaining:number?, duration:number, deadline_ms:int}`.
 
-**As window sessions.** A mod that holds `"raid_ready"` or `"raid_roll"` (`eqoa.windows.takeover`, scope `"all"`, §7 "Taking over a window") gets each ready check and each loot roll as a session too, like the other windows the server opens: `windows.session` with `phase = "opened"`, `origin = "server"` and `opened_from = "request"` when a check or a roll comes up, `"changed"` when its data does, and `"closed"` when it is gone, and `eqoa.windows.session("raid_ready")` / `("raid_roll")` reads it. `data` is what the table "What a session's `data` holds" (§7) gives: for `raid_ready` `{id, asker, duration, deadline_ms, choices}` (the `ReadyCheckData` above), for `raid_roll` `{rolls}` (the `LootRollItem`s of every roll up). **`seconds_remaining` is not in a session's `data`** (it would change every step): read it from `eqoa.raid.ready_check()` / `eqoa.raid.loot_rolls()`, or count down from `duration` and `deadline_ms`. A session for the ready check lasts while the check is up; one for the loot rolls lasts while any roll is up, and is told `"changed"` when one is added or answered. It ends with `reason = "answered"` when the mod answered (`ready_check_answer`, or the last `loot_roll`), `"timeout"` when its own timer ran out, `"server"` when it ended early some other way, and with the usual `"released"`, `"game_windows"`, `"zoning"`, `"left_world"` and `"death"` (a held session; the table in §7). A session that ended some other way than the mod's own answer (the world changed, the player died or switched to the game's windows) is not opened again for the same check or the same rolls; a check or a roll that comes later is new and opens one. The strips do not stop the game's other windows from opening (`eqoa.windows.pass` and `close_session` do not apply: `unsupported`; release the claim and the game's strip draws again). Closing is the game's own timer or an answer, never a call.
+**As window sessions.** A mod that holds `"raid_ready"` or `"raid_roll"` (`eqoa.windows.takeover`, scope `"all"`, §7 "Taking over a window") gets each ready check and each loot roll as a session too, like the other windows the server opens: `windows.session` with `phase = "opened"`, `origin = "server"` and `opened_from = "request"` when a check or a roll comes up, `"changed"` when its data does, and `"closed"` when it is gone, and `eqoa.windows.session("raid_ready")` / `("raid_roll")` reads it. `data` is what the table "What a session's `data` holds" (§7) gives: for `raid_ready` `{id, asker, duration, deadline_ms, choices}` (the `ReadyCheck` above), for `raid_roll` `{rolls}` (the `LootRollItem`s of every roll up). **`seconds_remaining` is not in a session's `data`** (it would change every step): read it from `eqoa.raid.ready_check()` / `eqoa.raid.loot_rolls()`, or count down from `duration` and `deadline_ms`. A session for the ready check lasts while the check is up; one for the loot rolls lasts while any roll is up, and is told `"changed"` when one is added or answered. It ends with `reason = "answered"` when the mod answered (`ready_check_answer`, or the last `loot_roll`), `"timeout"` when its own timer ran out, `"server"` when it ended early some other way, and with the usual `"released"`, `"game_windows"`, `"zoning"`, `"left_world"` and `"death"` (a held session; the table in §7). A session that ended some other way than the mod's own answer (the world changed, the player died or switched to the game's windows) is not opened again for the same check or the same rolls; a check or a roll that comes later is new and opens one. The strips do not stop the game's other windows from opening (`eqoa.windows.pass` and `close_session` do not apply: `unsupported`; release the claim and the game's strip draws again). Closing is the game's own timer or an answer, never a call.
 
 **`raid.changed`** (§3) tells when `eqoa.raid.get()` changed: a member joined, left, moved groups or took or lost a role, the loot rule, the combat flag, `leads` or `helps` changed, or a ready check or loot roll came, changed or went. It does not fire for a member's health or power alone. It needs no claim and no window.
 
@@ -905,7 +899,7 @@ So `not_declared` has two meanings for takeover: no `capabilities` list at all, 
 
 **What the player is shown** (Mods & Addons, from the manifest, before enabling):
 
-- `Replaces game windows: Loot, Merchant, Bank, Ready Check, Loot Roll, Dialog, Group Invitation, Resurrection Offer, Summons` for the windows or strips in `replaces` this build can replace (`text_dialog` and `response_dialog` are both titled `Dialog`) (only when the mod also declares `eqoa.windows.takeover`);
+- `Replaces game windows: Loot, Merchant, Bank, Ready Check, Loot Roll, Dialog, Group Invitation, Resurrection Offer, Summons` for the windows or strips in `replaces` that a mod may replace (`text_dialog` and `response_dialog` are both titled `Dialog`) (only when the mod also declares `eqoa.windows.takeover`);
 - `Not replaceable in this version: ...` for the other windows in `replaces`, by the game's own titles;
 - `Replaces HUD: ...` for `hud.<piece>` entries, by token (`hud.target` reads `Target frame`). For a mod that also declares `eqoa.windows.takeover` these are listed in the `Replaces game windows` line instead.
 
@@ -946,7 +940,7 @@ A **session** is one opening of a window a mod shows. It is the handle that belo
 | Kind | `data` fields | Types and where they are described |
 |---|---|---|
 | `start_menu` | `entries` | `StartEntry[]` (The Start menu and the chat line) |
-| `chat_entry` | `text`, `channel`, `reply_to`, `links`, `offer` | `text`, `channel` and `reply_to` strings (`reply_to` may be nil), `links` as `ChatLink[]`, `offer` as `LinkOffer?` |
+| `chat_entry` | `text`, `channel`, `reply_to`, `links`, `offer` | `text`, `channel` and `reply_to` strings (`reply_to` may be nil), `links` as `EntryLink[]`, `offer` as `LinkOffer?` |
 | `text_dialog` | `text`, `talked_to` | string; `eqoa.windows.TalkedTo = {id:uint, name:string}`, or nil |
 | `response_dialog` | `text`, `options`, `talked_to` | string; `string[]`; `eqoa.windows.TalkedTo`, or nil |
 | `group_invite` | `name`, `text` | strings: who invites, and the game's sentence |
@@ -1009,11 +1003,11 @@ Two more windows a mod can hold whole: the menu the Start key opens (`"start_men
 
 A menu or a line already open when a mod claims the kind stays the game's until it closes. When a mod's handler for its window fails (`render`, `windows.key` or `windows.session` raises), every kind it holds is released at once (the Start key and Enter open the game's windows again) and the mod is told its Start menu and chat line closed (`reason = "failed"`). While the player's **Use the game's windows** switch is on, or the character is dead or out of the world, the keys open the game's own windows.
 
-**`SessionData` of a `start_menu` session** `= {entries: StartEntry[]}`: the entries the game's own menu would list now on this server (its tables for the bank and the expansion, the TEST entry while the GM's channel is on, and the entries the client adds: Duel, Combat Record, Raid, Dismiss Mercenary), as the game builds them when it opens the menu. `StartEntry = {text:string, enabled:bool, command:string?, native:bool?, entries:StartEntry[]?}`. An entry with `entries` is a sub-menu (it has no `command`); any other has a `command`, an opaque string. `enabled = false` is an entry the game draws dimmed. `native = true` marks Items: the game's item page has no copy for a mod, so running it opens the game's own Start menu once instead (the session ends with `reason = "passed"`).
+**`SessionData` of a `start_menu` session** `= {entries: StartEntry[]}`: the entries the game's own menu would list now on this server (its tables for the bank and the expansion, the TEST entry while the GM's channel is on, and the entries the client adds: Duel, Combat Record, Raid, Dismiss Mercenary), as the game builds them when it opens the menu. `StartEntry = {text:string, enabled:bool, command:string?, game:bool?, entries:StartEntry[]?}`. An entry with `entries` is a sub-menu (it has no `command`); any other has a `command`, an opaque string. `enabled = false` is an entry the game draws dimmed. `game = true` marks Items: the game's item page has no copy for a mod, so running it opens the game's own Start menu once instead (the session ends with `reason = "passed"`).
 
 **`eqoa.actions.menu_command(ref:string, command:string)`** (capability `eqoa.actions.menu_command`) runs one entry of this mod's Start menu session, with the game's own `start_actions`: what the game's menu does when the player picks that entry. `ref` is the session's `ref` (a string; the first argument of the same action for a window row is a `WindowRef`). It completes with `detail.sent = true`; the menu ends (`reason = "command"`). `stale_handle` for a session that has closed or is not this mod's, `unsupported` for a command the session does not list, `not_ready` for a dimmed entry, a dead character or another game window being up, `permission_denied` for a report route. The entries open the game's own windows (the spell book, the quest journal, ...); those are the game's, unchanged.
 
-**`SessionData` of a `chat_entry` session** `= {text:string, channel:string, reply_to:string?, links:ChatLink[], offer:LinkOffer?}`. `text` is what the game would have put in its box: empty for Enter, `"/reply "` for R, `"/tell "` for T, a line kept with item links. `channel` is the channel plain text goes to: `"say"`, `"group"`, `"shout"` or `"guild"`. (`eqoa.chat.get_channel` reports the same names for the same channels since the correction noted there.) `reply_to` is who last sent the player a tell. `ChatLink = {start:uint, len:uint, list:string, key:uint, name:string}`: a link in `text`, `start` counting characters from 1; `list` is `"inventory"` or `"bank"`. `LinkOffer = {seq:uint, name:string, list:string, key:uint}`: **a link the player asked to put in the line** (a bag window's Link button, the item menu's Link Item); `seq` goes up with each, and the session is told as changed. The mod puts `name` in its own text and keeps the link; it is the mod's line, not the game's.
+**`SessionData` of a `chat_entry` session** `= {text:string, channel:string, reply_to:string?, links:EntryLink[], offer:LinkOffer?}`. `text` is what the game would have put in its box: empty for Enter, `"/reply "` for R, `"/tell "` for T, a line kept with item links. `channel` is the channel plain text goes to: `"say"`, `"group"`, `"shout"` or `"guild"`. (`eqoa.chat.channel` reports the same names for the same channels since the correction noted there.) `reply_to` is who last sent the player a tell. `EntryLink = {start:uint, len:uint, list:string, key:uint, name:string}`: a link in `text`, `start` counting characters from 1; `list` is `"inventory"` or `"bank"`. `LinkOffer = {seq:uint, name:string, list:string, key:uint}`: **a link the player asked to put in the line** (a bag window's Link button, the item menu's Link Item); `seq` goes up with each, and the session is told as changed. The mod puts `name` in its own text and keeps the link; it is the mod's line, not the game's.
 
 | Function | What it does |
 |---|---|
@@ -1129,7 +1123,7 @@ The reads and actions below work with or without a held session. Every action is
 
 All of them are `not_ready` while dead or out of the world; the fishing ones are `window_closed` while no fishing window is up. A mod that declares any of these is shown in Mods & Addons as **Mercenary, dye and fishing windows: can ...**, naming only the steps it declares (dismissing and applying a colour are said to ask first). Declaring `eqoa.actions.*` grants all of them.
 
-**A window the server opens over a hidden session** (no mod holding its kind). A hidden corpse, merchant or bank session of a mod leaves the game's mode at plain play (0), so these three windows used to open over it. Now the client does what the game does with a window up: a mercenary's inventory or spells window and the dye picker wait and open when the hidden session ends (the server's open is not lost), and a fishing session that starts is cancelled to the server, as the game cancels one that starts under a window, with one chat line to the player ("Fishing stopped: a mod window was busy, cast again"). Hidden sessions include a mod's brief corpse sessions (a bag window's auto-loot), so this can happen just after a kill. With no hidden session the three behave as they always did. The client writes a `takeover:` line to the log each time.
+**A window the server opens over a hidden session** (no mod holding its kind). A hidden corpse, merchant or bank session of a mod leaves the game's mode at plain play (0). The client does what the game does with a window up: a mercenary's inventory or spells window and the dye picker wait and open when the hidden session ends (the server's open is not lost), and a fishing session that starts is cancelled to the server, as the game cancels one that starts under a window, with one chat line to the player ("Fishing stopped: a mod window was busy, cast again"). Hidden sessions include a mod's brief corpse sessions (a bag window's auto-loot), so this can happen just after a kill. With no hidden session nothing waits. The client writes a `takeover:` line to the log each time.
 
 ### Mail and the auction
 
@@ -1326,7 +1320,7 @@ The picture follows the player's own world even while the game's map is browsing
 | `view.unproject(px, py)` | `x, z`: the world position under a pixel. |
 | `view.close()` | Releases the view now. A view the mod drops is released when Lua collects it. |
 
-There is no centre or zoom argument: the view follows the game's zoom, the wheel and the indoor view. `eqoa.input.minimap_wheel` (§5) zooms it.
+There is no centre or zoom argument: the view follows the game's zoom, the wheel and the indoor view. `eqoa.map.zoom_minimap` zooms it.
 
 ## 8. Game actions
 
@@ -1338,7 +1332,7 @@ A mod may make the game do things: target, attack, cast, use and move items, loo
 2. **Every action needs its capability in `mod.json`.** `eqoa.actions.<name>` grants one action; `eqoa.actions.*` grants them all. A mod whose `mod.json` has no `capabilities` list is refused with `not_declared`; a mod with a list that lacks the capability is refused with `permission_denied`. Either refusal also shows as a diagnostic in Mods & Addons.
 3. `eqoa.actions.*` covers only names under `eqoa.actions.`. Window takeover needs `eqoa.windows.takeover` and moving the map waypoint needs `eqoa.map.waypoint`, each listed by its own name (§7).
 4. **Chat lines are judged by the line that is sent, at every entry point.** A line that starts with `/` needs `eqoa.actions.command`; any other line needs `eqoa.actions.chat`. This holds for `eqoa.actions.chat`, `eqoa.actions.command`, a `chat` or `command` step in a batch, and a line typed into the game's chat box with `eqoa.actions.input_text`.
-5. Switching weapon sets is `eqoa.actions.weapon_set` and needs that capability like every action (item 2); reading them, `eqoa.weapon_sets.get()`, needs none.
+5. Switching weapon sets is `eqoa.actions.use_weapon_set` and needs that capability like every action (item 2); reading them, `eqoa.weapon_sets.get()`, needs none.
 6. **Mods act only in the game world.** Outside it (login, character select, loading) every action is refused with `not_in_world`. Mods are not restricted on servers that ask for the game as it was: a player who wants the plain game does not enable mods.
 7. **Reports are never sent by a mod.** A chat or command line whose command is `/bug`, `#bug`, `/feature` or `#feature` (in any letter case, also behind a say, tell, group, guild, shout, reply or similar wrapper) is refused with `permission_denied`, and so is any attempt to operate the game's support and report windows, its report text box or its report confirmation.
 
@@ -1391,7 +1385,7 @@ All of these are functions of `eqoa.actions`, need their capability, and return 
 |---|---|
 | `eqoa.actions.target(entity)` | Targets an entity (`EntityRef` or entity id); `nil` clears the target. `not_found` if it cannot be targeted now. |
 | `eqoa.actions.cycle_target(filter:string?)` | *Provisional.* The game's next-target key. `"group"` cycles group members, `"corpse"` cycles corpses in view; with no filter (or `"any"`, `"nearby"`) it cycles as the key does. The game has no hostile or friendly cycling: `"hostile"` and `"friendly"` are refused with `unsupported`; any other filter is `invalid_argument`. |
-| `eqoa.actions.assist()`, `eqoa.actions.target_target()` | *Provisional: `eqoa.actions.target_target`.* Targets your target's target (the game's Assist). The two names are the same action; a `target_target` call needs `eqoa.actions.target_target`, an `assist` call `eqoa.actions.assist`. `refused` if there is no target to assist. |
+| `eqoa.actions.assist()` | *Provisional.* Targets your target's target (the game's Assist). `refused` if there is no target to assist. |
 | `eqoa.actions.interact()` | *Provisional.* The game's interact with the current target: talks to an NPC, opens a corpse, as the player's key does. |
 | `eqoa.actions.attack(on:bool?)` | *Provisional.* Auto-attack on or off; with no argument, toggles. On needs a living target that can be attacked. |
 | `eqoa.actions.cast(ability)` | Casts an ability on the current target (`AbilityRef`, ability id or name). It must be memorized and usable. `not_ready` for no power, no valid target or out of range; `busy` while casting or while the ability is on its lockout; `not_found` if you do not have it. `completed` means the request was sent, not that the cast landed. |
@@ -1400,8 +1394,8 @@ All of these are functions of `eqoa.actions`, need their capability, and return 
 | `eqoa.actions.equip(item:ItemRef)` | The item page's equip command for a pack item, which is the game's toggle: wears it if it is not worn, takes it off if it is. Separate "wear" and "take off" forms may be added later under new names; this one keeps its meaning. |
 | `eqoa.actions.swap_items(a:ItemRef, b:ItemRef)` | *Provisional.* Swaps two pack stacks. |
 | `eqoa.actions.quick_slot(item:ItemRef, slot:uint)` | Puts a pack item in quick slot 1..4. |
-| `eqoa.actions.weapon_set(set)` | *Provisional.* Switches weapon set: 1..5 (5 is bare hands) or `"bare_hands"`. `unsupported` on a server without weapon sets. |
-| `eqoa.actions.prepare_weapon_set(set:uint, name:string)` | *Provisional.* Saves the worn weapons as set 1..4 under a name of at most 16 characters. |
+| `eqoa.actions.use_weapon_set(set)` | *Provisional.* Switches weapon set: 1..5 (5 is bare hands) or `"bare_hands"`. `unsupported` on a server without weapon sets. |
+| `eqoa.actions.save_weapon_set(set:uint, name:string)` | *Provisional.* Saves the worn weapons as set 1..4 under a name of at most 16 characters. |
 | `eqoa.actions.assign_ability(slot:uint, ability)` | Memorizes an ability into hotbar slot 1..20, as the Abilities window does. Like its Memorize, it refuses (`not_ready`) an ability that is already on a slot and one the character has not learned. |
 | `eqoa.actions.unmemorize_ability(x)`, `eqoa.actions.unmemorize_all()` | Clears one memorized ability (a slot number 1..20, or an ability) or all of them. The game itself asks nothing before Unmemorize All, and neither does this. |
 | `eqoa.actions.arrange_ability(from, to)` | *Provisional.* Moves an ability in the Abilities window's order. |
@@ -1415,11 +1409,10 @@ All of these are functions of `eqoa.actions`, need their capability, and return 
 | `eqoa.actions.bank_money(direction:"deposit"\|"withdraw", amount:uint)` | Moves tunar. |
 | `eqoa.actions.open_loot(entity?, options?)` | Asks the server to open a corpse: the given one (`EntityRef` or id) or the nearest. Refuses anything that is not a corpse (`invalid_argument`); `not_found` if there is none. The result is `completed` when the corpse opens, `refused` with the server's reason (for example `out_of_range`), or `unknown`. By default the client targets the corpse for this (which ends an auto-attack) and puts your previous target back when the mod is done, unless you chose another meanwhile. `options = {keep_target = true}` asks for the corpse by its id and changes nothing else of the player's: the target and the auto-attack stay, so a mod can loot in the middle of a fight; see "Opening a corpse without moving the target" below. `options` must be a table or nil, and `keep_target` a boolean or nil (`invalid_argument` otherwise). |
 | `eqoa.actions.talk(entity?, {kind="merchant"\|"bank"}?)` | Talks to an NPC: the given one or the nearest of that kind (any friendly NPC when `kind` is omitted). Refuses corpses and NPCs that are not of the kind asked for. `completed` when the merchant or bank opens. The target is put back as for `open_loot`. |
-| `eqoa.actions.chat(text:string)` | *Provisional.* Sends a line as if typed into chat, in the current channel. The line must be shorter than 128 UTF-16 units and contain no line break (`invalid_argument`). A second argument is refused with `unsupported`: to speak in a particular channel use `command` with that channel's slash command. Grants: rule 4 above. `chat` and `command` check the text before the grant (a bad line is `invalid_argument` even without the grant); every other action checks its capability first. |
 | `eqoa.actions.command(text:string)` | The same, for a command: a leading `/` is added if the text has none (and does not start with `#`). The game's own rules for each command still apply. |
 | `eqoa.actions.autorun(on:bool?)` | *Provisional.* Auto-run on or off; toggles with no argument. |
 | `eqoa.actions.follow(entity)` | *Provisional.* Follows an entity in view (it is targeted first). `not_ready` if the game will not follow it. `follow(nil)` only stops following: when nothing is being followed it completes and does nothing. |
-| `eqoa.actions.camera({heading?, pitch?, distance?, mode?})` | *Provisional.* Sets the camera: radians, game units, `mode` 0..3. At least one field. `busy` when the game has the camera locked. |
+| `eqoa.actions.set_camera({heading?, pitch?, distance?, mode?})` | *Provisional.* Sets the camera: radians, game units, `mode` 0..3. At least one field. `busy` when the game has the camera locked. |
 | `eqoa.actions.mastery_share(fraction:number)` | *Provisional.* Sets the share of experience going to Class Mastery: 0..1 in steps of 0.01. |
 | `eqoa.actions.mastery_browse(skill_id:int)` | Inspects a mastery skill, as the Class Mastery window's list does. It needs the game's Class Mastery window open, or a `"mastery"` window session of the mod's own (§8, "Window sessions"), with the list loaded (`not_ready` otherwise); `not_found` for a skill not in the list; `busy` while a mastery request waits. The answer is `eqoa.mastery.selected()` (it stays while a mod's session is up). |
 | `eqoa.actions.mastery_buy(skill_id:int)`, `eqoa.actions.mastery_refund(skill_id:int)` | Buys an inspected skill, or switches an owned one off (the game's own Refund request), **after asking the player** (below). The same window and inspection are needed as for `mastery_browse` (`not_ready` for a skill not inspected, a skill already owned or not yet known for a buy, a skill not owned for a refund). The game's rules are kept: one mastery request at a time (`busy`), the game's own 10 second give-up of an unanswered one, and a second Master Class is refused (`not_ready`, with the game's own warning) while another is owned. |
@@ -1456,7 +1449,7 @@ The frame-data actions above report what the client did, never what happened nex
 **Also in this table:**
 
 - `eqoa.actions.destroy(item, count?)`, `eqoa.actions.drop_quest(quest)`, `eqoa.actions.link_item(item)` and `eqoa.actions.hide_look(item, hide?)`. `link_item` puts the item's link in the chat line (`unsupported` where the server offers no item links, `unavailable` while the player has Item Links off, `not_ready` when the chat line has no room) and `hide_look` hides or shows a worn item's look (`hide` defaults to true; `not_ready` for an item that is not worn), as the game's item menu does; both complete when the client has sent the request.
-- **`destroy`, `drop_quest`, `train_stats`, `mastery_buy`, `mastery_refund`, `guild_kick`, `friend_accept` and `guild_accept` always ask the player first.** They never act at once: the call completes when the client has put its own **"Destroy ...?"** / **"Drop the quest ...?"** / **"Spend N training points ...?"** / **"Buy the Class Mastery skill ...?"** / **"Switch off the Class Mastery skill ...?"** question on the screen (`detail = {asked=true, confirm=<id>}`). The question names the item and count (`count` defaults to the whole stack; `out_of_range` for more than the stack holds) or the quest, starts on **No**, and is answered only by the player's own key press (Left, Right or Tab to choose, Enter to answer, Escape for No) or click on its Yes or No. Nothing a mod calls can answer it, move the choice, extend it or skip it, and there is exactly one at a time (`busy` for a second). It ends as No when the player answers No, after 30 seconds, when the mod's window closes, on zoning, death or leaving the world, and when the mod goes away. On Yes the client re-checks that the item, quest, points or skill is still the one asked about (the points held, the caps, the list and the skill's state, the Master Class rule) and then does what the game's own window does: the destroy, the drop, the trainer's request (`0x001D`) or the Class Mastery request. The mod hears the end as `confirm.closed` (§3); for the points and skills `detail.sent` says the request went out, never that the server accepted it (watch `eqoa.player.training()`, the player's stats and `mastery.changed`). A request is never repeated. Kicking a guild member and accepting a friend request or a guild invitation work the same way: the question names the member, or the inviter and guild, and an incoming request's own 45-second timer running out ends the question as No too. A mod may not yet draw the question itself; a later version may let a mod restyle it, never answer it.
+- **`destroy`, `drop_quest`, `train_stats`, `mastery_buy`, `mastery_refund`, `guild_kick`, `friend_accept` and `guild_accept` always ask the player first.** They never act at once: the call completes when the client has put its own **"Destroy ...?"** / **"Drop the quest ...?"** / **"Spend N training points ...?"** / **"Buy the Class Mastery skill ...?"** / **"Switch off the Class Mastery skill ...?"** question on the screen (`detail = {asked=true, confirm=<id>}`). The question names the item and count (`count` defaults to the whole stack; `out_of_range` for more than the stack holds) or the quest, starts on **No**, and is answered only by the player's own key press (Left, Right or Tab to choose, Enter to answer, Escape for No) or click on its Yes or No. Nothing a mod calls can answer it, move the choice, extend it or skip it, and there is exactly one at a time (`busy` for a second). It ends as No when the player answers No, after 30 seconds, when the mod's window closes, on zoning, death or leaving the world, and when the mod goes away. On Yes the client re-checks that the item, quest, points or skill is still the one asked about (the points held, the caps, the list and the skill's state, the Master Class rule) and then does what the game's own window does: the destroy, the drop, the trainer's request (`0x001D`) or the Class Mastery request. The mod hears the end as `confirm.closed` (§3); for the points and skills `detail.sent` says the request went out, never that the server accepted it (watch `eqoa.player.training()`, the player's stats and `mastery.changed`). A request is never repeated. Kicking a guild member and accepting a friend request or a guild invitation work the same way: the question names the member, or the inviter and guild, and an incoming request's own 45-second timer running out ends the question as No too. A mod cannot draw the question itself, and never answers it.
 **Not available:**
 
 - `eqoa.actions.move`, `eqoa.actions.look` and `eqoa.actions.buttons` (held movement, camera stick and controller buttons) are `not_yet`: they wait for a change in the client. Calling one returns `nil, Error{code="not_yet"}`.
@@ -1529,9 +1522,9 @@ A missing grant is refused with `permission_denied`.
 
 A batch is a list of actions the client runs one at a time, each waiting for the one before it (and for the server's answer where there is one).
 
-`eqoa.actions.batch(spec)` returns `BatchId, nil`. `spec` is a list of steps, or `{steps = {...}, require_window = "merchant"|"bank"|"loot"}` (`"corpse"` is accepted for `"loot"`). There may be 1 to 64 steps (design intent, not part of the promise). Each step is a table `{kind = "<action>", ...}` with the fields listed below. It needs `eqoa.actions.batch` (or `eqoa.actions.*`) and each step's own capability (`chat` and `command` steps by rule 4; a `target_target` step counts as `assist`). A mod runs one batch at a time (`busy`).
+`eqoa.actions.batch(spec)` returns `BatchId, nil`. `spec` is a list of steps, or `{steps = {...}, require_window = "merchant"|"bank"|"loot"}` (`"corpse"` is accepted for `"loot"`). There may be 1 to 64 steps (design intent, not part of the promise). Each step is a table `{kind = "<action>", ...}` with the fields listed below. It needs `eqoa.actions.batch` (or `eqoa.actions.*`) and each step's own capability (`chat` and `command` steps by rule 4). A mod runs one batch at a time (`busy`).
 
-Steps may be: `target`, `assist`, `target_target`, `interact`, `attack`, `autorun`, `stop`, `cast`, `use_item`, `equip`, `quick_slot`, `weapon_set`, `unmemorize_all`, `open_loot`, `talk`, `loot`, `loot_all`, `buy`, `sell`, `bank_move`, `bank_money`, `chat`, `command`. Any other kind is `invalid_argument`.
+Steps may be: `target`, `assist`, `interact`, `attack`, `autorun`, `stop`, `cast`, `use_item`, `equip`, `quick_slot`, `use_weapon_set`, `unmemorize_all`, `open_loot`, `talk`, `loot`, `loot_all`, `buy`, `sell`, `bank_move`, `bank_money`, `chat`, `command`. Any other kind is `invalid_argument`.
 
 A step's fields are not always named as the function's arguments are (`kind` is taken by the step itself):
 
@@ -1544,14 +1537,14 @@ A step's fields are not always named as the function's arguments are (`kind` is 
 | `cast` | `ability` |
 | `use_item`, `equip` | `item` |
 | `quick_slot` | `item`, `slot` |
-| `weapon_set` | `set` |
+| `use_weapon_set` | `set` |
 | `loot` | `item`, `count?` (the whole stack when omitted) |
 | `buy` | `item` (also accepted as `ware`), `count?` (1 when omitted) |
 | `sell` | `item`, `count?` (1 when omitted) |
 | `bank_move` | `item`, `count?` (1 when omitted), `from?` |
 | `bank_money` | `direction`, `amount` |
 | `chat`, `command` | `text` |
-| `assist`, `target_target`, `interact`, `stop`, `loot_all`, `unmemorize_all` | none |
+| `assist`, `interact`, `stop`, `loot_all`, `unmemorize_all` | none |
 
 `BatchResult = {batch_id, state, ok, completed, total, current_step, code, reason, queued_tick, completed_tick, failed_step}`: `state` is `"running"`, then `"completed"`, `"refused"`, `"stopped"`, `"cancelled"` or `"unknown"`; `ok` is nil while `running` and for `unknown`, true for `completed`, false for `refused`, `stopped` and `cancelled`; `completed` counts the steps done out of `total`; `current_step` is the 1-based step in hand; `failed_step` the step that ended it. (`detail` is declared and never filled; each step's own facts are in that step's `action.result`.)
 
