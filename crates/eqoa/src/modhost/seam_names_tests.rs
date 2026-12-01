@@ -481,7 +481,7 @@ const RETIRED_WORDS: [&str; 4] = ["eqoa_stats_box", "eqoa_best_gear", "stats_box
 /// The lines of `source` that carry a retired word.
 fn lines_with_retired_words(source: &str, words: &[String]) -> Vec<(usize, String)> {
     source
-        .replace("
+        .replace("
 ", "
 ")
         .lines()
