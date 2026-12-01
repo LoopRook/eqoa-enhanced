@@ -238,7 +238,6 @@ fn item_records_and_window_events_use_projected_native_state() {
             -- name: the stat's name comes from the disc's word table
             fields('items.ItemStat', sword.stats[1], 'name')
             fields('items.CanUse', eqoa.items.can_use(sword.ref, 0, 0, 50))
-            fields('gems.Gem', eqoa.gems.get('Moonstone'))
             -- name: the slot's name comes from the disc's word table
             fields('items.SlotInfo', eqoa.items.slot_info(sword.wear_slot), 'name')
             seen = {}
@@ -699,26 +698,6 @@ fn pure_item_helpers_use_the_native_rules() {
 }
 
 #[test]
-fn gems_use_the_shipped_lookup() {
-    let h = Host::new().unwrap();
-    h.execute(
-        r#"
-        local g = assert(eqoa.gems.get('Achroite')); assert(g.type == 'Armorsmithing/Tailoring' and g.rarity == 'Common' and g.stat == 'AR')
-        assert(eqoa.gems.is_gem('Moonstone') == true and eqoa.gems.is_gem('moonstone') == false and eqoa.gems.is_gem('Rock') == false)
-        local v, e = eqoa.gems.get('Rock'); assert(v == nil and e == nil)
-        assert(eqoa.gems.get('Takish Ivory').stat == 'DEX, AGI')
-        assert(eqoa.gems.format('Moonstone', 3) == 'Moonstone x3 (Weaponsmithing, Common, INT)')
-        assert(eqoa.gems.format('Rock', 2) == 'Rock x2')
-        assert(eqoa.gems.format('Moonstone', 3, function(n, a) return a .. ' ' .. n end) == '3 Moonstone (Weaponsmithing, Common, INT)')
-        local v, e = eqoa.gems.format('Moonstone', 1, function() error('boom') end); assert(v == nil and e.code == 'failed')
-        local v, e = eqoa.gems.format('Moonstone', -1); assert(v == nil and e.code == 'invalid_argument')
-        local v, e = eqoa.gems.get(5); assert(v == nil and e.code == 'invalid_argument')
-        "#,
-    )
-    .unwrap();
-}
-
-#[test]
 fn capabilities_list_every_new_function_and_say_what_is_missing() {
     let h = Host::new().unwrap();
     h.execute(
@@ -726,7 +705,7 @@ fn capabilities_list_every_new_function_and_say_what_is_missing() {
         for _, p in ipairs({'eqoa.inventory.get', 'eqoa.bank.get', 'eqoa.loot.get', 'eqoa.merchant.get', 'eqoa.merchant.price',
             'eqoa.items.get', 'eqoa.items.can_use', 'eqoa.items.stat', 'eqoa.items.slot_info', 'eqoa.items.attack_name',
             'eqoa.items.stat_name', 'eqoa.items.slots', 'eqoa.items.stats', 'eqoa.items.attack_types',
-            'eqoa.gems.get', 'eqoa.gems.is_gem', 'eqoa.gems.format', 'eqoa.events.inventory.changed'}) do
+            'eqoa.events.inventory.changed'}) do
           local c = eqoa.capabilities.get(p)
           if p:find('^eqoa.events') then assert(c.status == 'supported' or c.status == 'unknown', p) else assert(c.status == 'supported', p .. ' ' .. tostring(c.status)) end
         end

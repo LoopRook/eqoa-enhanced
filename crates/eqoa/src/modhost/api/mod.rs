@@ -10,7 +10,6 @@ pub(crate) mod window_conflict;
 pub(crate) mod raid;
 pub(crate) mod change_events;
 pub(crate) mod chat_out;
-pub(crate) mod gems;
 pub(crate) mod guides;
 pub(crate) mod map_views;
 pub(crate) mod map_terrain;
@@ -912,7 +911,6 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("files", "load_json save_json_async import export", 4),
 ("files", "list", 7),
 ("fonts", "load default release", 2),
-("gems", "get is_gem format", 5),
 ("group", "get", 2),
 ("hotbar", "list", 2),
 ("weapon_sets", "get", 8),
@@ -938,7 +936,7 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("mods", "send", 4),
 (
     "math",
-    "bearing degrees radians normalize signed_angle facing is_bit_zero",
+    "bearing degrees radians normalize signed_angle facing",
     2,
 ),
 ("merchant", "get price", 5),
