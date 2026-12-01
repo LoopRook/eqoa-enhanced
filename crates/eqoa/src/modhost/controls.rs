@@ -95,11 +95,29 @@ pub(crate) const MANAGER_DEFAULT_KEY: &str = "shift+f10";
 /// the player chose himself, or one the game gave up, is kept.
 const KEYS_TAKEN_BY_THE_GAME: &[(&str, &str, &str)] = &[(MANAGER_ADDON, MANAGER_ID, "f10")];
 
+/// The build's lists (none where there is no build slot: the browser).
+#[cfg(desktop)]
+fn keys_taken() -> &'static [(&'static str, &'static str, &'static str)] {
+    crate::modhost::build_slots::keys_taken()
+}
+#[cfg(not(desktop))]
+fn keys_taken() -> &'static [(&'static str, &'static str, &'static str)] {
+    &[]
+}
+#[cfg(desktop)]
+fn legacy_keys() -> &'static [(&'static str, &'static str)] {
+    crate::modhost::build_slots::legacy_keys()
+}
+#[cfg(not(desktop))]
+fn legacy_keys() -> &'static [(&'static str, &'static str)] {
+    &[]
+}
+
 /// The old key of a binding that the game took: the host's, then the build's.
 fn key_taken_by_the_game(addon: &str, id: &str) -> Option<&'static str> {
     KEYS_TAKEN_BY_THE_GAME
         .iter()
-        .chain(crate::modhost::build_slots::keys_taken())
+        .chain(keys_taken())
         .find(|(a, i, _)| (*a, *i) == (addon, id))
         .map(|&(_, _, old)| old)
 }
@@ -1180,10 +1198,10 @@ pub(crate) fn migrate_legacy_keys() -> Result<(), String> {
 
 /// A line the older keys file kept under a name the build used before the mods' own (`build_slots::legacy_keys`).
 fn native_mod_key(line: &str) -> bool {
-    crate::modhost::build_slots::legacy_keys().iter().any(|(old, _)| line.starts_with(old))
+    legacy_keys().iter().any(|(old, _)| line.starts_with(old))
 }
 fn migrated_line(line: &str) -> Option<String> {
-    for &(old, new) in crate::modhost::build_slots::legacy_keys() {
+    for &(old, new) in legacy_keys() {
         if let Some(key) = line.strip_prefix(old) {
             return Some(format!("{new}{key}"));
         }
@@ -1247,7 +1265,7 @@ fn load_saved_key(addon: &str, id: &str) -> Option<String> {
         }
         // a binding the build kept under an older name in the older file, not yet moved across
         if file == LEGACY_KEYS_FILE {
-            let old = crate::modhost::build_slots::legacy_keys().iter().find(|(_, now)| *now == prefix).map(|(old, _)| *old);
+            let old = legacy_keys().iter().find(|(_, now)| *now == prefix).map(|(old, _)| *old);
             if let Some(value) = old.and_then(|old| text.lines().find_map(|line| line.strip_prefix(old))) {
                 return Some(normalize_key(&value.trim().to_ascii_lowercase()));
             }
