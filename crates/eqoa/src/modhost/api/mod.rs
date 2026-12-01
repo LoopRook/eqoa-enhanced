@@ -47,7 +47,6 @@ use std::{cell::RefCell, collections::{BTreeMap, BTreeSet}, rc::Rc, time::Instan
 struct Descriptor {
     status: &'static str,
     module: bool,
-    round: Option<u8>,
     reason: String,
 }
 
@@ -116,7 +115,7 @@ impl Session {
             noting: false,
         }
     }
-    fn describe(&mut self, path: &str, status: &'static str, round: Option<u8>, reason: &str) {
+    fn describe(&mut self, path: &str, status: &'static str, reason: &str) {
         if self.noting {
             self.build_names.insert(path.into());
         }
@@ -125,13 +124,12 @@ impl Session {
             Descriptor {
                 status,
                 module: false,
-                round,
                 reason: reason.into(),
             },
         );
     }
-    fn describe_module(&mut self, path: &str, round: Option<u8>, reason: &str) {
-        self.describe(path, "unsupported", round, reason);
+    fn describe_module(&mut self, path: &str, reason: &str) {
+        self.describe(path, "unsupported", reason);
         self.descriptors.get_mut(path).unwrap().module = true;
     }
 
@@ -167,7 +165,7 @@ impl Session {
         let prefix = format!("{path}.");
         json!({"path":path,"status":status,
             "revision":u8::from(matches!(status,"supported"|"partial")),
-            "round":d.and_then(|d| d.round), "reason":d.filter(|d| !d.reason.is_empty()).map(|d| &d.reason),
+            "reason":d.filter(|d| !d.reason.is_empty()).map(|d| &d.reason),
             "children":self.children(&prefix).collect::<Vec<_>>()})
     }
     fn diagnostic(&mut self, symbol: &str, code: &str, reason: &str) {
@@ -230,30 +228,28 @@ pub(crate) fn describe(
     lua: &Lua,
     path: &str,
     status: &'static str,
-    round: Option<u8>,
     reason: &str,
 ) {
     session(lua)
         .borrow_mut()
-        .describe(path, status, round, reason);
+        .describe(path, status, reason);
 }
 pub(in crate::modhost) fn bind_compat(
     lua: &Lua,
     table: &Table,
     path: &str,
-    round: u8,
     function: Function,
 ) -> Result<()> {
     let (_, name) = path.rsplit_once('.').expect("qualified member path");
     table.raw_set(name, function)?;
-    describe(lua, path, "supported", Some(round), "");
+    describe(lua, path, "supported", "");
     Ok(())
 }
 
-pub(crate) fn describe_module(lua: &Lua, path: &str, round: Option<u8>, reason: &str) {
+pub(crate) fn describe_module(lua: &Lua, path: &str, reason: &str) {
     session(lua)
         .borrow_mut()
-        .describe_module(path, round, reason);
+        .describe_module(path, reason);
 }
 
 pub(crate) fn init_session(lua: &Lua) {
@@ -298,7 +294,6 @@ pub(crate) fn refuse_member(
     table: &Table,
     path: &str,
     code: &'static str,
-    round: Option<u8>,
     reason: &'static str,
     shape: RefusalShape,
 ) -> Result<()> {
@@ -314,11 +309,11 @@ pub(crate) fn refuse_member(
     } else {
         "unsupported"
     };
-    describe(lua, path, status, round, reason);
+    describe(lua, path, status, reason);
     #[cfg(test)]
     DECLARED_REFUSALS.with(|d| d.borrow_mut().insert(path.to_owned(), (code, shape)));
     if module == "ImGui" {
-        describe(lua, &format!("eqoa.imgui.{name}"), status, round, reason);
+        describe(lua, &format!("eqoa.imgui.{name}"), status, reason);
         #[cfg(test)]
         DECLARED_REFUSALS.with(|d| d.borrow_mut().insert(format!("eqoa.imgui.{name}"), (code, shape)));
     }
@@ -330,7 +325,6 @@ pub(crate) fn refuse_native(
     module: &str,
     name: &str,
     code: &'static str,
-    round: Option<u8>,
     reason: &'static str,
 ) -> Result<()> {
     let modules: Table = lua.named_registry_value("eqoa_modules")?;
@@ -339,7 +333,6 @@ pub(crate) fn refuse_native(
         &modules.get(module)?,
         &format!("eqoa.{module}.{name}"),
         code,
-        round,
         reason,
         RefusalShape::Native,
     )
@@ -784,14 +777,12 @@ pub(crate) fn bind(lua: &Lua, module: &str, name: &str, function: Function) -> R
     // Files, textures and fonts are served on every system (the rooted file operations of `sandbox.rs` work on Unix too).
     // Sound has a backend on Windows (MCI), Linux and macOS (`sound_mix.rs`); elsewhere the name is refused, visibly.
     if !cfg!(any(windows, target_os = "linux", target_os = "macos")) && module == "sound" {
-        let round = declared_round(lua, &symbol);
         let reason = "no native sound backend on this platform";
         return refuse_member(
             lua,
             &table,
             &symbol,
             "unsupported",
-            round,
             reason,
             RefusalShape::Native,
         );
@@ -868,155 +859,135 @@ where
     Ok(())
 }
 
-fn declared_round(lua: &Lua, path: &str) -> Option<u8> {
-    session(lua)
-        .borrow()
-        .descriptors
-        .get(path)
-        .and_then(|d| d.round)
-        .or(Some(2))
-}
-
 fn register_descriptor(lua: &Lua, module: &str, name: &str) {
     let path = format!("eqoa.{module}.{name}");
-    describe(lua, &path, "supported", declared_round(lua, &path), "");
+    describe(lua, &path, "supported", "");
 }
 
-/// The names of this host's API that are planned native entry points: module, names, the round that brings them.
+/// The names of this host's API that are planned native entry points: module, names.
 /// The table is what a manifest's capability is checked against (`registers`).
-pub(crate) const NAMES: &[(&str, &str, u8)] = &[
-("abilities", "list get find in_range", 2),
-("actions", "assist target_target", 3),
+pub(crate) const NAMES: &[(&str, &str)] = &[
+("abilities", "list get find in_range"),
+("actions", "assist target_target"),
 (
     "actions",
     "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot weapon_set prepare_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money chat command autorun follow stop camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
-    6,
 ),
 (
     "actions",
     "ready_check_answer loot_roll loot_assign loot_abandon",
-    7,
 ),
-("bank", "get", 5),
-("binds", "get register", 3),
-("camera", "get compass", 6),
-("capabilities", "get list has", 2),
-("chat", "history get_channel channel_name", 2),
-("client", "get display", 2),
-("combat", "get_counters", 2),
-("cooldowns", "get", 2),
-("effects", "list", 2),
-("entities", "list get find named distance", 2),
-("entities", "pick_dot dots", 4),
-("events", "on off once after", 2),
-("files", "read write remove", 2),
-("files", "load_json save_json_async import export", 4),
-("files", "list", 7),
-("fonts", "load default release", 2),
-("gems", "get is_gem format", 5),
-("group", "get", 2),
-("hotbar", "list", 2),
-("weapon_sets", "get", 8),
-("hud", "hide show hidden_by", 2),
-("hud", "frame layout visible text gauge image panel", 3),
-("icons", "resource ui info", 2),
-("icons", "class disposition", 6),
-("input", "get claim release capture_text rotate_dpad", 2),
-("input", "bind", 3),
-("input", "pointer claim_pointer minimap_wheel", 4),
-("inventory", "get", 5),
+("bank", "get"),
+("binds", "get register"),
+("camera", "get compass"),
+("capabilities", "get list has"),
+("chat", "history get_channel channel_name"),
+("client", "get display"),
+("combat", "get_counters"),
+("cooldowns", "get"),
+("effects", "list"),
+("entities", "list get find named distance"),
+("entities", "pick_dot dots"),
+("events", "on off once after"),
+("files", "read write remove"),
+("files", "load_json save_json_async import export"),
+("files", "list"),
+("fonts", "load default release"),
+("gems", "get is_gem format"),
+("group", "get"),
+("hotbar", "list"),
+("weapon_sets", "get"),
+("hud", "hide show hidden_by"),
+("hud", "frame layout visible text gauge image panel"),
+("icons", "resource ui info"),
+("icons", "class disposition"),
+("input", "get claim release capture_text rotate_dpad"),
+("input", "bind"),
+("input", "pointer claim_pointer minimap_wheel"),
+("inventory", "get"),
 (
     "items",
     "get can_use stat slot_info attack_name stat_name",
-    5,
 ),
-("log", "write", 2),
-("loot", "get", 5),
-("map", "get open markers view set_guide clear_guide", 4),
-("map", "set_waypoint clear_waypoint", 7),
-("map", "terrain", 8),
-("mastery", "get skills selected", 6),
-("mods", "send", 4),
+("log", "write"),
+("loot", "get"),
+("map", "get open markers view set_guide clear_guide"),
+("map", "set_waypoint clear_waypoint"),
+("map", "terrain"),
+("mastery", "get skills selected"),
+("mods", "send"),
 (
     "math",
     "bearing degrees radians normalize signed_angle facing is_bit_zero",
-    2,
 ),
-("merchant", "get price", 5),
-("options", "toggle get set", 3),
-("options", "button", 4),
-("player", "get experience_for_level", 2),
-("player", "stats", 3),
-("quests", "list get", 6),
-("raid", "get ready_check loot_rolls", 7),
-("settings", "load save on_save on_load", 2),
-("sound", "load play stop set_volume is_playing release", 2),
-("target", "get", 2),
-("text", "localized", 2),
-("textures", "load rgba release", 2),
-("windows", "open", 3),
+("merchant", "get price"),
+("options", "toggle get set"),
+("options", "button"),
+("player", "get experience_for_level"),
+("player", "stats"),
+("quests", "list get"),
+("raid", "get ready_check loot_rolls"),
+("settings", "load save on_save on_load"),
+("sound", "load play stop set_volume is_playing release"),
+("target", "get"),
+("text", "localized"),
+("textures", "load rgba release"),
+("windows", "open"),
 (
     "windows",
     "get find get_window format_hint parse_hint takeover release taken",
-    6,
 ),
-// Last so that no older module takes its round from these
-("casts", "list get", 8),
-("actions", "group_invite pet_attack pet_back_off emote jump remove_effect", 8),
-("effects", "buffs pet", 8),
-("group", "raid_roles", 8),
-("player", "training breath", 8),
-("quests", "goals", 8),
-("target", "info", 8),
+("casts", "list get"),
+("actions", "group_invite pet_attack pet_back_off emote jump remove_effect"),
+("effects", "buffs pet"),
+("group", "raid_roles"),
+("player", "training breath"),
+("quests", "goals"),
+("target", "info"),
 // Crafting
-("craft", "get", 8),
+("craft", "get"),
 (
     "actions",
     "craft_list craft_inspect craft_tray_add craft_tray_remove craft_tray_clear craft_fill craft_combine craft_keep",
-    8,
 ),
 // Trade, duels and the blacksmith
-("trade", "get", 8),
-("duel", "get", 8),
-("blacksmith", "get", 8),
+("trade", "get"),
+("duel", "get"),
+("blacksmith", "get"),
 (
     "actions",
     "trade_answer trade_add trade_remove trade_money trade_accept trade_unaccept trade_cancel duel_answer blacksmith_repair blacksmith_close",
-    8,
 ),
 // The mercenary windows, the dye picker and fishing
-("merc", "get", 8),
-("dye", "get", 8),
-("fishing", "get", 8),
+("merc", "get"),
+("dye", "get"),
+("fishing", "get"),
 (
     "actions",
     "merc_give merc_equip merc_unequip merc_take merc_stock merc_spell_set merc_spells_clear merc_dismiss dye_pick dye_no_dye dye_cancel fishing_cast fishing_release fishing_reel fishing_keep fishing_pull fishing_cancel",
-    8,
 ),
 // Mail and the auction
-("mail", "get", 8),
-("auction", "get", 8),
+("mail", "get"),
+("auction", "get"),
 (
     "actions",
     "mail_refresh mail_read mail_delete mail_take mail_send auction_search auction_page auction_my_lots auction_my_bids auction_bidders auction_bid auction_buyout auction_sell",
-    8,
 ),
 // Community (friends, ignore, guild, who, group search)
-("social", "friends ignored friend_request", 8),
-("guild", "get invite", 8),
-("who", "get request", 8),
-("lfg", "get search register unregister", 8),
+("social", "friends ignored friend_request"),
+("guild", "get invite"),
+("who", "get request"),
+("lfg", "get search register unregister"),
 (
     "actions",
     "friend_add friend_remove friend_accept friend_refuse ignore_add ignore_remove guild_invite guild_promote guild_demote guild_kick guild_set_motd guild_accept guild_refuse",
-    8,
 ),
 // the window API
-("factions", "list", 8),
-("combat", "record", 8),
-("actions", "train_stats request_factions request_combat_record", 8),
+("factions", "list"),
+("combat", "record"),
+("actions", "train_stats request_factions request_combat_record"),
 // World overlays
-("camera", "project project_entity", 8),
+("camera", "project project_entity"),
 ];
 
 /// Whether `capability` (`eqoa.<module>.<name>`) is a name this host's API registers.
@@ -1024,7 +995,7 @@ pub(crate) fn registers(capability: &str) -> bool {
     let Some((module, name)) = capability.strip_prefix("eqoa.").and_then(|rest| rest.split_once('.')) else {
         return false;
     };
-    NAMES.iter().any(|&(m, names, _)| m == module && names.split_whitespace().any(|n| n == name))
+    NAMES.iter().any(|&(m, names)| m == module && names.split_whitespace().any(|n| n == name))
 }
 
 pub(crate) fn install(host: &Host) -> Result<()> {
@@ -1042,7 +1013,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     root.set("revision", 1)?;
     let modules = lua.create_table()?;
     // Planned native entry points carry a callable refusal until their service binds them.
-    for &(module, names, round) in NAMES {
+    for &(module, names) in NAMES {
         let module_path = format!("eqoa.{module}");
         let backing = match modules.get::<Value>(module)? {
             Value::Table(table) => table,
@@ -1050,7 +1021,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                 let table = lua.create_table()?;
                 modules.set(module, table.clone())?;
                 root.set(module, guard(lua, table.clone(), &module_path, None)?)?;
-                describe_module(lua, &module_path, Some(round), "");
+                describe_module(lua, &module_path, "");
                 table
             }
         };
@@ -1060,27 +1031,24 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                 &backing,
                 &format!("{module_path}.{name}"),
                 "unsupported",
-                Some(round),
                 "this function has no implementation on this host",
                 RefusalShape::Native,
             )?;
         }
     }
     lua.set_named_registry_value("eqoa_modules", modules)?;
-    describe(lua, "eqoa.api", "supported", Some(2), "");
-    describe(lua, "eqoa.revision", "supported", Some(2), "");
+    describe(lua, "eqoa.api", "supported", "");
+    describe(lua, "eqoa.revision", "supported", "");
     describe(
         lua,
         "ffi",
         "unsupported",
-        None,
         "raw memory and FFI are excluded",
     );
     describe(
         lua,
         "eqoa.textures.formats.jpeg",
         "unsupported",
-        None,
         "the client decodes PNG only; convert JPEG to PNG or pass RGBA pixels (a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table)",
     );
     bind(
@@ -1130,7 +1098,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         "fonts",
         "game",
         "unsupported",
-        Some(7),
         "game bitmap font cannot be represented by the existing ImGui font service",
     )?;
     bind(lua,"client","get",lua.create_function(|lua,()| record(lua,"eqoa.client.Client",&json!({"in_world":false,"phase":"pregame","generation":0,"tick":0,"frame":0,"time":0})))?)?;
@@ -1139,7 +1106,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         "player",
         "get",
         "not_in_world",
-        Some(2),
         "enter a loaded world first",
     )?;
     refuse_native(
@@ -1147,7 +1113,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         "hud",
         "hide",
         "not_in_world",
-        Some(2),
         "enter a loaded world first",
     )?;
     refuse_native(
@@ -1155,7 +1120,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         "hud",
         "hidden_by",
         "unavailable",
-        Some(2),
         "no visibility lease on this host",
     )?;
     refuse_native(
@@ -1163,7 +1127,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         "input",
         "get",
         "unavailable",
-        Some(2),
         "native input service is not installed on this host",
     )?;
     let root = guard(lua, root, "eqoa", None)?;
@@ -1210,7 +1173,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             lua,
             &format!("eqoa.abilities.scope.{name}"),
             "supported",
-            Some(2),
             "",
         );
     }
@@ -1218,7 +1180,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         .get::<Table>("abilities")?
         .set("scope", guard(lua, scope, "eqoa.abilities.scope", None)?)?;
     // the table itself, as `eqoa.items.slots` is
-    describe(lua, "eqoa.abilities.scope", "supported", Some(2), "");
+    describe(lua, "eqoa.abilities.scope", "supported", "");
     let status = lua.create_table()?;
     for (name, id) in [("nameplate_hidden", 1), ("poisoned", 4), ("diseased", 8)] {
         status.set(name, id)?;
@@ -1226,14 +1188,13 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             lua,
             &format!("eqoa.entities.status.{name}"),
             "supported",
-            Some(2),
             "",
         );
     }
     modules
         .get::<Table>("entities")?
         .set("status", guard(lua, status, "eqoa.entities.status", None)?)?;
-    describe(lua, "eqoa.entities.status", "supported", Some(2), "");
+    describe(lua, "eqoa.entities.status", "supported", "");
     crate::modhost::vm::file_io::install_native(host)?;
     crate::modhost::vm::async_json::install(host)?;
     crate::modhost::vm::json_save::install(host)?;
@@ -1417,7 +1378,7 @@ fn install_fields(lua: &Lua) {
         ("eqoa.Color", "r g b a"),
         (
             "eqoa.capabilities.Capability",
-            "path status revision round reason children",
+            "path status revision reason children",
         ),
         (
             "eqoa.client.Client",
@@ -1527,63 +1488,16 @@ fn install_fields(lua: &Lua) {
         ("eqoa.hud.SinglePanelLayout", "panel"),
         ("eqoa.options.Toggle", "id label default value item_id"),
     ] {
-        let round = if path.starts_with("eqoa.map.") || matches!(path, "eqoa.input.Pointer" | "eqoa.options.Button") {
-            Some(4)
-        } else if path == "eqoa.hud.LayoutPieces" {
-            Some(8)
-        } else if path.starts_with("eqoa.hud.")
-            || path.starts_with("eqoa.options.")
-            || matches!(path, "eqoa.player.Stats" | "eqoa.player.StatItem")
-        {
-            Some(3)
-        } else if matches!(path, "eqoa.player.StatFigures" | "eqoa.player.StatRange") {
-            Some(8)
-        } else {
-            Some(2)
-        };
-        describe(lua, path, "supported", round, "");
+        describe(lua, path, "supported", "");
         for field in fields.split_whitespace() {
             if let Some(reason) = unprojected_field(path, field) {
-                describe(lua, &format!("{path}.{field}"), "unsupported", None, reason);
+                describe(lua, &format!("{path}.{field}"), "unsupported", reason);
                 continue;
             }
-            let field_round = if matches!(
-                (path, field),
-                ("eqoa.entities.Entity", "actor_position") | ("eqoa.map.MapState", "search_anchor")
-            ) {
-                Some(4)
-            } else if matches!(
-                (path, field),
-                ("eqoa.entities.Entity", "npc_flags") | ("eqoa.player.Player", "mastery")
-            ) {
-                Some(6)
-            } else if (path, field) == ("eqoa.hotbar.HotbarSlot", "item") {
-                Some(5)
-            } else if matches!((path, field), ("eqoa.entities.Entity", "head_mark" | "merc_tag"))
-                || matches!((path, field), ("eqoa.player.Stats", "hot" | "pot" | "figures"))
-                || matches!(
-                    (path, field),
-                    ("eqoa.combat.CombatHit", "by_player" | "from_merc" | "attribution" | "hit_kind")
-                )
-                || (path == "eqoa.hud.Layout"
-                    && !matches!(field, "player" | "group_members" | "target" | "pet" | "minimap"))
-            {
-                Some(8)
-            } else if (path, field) == ("eqoa.abilities.Ability", "learned") {
-                Some(8)
-            } else if matches!(
-                (path, field),
-                ("eqoa.entities.Entity", "power") | ("eqoa.group.Member", "power")
-            ) {
-                Some(3)
-            } else {
-                round
-            };
             describe(
                 lua,
                 &format!("{path}.{field}"),
                 "supported",
-                field_round,
                 "",
             );
         }

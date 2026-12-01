@@ -194,7 +194,7 @@ pub(crate) fn honours(capability: &str) -> bool {
 
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
-    crate::modhost::api::describe(lua, "eqoa.map.waypoint", "supported", Some(7), "capability to set or clear a personal waypoint");
+    crate::modhost::api::describe(lua, "eqoa.map.waypoint", "supported", "capability to set or clear a personal waypoint");
     for (name, status, reason) in [
         ("images", "unsupported", "replaced by eqoa.map.view"),
         ("load_image", "unsupported", "replaced by eqoa.map.view"),
@@ -204,7 +204,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             "map",
             name,
             status,
-            (status == "not_yet").then_some(7),
             reason,
         )?;
     }

@@ -469,9 +469,9 @@ fn install_fields(lua: &Lua) {
             "id item_name item_id icon may_need choices seconds_remaining duration deadline_ms",
         ),
     ] {
-        describe(lua, path, "supported", Some(7), "");
+        describe(lua, path, "supported", "");
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(7), "");
+            describe(lua, &format!("{path}.{field}"), "supported", "");
         }
     }
 }

@@ -1123,13 +1123,12 @@ pub fn attach_icon_cache(
     // SafeLibrary and IconProvider retain decoded RGBA pixels, not the original
     // disc surface encoding. Do not claim that encoding is available.
     for path in ["eqoa.icons.SurfaceInfo", "eqoa.icons.SurfaceInfo.width", "eqoa.icons.SurfaceInfo.height"] {
-        crate::modhost::api::describe(lua, path, "supported", Some(2), "");
+        crate::modhost::api::describe(lua, path, "supported", "");
     }
     crate::modhost::api::describe(
         lua,
         "eqoa.icons.SurfaceInfo.source_format",
         "unsupported",
-        None,
         "icon provider retains decoded RGBA pixels without original source format",
     );
     let cache = Rc::new(RefCell::new(IconCache::new(textures.clone())));
@@ -1387,7 +1386,6 @@ fn install_native(
         lua,
         "eqoa.icons.IconOptions.trim_color",
         "supported",
-        Some(2),
         "",
     );
     Ok(())

@@ -15,7 +15,6 @@ use mlua::{Result, Value};
 use serde_json::{Value as Json, json};
 use std::cell::{Cell, RefCell};
 
-pub(crate) const ROUND: u8 = 8;
 
 /// The names of the new actions, as capabilities (`eqoa.actions.<name>`).
 pub(crate) const NAMES: [&str; 17] = [
@@ -227,9 +226,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ),
         ("eqoa.fishing.Catch", "slot name quantity"),
     ] {
-        describe(lua, path, "supported", Some(ROUND), "");
+        describe(lua, path, "supported", "");
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+            describe(lua, &format!("{path}.{field}"), "supported", "");
         }
     }
 

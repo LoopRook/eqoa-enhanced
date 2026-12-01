@@ -21,12 +21,12 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
         let (name, v) = pair?;
         if v.is_function() {
             for prefix in ["eqoa.imgui", "ImGui"] {
-                describe(lua, &format!("{prefix}.{name}"), "supported", Some(2), "");
+                describe(lua, &format!("{prefix}.{name}"), "supported", "");
             }
         }
     }
     for module in ["eqoa.imgui", "ImGui"] {
-        describe_module(lua, module, Some(2), "bounded native bridge");
+        describe_module(lua, module, "bounded native bridge");
     }
     // The enum globals mods pass to `ImGui.Begin` and `ImGui.SetNext...`: each name a table holds is a supported member
     // (read from the tables the bridge installed, so the contract names what exists). Values are ImGui's own numbers.
@@ -35,7 +35,7 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
             for pair in values.pairs::<String, Value>() {
                 let (name, v) = pair?;
                 if matches!(v, Value::Integer(_) | Value::Number(_)) {
-                    describe(lua, &format!("{enum_name}.{name}"), "supported", Some(2), "");
+                    describe(lua, &format!("{enum_name}.{name}"), "supported", "");
                 }
             }
         }
@@ -71,7 +71,6 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
                 imgui,
                 &format!("ImGui.{name}"),
                 "unsupported",
-                None,
                 reason,
                 RefusalShape::Native,
             )?;
@@ -220,8 +219,8 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
         })?,
     )?;
     // Capability flags, not Lua values: a mod probes them with `eqoa.capabilities.has`.
-    describe(lua, "eqoa.textures.formats.png", "supported", Some(2), "PNG files load: a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table");
-    describe(lua, "eqoa.textures.formats.rgba", "supported", Some(2), "raw RGBA pixels load: a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table");
+    describe(lua, "eqoa.textures.formats.png", "supported", "PNG files load: a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table");
+    describe(lua, "eqoa.textures.formats.rgba", "supported", "raw RGBA pixels load: a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table");
     Ok(())
 }
 fn texture_info(lua: &Lua, ud: AnyUserData) -> Result<Table> {

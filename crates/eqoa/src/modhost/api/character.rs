@@ -159,9 +159,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.combat.CombatRecord", "name rows"),
         ("eqoa.combat.CombatRow", "heading label value"),
     ] {
-        describe(lua, path, "supported", Some(8), "");
+        describe(lua, path, "supported", "");
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(8), "");
+            describe(lua, &format!("{path}.{field}"), "supported", "");
         }
     }
     bind(

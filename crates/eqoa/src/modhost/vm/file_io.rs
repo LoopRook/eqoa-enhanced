@@ -708,7 +708,7 @@ pub(in crate::modhost) fn install_native(host: &Host) -> Result<()> {
         "eqoa.files.FileEntry.kind",
         "eqoa.files.FileEntry.size",
     ] {
-        crate::modhost::api::describe(&host.lua, path, "supported", Some(7), "");
+        crate::modhost::api::describe(&host.lua, path, "supported", "");
     }
     crate::modhost::api::bind(
         &host.lua,

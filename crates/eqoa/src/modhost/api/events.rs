@@ -267,22 +267,21 @@ fn install_event_fields(lua: &mlua::Lua) {
                 lua,
                 &format!("{payload}.{field}"),
                 if reason.is_some() { "unsupported" } else { "supported" },
-                reason.is_none().then(|| event_round(name)),
                 reason.unwrap_or_default(),
             );
         }
     }
     // The press as the game names it, the modifiers held written before the key
     // ("ctrl+u"): what a key binding is matched by.
-    crate::modhost::api::describe(lua, "eqoa.events.input.key.data.combo", "supported", Some(7), "");
+    crate::modhost::api::describe(lua, "eqoa.events.input.key.data.combo", "supported", "");
     // Which modifiers were held at a press or a wheel step
     for event in ["pointer.pressed", "pointer.wheel"] {
         for field in ["ctrl", "shift", "alt"] {
-            crate::modhost::api::describe(lua, &format!("eqoa.events.{event}.data.{field}"), "supported", Some(8), "");
+            crate::modhost::api::describe(lua, &format!("eqoa.events.{event}.data.{field}"), "supported", "");
         }
     }
     // Who closed a corpse window: only on `loot.changed` with cause `close` (after the 0.7.0 release)
-    crate::modhost::api::describe(lua, "eqoa.events.loot.changed.data.closed_by", "supported", Some(7), "");
+    crate::modhost::api::describe(lua, "eqoa.events.loot.changed.data.closed_by", "supported", "");
 }
 
 fn event_round(name: &str) -> u8 {
@@ -344,7 +343,6 @@ pub(crate) fn install(host: &Host, once_mode: bool) -> Result<()> {
             lua,
             &format!("eqoa.events.{name}"),
             "supported",
-            Some(event_round(name)),
             "",
         );
     }

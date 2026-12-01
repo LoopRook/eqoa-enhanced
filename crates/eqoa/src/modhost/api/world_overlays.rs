@@ -14,7 +14,6 @@ use mlua::{Result, Value};
 use serde_json::json;
 use std::cell::Cell;
 
-pub(crate) const ROUND: u8 = 8;
 
 thread_local! {
     /// The frame's view-projection (in the game's world units) and the size in pixels of the surface the mods
@@ -95,9 +94,9 @@ fn vec3(v: &Value) -> Option<[f64; 3]> {
 
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
-    describe(lua, "eqoa.camera.Projection", "supported", Some(ROUND), "");
+    describe(lua, "eqoa.camera.Projection", "supported", "");
     for field in ["x", "y", "depth", "on_screen", "behind"] {
-        describe(lua, &format!("eqoa.camera.Projection.{field}"), "supported", Some(ROUND), "");
+        describe(lua, &format!("eqoa.camera.Projection.{field}"), "supported", "");
     }
     bind(
         lua,

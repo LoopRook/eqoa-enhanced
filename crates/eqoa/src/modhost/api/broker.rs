@@ -3844,14 +3844,12 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         lua,
         "eqoa.actions.RequestId",
         "supported",
-        Some(6),
         "opaque action request handle",
     );
     describe(
         lua,
         "eqoa.actions.ActionResult",
         "supported",
-        Some(6),
         "action status and result record",
     );
     for field in [
@@ -3871,7 +3869,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             lua,
             &format!("eqoa.actions.ActionResult.{field}"),
             "supported",
-            Some(6),
             "ActionResult field",
         );
     }
@@ -3880,21 +3877,19 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         lua,
         "eqoa.actions.BatchId",
         "supported",
-        Some(6),
         "opaque action batch handle",
     );
     describe(
         lua,
         "eqoa.actions.BatchResult",
         "supported",
-        Some(6),
         "batch progress and completion record",
     );
     for field in BATCH_RESULT_KEYS {
         let path = format!("eqoa.actions.BatchResult.{field}");
         match crate::modhost::api::unprojected_field("eqoa.actions.BatchResult", field) {
-            Some(reason) => describe(lua, &path, "unsupported", None, reason),
-            None => describe(lua, &path, "supported", Some(6), "BatchResult field"),
+            Some(reason) => describe(lua, &path, "unsupported", reason),
+            None => describe(lua, &path, "supported", "BatchResult field"),
         }
     }
 
@@ -3904,7 +3899,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             "actions",
             name,
             "not_yet",
-            Some(6),
             "continuous controls come after the upstream PR (a later API)",
         )?;
     }

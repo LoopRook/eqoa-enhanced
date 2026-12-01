@@ -1801,10 +1801,19 @@ fn refusing_members_report_the_same_capability_as_their_call() {
         assert(d.reason:find('upstream PR', 1, true), d.reason)
         assert(caps.get('eqoa.actions').status == 'partial')
         assert(caps.get('eqoa.capabilities').status == 'supported')
-        assert(caps.get('eqoa.inventory.get').round == 5)
-        assert(caps.get('eqoa.windows.takeover').round == 6)
-        assert(caps.get('eqoa.entities.Entity.npc_flags').round == 6)
-        assert(caps.get('eqoa.files.list').round == 7)
+        -- a Capability has exactly these fields: no `round` (the work-round number was removed; `revision` says what it did)
+        local fields = {}
+        for _, path in ipairs({'eqoa.inventory.get', 'eqoa.windows.takeover', 'eqoa.entities.Entity.npc_flags', 'eqoa.files.list', 'eqoa.actions.move', 'eqoa.actions', 'no.such.name'}) do
+            local keys = {}
+            for key in pairs(caps.get(path)) do keys[#keys + 1] = key end
+            table.sort(keys)
+            fields[#fields + 1] = table.concat(keys, ' ')
+            assert(caps.get(path).round == nil, path)
+        end
+        for _, joined in ipairs(fields) do
+            assert(joined == 'children path revision status' or joined == 'children path reason revision status', joined)
+        end
+        for _, row in ipairs(caps.list('eqoa.files')) do assert(row.round == nil and row.revision ~= nil, row.path) end
         assert(caps.get('eqoa.chat.ChatMessage.sender').status == 'supported')
         assert(caps.get('eqoa.events.chat.message.data.sender').status == 'supported')
         assert(caps.get('eqoa.chat.ChatMessage.channel_code').status == 'unsupported')

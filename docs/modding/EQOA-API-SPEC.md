@@ -154,11 +154,10 @@ Mods & Addons lists each mod with its name and id, its state (Disabled, Enabled,
 | `eqoa.capabilities.has(path:string)` | `true` only if the status is `supported`. |
 | `eqoa.capabilities.list(prefix:string="")` | Every `Capability` whose path is `prefix` or below it, sorted by path. |
 
-`Capability = {path:string, status:string, revision:uint, round:uint?, reason:string?, children:string[]}`
+`Capability = {path:string, status:string, revision:uint, reason:string?, children:string[]}`
 
 - `status` is `"supported"`, `"partial"` (a module whose members differ), `"not_yet"`, `"unsupported"` or `"unknown"`.
 - `revision` is 1 for a name that is supported or partial and 0 otherwise.
-- `round` is the API revision in which the name arrived (§11). It is a record of arrival, not something to test: test `status`, or `eqoa.revision`.
 - `reason` says why a name is not supported. `children` lists the names directly below.
 
 Paths are the names on this page: a module (`eqoa.player`), a function (`eqoa.player.get`), a field of a record (`eqoa.player.Player.level`), an event (`eqoa.events.cooldown.started`) and its fields (`eqoa.events.cooldown.started.data.lockout`), an ImGui function (`ImGui.Begin`, also `eqoa.imgui.Begin`).
@@ -1639,11 +1638,7 @@ The `input.key` event carries both: `key` is the plain key, `combo` the full nam
 
 Mod keys are saved by the client per player, separately from the game's own keys.
 
-## 11. The `round` number
-
-`Capability.round` (the "Since round" column of the support table) is the API revision in which the name arrived. A mod should test `status` or `eqoa.revision`, never `round`.
-
-## 12. What the client cannot give
+## 11. What the client cannot give
 
 The client can only report what the server sends it. There is no list of everything in a zone, only what is in view; no health, disposition or target for entities it has not been told about; no stack count or caster for effects, and a duration only where the server sends the buff window or the pet's effects; no quest objectives or progress except through the quest tracker where the server sends it (the journal holds titles); no word of a cast being interrupted or landing; no exact time remaining on a cooldown, only the lockout and the client's own estimate. Such things are nil, never guessed.
 

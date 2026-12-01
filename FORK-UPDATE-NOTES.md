@@ -4,6 +4,12 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 ## Unreleased
 
+### Capability.round removed, for mod authors
+
+- **`Capability.round` is removed from `eqoa.capabilities.get/list`; use `revision`.** The field was an internal work-round
+  number that repeated what `revision` says (1 for a name that is supported or partial, 0 otherwise), and no mod that shipped
+  with the client read it. There is no alias. The support table lost its "Since round" column.
+
 ### Chat history and the Stats Box action, for mod authors
 
 - **`eqoa.ChatHistory()` is retired; listen to the `chat.history_scroll` event.** The event is the host's now (the same in

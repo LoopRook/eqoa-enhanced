@@ -6,7 +6,6 @@ use crate::modhost::vm::host::Host;
 use mlua::{MultiValue, Result, Value};
 use serde_json::json;
 
-pub(crate) const ROUND: u8 = 8;
 
 #[derive(Clone, Copy)]
 pub struct Slot {
@@ -112,9 +111,9 @@ pub fn install(host: &Host) -> Result<()> {
         ("eqoa.weapon_sets.WeaponSets", "selected sets"),
         ("eqoa.weapon_sets.WeaponSet", "index name ui_icon badge empty"),
     ] {
-        describe(lua, path, "supported", Some(ROUND), "");
+        describe(lua, path, "supported", "");
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+            describe(lua, &format!("{path}.{field}"), "supported", "");
         }
     }
     let state = host.snapshot.clone();
