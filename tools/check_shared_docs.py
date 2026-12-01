@@ -9,6 +9,7 @@ docs/modding-enhanced/. Checked in every text file under the root:
 
   * the words Enhanced, LoopRook, bundled, fork (and words that start with it), FORK-UPDATE-NOTES,
     FrontiersForge, UiForge, Wereoxxs;
+  * a development-round label (round 8, Round A2, round A11);
   * a version of the form 0.N.N;
   * a relative markdown link that leaves the root or points at a file that does not exist.
 
@@ -24,6 +25,7 @@ WORDS = re.compile(
     r"(?i)\b(enhanced|looprook|bundled\w*|fork(?:s|ed|ing|_\w+|-\w+|hud\w*)?|fork-update-notes|frontiersforge|frontiers_forge"
     r"|uiforge|arpg_ui|avoids_modern_ui|wereoxxs|chathistory|toggle_stats_box|stats_box)\b"
 )
+ROUND = re.compile(r"(?i)\bround ?A?[0-9]+")
 VERSION = re.compile(r"(?<![\d.])0\.\d+\.\d+(?![\d.])")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
@@ -37,6 +39,8 @@ def findings(root):
         for n, line in enumerate(text.splitlines(), 1):
             for m in WORDS.finditer(line):
                 out.append(f"{rel}:{n}: word '{m.group(0)}'")
+            for m in ROUND.finditer(line):
+                out.append(f"{rel}:{n}: process label '{m.group(0)}'")
             for m in VERSION.finditer(line):
                 out.append(f"{rel}:{n}: version '{m.group(0)}'")
             if path.suffix.lower() == ".md":
