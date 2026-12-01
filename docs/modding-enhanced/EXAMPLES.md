@@ -33,7 +33,7 @@ because they show an API area the bundled mods do not.
 
 | Mod | What it demonstrates | API areas it uses |
 |---|---|---|
-| [`eqoa_stats_box`](examples/eqoa_stats_box/) | Replacing one of the game's HUD pieces, the Stat Window: it holds the game's window back while it is on, answers the game's own Stat Window key and `/stats`, and draws a stats panel of its own (a click opens the game's Summary window). Bundled until 2026-11-27, when the game's own Stat Window became the one players use. | `hud.hide/show/visible` (`stat_window`), `hud.piece_requested`, manifest `replaces` (`hud.stat_window`), `player.stats`, `hud.panel/text/frame`, `input.bind`, `text.localized`, `actions.open_window`, `options.toggle/get`, `actions.toggle_stats_box` (reserved for this mod's id) |
+| [`eqoa_stats_box`](examples/eqoa_stats_box/) | Replacing one of the game's HUD pieces, the Stat Window: it holds the game's window back while it is on, answers the game's own Stat Window key and `/stats`, and draws a stats panel of its own (a click opens the game's Summary window). Bundled until 2026-11-27, when the game's own Stat Window became the one players use. | `hud.hide/show/visible` (`stat_window`), manifest `replaces` (`hud.stat_window`), `player.stats`, `hud.panel/text/frame`, `input.bind`, `text.localized`, `actions.open_window`, `options.toggle/get`, `actions.toggle_stats_box` (reserved for this mod's id) |
 
 ## Forge-style packages
 

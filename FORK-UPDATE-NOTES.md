@@ -39,7 +39,9 @@ gets `unknown_symbol` and must change the call. The bundled mods are already cha
   rows are `eqoa.raid.RaidMember` (their `group`, `merc`, `leader`, `helper` and `assist` are nil there).
 - **Removed:** `eqoa.actions.target_target` (use `assist`, the same action), `eqoa.actions.chat(text)` (use `chat_line` or
   `command`; a batch `{kind = "chat"}` step stays), `eqoa.windows.open("summary")` (use `eqoa.actions.open_window("summary")`),
-  `eqoa.gems` (a mod that wants the table carries it) and `eqoa.math.is_bit_zero` (use `bit.band(v, m) == 0`).
+  `eqoa.gems` (a mod that wants the table carries it), `eqoa.math.is_bit_zero` (use `bit.band(v, m) == 0`) and the event
+  `hud.piece_requested` (nothing listened to it; the game's Stat Window key and `/stats` do nothing while a mod holds the
+  window, as before).
 
 ### FrontiersForge UIs and add-ons retired
 

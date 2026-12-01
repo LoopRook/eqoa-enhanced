@@ -10,8 +10,8 @@ local lowered_red = { 1.0, 0.45, 0.4, 1.0 }
 eqoa.options.toggle({ id = "stats_box", label = "Stats Box", default = false })
 
 -- This box replaces the game's Stat Window. Its switch is this mod's own option ("stats_box", a row on the Enhanced page while
--- the mod is on). The game's Stat Window key (F4, or whatever the player has bound it to) and `/stats` reach it as
--- `hud.piece_requested` while it holds the game's window (below); this mod's own key is unbound until the player binds it.
+-- the mod is on). The game's Stat Window key (F4, or whatever the player has bound it to) and `/stats` do nothing while it
+-- holds the game's window (below); this mod's own key is unbound until the player binds it.
 -- One line in the log for each flip, so a play can say who asked and what the box did.
 local function flip(who)
     local now, err = eqoa.actions.toggle_stats_box()
@@ -24,12 +24,6 @@ local function flip(who)
         .. (held and "held back by this mod" or "NOT held back this frame (the HUD is not ready, or Use the game's windows is on)"))
 end
 eqoa.input.bind({ id = "toggle", label = "Toggle Stats", default_key = "" }, function() flip("this mod's key") end)
-eqoa.events.on("hud.piece_requested", function(e)
-    local d = e.data
-    if d.piece ~= "stat_window" then return end
-    local shown = eqoa.options.get("stats_box") == true
-    if d.action == "toggle" or (d.action == "show") ~= shown then flip("the game's Stat Window key or /stats (" .. tostring(d.action) .. ")") end
-end)
 
 -- Stats change on server channels, not on every display frame. Copy only the
 -- scalar drawing data; retain no mutable public snapshot arrays.
@@ -43,7 +37,7 @@ for _, event in ipairs({ "player.stats_changed", "state.reset", "enabled", "even
 end
 
 -- The game's own Stat Window (F4, /stats) shows the same figures: while this mod is on, it is held back, whether or not
--- the box is up (the game's key then asks this mod, above). It comes back the moment the mod is disabled or fails, the
+-- the box is up. It comes back the moment the mod is disabled or fails, the
 -- player turns on "Use the game's windows", or the world is left (a claim ends then and is made again on entering).
 local claim
 local function hold_stat_window(on)

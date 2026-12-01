@@ -537,81 +537,46 @@ fn stat_window_a_disabled_or_failed_mod_gives_it_back_and_two_mods_share_the_cla
     assert!(crate::hud::modhud::stat_window_visible());
 }
 
-/// The game's own key for the Stat Window (and `/stats`) is told to the mod that holds the window, and to no other mod; with
-/// no claim, or the player's "Use the game's windows" on, nobody is told (the key is the game's). The event's fields are as
-/// declared (`piece`, `action`).
+/// The game's own key for the Stat Window (and `/stats`) does nothing while a mod holds the window: the game's code
+/// stops there. With no claim, or the player's "Use the game's windows" on, the key is the game's.
 #[test]
-fn stat_window_the_games_key_is_told_to_the_holder_only() {
+fn stat_window_the_games_key_does_nothing_while_a_mod_holds_it() {
     use crate::hud::modhud::{stat_window_set_held, stat_window_toggle_held};
     let a = hud();
-    let b = hud_on(a.claims.clone());
-    let listen = |h: &Hud, tag: &str| {
-        h.host.execute(&format!("told = {{}}; eqoa.events.on('hud.piece_requested', function(e) told[#told + 1] = '{tag}:' .. e.data.piece .. ':' .. e.data.action end)")).unwrap();
-    };
-    listen(&a, "a");
-    listen(&b, "b");
-    let told = |h: &Hud| -> String { h.host.lua.load("return table.concat(told, ',')").eval().unwrap() };
-    let deliver = || {
-        crate::modhost::api::core::flush_deferred();
-        for h in [&a, &b] {
-            crate::modhost::api::events::dispatch(&h.host).unwrap();
-        }
-    };
-    // no claim: the game's window and key; nobody is told
+    // no claim: the game's window and key
     assert!(!stat_window_toggle_held(), "no mod holds it: the game acts");
-    deliver();
-    assert_eq!((told(&a).as_str(), told(&b).as_str()), ("", ""));
-    // `a` holds it: the game does nothing, `a` is told what was asked, `b` is not
+    assert!(!stat_window_set_held(true) && !stat_window_set_held(false));
+    // `a` holds it: the game does nothing, for the key, `/stats` alone, `/stats on|off` and a click on the X
     a.host.execute("claim=assert(eqoa.hud.hide('stat_window'))").unwrap();
     a.publish();
     assert!(stat_window_toggle_held(), "a mod holds it: the game does nothing");
     assert!(stat_window_set_held(true) && stat_window_set_held(false));
-    deliver();
-    assert_eq!(told(&a), "a:stat_window:toggle,a:stat_window:show,a:stat_window:hide");
-    assert_eq!(told(&b), "", "a mod that does not hold the window is not told");
     // "Use the game's windows": the key is the game's again
     crate::modhost::api::window_takeover::set_use_game_windows(true);
-    assert!(!stat_window_toggle_held());
-    deliver();
-    assert_eq!(told(&a).matches(',').count(), 2, "nothing more was told");
+    assert!(!stat_window_toggle_held() && !stat_window_set_held(true));
     crate::modhost::api::window_takeover::forget_switch_for_test();
     // the claim let go: the game's again
     a.host.execute("assert(eqoa.hud.show(claim))").unwrap();
     a.publish();
-    assert!(!stat_window_toggle_held());
-    deliver();
-    assert_eq!(told(&a).matches(',').count(), 2);
+    assert!(!stat_window_toggle_held() && !stat_window_set_held(false));
 }
 
-/// Review point 3: two mods holding the window are both told (the spec says so), a third that holds nothing is not, and a
-/// holder that lets go stops hearing it.
+/// Two mods holding the window: the key stays the window's own business of the holders until the last one lets go.
 #[test]
-fn stat_window_every_holder_is_told_and_no_other() {
+fn stat_window_the_key_stays_held_until_the_last_holder_lets_go() {
     use crate::hud::modhud::stat_window_toggle_held;
     let a = hud();
     let b = hud_on(a.claims.clone());
-    let c = hud_on(a.claims.clone());
-    for (h, tag) in [(&a, "a"), (&b, "b"), (&c, "c")] {
-        h.host.execute(&format!("told = {{}}; eqoa.events.on('hud.piece_requested', function(e) told[#told + 1] = '{tag}:' .. e.data.action end)")).unwrap();
-    }
-    let told = |h: &Hud| -> String { h.host.lua.load("return table.concat(told, ',')").eval().unwrap() };
-    let deliver = || {
-        crate::modhost::api::core::flush_deferred();
-        for h in [&a, &b, &c] {
-            crate::modhost::api::events::dispatch(&h.host).unwrap();
-        }
-    };
     a.host.execute("claim=assert(eqoa.hud.hide('stat_window'))").unwrap();
     b.host.execute("claim=assert(eqoa.hud.hide('stat_window'))").unwrap();
     a.publish();
     assert!(stat_window_toggle_held());
-    deliver();
-    assert_eq!((told(&a).as_str(), told(&b).as_str(), told(&c).as_str()), ("a:toggle", "b:toggle", ""));
     a.host.execute("assert(eqoa.hud.show(claim))").unwrap();
     a.publish();
     assert!(stat_window_toggle_held(), "b still holds it");
-    deliver();
-    assert_eq!((told(&a).as_str(), told(&b).as_str()), ("a:toggle", "b:toggle,b:toggle"), "the one that let go hears no more");
+    b.host.execute("assert(eqoa.hud.show(claim))").unwrap();
+    b.publish();
+    assert!(!stat_window_toggle_held(), "the last holder let go: the game's again");
 }
 
 #[test]
@@ -631,7 +596,7 @@ fn stat_window_the_guard_lines_sit_in_the_games_own_code() {
     let statplay = include_str!("../../statplay.rs").replace("\r\n", "\n");
     let a = statplay.find("fn set_stat_window(").expect("set_stat_window");
     let body = &statplay[a..a + statplay[a..].find("/// `/stats`").unwrap()];
-    // the hold asks the mod (`hud.piece_requested`) before the setting is touched, for `/stats on|off` and a click on the X
+    // the hold is asked before the setting is touched, for `/stats on|off` and a click on the X
     assert!(body.find("modhud::stat_window_set_held(on)").unwrap() < body.find("settings::set_stat_window(on)").unwrap());
     // and the key and `/stats` alone (`toggle_stat_window`) ask before the toggle is worked out from the setting
     let t = statplay.find("fn toggle_stat_window(").expect("toggle_stat_window");
