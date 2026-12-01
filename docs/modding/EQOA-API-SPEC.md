@@ -1251,6 +1251,7 @@ Reading the map needs no capability.
 | `eqoa.map.view({size?, layers?})` | A held minimap picture the mod can draw; see "Minimap views". |
 | `eqoa.map.terrain({size?})` | A held picture of the whole world's ground, with the transform between the world and its pixels; see "The terrain layer". |
 | `eqoa.map.set_guide(spec)`, `eqoa.map.clear_guide()` | The mod's own guide line; see "Guides". |
+| `eqoa.map.zoom_minimap(steps:number)` | Passes wheel steps to the game's minimap zoom. More than 20 either way in one call is `invalid_argument` (design intent, §9); `not_in_world` outside the world. |
 | `eqoa.map.open()` | Opens the full map, as the player's map key does. While a mod holds the `map` kind (§7, "The world map") the holder's map opens or is refreshed in the same step (the session says `opened_from = "mod"`; it is never closed by this call and the game's map never shows). Returns `true`. `not_in_world` outside the world, `unavailable` while the player has Map turned off, `busy` if the request cannot be queued. Needs no capability. |
 | `eqoa.map.set_waypoint(point)`, `eqoa.map.clear_waypoint()` | Move or clear the player's own waypoint; see "The player's waypoint". |
 
