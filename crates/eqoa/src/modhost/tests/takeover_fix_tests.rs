@@ -30,7 +30,7 @@ fn package(root: &Path, id: &str, extra: serde_json::Value) {
     std::fs::create_dir_all(&pkg).unwrap();
     std::fs::write(pkg.join("main.lua"), "-- fixture").unwrap();
     let mut manifest = json!({
-        "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": id, "entry": "main.lua"
+        "schema_version": 1, "api": "eqoa/1", "id": id, "entry": "main.lua"
     });
     for (key, value) in extra.as_object().unwrap() {
         manifest[key] = value.clone();

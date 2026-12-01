@@ -89,21 +89,6 @@ pub(crate) const MANAGER_ID: &str = "mods_addons";
 pub(crate) const MANAGER_LABEL: &str = "Mods & Addons";
 pub(crate) const MANAGER_DEFAULT_KEY: &str = "shift+f10";
 
-/// Saved keys that were the default of a binding until the game took the key (F10 is Settings): (mod, binding, key).
-/// The manager's is the host's own; the build lists its own mods' (`build_slots::keys_taken`). The save is dropped,
-/// once, while the game still has the key, and the binding is on its default again (the manager's is Shift+F10). A key
-/// the player chose himself, or one the game gave up, is kept.
-const KEYS_TAKEN_BY_THE_GAME: &[(&str, &str, &str)] = &[(MANAGER_ADDON, MANAGER_ID, "f10")];
-
-/// The build's lists (none where there is no build slot: the browser).
-#[cfg(desktop)]
-fn keys_taken() -> &'static [(&'static str, &'static str, &'static str)] {
-    crate::modhost::build_slots::keys_taken()
-}
-#[cfg(not(desktop))]
-fn keys_taken() -> &'static [(&'static str, &'static str, &'static str)] {
-    &[]
-}
 #[cfg(desktop)]
 fn legacy_keys() -> &'static [(&'static str, &'static str)] {
     crate::modhost::build_slots::legacy_keys()
@@ -111,15 +96,6 @@ fn legacy_keys() -> &'static [(&'static str, &'static str)] {
 #[cfg(not(desktop))]
 fn legacy_keys() -> &'static [(&'static str, &'static str)] {
     &[]
-}
-
-/// The old key of a binding that the game took: the host's, then the build's.
-fn key_taken_by_the_game(addon: &str, id: &str) -> Option<&'static str> {
-    KEYS_TAKEN_BY_THE_GAME
-        .iter()
-        .chain(keys_taken())
-        .find(|(a, i, _)| (*a, *i) == (addon, id))
-        .map(|&(_, _, old)| old)
 }
 
 /// Whether the client is somewhere the Mods & Addons window would not be shown or usable (the
@@ -210,18 +186,7 @@ pub fn register(addon: &str, id: &str, default_key: &str, description: &str) -> 
     // The game's keys first: the lock below must not be held while they load.
     let game = crate::settings::with_binds(Clone::clone);
     let mut binds = MOD_BINDS.lock().unwrap();
-    let mut stored = load_saved_key(addon, id);
-    if let Some(old) = key_taken_by_the_game(addon, id) {
-        // once: the first time this binding is registered after the key went to the game, whatever the interface in use
-        // then; a key bound afterwards is the player's, whichever interface is in use at a restart
-        if !taken_settled(addon, id) {
-            let drop = stored.as_deref() == Some(old) && game_owner(&game, old).is_some();
-            if settle_taken(addon, id, drop).is_ok() && drop {
-                crate::say(&format!("controls: {addon}.{id} was on {old}, which the game has now: back on its default"));
-                stored = None;
-            }
-        }
-    }
+    let stored = load_saved_key(addon, id);
     if let Some(existing) = binds.iter_mut().find(|b| b.addon_id == addon && b.id == id) {
         existing.default_key = normalize_key(&default_key.to_ascii_lowercase());
         existing.description = description.to_string();
@@ -468,7 +433,7 @@ fn restore_session(mut write: impl FnMut(&str, &str, Option<&str>) -> Result<(),
         }
         match write(&addon, &id, stored.as_deref()) {
             Ok(()) => b.stored = stored,
-            Err(error) => errors.push(format!("{addon}.{id}: {error}")),
+            Err(error) => errors.push(format!("{mod}.{id}: {error}")),
         }
     }
     resolve(&game, &mut binds);
@@ -787,11 +752,11 @@ pub(crate) fn fires(addon: &str, id: &str, combo: &str) -> bool {
     if winner.is_none() && !never_mod_key(&combo) && owner_of(&game, &combo).is_some() {
         // said once per key and binding: a mod key the game has by that name
         static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
-        let line = format!("{addon}.{id} {combo}");
+        let line = format!("{mod}.{id} {combo}");
         let mut said = SAID.lock().unwrap();
         if binds.iter().any(|b| b.addon_id == addon && b.id == id && b.current_key == combo) && !said.contains(&line) {
             said.push(line);
-            crate::say(&format!("controls: mod {addon}.{id} on {combo} does nothing: the game has that key"));
+            crate::say(&format!("controls: mod {mod}.{id} on {combo} does nothing: the game has that key"));
         }
     }
     winner.is_some_and(|i| binds[i].addon_id == addon && binds[i].id == id)
@@ -1290,33 +1255,6 @@ pub fn save_mod_bind(addon: &str, id: &str, key: &str) -> Result<(), String> {
     write_config(KEYS_FILE, out.as_bytes())
 }
 
-/// The marker line in `mod-keys.opt` that says this binding's saved key was looked at once (`KEYS_TAKEN_BY_THE_GAME`).
-fn taken_marker(addon: &str, id: &str) -> String {
-    format!("migrated.{addon}.{id}=keys_taken_by_the_game_2026_11_25")
-}
-
-fn taken_settled(addon: &str, id: &str) -> bool {
-    let marker = taken_marker(addon, id);
-    let bytes = read_config(KEYS_FILE).unwrap_or_default();
-    String::from_utf8_lossy(&bytes).lines().any(|line| line.trim() == marker)
-}
-
-/// Writes the marker (and takes the binding's saved key out when `drop`), in one write of the whole file: after it the
-/// saved key of this binding is never touched again, so a key the player binds later stays.
-fn settle_taken(addon: &str, id: &str, drop: bool) -> Result<(), String> {
-    let existing = read_config(KEYS_FILE).unwrap_or_default();
-    let text = String::from_utf8_lossy(&existing);
-    let prefix = format!("mod.{addon}.{id}=");
-    let mut out = String::new();
-    for line in text.lines().filter(|line| !(drop && line.starts_with(&prefix))) {
-        out.push_str(line);
-        out.push('\n');
-    }
-    out.push_str(&taken_marker(addon, id));
-    out.push('\n');
-    write_config(KEYS_FILE, out.as_bytes())
-}
-
 /// Takes a mod's entry out of `mod-keys.opt`: it has only its default again.
 fn forget_mod_bind(addon: &str, id: &str) -> Result<(), String> {
     let existing = read_config(KEYS_FILE).unwrap_or_default();
@@ -1789,12 +1727,9 @@ key.jump=space
         {
             let _empty = Scoped::new(NEUTRAL);
             assert!(migrate().is_empty(), "no slot, no migration: nothing is written");
-            assert_eq!(key_taken_by_the_game(MANAGER_ADDON, MANAGER_ID), Some("f10"), "the manager's is the host's");
-            assert_eq!(key_taken_by_the_game("demo_mod", "clear"), None);
         }
         let _listed = Scoped::new(Slots {
             legacy_keys: &[("key.demo_open=", "mod.demo_mod.open="), ("key.demo_stop=", "mod.demo_mod.clear=")],
-            keys_taken: &[("demo_mod", "clear", "f4")],
             ..NEUTRAL
         });
         let writes = migrate();
@@ -1803,7 +1738,5 @@ key.jump=space
 ") && writes[0].1.contains("mod.demo_mod.clear=f9
 "), "{writes:?}");
         assert!(writes[1].1.contains("key.jump=space") && !writes[1].1.contains("key.demo_open"), "{writes:?}");
-        assert_eq!(key_taken_by_the_game("demo_mod", "clear"), Some("f4"), "the build's list is read");
-        assert_eq!(key_taken_by_the_game("demo_mod", "open"), None, "and only what it lists");
     }
 }

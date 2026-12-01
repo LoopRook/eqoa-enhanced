@@ -1515,11 +1515,11 @@ fn addon_perf_line_splits_each_addons_lua_from_its_native_calls_body() {
     }
     let lines = crate::modhost::perf::take_report();
     let all = lines.join("\n");
-    assert!(lines[0].starts_with("addons: "), "{all}");
+    assert!(lines[0].starts_with("mods: "), "{all}");
     for id in ["eqoa_round_minimap", "eqoa_creature_journal"] {
         assert!(lines[0].contains(&format!("{id} ")), "{id} is named: {all}");
     }
-    assert!(lines.iter().any(|l| l.starts_with("addon-api: eqoa_round_minimap ")), "its native calls are named: {all}");
+    assert!(lines.iter().any(|l| l.starts_with("mod-api: eqoa_round_minimap ")), "its native calls are named: {all}");
     assert!(lines[0].contains("lua ") && lines[0].contains("api ") && lines[0].contains("bridge ") && lines[0].contains("imgui "), "{all}");
     assert!(lines.iter().any(|l| l.contains("hud.layout ")), "the minimap's layout call shows: {all}");
     // the mean is per frame: the numbers are plausible milliseconds, not totals

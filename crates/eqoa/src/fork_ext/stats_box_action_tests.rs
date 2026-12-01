@@ -10,7 +10,7 @@ fn option_test_host(id: &str) -> Host {
 
 /// The same host with the capabilities its manifest asks for.
 fn option_test_host_with(id: &str, capabilities: &[&str]) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     let root = std::env::temp_dir().join(format!("eqoa-option-test-mod-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
@@ -23,7 +23,6 @@ fn option_test_host_with(id: &str, capabilities: &[&str]) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: capabilities.iter().map(|c| c.to_string()).collect(),
         extensions: Default::default(),
@@ -64,7 +63,6 @@ fn the_stats_box_action_reports_a_failed_save_and_works_once_storage_is_writable
         module_dirs: vec![std::env::temp_dir().join("eqoa-option-test-eqoa_stats_box")],
         resource_dirs: vec![std::env::temp_dir().join("eqoa-option-test-eqoa_stats_box")],
         api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: vec!["eqoa.actions.toggle_stats_box".into()],
         extensions: Default::default(),

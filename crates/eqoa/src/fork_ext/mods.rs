@@ -516,7 +516,7 @@ mod auto_create_tests {
         assert!(readme.is_file(), "README.txt must be written in newly created folder");
         let text = fs::read_to_string(&readme).unwrap();
         assert!(text.contains("Options -> Extended -> Enhanced -> Addon Manager"));
-        assert!(text.contains("addons_error.log"));
+        assert!(text.contains("mods_error.log"));
 
         let _ = fs::remove_dir_all(&parent);
     }

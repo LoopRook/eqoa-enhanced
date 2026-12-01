@@ -4,7 +4,7 @@
 //! the window" check across every tab and prompt box at default size.
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::social::{
         FriendEntry, GuildMemberSnap, GuildSnap, IgnoredEntry, LfgEntrySnap, LfgSnap, WhoEntrySnap, WhoSnap,
@@ -50,7 +50,6 @@ fn addon(id: &str) -> DiscoveredAddon {
         module_dirs: vec![root(id)],
         resource_dirs: vec![root(id)],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: m["capabilities"]
             .as_array()

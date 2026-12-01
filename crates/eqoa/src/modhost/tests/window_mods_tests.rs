@@ -4,7 +4,7 @@
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
 use crate::modhost::api::confirm;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::core::{CORE, Core};
 use crate::modhost::api::events as native_events;
@@ -34,7 +34,6 @@ pub(in crate::modhost) fn addon(id: &str) -> DiscoveredAddon {
         module_dirs: std::iter::once(root(id)).chain(root(id).join("modules").canonicalize().ok()).collect(),
         resource_dirs: vec![root(id)],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: m["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect(),
         extensions: Default::default(),
@@ -229,7 +228,6 @@ fn scratch_addon(name: &str, caps: &[&str], source: &str) -> (DiscoveredAddon, P
         module_dirs: vec![dir.clone()],
         resource_dirs: vec![dir.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: caps.iter().map(|c| c.to_string()).collect(),
         extensions: Default::default(),

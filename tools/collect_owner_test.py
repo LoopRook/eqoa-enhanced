@@ -148,7 +148,7 @@ def run_summary(package, label, base):
         out.append(fps_summary(lines))
         out.extend(opcode_summary(lines))
     out.extend(recording_summaries(package, base))
-    errors = files_named(base, lambda n: n.startswith("addons_error.log"))
+    errors = files_named(base, lambda n: n.startswith("mods_error.log"))
     if not errors:
         out.append("mod errors: none")
     for path in errors:

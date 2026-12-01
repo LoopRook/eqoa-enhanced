@@ -302,7 +302,7 @@ impl Blit {
     fn new(device: &wgpu::Device) -> Self {
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ty, count: None };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("addon terrain"),
+            label: Some("mod terrain"),
             entries: &[
                 entry(
                     0,
@@ -320,7 +320,7 @@ impl Blit {
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("addon terrain"),
+            label: Some("mod terrain"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
@@ -329,11 +329,11 @@ impl Blit {
             ..Default::default()
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("addon terrain"),
+            label: Some("mod terrain"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("addon terrain"),
+            label: Some("mod terrain"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
@@ -351,7 +351,7 @@ impl Blit {
             },
         };
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("addon terrain"),
+            label: Some("mod terrain"),
             layout: Some(&pl),
             vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs_main"), compilation_options: Default::default(), buffers: &[] },
             primitive: Default::default(),
@@ -427,7 +427,7 @@ pub(crate) fn draw(map: &crate::map::Map, device: &wgpu::Device, enc: &mut wgpu:
                     s.serial += 1;
                     (
                         device.create_texture(&wgpu::TextureDescriptor {
-                            label: Some("addon terrain"),
+                            label: Some("mod terrain"),
                             size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
                             mip_level_count: 1,
                             sample_count: 1,
@@ -463,13 +463,13 @@ pub(crate) fn draw(map: &crate::map::Map, device: &wgpu::Device, enc: &mut wgpu:
                     bytes[k * 4..k * 4 + 4].copy_from_slice(&v.to_ne_bytes());
                 }
                 let buffer = device.buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("addon terrain quad"),
+                    label: Some("mod terrain quad"),
                     contents: &bytes,
                     usage: wgpu::BufferUsages::UNIFORM,
                 });
                 let view = tex.create_view(&Default::default());
                 groups.push(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("addon terrain"),
+                    label: Some("mod terrain"),
                     layout: &blit.layout,
                     entries: &[
                         wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
@@ -480,7 +480,7 @@ pub(crate) fn draw(map: &crate::map::Map, device: &wgpu::Device, enc: &mut wgpu:
             }
             {
                 let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("addon terrain"),
+                    label: Some("mod terrain"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &tv,
                         depth_slice: None,

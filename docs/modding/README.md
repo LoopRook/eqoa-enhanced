@@ -1,6 +1,6 @@
 # Modding the client
 
-The client runs native Lua mods through the `eqoa` API (`eqoa/1`). Start here.
+The client runs Lua mods through the `eqoa` API (`eqoa/1`). Start here.
 
 | Page | Read it for |
 |---|---|

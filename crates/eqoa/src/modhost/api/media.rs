@@ -129,7 +129,7 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
                     lua,
                     "eqoa.textures.load",
                     "permission_denied",
-                    "native paths must be relative",
+                    "paths must be relative",
                 );
             }
             match load.call::<Value>(path)? {
@@ -287,7 +287,7 @@ pub(crate) fn sound(lua: &Lua, owner: &Rc<RefCell<crate::modhost::ui::sound::Sou
                     lua,
                     "eqoa.sound.load",
                     "permission_denied",
-                    "native paths must be relative",
+                    "paths must be relative",
                 );
             }
             let legacy = crate::modhost::vm::services::get(lua)?;
@@ -412,7 +412,7 @@ pub(crate) fn sound(lua: &Lua, owner: &Rc<RefCell<crate::modhost::ui::sound::Sou
                         lua,
                         &symbol,
                         "failed",
-                        "native audio backend rejected operation",
+                        "the audio backend rejected the operation",
                     )
                 }
             })?,

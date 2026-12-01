@@ -33,9 +33,6 @@ pub(crate) struct Slots {
     /// What the build calls a key it once kept in the older keys file, and what the host calls it now: (the old
     /// line's start, the new line's start, as in `key.x=` and `mod.<mod>.<binding>=`). Moved across once.
     pub legacy_keys: &'static [(&'static str, &'static str)],
-    /// Saved keys that were the default of a binding of the build's own until the game took the key: (mod, binding,
-    /// key). The host's own binding (the manager's) is listed by the host.
-    pub keys_taken: &'static [(&'static str, &'static str, &'static str)],
     /// The build's report of its mods for the local scene runner, told how to find a shipped mod's Lua state by its id.
     pub scene_report: fn(&dyn Fn(&str) -> Option<mlua::Lua>),
     /// Other names the build answers to for the HUD's right-hand side being up (`hud.visible`), besides the host's `plain_play`.
@@ -91,7 +88,6 @@ pub(crate) const NEUTRAL: Slots = Slots {
     honours: honours_nothing,
     toggles: &[],
     legacy_keys: &[],
-    keys_taken: &[],
     scene_report: no_scene_report,
     hud_right_side_names: &[],
     #[cfg(test)]
@@ -183,10 +179,6 @@ pub(crate) fn legacy_keys() -> &'static [(&'static str, &'static str)] {
     read(|s| s.legacy_keys)
 }
 
-/// The build's saved keys that the game took (none by default).
-pub(crate) fn keys_taken() -> &'static [(&'static str, &'static str, &'static str)] {
-    read(|s| s.keys_taken)
-}
 
 /// The build's report of its mods for the scene runner; `lua_of` finds a shipped mod's Lua state by its id.
 pub(crate) fn scene_report(lua_of: &dyn Fn(&str) -> Option<mlua::Lua>) {

@@ -934,7 +934,7 @@ mod tests {
 
     fn test_addon(root: &Path) -> DiscoveredAddon {
         let entry = root.join("main.lua");
-        fs::write(&entry, "-- test input addon").unwrap();
+        fs::write(&entry, "-- test input mod").unwrap();
         DiscoveredAddon {
             id: "test_input".to_string(),
             name: "Test Input".to_string(),
@@ -944,7 +944,6 @@ mod tests {
             module_dirs: vec![root.to_path_buf()],
             resource_dirs: vec![],
             api: Some("eqoa/1".to_string()),
-            entry_mode: Default::default(),
             capabilities_declared: true,
             requested_capabilities: vec![],
             extensions: Default::default(),

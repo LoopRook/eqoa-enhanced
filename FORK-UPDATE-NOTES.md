@@ -4,6 +4,24 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 ## Unreleased
 
+### The manifest, for mod authors
+
+- **`mod.json` has three changes; update your mod's manifest.** `schemaVersion` is now `schema_version`; the `runtime` key is gone
+  (every mod is Lua); the `entryMode` key is gone (a mod's entry always runs once: register handlers and draw in a `render`
+  handler, as the reference says). A manifest that still has one of the old keys is refused with a line in Mods & Addons saying
+  what to do. The file must be named `mod.json`: `manifest.json` is no longer read. All the mods that ship with the client are
+  updated; a mod of yours that has `"entryMode": "once"` only has to delete the line.
+- Error texts say "mod" where they said "addon", and no longer say "spike"; the diagnostic log of the mods folder is
+  `mods_error.log` (it was `addons_error.log`).
+
+### What resets, for players
+
+- **Settings from before the mod host moved to profiles are not carried over any more.** A mod's saved settings and
+  enabled/disabled choices that an old client kept in the older per-mod files, and the older window layout file, are no
+  longer imported when the client first makes your Default profile; and a mod's saved key that the game has since taken
+  (the Mods & Addons key on F10) is no longer moved to its default once: it stays as you saved it. If you played a build
+  from before the profiles, re-enable your mods and re-bind your keys once.
+
 ### Chat history and the Stats Box action, for mod authors
 
 - **`eqoa.ChatHistory()` is retired; listen to the `chat.history_scroll` event.** The event is the host's now (the same in

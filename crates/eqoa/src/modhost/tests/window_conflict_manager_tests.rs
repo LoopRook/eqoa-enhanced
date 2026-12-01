@@ -5,8 +5,8 @@ fn conflict_mod(scripts: &Scratch, id: &str, name: &str) {
     fs::write(
         dir.join("mod.json"),
         serde_json::to_vec(&serde_json::json!({
-            "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": id, "name": name,
-            "entry": "main.lua", "entryMode": "once", "enabled": true,
+            "schema_version": 1, "api": "eqoa/1", "id": id, "name": name,
+            "entry": "main.lua", "enabled": true,
             "capabilities": ["eqoa.windows.takeover", "eqoa.events.on"],
             "replaces": ["text_dialog"]
         }))

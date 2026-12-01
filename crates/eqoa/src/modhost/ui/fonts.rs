@@ -443,7 +443,7 @@ impl FontBank {
                             lua,
                             "eqoa.fonts.load",
                             "permission_denied",
-                            "native paths must be relative",
+                            "paths must be relative",
                         );
                     }
                     let size = size
@@ -699,19 +699,18 @@ mod tests {
 
     fn test_addon(root: &Path) -> DiscoveredAddon {
         let entry = root.join("main.lua");
-        fs::write(&entry, "-- test addon").unwrap();
+        fs::write(&entry, "-- test mod").unwrap();
         let res_dir = root.join("resources");
         fs::create_dir_all(&res_dir).unwrap();
         DiscoveredAddon {
             id: "test_addon".to_string(),
-            name: "Test Addon".to_string(),
+            name: "Test Mod".to_string(),
             entry,
             script_root: root.to_path_buf(),
             package_root: root.to_path_buf(),
             module_dirs: vec![root.to_path_buf()],
             resource_dirs: vec![res_dir],
             api: Some("eqoa/1".to_string()),
-            entry_mode: Default::default(),
             capabilities_declared: true,
             requested_capabilities: vec![],
             extensions: Default::default(),

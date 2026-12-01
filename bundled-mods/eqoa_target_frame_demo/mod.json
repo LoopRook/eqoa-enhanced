@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_target_frame_demo",
   "name": "Target Frame Demo",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": false,
   "replaces": [
     "hud.target"

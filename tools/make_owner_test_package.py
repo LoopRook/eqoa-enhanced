@@ -38,7 +38,7 @@ foreach ($top in 'config', 'play') {
     $dir = Join-Path $root $top
     if (-not (Test-Path $dir)) { continue }
     Get-ChildItem -Path $dir -Recurse -File | Where-Object {
-        $_.Name -like 'eqoa*.log' -or $_.Name -like 'addons_error.log*' -or $_.Name -eq 'state.txt' -or
+        $_.Name -like 'eqoa*.log' -or $_.Name -like 'mods_error.log*' -or $_.Name -eq 'state.txt' -or
             ($top -eq 'config' -and $_.DirectoryName -eq $dir -and $_.Name -like 'session-*.eqrec')
     } | ForEach-Object {
         $rel = $_.FullName.Substring($root.Length).TrimStart('\', '/')

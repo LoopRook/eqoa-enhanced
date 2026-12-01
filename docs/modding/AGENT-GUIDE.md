@@ -17,7 +17,7 @@ One page for an AI agent. The requester describes what they want to see in the g
 ## 2. Start from the template
 
 Copy [template/](template/). Change `id` (unique, lowercase), `name`, and the `capabilities` list to the
-features you use. Keep `"api": "eqoa/1"` and `"entryMode": "once"`. Every manifest field is in the
+features you use. Keep `"api": "eqoa/1"`. Every manifest field is in the
 reference, section 2.
 
 ## 3. Rules that prevent most bugs
@@ -45,7 +45,7 @@ reference, section 2.
 ## 4. Check your work
 
 - Load it: copy the folder to the mods folder, open Mods & Addons (Shift+F10 in the world), Rescan folder,
-  Enable. Errors and unsupported calls show there (`[Warnings: N]`) and in `mods/addons_error.log`. Zero
+  Enable. Errors and unsupported calls show there (`[Warnings: N]`) and in `mods/mods_error.log`. Zero
   warnings is the bar; an `unknown_symbol` diagnostic is a misspelt name.
 - Toggle it off and on; zone; log out and in. It must release everything and not crash.
 - You cannot play the game for the requester. Report what you ran and what you could not: "loaded with no

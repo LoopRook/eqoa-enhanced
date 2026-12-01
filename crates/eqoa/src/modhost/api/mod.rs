@@ -480,7 +480,7 @@ pub(in crate::modhost) fn record_slow(lua: &Lua, path: &str, value: &Json) -> Re
         Json::Bool(v) => Value::Boolean(*v),
         Json::Number(v) => Value::Number(
             v.as_f64()
-                .ok_or_else(|| mlua::Error::runtime("invalid native number"))?,
+                .ok_or_else(|| mlua::Error::runtime("invalid number"))?,
         ),
         Json::String(v) => Value::String(lua.create_string(v)?),
         Json::Array(values) => {
@@ -504,7 +504,7 @@ pub(in crate::modhost) fn record_slow(lua: &Lua, path: &str, value: &Json) -> Re
                     Json::Number(n) => backing.raw_set(
                         k.as_str(),
                         n.as_f64()
-                            .ok_or_else(|| mlua::Error::runtime("invalid native number"))?,
+                            .ok_or_else(|| mlua::Error::runtime("invalid number"))?,
                     )?,
                     Json::String(s) => backing.raw_set(k.as_str(), s.as_str())?,
                     _ => backing.raw_set(
@@ -785,7 +785,7 @@ pub(crate) fn bind(lua: &Lua, module: &str, name: &str, function: Function) -> R
     // Sound has a backend on Windows (MCI), Linux and macOS (`sound_mix.rs`); elsewhere the name is refused, visibly.
     if !cfg!(any(windows, target_os = "linux", target_os = "macos")) && module == "sound" {
         let round = declared_round(lua, &symbol);
-        let reason = "no native sound backend on this platform";
+        let reason = "no sound backend on this platform";
         return refuse_member(
             lua,
             &table,
@@ -1164,7 +1164,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         "get",
         "unavailable",
         Some(2),
-        "native input service is not installed on this host",
+        "the input service is not installed on this host",
     )?;
     let root = guard(lua, root, "eqoa", None)?;
     lua.globals().set("eqoa", root.clone())?;
@@ -1176,7 +1176,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         let (name, _) = module?;
         host.register_host_module(format!("eqoa.{name}"), root.get(name)?)?;
     }
-    crate::modhost::api::events::install(host, host.once_mode())?;
+    crate::modhost::api::events::install(host)?;
     install_fields(lua);
     crate::modhost::api::state::install(host)?;
     crate::modhost::api::broker::install(host)?;

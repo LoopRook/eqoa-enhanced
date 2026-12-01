@@ -21,7 +21,6 @@ pub(crate) fn slots() {
         honours: super::stats_box_action::honours,
         toggles: BUNDLED_TOGGLES,
         legacy_keys: LEGACY_KEYS,
-        keys_taken: KEYS_TAKEN,
         scene_report,
         hud_right_side_names: &["stats_box"],
         #[cfg(test)]
@@ -45,10 +44,6 @@ const LEGACY_KEYS: &[(&str, &str)] = &[
     ("key.map_search=", "mod.eqoa_map_search.open="),
     ("key.map_stop=", "mod.eqoa_map_search.clear="),
 ];
-
-/// Saved keys that were the default of a bundled binding until upstream's sync of 2026-11-25 gave the key to the game
-/// (F4 is the Stat Window): Map Search's "Clear map guide" has none now.
-const KEYS_TAKEN: &[(&str, &str, &str)] = &[("eqoa_map_search", "clear", "f4")];
 
 /// The bundled Bag Viewer's rendered loot log, for the local scene runner (the host's `EQOA_SCENE_LOG=1`).
 fn scene_report(lua_of: &dyn Fn(&str) -> Option<mlua::Lua>) {
@@ -118,7 +113,7 @@ fn migrate_host_entries() {
     };
     mv("enhanced.opt", crate::modhost::api::window_takeover::SETTINGS_FILE, &[("use_game_windows=", "use_game_windows=")]);
     let keys = crate::modhost::controls::KEYS_FILE;
-    mv(keys, keys, &[("mod.enhanced.mods_addons=", "mod.client.mods_addons="), ("migrated.enhanced.mods_addons=", "migrated.client.mods_addons=")]);
+    mv(keys, keys, &[("mod.enhanced.mods_addons=", "mod.client.mods_addons=")]);
 }
 
 #[cfg(all(test, desktop))]
@@ -197,7 +192,7 @@ mod tests {
             controls::reset_in_memory();
             window_takeover::forget_switch_for_test();
             crate::settings::testing::put("enhanced.opt", b"first_run_defaults_applied=on\nuse_game_windows=on\n");
-            let keys = format!("mod.enhanced.mods_addons={key}\nmigrated.enhanced.mods_addons=marker\nmod.other.thing=f2\n");
+            let keys = format!("mod.enhanced.mods_addons={key}\nmod.other.thing=f2\n");
             crate::settings::testing::put(controls::KEYS_FILE, keys.as_bytes());
         };
         let launch = |migrate: fn()| {
@@ -213,8 +208,8 @@ mod tests {
         seed("shift+f9");
         assert_eq!(launch(super::migrate_host_entries), (true, Some("shift+f9".to_string())), "the switch and the key came across");
         let keys = kept(controls::KEYS_FILE);
-        assert!(!keys.contains("mod.enhanced.") && !keys.contains("migrated.enhanced."), "the old lines went: {keys}");
-        assert!(keys.contains("migrated.client.mods_addons=marker") && keys.contains("mod.other.thing=f2"), "{keys}");
+        assert!(!keys.contains("mod.enhanced."), "the old line went: {keys}");
+        assert!(keys.contains("mod.other.thing=f2"), "{keys}");
         assert!(!kept("enhanced.opt").contains("use_game_windows"), "the old switch went");
         // a second launch repeats nothing and overwrites nothing
         assert_eq!(launch(super::migrate_host_entries), (true, Some("shift+f9".to_string())));
@@ -222,26 +217,6 @@ mod tests {
         // Controls' Defaults drops the key: the next launch does not bring it back
         controls::reset_defaults();
         assert_eq!(launch(super::migrate_host_entries).1, Some("shift+f10".to_string()), "a key dropped by Defaults stays dropped");
-        // the old F10 default: the host drops it once (`KEYS_TAKEN_BY_THE_GAME`) and the second launch keeps it dropped
-        seed("f10");
-        assert_eq!(launch(super::migrate_host_entries).1, Some("shift+f10".to_string()), "launch 1: F10 is the game's, the key is the default");
-        assert_eq!(launch(super::migrate_host_entries).1, Some("shift+f10".to_string()), "launch 2: it does not come back");
-        // the control: a copy that keeps the old line brings the dropped key back on launch 2
-        seed("f10");
-        let copy_only = || {
-            let old = String::from_utf8(crate::settings::testing::kept(controls::KEYS_FILE).unwrap()).unwrap();
-            if !old.contains("mod.client.mods_addons=") && old.contains("mod.enhanced.mods_addons=f10") {
-                crate::settings::testing::put(controls::KEYS_FILE, format!("{old}mod.client.mods_addons=f10\n").as_bytes());
-            }
-        };
-        controls::reset_in_memory();
-        copy_only();
-        controls::register_manager_row();
-        assert_eq!(controls::get_key(controls::MANAGER_ADDON, controls::MANAGER_ID), Some("shift+f10".to_string()));
-        controls::reset_in_memory();
-        copy_only();
-        controls::register_manager_row();
-        assert_eq!(controls::get_key(controls::MANAGER_ADDON, controls::MANAGER_ID), Some("f10".to_string()), "control: the copy-only version resurrects F10");
         crate::settings::testing::reset(false);
         controls::reset_in_memory();
         window_takeover::forget_switch_for_test();
@@ -267,7 +242,7 @@ mod tests {
         assert!(crate::modhost::tools::metadata_for_test("2000-01-01", false)["client_version"].is_null(), "control: a file names no build");
     }
 
-    /// The build gives the host its five option rows, its three older key names and the key the game took from Map Search.
+    /// The build gives the host its five option rows, its three older key names.
     #[test]
     fn this_builds_slots_list_its_rows_and_keys() {
         super::slots();
@@ -276,10 +251,9 @@ mod tests {
         assert_eq!(rows[1], ("eqoa_mana_bars", "mana_bars", "Mana Bars", 2002, true));
         assert_eq!(build_slots::legacy_keys().len(), 3);
         assert!(build_slots::legacy_keys().contains(&("key.map_search=", "mod.eqoa_map_search.open=")));
-        assert_eq!(build_slots::keys_taken(), [("eqoa_map_search", "clear", "f4")]);
         // control: the neutral slots list none of them
         let _empty = Scoped::new(NEUTRAL);
-        assert!(build_slots::toggles().is_empty() && build_slots::legacy_keys().is_empty() && build_slots::keys_taken().is_empty());
+        assert!(build_slots::toggles().is_empty() && build_slots::legacy_keys().is_empty());
     }
 
     /// The build answers `hud.visible('stats_box')` as the HUD's right side being up, as `plain_play`; the host alone does not

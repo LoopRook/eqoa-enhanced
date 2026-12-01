@@ -881,7 +881,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     }
     p.mode = 13;
     eprintln!(
-        "PERF zero-addons menu_frame_us={:.3} allocs/menu_frame={:.1} bytes/menu_frame={:.1}",
+        "PERF zero-mods menu_frame_us={:.3} allocs/menu_frame={:.1} bytes/menu_frame={:.1}",
         menu_time.as_secs_f64() * 1e6 / 300.,
         menu_allocs as f64 / 300.,
         menu_bytes as f64 / 300.
@@ -903,7 +903,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
         }
     });
     eprintln!(
-        "PERF zero-addons frame_us={:.3} allocs/frame={:.1} bytes/frame={:.1}; event_us={:.3} allocs/event={:.1} bytes/event={:.1}; chat_us={:.3} allocs/chat={:.1} bytes/chat={:.1}",
+        "PERF zero-mods frame_us={:.3} allocs/frame={:.1} bytes/frame={:.1}; event_us={:.3} allocs/event={:.1} bytes/event={:.1}; chat_us={:.3} allocs/chat={:.1} bytes/chat={:.1}",
         frame_time.as_secs_f64() * 1e6 / 300.,
         frame_allocs as f64 / 300.,
         frame_bytes as f64 / 300.,
@@ -929,17 +929,17 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     crate::modhost::controls::reset_in_memory();
     input::set_modifiers((false, false, false));
     eprintln!(
-        "PERF zero-addons key_us={:.3} allocs/key={:.1} bytes/key={:.1}",
+        "PERF zero-mods key_us={:.3} allocs/key={:.1} bytes/key={:.1}",
         key_time.as_secs_f64() * 1e6 / 1200.,
         key_allocs as f64 / 1200.,
         key_bytes as f64 / 1200.
     );
-    assert_eq!(key_allocs, 0, "zero-addon key allocations");
-    assert_eq!(menu_allocs, 0, "zero-addon menu allocations");
-    assert_eq!(box_allocs, 0, "zero-addon request box allocations");
-    assert_eq!(frame_allocs, 0, "zero-addon frame allocations");
-    assert_eq!(event_allocs, 0, "zero-addon entity packet allocations");
-    assert_eq!(chat_allocs, 0, "zero-addon chat allocations");
+    assert_eq!(key_allocs, 0, "zero-mod key allocations");
+    assert_eq!(menu_allocs, 0, "zero-mod menu allocations");
+    assert_eq!(box_allocs, 0, "zero-mod request box allocations");
+    assert_eq!(frame_allocs, 0, "zero-mod frame allocations");
+    assert_eq!(event_allocs, 0, "zero-mod entity packet allocations");
+    assert_eq!(chat_allocs, 0, "zero-mod chat allocations");
     assert_eq!(
         super::capture::take_view_builds(),
         0,
@@ -1721,7 +1721,6 @@ fn player_numeric_hp_uses_native_gauge_byte_not_exact_stat_ratio() {
     begin_iteration(&mut p, false);
     let host = Host::new().unwrap();
     native::session(&host.lua).borrow_mut().addon = "eqoa_hud_numbers".into();
-    native_events::bus(&host.lua).borrow_mut().once_mode = true;
     host.execute(include_str!("../../../../../bundled-mods/eqoa_hud_numbers/main.lua"))
     .unwrap();
     hud_layer::clear_all();
@@ -1765,7 +1764,6 @@ fn tot_mod_follows_the_targets_native_channels_including_the_player() {
     options::reset_in_memory();
     let host = Host::new().unwrap();
     native::session(&host.lua).borrow_mut().addon = "eqoa_target_of_target".into();
-    native_events::bus(&host.lua).borrow_mut().once_mode = true;
     host.execute(include_str!("../../../../../bundled-mods/eqoa_target_of_target/main.lua"))
     .unwrap();
     let render = |p: &mut Play| {
@@ -2602,7 +2600,7 @@ fn addon_input_and_render_continue_over_map_but_not_chat_or_search() {
     p.map.open = true;
     assert!(
         crate::modhost::is_plain_play(Some(&mut p)),
-        "open map permits addon key/text route"
+        "open map permits mod key/text route"
     );
     assert!(p.map.open, "eligibility must not close native map");
     p.search.open = true;
@@ -2611,13 +2609,12 @@ fn addon_input_and_render_continue_over_map_but_not_chat_or_search() {
     p.mode = 2;
     assert!(
         !crate::modhost::is_plain_play(Some(&mut p)),
-        "chat mode blocks addon input"
+        "chat mode blocks mod input"
     );
     p.mode = 0;
     let h = Host::new().unwrap();
     let view = p.native_view(None);
     CORE.with(|c| c.borrow_mut().publish(view));
-    native_events::bus(&h.lua).borrow_mut().once_mode = true;
     h.execute("rendered=0;assert(eqoa.events.on('render',function() rendered=rendered+1 end));assert(eqoa.input.capture_text(true))").unwrap();
     native_events::render(&h).unwrap();
     h.execute("assert(rendered==1);assert(eqoa.input.capture_text(false))")
@@ -2759,7 +2756,7 @@ fn play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
     let walker = Play::ui_walker();
     crate::modhost::api::core::manager_demand(false);
     crate::modhost::api::core::fixture_demand(false);
-    assert!(!crate::modhost::api::core::capture_requested(), "no addon wants the capture");
+    assert!(!crate::modhost::api::core::capture_requested(), "no mod wants the capture");
     let me = walker.cam.walk.phys.position;
     for i in 0..200u32 {
         let a = i as f32 * 2.4;
@@ -2782,7 +2779,7 @@ fn play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
         for _ in 0..n {
             f();
         }
-        eprintln!("R4P play hook (addons off) {label}: {:.4} ms/frame", t.elapsed().as_secs_f64() * 1e3 / n as f64);
+        eprintln!("R4P play hook (mods off) {label}: {:.4} ms/frame", t.elapsed().as_secs_f64() * 1e3 / n as f64);
     };
     time("host_snapshot", &mut || {
         let s = p.host_snapshot(Some(&walker));

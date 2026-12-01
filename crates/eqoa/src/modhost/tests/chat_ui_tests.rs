@@ -437,7 +437,7 @@ fn replay_live_enter(focus_cleanup: bool) {
         .unwrap();
     assert!(
         input_active2,
-        "addon chat input must have keyboard focus on next frame after SetKeyboardFocusHere"
+        "mod chat input must have keyboard focus on next frame after SetKeyboardFocusHere"
     );
 }
 
@@ -499,7 +499,7 @@ fn host_unclaimed_enter_opens_say_window_as_before() {
     let wants_key_capture = crate::modhost::ui::input::wants_key_capture(false, code, false, true);
     assert!(
         !wants_key_capture,
-        "unclaimed Enter must NOT be captured by addon"
+        "unclaimed Enter must NOT be captured by mod"
     );
 
     // Unclaimed Enter in viewer calls Play::chat_key, which opens the native Say window
@@ -572,7 +572,7 @@ fn host_addon_focused_typing_does_not_leak_keys_to_game() {
         .load("return chat_state.input_active")
         .eval()
         .unwrap();
-    assert!(input_active, "addon chat input must be focused");
+    assert!(input_active, "mod chat input must be focused");
 
     // Frame 5: PumpEnterKey activates text capture while focused
     gpu.begin();
@@ -580,7 +580,7 @@ fn host_addon_focused_typing_does_not_leak_keys_to_game() {
     gpu.render();
     assert!(
         crate::modhost::ui::input::is_text_capture_active(),
-        "text capture must be active while addon chat is focused"
+        "text capture must be active while mod chat is focused"
     );
 
     // Keys while focused: movement (W, A, S, D, ArrowUp) and hotkeys (1, 2, Q, Space)
@@ -607,13 +607,13 @@ fn host_addon_focused_typing_does_not_leak_keys_to_game() {
             });
         assert!(
             wants_key_capture,
-            "keys while focused must be captured by addon (not leaked to game)"
+            "keys while focused must be captured by mod (not leaked to game)"
         );
     }
 
     assert_eq!(
         play.mode, initial_mode,
-        "game state must remain untouched while addon chat is focused"
+        "game state must remain untouched while mod chat is focused"
     );
 }
 
@@ -656,7 +656,7 @@ fn host_claimed_unsuppressed_key_delivers_to_addon_and_reaches_game() {
     let wants_key_capture = crate::modhost::ui::input::wants_key_capture(false, code, false, true);
     assert!(
         !wants_key_capture,
-        "claimed but unsuppressed key must NOT be captured/swallowed by addon"
+        "claimed but unsuppressed key must NOT be captured/swallowed by mod"
     );
 
     // PollKeyEvents still delivers W to the claiming addon
@@ -751,7 +751,7 @@ fn host_dialog_receives_enter_even_when_addon_suppresses_enter() {
     );
     assert!(
         !wants_key_capture_dialog,
-        "Enter must NOT be captured by addon while game dialog is active (fails before fix)"
+        "Enter must NOT be captured by mod while game dialog is active (fails before fix)"
     );
 
     // Because wants_key_capture was false, Enter reaches the game dialog
@@ -775,7 +775,7 @@ fn host_dialog_receives_enter_even_when_addon_suppresses_enter() {
     );
     assert!(
         wants_key_capture_plain,
-        "Enter MUST be captured by addon during plain play"
+        "Enter MUST be captured by mod during plain play"
     );
 }
 
@@ -1027,7 +1027,7 @@ fn host_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
     // Verify all hide claims are held while addon is healthy
     assert!(
         published_visibility().any_hidden(),
-        "healthy addon with all hide options must hold claims"
+        "healthy mod with all hide options must hold claims"
     );
     assert!(!crate::hud::modhud::chat_window_visible());
     assert!(!crate::hud::modhud::ability_bar_visible());
@@ -1065,14 +1065,14 @@ fn host_addon_runtime_error_releases_all_claims_and_unhides_game_hud() {
     // Verify ALL hide claims are immediately released, bringing game HUD back
     assert!(
         !published_visibility().any_hidden(),
-        "all hide claims must be released when addon hits a runtime error"
+        "all hide claims must be released when mod hits a runtime error"
     );
     assert!(
         crate::hud::modhud::chat_window_visible(),
-        "game chat window must be visible again after addon fault"
+        "game chat window must be visible again after mod fault"
     );
     assert!(
         crate::hud::modhud::ability_bar_visible(),
-        "game ability bars must be visible again after addon fault"
+        "game ability bars must be visible again after mod fault"
     );
 }

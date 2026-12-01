@@ -92,7 +92,6 @@ fn keys_scratch(name: &str, source: &str, more: &[&str]) -> Mod {
         module_dirs: vec![dir.clone()],
         resource_dirs: vec![dir.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: ["eqoa.events.on", "eqoa.input.claim", "eqoa.input.capture_text"]
             .iter()

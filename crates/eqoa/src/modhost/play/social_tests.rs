@@ -6,7 +6,7 @@
 use super::*;
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::api::confirm;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
+use crate::modhost::vm::discovery::{DiscoveredAddon, Extensions};
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::social as native_a7;
 use crate::modhost::api::core::{CORE, Core};
@@ -119,7 +119,6 @@ fn host_all() -> Host {
         module_dirs: vec![],
         resource_dirs: vec![],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: [
             "eqoa.actions.*",

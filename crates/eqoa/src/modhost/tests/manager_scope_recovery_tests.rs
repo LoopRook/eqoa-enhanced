@@ -52,7 +52,7 @@ fn host_recovery_caught_error_keeps_addon_running_and_warns_once() {
             .count(),
         1
     );
-    let log = fs::read_to_string(root.0.join("addons_error.log")).unwrap();
+    let log = fs::read_to_string(root.0.join("mods_error.log")).unwrap();
     assert_eq!(log.matches("unbalanced ImGui stacks recovered").count(), 1);
     lua(&manager, "caught")
         .globals()
@@ -139,7 +139,7 @@ fn failed_option_saves_reach_manager_and_error_log_without_changing_switch() {
                 && d.message.contains("eqoa.options.set")
                 && d.message.contains("io_error"))
     );
-    let log = fs::read_to_string(root.0.join("addons_error.log")).unwrap();
+    let log = fs::read_to_string(root.0.join("mods_error.log")).unwrap();
     assert!(
         log.contains("save_failure")
             && log.contains("eqoa.options.set")
@@ -148,7 +148,7 @@ fn failed_option_saves_reach_manager_and_error_log_without_changing_switch() {
     assert_eq!(
         manager.entries[0].status,
         Status::Enabled,
-        "a reported save failure must not kill the addon"
+        "a reported save failure must not kill the mod"
     );
     lua(&manager, "save_failure")
         .globals()

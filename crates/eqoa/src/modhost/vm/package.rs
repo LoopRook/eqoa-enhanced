@@ -186,7 +186,7 @@ pub(crate) fn find_module_file(
         }
     }
     Err(format!(
-        "module '{name}' not found in addon module search paths: {:?}",
+        "module '{name}' not found in mod module search paths: {:?}",
         addon.module_dirs
     ))
 }
@@ -1203,7 +1203,7 @@ mod api_refusal_tests {
         std::fs::write(dir.join("main.lua"), "-- fixture").unwrap();
         std::fs::write(
             dir.join("mod.json"),
-            r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"fixture","entry":"main.lua"}"#,
+            r#"{"schema_version":1,"api":"eqoa/1","id":"fixture","entry":"main.lua"}"#,
         )
         .unwrap();
         Host::for_addon(&discover(&root).addons[0]).unwrap()

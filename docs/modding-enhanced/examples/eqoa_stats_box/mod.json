@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_stats_box",
   "name": "EQOA Stats Box",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": true,
   "replaces": [
     "hud.stat_window"

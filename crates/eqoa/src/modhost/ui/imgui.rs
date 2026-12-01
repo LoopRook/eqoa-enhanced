@@ -135,7 +135,7 @@ impl Frame {
         // native address; the current Context and frame must still be ours.
         if !self.active || unsafe { sys::igGetCurrentContext() } != self.context {
             return Err(mlua::Error::runtime(
-                "ImGui is unavailable outside the active spike frame",
+                "ImGui is only available while a mod draws: in a render handler",
             ));
         }
         if unsafe { !(*self.context).WithinFrameScope || sys::igGetFrameCount() != self.epoch } {
@@ -219,7 +219,7 @@ fn finite(v: f32) -> Result<f32> {
 }
 fn text(v: &str) -> Result<CString> {
     if v.len() > 4096 {
-        return Err(mlua::Error::runtime("ImGui text exceeds spike limit"));
+        return Err(mlua::Error::runtime("ImGui text exceeds the size limit"));
     }
     CString::new(v).map_err(mlua::Error::external)
 }
@@ -529,7 +529,7 @@ impl Bridge {
             lua.create_function(
                 move |lua, (label, color, flags): (String, Table, Option<i32>)| {
                     if flags.unwrap_or(0) != 0 {
-                        return Err(mlua::Error::runtime("unsupported spike color flags"));
+                        return Err(mlua::Error::runtime("unsupported color flags"));
                     }
                     let label = text(&label)?;
                     let mut rgba = [0.0; 4];
@@ -552,7 +552,7 @@ impl Bridge {
                     let value = text(&value)?;
                     let flags = flags.unwrap_or(0);
                     if flags & !sys::ImGuiInputTextFlags_EnterReturnsTrue != 0 {
-                        return Err(mlua::Error::runtime("unsupported spike input flags"));
+                        return Err(mlua::Error::runtime("unsupported input flags"));
                     }
                     let mut buffer = vec![0u8; 16385];
                     buffer[..value.as_bytes().len()].copy_from_slice(value.as_bytes());
@@ -644,7 +644,7 @@ impl Bridge {
             "PushStyleColor",
             lua.create_function(move |_, (idx, r, g, b, a): (i32, f32, f32, f32, f32)| {
                 if idx < 0 || idx >= sys::ImGuiCol_COUNT as i32 {
-                    return Err(mlua::Error::runtime("unsupported spike style color"));
+                    return Err(mlua::Error::runtime("unsupported style color"));
                 }
                 let col = sys::ImVec4_c {
                     x: finite(r)?,
@@ -873,7 +873,7 @@ impl Bridge {
         {
             let mut state = self.frame.borrow_mut();
             if state.active {
-                return Err(mlua::Error::runtime("recursive spike frame"));
+                return Err(mlua::Error::runtime("an ImGui frame is already open"));
             }
             state.context = unsafe { sys::igGetCurrentContext() };
             if state.context.is_null() {
@@ -936,13 +936,13 @@ impl Bridge {
             if !state.recovered.contains(&signature) {
                 if state.recovered.len() < MAX_RECOVERY_DIAGNOSTICS {
                     state.diagnostics.push(format!(
-                        "unbalanced ImGui stacks recovered: {signature:?}; addon kept running"
+                        "unbalanced ImGui stacks recovered: {signature:?}; mod kept running"
                     ));
                     state.recovered.push(signature);
                 } else if !state.recovery_limit_reported {
                     state.recovery_limit_reported = true;
                     state.diagnostics.push(
-                        "Further distinct ImGui recovery warnings suppressed for this addon".into(),
+                        "Further distinct ImGui recovery warnings suppressed for this mod".into(),
                     );
                 }
             }

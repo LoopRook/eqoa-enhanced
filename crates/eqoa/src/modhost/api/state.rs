@@ -124,7 +124,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                 return error(lua, "eqoa.map.open", "unavailable", "Map is turned off");
             }
             if !crate::modhost::api::actions::queue_open_map() {
-                return error(lua, "eqoa.map.open", "busy", "native action queue is full");
+                return error(lua, "eqoa.map.open", "busy", "the action queue is full");
             }
             lua.pack_multi((true, Value::Nil))
         })?,
@@ -260,7 +260,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.entities.pick_dot",
                     "unavailable",
-                    "native minimap has not been prepared",
+                    "the game's minimap has not been prepared",
                 );
             };
             let mut best: Option<(u32, f32, f32, f32, f32, f32)> = None;

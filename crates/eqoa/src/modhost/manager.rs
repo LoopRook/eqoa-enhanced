@@ -33,7 +33,7 @@ fn mod_log_line(id: &str, message: &str) -> bool {
     let Some((level, text)) = rest.split_once("] ") else {
         return false;
     };
-    let line = format!("addon {id}: [{level}] {text}");
+    let line = format!("mod {id}: [{level}] {text}");
     crate::say(&line);
     #[cfg(test)]
     MOD_LOG.with(|l| l.borrow_mut().push(line));
@@ -247,7 +247,7 @@ impl Manager {
     pub fn health_readiness(&self) -> Option<&'static str> {
         if self.health_waiting {
             Some(
-                "Waiting for current-world health stats. Health addons will appear when a valid update arrives.",
+                "Waiting for current-world health stats. Health mods will appear when a valid update arrives.",
             )
         } else if !self.snapshot.health.is_available() {
             Some("Health data unavailable: log in and wait for the player HUD.")
@@ -260,7 +260,7 @@ impl Manager {
             return;
         }
         if self.commands.len() >= 1024 {
-            self.diagnostic(None, "command", "addon command queue limit exceeded".into());
+            self.diagnostic(None, "command", "mod command queue limit exceeded".into());
             return;
         }
         self.commands.push_back(command);
@@ -273,7 +273,7 @@ impl Manager {
             self.diagnostic(
                 None,
                 "frame",
-                "after_render is required before the next addon frame".into(),
+                "after_render is required before the next mod frame".into(),
             );
             return;
         }
@@ -354,7 +354,7 @@ impl Manager {
                     if count >= MAX_INSTANCES {
                         entry.status = Status::Failed;
                         entry.limit_blocked = true;
-                        self.diagnostic(Some(&entry.metadata.id),"initialize",format!("{MAX_INSTANCES} addon VM limit reached; disable or remove an addon to free a slot (this one starts by itself when one is free)"));
+                        self.diagnostic(Some(&entry.metadata.id),"initialize",format!("{MAX_INSTANCES} mod VM limit reached; disable or remove a mod to free a slot (this one starts by itself when one is free)"));
                         continue;
                     }
                     entry.limit_blocked = false;
@@ -405,11 +405,9 @@ impl Manager {
                 match called {
                     Ok(()) => {
                         entry.status = Status::Enabled;
-                        // A once-mode mod's entry has run again on Enable after a Disable (its locals are new; the Disable
-                        // kept the VM), so its saved settings are handed to its Load callback again, as at its first start.
-                        // A frame-mode script runs its entry every frame and keeps its state: its Load is not called again.
-                        let once = crate::modhost::api::events::bus(&instance.host.lua).borrow().once_mode;
-                        if first || (enabling && once) {
+                        // A mod's entry has run again on Enable after a Disable (its locals are new; the Disable kept the
+                        // VM), so its saved settings are handed to its Load callback again, as at its first start.
+                        if first || enabling {
                             let id = entry.metadata.id.clone();
                             let _probe = crate::modhost::probe::scope_of("mod load of its saved settings", &id);
                             self.load(entry, true);
@@ -536,7 +534,7 @@ impl Manager {
         }
         for failure in crate::modhost::vm::deferred_sync::take_failures() {
             let message = format!("A file was written but not confirmed on disk: {}", failure.message);
-            crate::say(&format!("addon-files: {message}"));
+            crate::say(&format!("mod-files: {message}"));
             self.diagnostic(failure.owner.as_deref(), "storage", message);
         }
     }
@@ -590,10 +588,10 @@ impl Manager {
             });
         }
         let log_line = format!("[{:?}] [{}] {}\n", phase, id.unwrap_or("general"), message);
-        let log_path = self.root.join("addons_error.log");
+        let log_path = self.root.join("mods_error.log");
         let rotated = (|| -> std::io::Result<()> {
             if std::fs::metadata(&log_path).is_ok_and(|m| m.len() >= 5 * 1024 * 1024) {
-                let previous = self.root.join("addons_error.log.1");
+                let previous = self.root.join("mods_error.log.1");
                 if previous.exists() {
                     std::fs::remove_file(&previous)?;
                 }
@@ -602,7 +600,7 @@ impl Manager {
             Ok(())
         })();
         if let Err(e) = rotated {
-            eprintln!("Addon log rotation failed: {e}");
+            eprintln!("Mod log rotation failed: {e}");
         }
         let write = std::fs::OpenOptions::new()
             .create(true)
@@ -613,7 +611,7 @@ impl Manager {
                 f.write_all(log_line.as_bytes())
             });
         if let Err(e) = write {
-            let message = format!("Addon diagnostic log could not be written: {e}");
+            let message = format!("Mod diagnostic log could not be written: {e}");
             eprintln!("{message}");
             if !self.diagnostics.iter().any(|d| d.phase == "log_io") {
                 if self.diagnostics.len() == MAX_DIAGNOSTICS {
@@ -944,7 +942,7 @@ impl Manager {
             Command::Rescan => unreachable!(),
         };
         let Some(index) = self.entries.iter().position(|e| e.metadata.id == *id) else {
-            self.diagnostic(Some(id), "command", "addon is not discovered".into());
+            self.diagnostic(Some(id), "command", "mod is not discovered".into());
             return;
         };
         let mut entry = self.entries.remove(index);
@@ -954,7 +952,7 @@ impl Manager {
                     self.diagnostic(
                         Some(&entry.metadata.id),
                         "command",
-                        "reload a failed addon before enabling it".into(),
+                        "reload a failed mod before enabling it".into(),
                     );
                 } else {
                     entry.enabled_intent = enabled;
@@ -1010,7 +1008,7 @@ impl Manager {
                     self.diagnostic(
                         Some(&entry.metadata.id),
                         "reload",
-                        format!("{MAX_INSTANCES} VM limit prevents staging a fresh replacement; remove an addon first"),
+                        format!("{MAX_INSTANCES} VM limit prevents staging a fresh replacement; remove a mod first"),
                     );
                 } else {
                     match self.prepare(&entry.metadata) {
@@ -1099,7 +1097,6 @@ impl Manager {
             );
         }
         let mut old = std::mem::take(&mut self.entries);
-        let mut sibling_scanner = crate::modhost::vm::storage::SiblingScanner::new();
         for metadata in discovery.addons {
             let found = old.iter().position(|e| e.metadata.id == metadata.id);
             if let Some(index) = found
@@ -1115,28 +1112,7 @@ impl Manager {
                 intent
             });
             let key = match Storage::key(&metadata) {
-                Ok(key) => {
-                    if self.named.is_none() {
-                        match self
-                            .storage
-                            .migrate_addon_with_scanner(&metadata, &mut sibling_scanner)
-                        {
-                            Ok(messages) => {
-                                for msg in messages {
-                                    eprintln!("addons: [{}] {}", metadata.id, msg);
-                                }
-                            }
-                            Err(e) => {
-                                crate::say(&format!(
-                                    "addons: [{}] migration failed: {}",
-                                    metadata.id, e
-                                ));
-                                self.diagnostic(Some(&metadata.id), "storage", e);
-                            }
-                        }
-                    }
-                    key
-                }
+                Ok(key) => key,
                 Err(e) => {
                     self.diagnostic(Some(&metadata.id), "storage", e);
                     continue;
@@ -1292,7 +1268,7 @@ mod tests {
             fs::write(root.join("main.lua"), source).unwrap();
             fs::write(root.join("modules/private.lua"), "return {value=0}").unwrap();
             fs::write(root.join("mod.json"), serde_json::to_vec(&serde_json::json!({
-                "schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":name,"name":name,"entry":"main.lua","enabled":enabled
+                "schema_version":1,"api":"eqoa/1","id":name,"name":name,"entry":"main.lua","enabled":enabled
             })).unwrap()).unwrap();
         }
     }
@@ -2090,7 +2066,7 @@ mod tests {
         manager.queue(Command::Rescan);
         gpu.frame(&mut manager);
         scripts.package("duplicate", true, "error('duplicate must not execute')");
-        fs::write(scripts.0.join("duplicate/mod.json"),r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"b","entry":"main.lua","enabled":true}"#).unwrap();
+        fs::write(scripts.0.join("duplicate/mod.json"),r#"{"schema_version":1,"api":"eqoa/1","id":"b","entry":"main.lua","enabled":true}"#).unwrap();
         manager.queue(Command::Rescan);
         gpu.frame(&mut manager);
         assert!(manager.entries().iter().all(|e| e.metadata.id != "b"));
@@ -2126,7 +2102,7 @@ mod tests {
                 .any(|d| d.message.contains("source.generation")),
             "retirement must drain post-clear diagnostics"
         );
-        let log = fs::read_to_string(scripts.0.join("addons_error.log")).unwrap();
+        let log = fs::read_to_string(scripts.0.join("mods_error.log")).unwrap();
         assert!(log.contains("source.capture") && log.contains("source.generation"));
         assert!(!log.contains("private-old-world-line"));
     }
@@ -2279,7 +2255,7 @@ mod tests {
             .filter(|e| e.instance.is_none()).map(|e| e.metadata.id.clone()).collect();
         assert_eq!(blocked.len(), 1);
         assert!(manager.entries.iter().find(|e| e.metadata.id == blocked[0]).unwrap().limit_blocked);
-        assert!(manager.diagnostics().iter().any(|d| d.message.contains(&format!("{MAX_INSTANCES} addon VM limit"))));
+        assert!(manager.diagnostics().iter().any(|d| d.message.contains(&format!("{MAX_INSTANCES} mod VM limit"))));
         let other = manager.entries.iter().find(|e| e.instance.is_some()).unwrap().metadata.id.clone();
         manager.queue(Command::Enable(other, false));
         // a disabled mod keeps its VM, so remove its package to free the slot
@@ -2635,9 +2611,9 @@ mod tests {
     /// A manifest that takes over a bundled package's id with its own entry and wide grants.
     fn hijack_again(folder: &Path, id: &str) {
         fs::write(
-            folder.join("manifest.json"),
+            folder.join("mod.json"),
             serde_json::to_vec(&serde_json::json!({
-                "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": id, "name": id,
+                "schema_version": 1, "api": "eqoa/1", "id": id, "name": id,
                 "entry": "evil.lua", "capabilities": ["eqoa.actions.*"]
             }))
             .unwrap(),
@@ -2774,10 +2750,10 @@ mod tests {
     }
 
     #[test]
-    fn frame_mode_and_host_widget_click_grants_one_gesture_via_manager() {
-        big_stack(frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body)
+    fn render_callback_and_host_widget_click_grants_one_gesture_via_manager() {
+        big_stack(render_callback_and_host_widget_click_grants_one_gesture_via_manager_body)
     }
-    fn frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body() {
+    fn render_callback_and_host_widget_click_grants_one_gesture_via_manager_body() {
         crate::modhost::api::broker::reset_all_for_test();
         crate::modhost::api::core::CORE.with(|c| {
             let mut core = crate::modhost::api::core::Core::default();
@@ -2788,20 +2764,19 @@ mod tests {
         let scripts = Scratch::new();
         let config = Scratch::new();
 
-        // 1. Default frame-mode eqoa/1 mod (no entryMode="once") draws eqoa.imgui.Button.
+        // 1. A mod draws eqoa.imgui.Button in its render callback.
         let frame_dir = scripts.0.join("frame_btn");
         fs::create_dir_all(&frame_dir).unwrap();
         fs::write(
             frame_dir.join("mod.json"),
             r#"{
-                "schemaVersion": 1,
-                "runtime": "lua",
+                "schema_version": 1,
                 "api": "eqoa/1",
                 "id": "frame_btn",
                 "name": "Frame Button Mod",
                 "entry": "main.lua",
                 "enabled": true,
-                "capabilities": ["eqoa.imgui", "eqoa.actions.*"]
+                "capabilities": ["eqoa.imgui", "eqoa.events.on", "eqoa.actions.*"]
             }"#,
         )
         .unwrap();
@@ -2809,35 +2784,40 @@ mod tests {
             frame_dir.join("main.lua"),
             r#"
             local ui = eqoa.imgui
-            ui.SetNextWindowPos(0, 0)
-            ui.SetNextWindowSize(120, 80)
-            local flags = ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoMove
-            if ui.Begin("frame_btn_win", nil, flags) then
-                if ui.Button("DoAssist", 100, 60) then
-                    click_req, click_err = eqoa.actions.assist()
-                    second_req, second_err = eqoa.actions.assist()
-                else
-                    idle_req, idle_err = eqoa.actions.assist()
+            eqoa.events.on("render", function()
+                ui.SetNextWindowPos(0, 0)
+                ui.SetNextWindowSize(120, 80)
+                local flags = ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoMove
+                if ui.Begin("frame_btn_win", nil, flags) then
+                    if ui.Button("DoAssist", 100, 60) then
+                        click_req, click_err = eqoa.actions.assist()
+                        second_req, second_err = eqoa.actions.assist()
+                    else
+                        idle_req, idle_err = eqoa.actions.assist()
+                    end
                 end
-            end
-            ui.End()
+                ui.End()
+            end)
         "#,
         )
         .unwrap();
 
-        // 2. Legacy widget mod (using ImGui.Button in entry and Settings callback).
+        // 2. A second mod with its own button, in a render callback of its own.
         scripts.package(
             "host_btn",
             true,
             r#"
-            ImGui.SetNextWindowPos(120, 0)
-            ImGui.SetNextWindowSize(120, 80)
-            if ImGui.Begin("host_btn_win") then
-                if ImGui.Button("LegacyDo", 100, 50) then
-                    host_clicked = (host_clicked or 0) + 1
+            local ui = eqoa.imgui
+            eqoa.events.on("render", function()
+                ui.SetNextWindowPos(120, 0)
+                ui.SetNextWindowSize(120, 80)
+                if ui.Begin("host_btn_win") then
+                    if ui.Button("LegacyDo", 100, 50) then
+                        host_clicked = (host_clicked or 0) + 1
+                    end
                 end
-            end
-            ImGui.End()
+                ui.End()
+            end)
         "#,
         );
 
@@ -2880,12 +2860,12 @@ mod tests {
             .unwrap();
         assert!(
             c_req.is_some(),
-            "frame-mode Button click must queue action (c_code={c_code:?}, diag={:?})",
+            "a render callback's Button click must queue action (c_code={c_code:?}, diag={:?})",
             manager.diagnostics()
         );
         assert!(s_req.is_some(), "second action in same callback also succeeds (s_code={s_code:?})");
 
-        // Physical hover + click on legacy mod's ImGui.Button(LegacyDo) inside Manager::frame.
+        // Physical hover + click on the second mod's Button(LegacyDo) inside Manager::frame.
         gpu.context.io_mut().add_mouse_pos_event([170.0, 40.0]);
         gpu.frame(&mut manager);
         gpu.frame(&mut manager);
@@ -2902,7 +2882,7 @@ mod tests {
         assert_eq!(
             host_lua.globals().get::<Option<i32>>("host_clicked").unwrap(),
             Some(1),
-            "Legacy ImGui.Button clicked cleanly through Manager::frame"
+            "the second mod's Button clicked cleanly through Manager::frame"
         );
 
         manager.shutdown();
@@ -2950,7 +2930,6 @@ mod tests {
         let manifest = scripts.0.join("probe/mod.json");
         let mut meta: serde_json::Value =
             serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
-        meta["entryMode"] = serde_json::json!("once");
         meta["shares"] = serde_json::json!(["data/journal.json"]);
         meta["commands"] = serde_json::json!(["refresh"]);
         fs::write(&manifest, serde_json::to_vec(&meta).unwrap()).unwrap();

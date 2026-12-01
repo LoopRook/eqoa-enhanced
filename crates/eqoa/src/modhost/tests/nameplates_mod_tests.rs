@@ -3,7 +3,7 @@
 //! distance limit, and costs little a frame.
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::ui::claims::{HealthBarClaimsRegistry, HealthSnapshot};
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::world_overlays as native_a12;
@@ -40,7 +40,6 @@ fn addon() -> DiscoveredAddon {
         module_dirs: vec![root()],
         resource_dirs: vec![root()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: strings("capabilities"),
         extensions,

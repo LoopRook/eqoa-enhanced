@@ -2,7 +2,7 @@
 //! diagnostic on protocol-shaped state, and does nothing at all until it is enabled.
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::frames::{BuffLine, PetLine};
 use crate::modhost::api::core::{CORE, Core};
@@ -39,7 +39,6 @@ fn addon() -> DiscoveredAddon {
         module_dirs: vec![root()],
         resource_dirs: vec![root()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: capabilities,
         extensions: Default::default(),

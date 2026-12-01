@@ -240,8 +240,8 @@ fn example_package(root: &Path, source: &str) -> DiscoveredAddon {
     std::fs::write(
         package.join("mod.json"),
         serde_json::json!({
-            "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1",
-            "id": "docs_example", "name": "Docs example", "entry": "main.lua", "entryMode": "once",
+            "schema_version": 1, "api": "eqoa/1",
+            "id": "docs_example", "name": "Docs example", "entry": "main.lua",
             "capabilities": ["eqoa.actions.*", "eqoa.windows.takeover", "eqoa.map.waypoint"]
         })
         .to_string(),
@@ -303,7 +303,7 @@ fn docs_getting_started_and_template_lua_runs_clean() {
         // every manifest the guide shows is one discovery accepts
         let manifests: Vec<_> = fenced(&guide, "json")
             .into_iter()
-            .filter(|(_, text)| text.contains("\"schemaVersion\""))
+            .filter(|(_, text)| text.contains("\"schema_version\""))
             .collect();
         assert!(!manifests.is_empty(), "GETTING-STARTED.md shows a mod.json");
         for (line, manifest) in manifests {

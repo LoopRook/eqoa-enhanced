@@ -178,7 +178,7 @@ impl Document {
             .ok_or("Invalid profile enabled list")?;
         for (key, value) in enabled {
             if !key_ok(key) {
-                return Err("Invalid profile addon key".into());
+                return Err("Invalid profile mod key".into());
             }
             doc.enabled.insert(
                 key.clone(),
@@ -193,9 +193,9 @@ impl Document {
         let lua = mlua::Lua::new();
         for (key, value) in addons {
             if !key_ok(key) || value.to_string().len() > 1024 * 1024 {
-                return Err("Invalid profile addon state".into());
+                return Err("Invalid profile mod state".into());
             }
-            crate::modhost::vm::profile::decode(&lua, value).map_err(|_| "Invalid profile addon Save state")?;
+            crate::modhost::vm::profile::decode(&lua, value).map_err(|_| "Invalid profile mod Save state")?;
             doc.addons.insert(key.clone(), value.clone());
         }
         doc.layout = obj
@@ -323,7 +323,7 @@ impl Store {
         // reads every other profile once, then checks each mod against that: said if it is slow
         let _probe = crate::modhost::probe::scope("profile checks (quota of every mod)");
         Document::parse(doc.json())?;
-        let addons = self.root()?.parent().ok_or("missing addon storage root")?;
+        let addons = self.root()?.parent().ok_or("missing mod storage root")?;
         if !doc.addons.is_empty() {
             let known = crate::modhost::vm::sandbox::profile_usage(addons, Some(path))?;
             for (key, value) in &doc.addons {
@@ -377,63 +377,40 @@ impl Store {
         self.read(name)?;
         fs::remove_file(path).map_err(|_| "Cannot delete mod profile".into())
     }
-    pub fn migrate(
-        &self,
-        legacy: &Storage,
-        addons: &[DiscoveredAddon],
-    ) -> Result<Document, String> {
+    /// The Default profile: read when it is there, else made empty, once. Nothing older is imported. The whole
+    /// check-and-create is serialized across clients by a lock file; the OS releases the lock even if the client exits.
+    pub fn ensure_default(&self) -> Result<Document, String> {
         let path = self.path(DEFAULT)?;
         if path.exists() {
             return self.read(DEFAULT);
         }
         let root = self.root()?;
         fs::create_dir_all(root).map_err(|_| "Cannot create mod profile directory")?;
-        // Serialize the complete check/collect/publish operation across clients.
-        // Keep the lock file so contenders always lock the same inode. The OS
-        // releases the lock even if the migrating client exits unexpectedly.
+        // Keep the lock file so contenders always lock the same inode.
         let lock = fs::OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(false)
             .open(root.join("migration.lock"))
-            .map_err(|_| "Cannot lock Default profile migration")?;
+            .map_err(|_| "Cannot lock Default profile creation")?;
         if lock.try_lock().is_err() {
             return self.read(DEFAULT).map_err(|_| {
-                "Default profile migration is busy; retry loading Default shortly".into()
+                "Default profile creation is busy; retry loading Default shortly".into()
             });
         }
-        // Another client may have finished migration and saved changes since
-        // our first check. Only the lock winner may create the missing Default.
+        // Another client may have created it and saved changes since our first check. Only the lock winner may create
+        // the missing Default.
         if path.exists() {
             return self.read(DEFAULT);
         }
-        if self.root()?.join(".migrated").exists() {
+        if self.root()?.join(".created").exists() {
             return Err("Default is missing; restore it or save a new profile".into());
         }
-        let mut doc = Document::empty();
-        let lua = mlua::Lua::new();
-        for addon in addons {
-            let key = Storage::key(addon)?;
-            doc.enabled.insert(
-                key.clone(),
-                legacy.enabled(&key)?.unwrap_or(addon.initially_enabled),
-            );
-            if let Some(value) = legacy.load_profile(&key, &lua)? {
-                doc.addons.insert(
-                    key,
-                    crate::modhost::vm::profile::encode(value)
-                        .map_err(|_| "Cannot migrate legacy addon settings")?,
-                );
-            }
-        }
-        let old_ini = self.root()?.parent().unwrap().join("imgui.ini");
-        if let Some(bytes) = read_bytes(&old_ini, MAX_LAYOUT)? {
-            doc.layout = String::from_utf8(bytes).map_err(|_| "Invalid legacy window layout")?;
-        }
+        let doc = Document::empty();
         self.write(DEFAULT, &doc)?;
-        crate::modhost::vm::storage::atomic_replace(&self.root()?.join(".migrated"), b"1")
-            .map_err(|_| "Cannot mark profile migration complete")?;
+        crate::modhost::vm::storage::atomic_replace(&self.root()?.join(".created"), b"1")
+            .map_err(|_| "Cannot mark the Default profile as created")?;
         Ok(doc)
     }
     fn bindings(&self) -> Result<Bindings, String> {
@@ -864,14 +841,14 @@ mod tests {
         fs::write(&path, b"null").unwrap();
         assert!(
             store
-                .migrate(&Storage::new(Some(scratch.0.clone())), &[])
+                .ensure_default()
                 .is_ok()
         );
         let default = store.path(DEFAULT).unwrap();
         fs::write(&default, b"broken").unwrap();
         assert!(
             store
-                .migrate(&Storage::new(Some(scratch.0.clone())), &[])
+                .ensure_default()
                 .is_err()
         );
         assert_eq!(fs::read(default).unwrap(), b"broken");
@@ -965,46 +942,43 @@ mod tests {
         assert_eq!(store.resolve(&c).unwrap(), (DEFAULT.into(), true));
     }
     #[test]
-    fn mod_profiles_migrate_default_once_without_removing_legacy_files() {
+    fn mod_profiles_default_is_made_empty_once_and_older_files_are_not_imported() {
         let scratch = Scratch::new();
         let mods = scratch.0.join("mods");
         fs::create_dir_all(&mods).unwrap();
         fs::write(mods.join("example.lua"), "").unwrap();
         crate::modhost::fixture::eqoa1(&mods);
         let addon = crate::modhost::vm::discovery::discover(&mods).addons.remove(0);
-        let legacy = Storage::new(Some(scratch.0.clone()));
+        // files of the older per-mod storage and window layout are there, and stay where they are
+        let older = Storage::new(Some(scratch.0.clone()));
         let key = Storage::key(&addon).unwrap();
         let lua = mlua::Lua::new();
-        legacy
-            .save_profile(&key, lua.load("return {size=42}").eval().unwrap())
-            .unwrap();
-        legacy.set_enabled(&key, true).unwrap();
+        older.save_profile(&key, lua.load("return {size=42}").eval().unwrap()).unwrap();
+        older.set_enabled(&key, true).unwrap();
         let ini = scratch.0.join("addons/imgui.ini");
-        fs::write(&ini, "[Window][Orb]\nPos=10,20\n").unwrap();
+        fs::write(&ini, "[Window][Orb]
+Pos=10,20
+").unwrap();
         let store = Store::new(Some(scratch.0.clone()));
-        let doc = store.migrate(&legacy, &[addon.clone()]).unwrap();
-        assert_eq!(doc.enabled.get(&key), Some(&true));
-        assert_eq!(doc.layout, "[Window][Orb]\nPos=10,20\n");
-        assert_eq!(
-            doc.addons[&key],
-            crate::modhost::vm::profile::encode(lua.load("return {size=42}").eval().unwrap()).unwrap()
-        );
-        assert!(legacy.profile_path(&key).unwrap().is_file());
-        assert!(scratch.0.join("addons/state.json").is_file());
-        assert!(ini.is_file());
-        legacy.set_enabled(&key, false).unwrap();
-        assert_eq!(
-            store.migrate(&legacy, &[addon]).unwrap().enabled.get(&key),
-            Some(&true)
-        );
+        let doc = store.ensure_default().unwrap();
+        assert_eq!(doc, Document::empty(), "nothing is imported from the older files");
+        assert!(older.profile_path(&key).unwrap().is_file() && ini.is_file());
+        assert!(store.path(DEFAULT).unwrap().is_file(), "the Default is written");
+        // control: a saved Default is read back as it is, never made again
+        let mut saved = Document::empty();
+        saved.layout = "[Window][Mine]
+Pos=1,2
+".into();
+        store.write(DEFAULT, &saved).unwrap();
+        assert_eq!(store.ensure_default().unwrap(), saved);
     }
     #[test]
-    fn mod_profiles_concurrent_migration_keeps_the_winners_saved_default() {
+    fn mod_profiles_concurrent_creation_keeps_the_winners_saved_default() {
         let scratch = Scratch::new();
         let first = Store::new(Some(scratch.0.clone()));
         let second = Store::new(Some(scratch.0.clone()));
         fs::create_dir_all(first.root().unwrap()).unwrap();
-        // Client one is still collecting legacy data. Client two must not publish.
+        // Client one is still creating the Default. Client two must not publish.
         let lock = fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -1013,10 +987,9 @@ mod tests {
             .open(first.root().unwrap().join("migration.lock"))
             .unwrap();
         lock.try_lock().unwrap();
-        let legacy = Storage::new(Some(scratch.0.clone()));
         assert!(
-            second.migrate(&legacy, &[]).is_err(),
-            "a second migration must wait for the winner"
+            second.ensure_default().is_err(),
+            "a second creation must wait for the winner"
         );
         assert!(!first.path(DEFAULT).unwrap().exists());
         let mut saved = Document::empty();
@@ -1024,7 +997,7 @@ mod tests {
         first.write(DEFAULT, &saved).unwrap();
         let bytes = fs::read(first.path(DEFAULT).unwrap()).unwrap();
         drop(lock);
-        assert_eq!(second.migrate(&legacy, &[]).unwrap(), saved);
+        assert_eq!(second.ensure_default().unwrap(), saved);
         assert_eq!(fs::read(first.path(DEFAULT).unwrap()).unwrap(), bytes);
     }
     #[test]
