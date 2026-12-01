@@ -43,7 +43,6 @@ impl Mod {
             module_dirs: vec![dir.clone()],
             resource_dirs: vec![dir.clone()],
             api: Some("eqoa/1".into()),
-            entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: ["eqoa.events.on", "eqoa.imgui", "eqoa.input.pointer", "eqoa.input.claim_pointer"]
                 .iter()

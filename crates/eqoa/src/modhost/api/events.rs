@@ -41,7 +41,6 @@ pub(crate) struct Bus {
     listen: RefCell<Option<std::collections::HashSet<String>>>,
     buttons: std::collections::BTreeMap<String,Function>,
     pub(in crate::modhost) active: bool,
-    pub once_mode: bool,
     pub initialized: bool,
     last_render: Option<Instant>,
     last_settings: Option<Instant>,
@@ -300,7 +299,7 @@ fn event_round(name: &str) -> u8 {
         _ => 2,
     }
 }
-pub(crate) fn install(host: &Host, once_mode: bool) -> Result<()> {
+pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
     let vm = NEXT_VM.with(|id| {
         let next = id.get();
@@ -315,7 +314,6 @@ pub(crate) fn install(host: &Host, once_mode: bool) -> Result<()> {
         listen: RefCell::new(None),
         buttons: Default::default(),
         active: true,
-        once_mode,
         initialized: false,
         last_render: None,
         last_settings: None,
@@ -360,14 +358,6 @@ pub(crate) fn install(host: &Host, once_mode: bool) -> Result<()> {
                         &symbol,
                         crate::modhost::api::status(lua, &symbol).unwrap_or("unknown_symbol"),
                         "event source is not implemented",
-                    );
-                }
-                if name == "render" && !bus(lua).borrow().once_mode {
-                    return error(
-                        lua,
-                        "eqoa.events.on",
-                        "invalid_argument",
-                        "frame-mode entry is already the render callback; use entryMode once",
                     );
                 }
                 if bus(lua).borrow().subscriptions.len() >= 128 {
@@ -492,12 +482,12 @@ pub(crate) fn dispatch(host: &Host) -> Result<()> {
             let lost = std::mem::take(&mut b.lost);
             Some((b.first_lost.take().unwrap_or(0), b.last_lost, lost))
         };
-        let command_limit = 64usize.min(256usize.saturating_sub(b.delivered + usize::from(b.once_mode) + if gap.is_some() {2} else {0}));
+        let command_limit = 64usize.min(256usize.saturating_sub(b.delivered + 1 + if gap.is_some() {2} else {0}));
         let take = command_limit.min(b.commands.len());
         let boundary = b.boundary;
         let commands = b.commands.drain(..take).map(|(mut event,expiry)| {if expiry < boundary {event.expire_player();} event}).collect::<Vec<_>>();
         let limit = 256usize.saturating_sub(
-            b.delivered + usize::from(b.once_mode) + commands.len() + if gap.is_some() { 2 } else { 0 },
+            b.delivered + 1 + commands.len() + if gap.is_some() { 2 } else { 0 },
         );
         let n = b.pending.len().min(limit);
         let batch = b.pending.drain(..n).collect::<Vec<_>>();
@@ -534,7 +524,7 @@ pub(crate) fn dispatch(host: &Host) -> Result<()> {
     {let mut b=shared.borrow_mut();let boundary=b.boundary;for (event,expiry) in &mut b.commands {if *expiry <= boundary {event.expire_player();}}}
     let timer_budget = {
         let b = shared.borrow();
-        256usize.saturating_sub(b.delivered + usize::from(b.once_mode))
+        256usize.saturating_sub(b.delivered + 1)
     };
     let due = shared
         .borrow()
@@ -901,9 +891,6 @@ pub(crate) fn initial(host: &Host) -> Result<()> {
 }
 pub(crate) fn render(host: &Host) -> Result<()> {
     let b = bus(&host.lua);
-    if !b.borrow().once_mode {
-        return Ok(());
-    }
     let now = Instant::now();
     let dt = b
         .borrow_mut()
@@ -932,7 +919,7 @@ pub(crate) fn clear(host: &Host) {
     crate::modhost::api::map_waypoint::release_vm(vm);
     crate::modhost::ui::pointer::release_vm(vm);
     crate::modhost::api::chat_out::cancel_vm(vm);
-    crate::modhost::api::broker::clear_vm(vm, "addon disabled or reloaded");
+    crate::modhost::api::broker::clear_vm(vm, "mod disabled or reloaded");
     crate::modhost::api::window_takeover::release_vm(vm);
     crate::modhost::api::window_conflict::clear_vm(vm);
     crate::modhost::api::window_sessions::end_vm(vm);

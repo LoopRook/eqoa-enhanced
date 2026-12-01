@@ -1984,7 +1984,7 @@ pub(super) fn dispatch_window_action(
                 Err(e) => return e,
             };
             if play.mode != 2 || w["dialog"]["kind"] != "input" {
-                return refuse("unsupported", "the window has no native edit field");
+                return refuse("unsupported", "the window has no edit field");
             }
             if play.edit.password {
                 return refuse("permission_denied", "password fields never take synthetic input");

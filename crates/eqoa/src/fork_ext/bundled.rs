@@ -823,7 +823,7 @@ fn bootstrap_hashes(path: &str) -> BTreeSet<String> {
 /// location `<install_root>/<package>` (where `install_bundled_mods` writes; the manager scans the same
 /// folder); (b) the files under it, at any depth, are exactly the files this build embeds for the package,
 /// none extra and none missing, each byte for byte this build's; (c) the manifest discovery reads there
-/// (`manifest.json` before `mod.json`) and the entry it chose are among them. Anything else is not.
+/// (`mod.json`) and the entry it chose are among them. Anything else is not.
 pub fn is_shipped_package(package: &str, root: &Path, install_root: &Path, entry: &Path) -> bool {
     #[cfg(unix)]
     crate::modhost::vm::rooted::register_root(install_root);
@@ -854,9 +854,9 @@ pub fn is_shipped_package(package: &str, root: &Path, install_root: &Path, entry
     {
         return false;
     }
-    let manifest = ["manifest.json", "mod.json"].into_iter().find(|name| root.join(name).is_file());
+    let has_manifest = root.join("mod.json").is_file();
     let entry = entry.canonicalize().ok().and_then(|entry| relative(&root, &entry));
-    manifest.is_none_or(|name| shipped.contains_key(name))
+    (!has_manifest || shipped.contains_key("mod.json"))
         && entry.is_some_and(|rel| shipped.contains_key(rel.as_str()))
 }
 

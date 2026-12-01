@@ -105,7 +105,7 @@ impl Drop for Service {
             self.permit.store(false, Ordering::Release);
         }
         if !drained {
-            eprintln!("addon JSON save flush timed out after 2 s; pending commit cancelled");
+            eprintln!("mod JSON save flush timed out after 2 s; pending commit cancelled");
         }
         let mut writer = WRITER.lock().unwrap();
         if let Some(w) = writer.as_mut() {
@@ -119,7 +119,7 @@ impl Drop for Service {
                     let w = writer.take().unwrap();
                     let _ = w.join.join();
                 } else {
-                    eprintln!("addon JSON writer join timed out after 2 s");
+                    eprintln!("mod JSON writer join timed out after 2 s");
                 }
             }
         }

@@ -661,7 +661,7 @@ fn craft_changed_is_told_by_the_game_step_once_per_change_and_when_the_window_go
 mod e2e {
     use super::*;
     use crate::modhost::ui::imgui::Bridge;
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     use dear_imgui_rs::Context;
     use serde_json::json;
     use std::path::PathBuf;
@@ -686,7 +686,6 @@ mod e2e {
             module_dirs: vec![root()],
             resource_dirs: vec![root()],
             api: Some("eqoa/1".into()),
-            entry_mode: EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: m["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect(),
             extensions: Default::default(),

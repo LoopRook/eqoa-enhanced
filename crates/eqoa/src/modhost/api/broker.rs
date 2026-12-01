@@ -841,7 +841,7 @@ impl BrokerState {
             .get(&vm)
             .is_some_and(|v| v.active_batch.is_some())
         {
-            return Err(("busy", "a batch is already running for this addon".into()));
+            return Err(("busy", "a batch is already running for this mod".into()));
         }
         let inferred_window = require_window.or_else(|| {
             if steps
@@ -3929,7 +3929,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                         lua,
                         "eqoa.actions.status",
                         "permission_denied",
-                        "batch handle belongs to another addon",
+                        "batch handle belongs to another mod",
                     );
                 }
                 return match BROKER.with(|b| b.borrow().batch_status(batch)) {
@@ -3960,7 +3960,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.actions.status",
                     "permission_denied",
-                    "request handle belongs to another addon",
+                    "request handle belongs to another mod",
                 );
             }
             match BROKER.with(|b| b.borrow().status(req)) {
@@ -4000,7 +4000,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                         lua,
                         "eqoa.actions.cancel",
                         "permission_denied",
-                        "batch handle belongs to another addon",
+                        "batch handle belongs to another mod",
                     );
                 }
                 return match BROKER.with(|b| b.borrow_mut().stop_batch(caller_vm, Some(batch.id))) {
@@ -4028,7 +4028,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.actions.cancel",
                     "permission_denied",
-                    "request handle belongs to another addon",
+                    "request handle belongs to another mod",
                 );
             }
             match BROKER.with(|b| b.borrow_mut().cancel(req)) {
@@ -4106,7 +4106,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                             lua,
                             "eqoa.actions.stop_batch",
                             "permission_denied",
-                            "batch handle belongs to another addon",
+                            "batch handle belongs to another mod",
                         );
                     }
                     Some(batch.id)
@@ -4155,7 +4155,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.actions.batch_status",
                     "permission_denied",
-                    "batch handle belongs to another addon",
+                    "batch handle belongs to another mod",
                 );
             }
             match BROKER.with(|b| b.borrow().batch_status(batch)) {
@@ -5036,7 +5036,6 @@ mod tests {
             module_dirs: vec![root.clone()],
             resource_dirs: vec![root],
             api: Some("eqoa/1".into()),
-            entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
             extensions: Default::default(),
@@ -5156,12 +5155,12 @@ mod tests {
         std::fs::write(mod_explicit.join("main.lua"), "").unwrap();
         std::fs::write(
             mod_no_caps.join("mod.json"),
-            r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"no_caps","name":"No Caps","entry":"main.lua","entryMode":"once"}"#,
+            r#"{"schema_version":1,"api":"eqoa/1","id":"no_caps","name":"No Caps","entry":"main.lua"}"#,
         )
         .unwrap();
         std::fs::write(
             mod_explicit.join("mod.json"),
-            r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"explicit_caps","name":"Explicit Caps","entry":"main.lua","entryMode":"once","capabilities":["eqoa.actions.assist","eqoa.windows.takeover"]}"#,
+            r#"{"schema_version":1,"api":"eqoa/1","id":"explicit_caps","name":"Explicit Caps","entry":"main.lua","capabilities":["eqoa.actions.assist","eqoa.windows.takeover"]}"#,
         )
         .unwrap();
 

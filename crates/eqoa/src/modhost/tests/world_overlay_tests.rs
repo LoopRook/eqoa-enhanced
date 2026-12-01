@@ -250,7 +250,6 @@ fn the_disclosure_names_the_three_world_pieces() {
             module_dirs: vec![],
             resource_dirs: vec![],
             api: Some("eqoa/1".into()),
-            entry_mode: Default::default(),
             capabilities_declared: true,
             requested_capabilities: vec![],
             extensions: Default::default(),

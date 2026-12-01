@@ -562,15 +562,15 @@ pub fn save_report_to(
         }
     }
 
-    // 5. mods/addons_error.log (if present)
-    let addons_error_path = crate::fork_ext::mods::mods_dir().join("addons_error.log");
-    if addons_error_path.exists() {
-        if let Ok(content) = fs::read_to_string(&addons_error_path) {
+    // 5. mods/mods_error.log (if present)
+    let mods_error_path = crate::fork_ext::mods::mods_dir().join("mods_error.log");
+    if mods_error_path.exists() {
+        if let Ok(content) = fs::read_to_string(&mods_error_path) {
             entries.push(ZipEntry {
-                name: "addons_error.log".into(),
+                name: "mods_error.log".into(),
                 data: clean_text(&content).into_bytes(),
             });
-            files_list.push("addons_error.log");
+            files_list.push("mods_error.log");
         }
     }
 
@@ -965,10 +965,10 @@ pub(crate) mod tests {
             "crashes/crash-20261026-100000.txt",
         ];
         if crate::fork_ext::mods::mods_dir()
-            .join("addons_error.log")
+            .join("mods_error.log")
             .exists()
         {
-            expected.push("addons_error.log");
+            expected.push("mods_error.log");
         }
         let mut actual = entry_names.clone();
         actual.sort();

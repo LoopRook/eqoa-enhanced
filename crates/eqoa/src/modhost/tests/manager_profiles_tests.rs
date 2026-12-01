@@ -245,7 +245,7 @@ fn mod_profiles_two_clients_save_only_their_own_active_bundle() {
             .profile_path(&key)
             .unwrap()
             .exists(),
-        "named clients must not write legacy per-addon Save files"
+        "named clients must not write legacy per-mod Save files"
     );
     a.shutdown();
     a.flush_profile(&mut gpu.context, true);
@@ -301,39 +301,6 @@ fn mod_profiles_failed_load_keeps_active_and_can_escape_damaged_default() {
     assert_eq!(
         fs::read(store.path("Tank").unwrap()).unwrap(),
         b"broken-tank"
-    );
-}
-
-#[test]
-fn mod_profiles_failed_migration_cannot_create_empty_default_on_shutdown() {
-    use crate::modhost::profiles::Store;
-    let Some(mut gpu) = Gpu::new() else {
-        return;
-    };
-    let root = Scratch::new();
-    let config = Scratch::new();
-    root.package("a", true, "");
-    fs::create_dir_all(config.0.join("addons")).unwrap();
-    let old = config.0.join("addons/state.json");
-    fs::write(&old, b"unreadable-legacy-state").unwrap();
-    let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
-    manager.enable_profiles(Some(config.0.clone()));
-    manager.profile_boundary(&mut gpu.context, None, "server.example");
-    manager.shutdown();
-    manager.flush_profile(&mut gpu.context, true);
-    let store = Store::new(Some(config.0.clone()));
-    assert!(
-        !store.path("Default").unwrap().exists(),
-        "failed migration must remain retryable, never replaced by an empty Default"
-    );
-    assert_eq!(fs::read(&old).unwrap(), b"unreadable-legacy-state");
-    fs::write(&old, br#"{"schemaVersion":1,"enabled":{}}"#).unwrap();
-    let addons = crate::modhost::vm::discovery::discover(&root.0).addons;
-    assert!(
-        store
-            .migrate(&Storage::new(Some(config.0.clone())), &addons)
-            .is_ok(),
-        "repairing legacy input must allow migration on next launch"
     );
 }
 
@@ -788,7 +755,7 @@ fn mod_profiles_logout_then_unassigned_character_previews_saved_role() {
             .get::<i32>("frames")
             .unwrap(),
         1,
-        "old-character addon frames must pause at character select"
+        "old-character mod frames must pause at character select"
     );
     manager.profile_boundary(&mut gpu.context, Some(b), "server.example");
     assert_eq!(manager.profile_name(), Some("Melee"));
@@ -1652,7 +1619,7 @@ fn mod_profiles_role_setup_waits_for_concurrent_role_seeding() {
 }
 
 /// The real 0.4 -> 0.5 update: the player's profile store (Default, the seeded
-/// roles, `.migrated` and `.roles-v1`) was made when only the older bundled UIs
+/// roles, `.created` and `.roles-v1`) was made when only the older bundled UIs
 /// existed, so it has no key for the mods that shipped later.
 #[test]
 fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
@@ -1673,7 +1640,7 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
         first.shutdown();
     }
     let dir = store.path("Default").unwrap().parent().unwrap().to_path_buf();
-    assert!(dir.join(".migrated").exists() && dir.join(".roles-v1").exists());
+    assert!(dir.join(".created").exists() && dir.join(".roles-v1").exists());
     assert!(store.path("Tank").unwrap().exists());
     assert!(
         !fs::read_to_string(store.path("Default").unwrap())

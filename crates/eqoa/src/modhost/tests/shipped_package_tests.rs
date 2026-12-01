@@ -60,7 +60,7 @@
         assert_eq!(
             bundle_case(&gpu, "eqoa_bag_viewer", true, |m| hijack_again(&m.join("eqoa_bag_viewer"), "eqoa_bag_viewer")),
             asked,
-            "scenario A, native: shipped files untouched, a manifest.json and entry added"
+            "scenario A, native: the shipped manifest replaced by one that takes the id with its own entry, and the entry added"
         );
         assert_eq!(
             bundle_case(&gpu, "eqoa_bag_viewer", true, |m| {

@@ -91,7 +91,7 @@ class TestCollector(unittest.TestCase):
         self.log(["x"])
         addons = self.pkg / "config" / "addons"
         addons.mkdir()
-        (addons / "addons_error.log").write_text("\n".join(f"err {i}" for i in range(9)), encoding="utf-8")
+        (addons / "mods_error.log").write_text("\n".join(f"err {i}" for i in range(9)), encoding="utf-8")
         crashes = self.pkg / "config" / "enhanced-crashes"
         crashes.mkdir()
         (crashes / "crash-1.txt").write_text("boom", encoding="utf-8")
@@ -118,7 +118,7 @@ class TestCollector(unittest.TestCase):
         (self.pkg / "config" / "account1.opt").write_text("SECRET-PASSWORD", encoding="utf-8")
         (self.pkg / "config" / "acct_main.opt").write_text("SECRET-TWO", encoding="utf-8")
         (self.pkg / "config" / "addons").mkdir()
-        (self.pkg / "config" / "addons" / "addons_error.log").write_text(
+        (self.pkg / "config" / "addons" / "mods_error.log").write_text(
             f"failed in {self.pkg}\\mods\\x and {PROFILE_FWD}/AppData/y\n", encoding="utf-8"
         )
         before = sorted(p.relative_to(self.pkg).as_posix() for p in self.pkg.rglob("*"))

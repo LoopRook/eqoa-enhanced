@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_start_menu",
   "name": "EQOA Start Menu",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": false,
   "provides": [
     "Start menu (the Start key and button)"

@@ -361,7 +361,7 @@ fn mods_and_addons_says_what_a_mod_provides_before_it_is_enabled() {
     for (provides, ok) in [(json!(["Bags (B)"]), true), (json!(["line\nbreak"]), false), (json!([""]), false), (json!(["x".repeat(49)]), false)] {
         std::fs::write(
             temp.join("p/mod.json"),
-            json!({"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"p","name":"p","entry":"main.lua","capabilities":[],"provides":provides}).to_string(),
+            json!({"schema_version":1,"api":"eqoa/1","id":"p","name":"p","entry":"main.lua","capabilities":[],"provides":provides}).to_string(),
         )
         .unwrap();
         let found = crate::modhost::vm::discovery::discover(&temp);
@@ -379,7 +379,7 @@ fn the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
         // the stats window mod is kept as an example since ; the others are bundled
         let folder = if addon == "eqoa_stats_box" { crate::test_build::example_mods::dir(addon) } else { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").join(addon) };
         let manifest = std::fs::read_to_string(folder.join("main.lua")).unwrap();
-        assert!(manifest.contains(&format!("default_key = \"{default}\"")), "{addon} declares {default}");
+        assert!(manifest.contains(&format!("default_key = \"{default}\"")), "{mod} declares {default}");
         bindpage::register(addon, if addon == "eqoa_stats_box" { "toggle" } else { "open" }, default, addon);
     }
     assert_eq!(bindpage::get_key("eqoa_stats_box", "toggle").as_deref().unwrap_or(""), "", "the stats window mod's own key is unbound by default");

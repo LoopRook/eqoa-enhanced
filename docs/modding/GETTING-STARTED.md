@@ -25,20 +25,17 @@ The quickest start is to copy [`template/`](template/) into `mods`, rename the f
 
 ```json
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "my_health",
   "name": "My Health",
-  "entry": "main.lua",
-  "entryMode": "once"
+  "entry": "main.lua"
 }
 ```
 
 - `id` is the mod's identity (letters, digits, `_`, `.`, `-`). Make it unique and never change it: saved
   settings and private files are kept under it.
-- `entryMode: "once"` means `main.lua` runs once when the mod is enabled and registers handlers. Use it.
-  (Without it the file runs every frame, a mode kept for older code.)
+- `main.lua` runs once when the mod is enabled and registers handlers; it draws in a `render` handler.
 - Other fields (`capabilities`, `replaces`, `shares`, `commands`, `permissions`, `enabled`) are in
   [the reference, section 2](EQOA-API-SPEC.md#2-packages-versions-capabilities-and-diagnostics).
 
@@ -72,7 +69,7 @@ When something is wrong:
 
 - The mod's entry shows `[Warnings: N]` and the messages are listed at the bottom of the window. A mod
   whose code raised an error shows **Failed — reload to retry**.
-- The same messages are written to `addons_error.log` in the `mods` folder.
+- The same messages are written to `mods_error.log` in the `mods` folder.
 - A manifest the client cannot accept (a missing field, a bad `id`) is reported there too, and the mod
   does not appear in the list.
 - Misspelt API names are reported, not ignored: reading a name the API does not have (say `gett`
@@ -222,13 +219,11 @@ things are needed:
 
 ```json
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "my_helper",
   "name": "My Helper",
   "entry": "main.lua",
-  "entryMode": "once",
   "capabilities": ["eqoa.actions.use_item", "eqoa.actions.chat"]
 }
 ```

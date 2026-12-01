@@ -71,7 +71,7 @@ impl FileState {
         result
     }
     fn diagnostic(&self, error: &str) {
-        let message = format!("addon file flush failed: {error}");
+        let message = format!("mod file flush failed: {error}");
         let mut registry = self.registry.borrow_mut();
         if registry.diagnostics.len() < 64 && !registry.diagnostics.contains(&message) {
             registry.diagnostics.push(message);
@@ -214,10 +214,10 @@ pub(in crate::modhost) fn relative(
     }
     let path = path.replace("\\\\?\\", "").replace('\\', "/");
     if path.split('/').any(|part| part == "..") {
-        return Err("parent traversal in addon resource path".into());
+        return Err("parent traversal in mod resource path".into());
     }
     if path.len() > 4096 || path.chars().any(char::is_control) {
-        return Err("invalid addon resource path".into());
+        return Err("invalid mod resource path".into());
     }
     // Absolute Windows paths contain a drive prefix; compare normalized roots
     // case-insensitively there, preserving the original spelling for I/O.
@@ -234,7 +234,7 @@ pub(in crate::modhost) fn relative(
         &path[prefix.len()..]
     } else {
         if path.contains(':') || path.starts_with('/') {
-            return Err("file path outside issued addon mounts".into());
+            return Err("file path outside issued mod mounts".into());
         }
         mapped = if let Some(tail) = path.strip_prefix("package_resources/") {
             let package = addon
@@ -259,7 +259,7 @@ pub(in crate::modhost) fn relative(
                 || reserved_device(s)
         })
     {
-        return Err("invalid addon resource path".into());
+        return Err("invalid mod resource path".into());
     }
     let rel = PathBuf::from(tail);
     let source = addon.script_root.join(&rel);
@@ -269,7 +269,7 @@ pub(in crate::modhost) fn relative(
         && !source.starts_with(&shared)
         && !(!starts && tail.starts_with("data/"))
     {
-        return Err("file path outside addon resources".into());
+        return Err("file path outside mod resources".into());
     }
     Ok(rel)
 }
@@ -312,13 +312,13 @@ pub(crate) fn no_links(path: &Path) -> std::result::Result<(), String> {
     for p in path.ancestors() {
         if let Ok(meta) = fs::symlink_metadata(p) {
             if meta.file_type().is_symlink() {
-                return Err("symlink in addon file path".into());
+                return Err("symlink in mod file path".into());
             }
             #[cfg(windows)]
             {
                 use std::os::windows::fs::MetadataExt;
                 if meta.file_attributes() & 0x400 != 0 {
-                    return Err("reparse point in addon file path".into());
+                    return Err("reparse point in mod file path".into());
                 }
             }
         }
@@ -342,7 +342,7 @@ fn overlay_room(
     while let Some(dir) = pending.pop() {
         dirs += 1;
         if dirs > 1024 {
-            return Err("addon file directory limit exceeded".into());
+            return Err("mod file directory limit exceeded".into());
         }
         if !dir.exists() {
             continue;
@@ -362,7 +362,7 @@ fn overlay_room(
             } else if !entry.path().starts_with(root.join("removed")) {
                 files += 1;
                 if files >= 64 {
-                    return Err("addon file count limit exceeded".into());
+                    return Err("mod file count limit exceeded".into());
                 }
             }
         }
@@ -443,7 +443,7 @@ pub(in crate::modhost) fn install(host: &Host, addon: &DiscoveredAddon, data: Op
                     no_links(deleted)?;
                 }
                 if mode == "w" {
-                    let target = target.ok_or("addon data directory unavailable")?;
+                    let target = target.ok_or("mod data directory unavailable")?;
                     let _guard = crate::modhost::vm::sandbox::lock_parents(&target, true)?;
                     overlay_room(data_open.as_ref().unwrap(), &target, deleted.as_deref())?;
                     crate::modhost::vm::deferred_sync::atomic_replace_deferred(&target, &[], Some(&addon_open.id)).map_err(|e| e.to_string())?;
@@ -623,7 +623,7 @@ fn list_entries(
             &root,
             |name, is_link| {
                 if is_link {
-                    return Err(denied("symlink in addon file path".into()));
+                    return Err(denied("symlink in mod file path".into()));
                 }
                 let name = name
                     .into_string()
@@ -1121,7 +1121,7 @@ mod tests {
             }
         }
         let (dir, host, mut addon) = fixture();
-        addon.name = "Journal addon".into();
+        addon.name = "Journal mod".into();
         addon.extensions.permissions = vec!["import".into()];
         let root = dir.0.join("config");
         install(&host, &addon, Some(root.clone())).unwrap();
@@ -1151,7 +1151,7 @@ mod tests {
             host.lua
                 .named_registry_value::<String>("player_file_picker_title")
                 .unwrap(),
-            "Journal addon: Journal"
+            "Journal mod: Journal"
         );
         native_events::clear(&host);
         install(&host, &addon, Some(root.clone())).unwrap();
@@ -2192,7 +2192,6 @@ mod tests {
             module_dirs: vec![],
             resource_dirs: vec![],
             api: None,
-            entry_mode: Default::default(),
             capabilities_declared: true,
             requested_capabilities: if large_data {
                 vec!["large_data".into()]

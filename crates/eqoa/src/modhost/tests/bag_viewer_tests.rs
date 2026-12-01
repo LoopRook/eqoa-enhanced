@@ -4742,7 +4742,7 @@ fn fix5_item2_auto_loot_decisions_are_in_the_game_log_body() {
     let has = |needle: &str| {
         game_log
             .iter()
-            .any(|l| l.starts_with("addon eqoa_bag_viewer: [info] auto-loot: ") && l.contains(needle))
+            .any(|l| l.starts_with("mod eqoa_bag_viewer: [info] auto-loot: ") && l.contains(needle))
     };
     for needle in [
         "mode Everything for",

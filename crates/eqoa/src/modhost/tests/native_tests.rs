@@ -290,7 +290,7 @@ fn native_switch_releases_every_holder_and_prevents_reclaims() {
     // The switch governs full replacements only: the `all` claims go and cannot
     // be made again while it is on; a helper claim (`own`) stays and can still be made.
     let replacing = |caps: &[&str]| {
-        use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
+        use crate::modhost::vm::discovery::{DiscoveredAddon, Extensions};
         let root = std::env::temp_dir();
         Host::for_addon(&DiscoveredAddon {
             id: "switch_test".into(),
@@ -301,7 +301,6 @@ fn native_switch_releases_every_holder_and_prevents_reclaims() {
             module_dirs: vec![],
             resource_dirs: vec![],
             api: Some("eqoa/1".into()),
-            entry_mode: EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: caps.iter().map(|c| (*c).to_string()).collect(),
             extensions: Extensions {
@@ -355,7 +354,6 @@ fn host_service_events_reach_lua_from_their_producers() {
     };
 
     let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();
-    native_events::bus(&host.lua).borrow_mut().once_mode = true;
     native_core::CORE.with(|core| {
         let mut core = core.borrow_mut();
         *core = native_core::Core::default();
@@ -578,7 +576,7 @@ fn native_storage_quota_combines_private_files_default_settings_and_named_profil
     store.write("First", &doc).unwrap();
     assert!(
         store.write("Second", &doc).is_err(),
-        "saved profiles must share the addon aggregate quota"
+        "saved profiles must share the mod aggregate quota"
     );
     assert!(
         crate::modhost::vm::sandbox::check_quota(&data, &data.join("new.bin"), 1).is_err(),
@@ -870,7 +868,6 @@ fn actions_assist_and_summary_api() {
         module_dirs: vec![std::env::temp_dir()],
         resource_dirs: vec![std::env::temp_dir()],
         api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: vec!["eqoa.actions.assist".into()],
         extensions: Default::default(),
@@ -888,7 +885,6 @@ fn actions_assist_and_summary_api() {
         module_dirs: vec![std::env::temp_dir()],
         resource_dirs: vec![std::env::temp_dir()],
         api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: Vec::new(),
         extensions: Default::default(),
@@ -1272,7 +1268,7 @@ fn hud_layer_draw_calls_and_queue() {
 
 // Package metadata supplies identity exactly as discovery does in production.
 fn option_test_host(id: &str) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     let root = std::env::temp_dir().join(format!("eqoa-option-test-mod-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
@@ -1285,7 +1281,6 @@ fn option_test_host(id: &str) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: Vec::new(),
         extensions: Default::default(),

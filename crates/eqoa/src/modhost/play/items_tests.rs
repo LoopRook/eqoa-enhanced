@@ -749,7 +749,7 @@ fn no_addon_means_no_item_copies_and_no_events() {
         }
         end_game_event(&p, capture);
     }
-    assert_eq!(crate::modhost::api::core::deferred_len(), 0, "nothing was copied for an addon");
+    assert_eq!(crate::modhost::api::core::deferred_len(), 0, "nothing was copied for a mod");
     CORE.with(|c| {
         let c = c.borrow();
         assert_eq!(c.seq, before_seq, "no event was made");
@@ -2740,7 +2740,7 @@ impl vi::ui::Raster for CountingRaster {
 #[test]
 fn window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
     use crate::modhost::api::broker as action_broker;
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
     let mk_addon = |id: &str, caps: &[&str]| {
@@ -2754,7 +2754,6 @@ fn window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
             module_dirs: vec![root.clone()],
             resource_dirs: vec![root],
             api: Some("eqoa/1".into()),
-            entry_mode: EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
             extensions: Default::default(),
@@ -3004,7 +3003,7 @@ fn window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
 #[test]
 fn open_loot_talk_npc_flags_and_strict_target_guards() {
     use crate::modhost::api::broker as action_broker;
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
     let root = std::env::temp_dir();
@@ -3017,7 +3016,6 @@ fn open_loot_talk_npc_flags_and_strict_target_guards() {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: vec!["eqoa.actions.*".into(), "eqoa.windows.takeover".into()],
         extensions: Default::default(),
@@ -3222,7 +3220,7 @@ fn zero_addon_zero_takeover_probes() {
     assert_eq!(
         window_takeover::take_state_borrows_for_test(),
         0,
-        "zero-addon path must perform zero takeover TLS state borrows"
+        "zero-mod path must perform zero takeover TLS state borrows"
     );
     window_takeover::reset_all_for_test();
     action_broker::reset_all_for_test();
@@ -3325,7 +3323,7 @@ fn loot_release_clears_corpse_visibility_and_master_loot() {
 #[test]
 fn window_takeover_scopes_own_and_all() {
     use crate::modhost::api::broker as action_broker;
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
@@ -3340,7 +3338,6 @@ fn window_takeover_scopes_own_and_all() {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: vec!["eqoa.windows.takeover".into(), "eqoa.actions.*".into()],
         extensions: crate::modhost::vm::discovery::Extensions {
@@ -3559,7 +3556,7 @@ fn own_again(kind: crate::modhost::api::window_takeover::TakeoverKind) {
 }
 
 fn host_again(caps: &[&str]) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     let root = std::env::temp_dir();
     Host::for_addon(&DiscoveredAddon {
         id: "r65fix_mod".into(),
@@ -3570,7 +3567,6 @@ fn host_again(caps: &[&str]) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
         extensions: Default::default(),
@@ -4367,7 +4363,7 @@ fn player_talk_to_the_mods_hidden_merchant_shows_the_window() {
 /// A mod that declares full replacements of the corpse, merchant and bank windows (`replaces`), so it may
 /// claim them with `scope = "all"`.
 fn all_host(caps: &[&str]) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
+    use crate::modhost::vm::discovery::{DiscoveredAddon, Extensions};
     let root = std::env::temp_dir();
     Host::for_addon(&DiscoveredAddon {
         id: "r65fix_mod".into(),
@@ -4378,7 +4374,6 @@ fn all_host(caps: &[&str]) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
         extensions: Extensions {

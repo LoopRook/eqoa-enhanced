@@ -7,7 +7,7 @@
 //! Each test names its negative control: what it would see if the change were not there.
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::craft as native_a8;
 use crate::modhost::api::core::{CORE, Core};
@@ -56,7 +56,6 @@ fn addon() -> DiscoveredAddon {
         module_dirs: vec![root()],
         resource_dirs: vec![root()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: manifest()["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect(),
         extensions: Default::default(),

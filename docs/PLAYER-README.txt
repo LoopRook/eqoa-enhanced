@@ -19,7 +19,7 @@ Mods (FrontiersForge UI mods, run natively):
   folder automatically if missing. Turn mods on in Options > Extended > Mods &
   Addons > Addon Manager. Mods are off until you turn them on. Wereoxxs UI is
   fully supported; other Forge mods are experimental. Problems show in the Addon
-  Manager and are written to addons_error.log inside the mods folder.
+  Manager and are written to mods_error.log inside the mods folder.
   Players updating from 0.1.x automatically get mod support, but should download
   the 0.2.0 ZIP once to get the included Wereoxxs files (or copy the mods folder from it).
 

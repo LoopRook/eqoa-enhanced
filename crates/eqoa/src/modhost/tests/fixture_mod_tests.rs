@@ -39,11 +39,6 @@ fn a_fixture_mod_runs_draws_saves_and_is_kept_to_its_own_folder() {
     let scripts = Scratch::new();
     let config = Scratch::new();
     scripts.package("fixture_mod", true, FIXTURE_MOD);
-    // the entry script runs once, not at every frame (`entryMode`)
-    let manifest = scripts.0.join("fixture_mod").join("mod.json");
-    let mut json: serde_json::Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
-    json["entryMode"] = serde_json::json!("once");
-    fs::write(&manifest, serde_json::to_vec(&json).unwrap()).unwrap();
     let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
     gpu.frame(&mut manager);
     gpu.frame(&mut manager);

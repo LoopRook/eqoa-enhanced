@@ -308,7 +308,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.map.view",
                     "unsupported",
-                    "native view contains all layers; circular images can crop corner marks",
+                    "the game's own view contains all layers; circular images can crop corner marks",
                 );
             }
             let size = arg.get::<Option<f32>>("size")?.unwrap_or(112.0);
@@ -373,7 +373,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                             lua,
                             "eqoa.map.view.project",
                             "unavailable",
-                            "native minimap has not been prepared",
+                            "the game's minimap has not been prepared",
                         ),
                     }
                 })?,
@@ -404,7 +404,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                             lua,
                             "eqoa.map.view.unproject",
                             "unavailable",
-                            "native minimap has not been prepared",
+                            "the game's minimap has not been prepared",
                         ),
                     }
                 })?,
@@ -484,7 +484,7 @@ pub(crate) fn draw(
                     s.canvas = Some(Rc::new(Canvas {
                         id: s.serial,
                         texture: device.create_texture(&wgpu::TextureDescriptor {
-                            label: Some("addon native minimap"),
+                            label: Some("mod native minimap"),
                             size: wgpu::Extent3d {
                                 width: dims.0,
                                 height: dims.1,
@@ -509,7 +509,7 @@ pub(crate) fn draw(
                 let tv = c.texture.create_view(&Default::default());
                 {
                     let _clear = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: Some("clear addon minimap"),
+                        label: Some("clear mod minimap"),
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                             view: &tv,
                             depth_slice: None,

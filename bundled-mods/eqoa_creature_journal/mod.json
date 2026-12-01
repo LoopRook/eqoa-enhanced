@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_creature_journal",
   "name": "EQOA Creature Journal",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": true,
   "capabilities": [
     "large_data",

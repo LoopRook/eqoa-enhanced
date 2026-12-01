@@ -341,9 +341,9 @@ class Suite:
             (config / name).write_text(text, encoding="utf-8")
         for m, opts in scene.options.items():      # a mod's switches are kept in addons/<its key>.json
             ls.write_json(config / "addons" / f"{addon_key(m)}.json", {"table": [[k, v] for k, v in opts.items()]})
-        ls.write_json(profiles / "Default.json", {"schemaVersion": 1, "enabled": enabled, "addons": {}, "layout": ""})
+        ls.write_json(profiles / "Default.json", {"schema_version": 1, "enabled": enabled, "addons": {}, "layout": ""})
         ls.write_json(profiles / "characters.json", {
-            "schemaVersion": 1, "characters": {self.host: {ls.CHARACTER.lower(): "Default"}}, "classes": {}})
+            "schema_version": 1, "characters": {self.host: {ls.CHARACTER.lower(): "Default"}}, "classes": {}})
 
     def run_client(self, scene, folder, patch=None, control=False):
         run_dir = self.dir / folder

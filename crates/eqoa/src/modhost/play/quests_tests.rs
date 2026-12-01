@@ -41,7 +41,6 @@ fn host_host(tag: &str) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![],
         api: Some("eqoa/1".to_string()),
-        entry_mode: Default::default(),
         capabilities_declared: true,
         requested_capabilities: vec![],
         extensions: Default::default(),

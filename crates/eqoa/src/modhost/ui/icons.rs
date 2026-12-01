@@ -883,7 +883,7 @@ pub fn log_icon_error(hash: u32, reason: &str) {
 
     let log_dir = crate::modhost::vm::folder::mods_dir();
     let _ = std::fs::create_dir_all(&log_dir);
-    let log_path = log_dir.join("addons_error.log");
+    let log_path = log_dir.join("mods_error.log");
     let line = format!(
         "[icon] 0x{:08X} ({}) {}
 ",

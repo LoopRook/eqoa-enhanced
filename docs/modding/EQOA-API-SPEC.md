@@ -1,6 +1,6 @@
 # Mod API: `eqoa/1`
 
-This is the reference for the native Lua mod API of the client, **as built**: every module, function, record, event and error a mod can rely on. It describes API version `eqoa/1`, revision 1.
+This is the reference for the Lua mod API of the client, **as built**: every module, function, record, event and error a mod can rely on. It describes API version `eqoa/1`, revision 1.
 
 - **New here?** Read [GETTING-STARTED.md](GETTING-STARTED.md) first and copy [the template](template/).
 - **Stable candidate.** `eqoa/1` is a stable candidate; final when the upstream client takes it. A guard test stops any supported name from disappearing or changing, and no breaking changes are expected. Any change before the final freeze is listed in the client's update notes. From the freeze on it only grows: nothing described here is renamed, removed or changed in meaning. [VERSIONING.md](VERSIONING.md) says exactly what that covers.
@@ -94,13 +94,11 @@ A mod is a folder in the client's `mods` folder (beside the program) that holds 
 
 ```json
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "my_first_mod",
   "name": "My First Mod",
-  "entry": "main.lua",
-  "entryMode": "once"
+  "entry": "main.lua"
 }
 ```
 
@@ -108,13 +106,11 @@ Every field the client reads:
 
 | Field | Required | Value | Meaning |
 |---|---|---|---|
-| `schemaVersion` | yes | `1` | The manifest format. |
-| `runtime` | yes | `"lua"` | |
+| `schema_version` | yes | `1` | The manifest format. |
 | `api` | yes | `"eqoa/1"` | The API version the mod is written for. |
 | `id` | yes | Letters, digits, `_`, `.`, `-` | The mod's identity: in settings, in other mods' `@id/` paths and `eqoa.mods.send`, and in logs. Keep it unique and never change it. |
 | `entry` | yes | A relative path inside the folder | The Lua file to run. |
 | `name` | no | string | The name shown to the player. Defaults to `id`. |
-| `entryMode` | no | `"once"` or `"frame"` | How the entry is run (§3). Defaults to `"frame"`, which exists for older code that runs every frame; **new mods should set `"once"`**. |
 | `enabled` | no | bool | Whether the mod starts enabled the first time the client sees it. Defaults to `false`. Once the player has chosen, the player's choice is used. |
 | `capabilities` | no | list of strings | What the mod declares it uses. Informational for reading functions; **required for acting**: `eqoa.actions.<name>` or `eqoa.actions.*` (§8), `eqoa.windows.takeover` (§7), `eqoa.map.waypoint` (§7). `"large_data"` asks for the larger Lua memory (§5). Shown to the player. |
 | `replaces` | no | list of strings (at most 32) | The game windows the mod replaces completely (window kinds, §7) and the HUD pieces it replaces (`hud.<piece>`). Needed for a scope `"all"` takeover; shown to the player. A name that is neither is an error. Naming a game window without also declaring `eqoa.windows.takeover` is reported as a warning and the mod still loads. |
@@ -123,7 +119,7 @@ Every field the client reads:
 | `commands` | no | list of identifiers (at most 32) | Commands other mods may send (§5). |
 | `permissions` | no | list of `"import"`, `"export"` | Asking the player for a file, writing one to the Desktop (§5). Shown to the player. |
 
-A manifest with a missing or wrong required field, an unknown `entryMode`, or an invalid entry in one of the lists is rejected: the mod does not appear, and Mods & Addons shows why. Unknown extra fields are ignored. If a folder holds both `manifest.json` and `mod.json`, `manifest.json` is read.
+A manifest with a missing or wrong required field, or an invalid entry in one of the lists, is rejected: the mod does not appear, and Mods & Addons shows why. The keys an earlier client read (`schemaVersion`, `runtime`, `entryMode`) are refused with a line saying what to do, not ignored: rename `schemaVersion` to `schema_version` and delete the other two. Other unknown fields are ignored. The manifest is the file `mod.json`; a file of another name is not read.
 
 A folder or a single `.lua` file without a manifest is not a mod: it does not load, and Mods & Addons lists it with a line saying it has no manifest and no way to enable it.
 
@@ -170,7 +166,7 @@ Asking is free: it never writes a diagnostic. `supported` means the name works; 
 When a mod reads an unknown name, calls something unsupported, passes a bad argument, fails in a handler or is refused a permission, the client records a diagnostic, also when the mod's own code caught the failure with `pcall`. Quiet outcomes are not diagnosed: `not_in_world`, `unavailable`, `not_found`, `busy` and `stale_handle` are ordinary answers.
 
 - **In the game:** Mods & Addons shows `[Warnings: N]` beside the mod and the messages at the bottom of the window. A mod whose code failed outright shows "Failed — reload to retry".
-- **On disk:** `addons_error.log` in the `mods` folder holds the same messages. For an API diagnostic the line is a small JSON object with the mod's id, the name (`symbol`), the error code, the message and how often it happened.
+- **On disk:** `mods_error.log` in the `mods` folder holds the same messages. For an API diagnostic the line is a small JSON object with the mod's id, the name (`symbol`), the error code, the message and how often it happened.
 - The game's own log, `eqoa.log`, holds what the mod wrote with `eqoa.log.write`.
 
 Repeats of the same diagnostic (same name, same code) are counted, not repeated. Design intent, not part of the promise: a repeat is written again at most once a minute; a mod may raise a limited number of distinct diagnostics (256, and at most 16 new ones a second after a burst of 32) before the rest are counted in one overflow line; the window keeps the latest 128; the log file is rotated at 5 MiB.
@@ -179,8 +175,7 @@ Repeats of the same diagnostic (same name, same code) are counted, not repeated.
 
 ### How the entry runs
 
-- **`"entryMode": "once"`** The entry file runs once each time the mod is enabled. It registers handlers and returns. Drawing happens in a `render` handler. This is the mode for new mods.
-- **`"entryMode": "frame"`** (the default) The entry file runs every drawn frame and may draw directly; there is no `render` event, and subscribing to it is refused with `invalid_argument`. All other events work. Code in this mode must guard anything it wants to do only once.
+The entry file runs once each time the mod is enabled. It registers handlers and returns. Drawing happens in a `render` handler.
 
 Life cycle:
 
@@ -848,9 +843,9 @@ Operating a window (rows, dialogs, text boxes) is done with actions (§8).
 |---|---|
 | `eqoa.social.friends()` | `Friend[] = {id:int, name:string, online:bool, class_id:int, class_name:string?, race_id:int, race_name:string?, level:int, world:string}`. |
 | `eqoa.social.ignored()` | `Ignored[] = {id:uint, name:string}`. |
-| `eqoa.social.friend_request()` | `FriendRequest = {id:uint, name:string, seconds_remaining:number, duration:number}` for an active incoming friend request (held or native), or `nil, nil`. |
+| `eqoa.social.friend_request()` | `FriendRequest = {id:uint, name:string, seconds_remaining:number, duration:number}` for an active incoming friend request (held by a mod or the game's own), or `nil, nil`. |
 | `eqoa.guild.get()` | `Guild = {in_guild:bool, name:string, motd:string, show_chat:bool, self_rank:int?, self_rank_name:string?, can_invite:bool, can_set_motd:bool, members:GuildMember[]}`. Each `GuildMember = {id:int, name:string, class_id:int, class_name:string?, race_id:int, race_name:string?, level:int, rank:int, rank_name:string, online:bool, can_promote:bool, can_demote:bool, can_kick:bool}`. |
-| `eqoa.guild.invite()` | `GuildInvite = {inviter_id:uint, inviter:string, guild:string, seconds_remaining:number, duration:number}` for an active incoming guild invitation (held or native), or `nil, nil`. |
+| `eqoa.guild.invite()` | `GuildInvite = {inviter_id:uint, inviter:string, guild:string, seconds_remaining:number, duration:number}` for an active incoming guild invitation (held by a mod or the game's own), or `nil, nil`. |
 | `eqoa.who.get()` | `WhoState = {pending:bool, received:uint, entries:WhoEntry[]}` with `WhoEntry = {id:uint, name:string, race_id:int, race_name:string?, class_id:int, class_name:string?, level:int}`. |
 | `eqoa.who.request()` | `RequestId`. Sends the game's Who request; results arrive via `who.result` and `eqoa.who.get()`. Needs `eqoa.who.request`. |
 | `eqoa.lfg.get()` | `LfgState = {available:bool, busy:bool, registered:bool?, invites_open:bool?, members_invite:bool?, default_min_level:int, default_max_level:int, entries:LfgEntry[]}` with `LfgEntry = {id:uint, name:string, race_id:int, race_name:string?, class_id:int, class_name:string?, level:int, world_id:int, position:Vec3}`. `available` is false on servers that do not offer group search. |
@@ -867,9 +862,9 @@ A mod can keep the game's corpse, merchant or bank window from appearing while i
 | `eqoa.windows.release(kind:string?)` | `true` if the mod held it. With no argument, releases every kind the mod holds. |
 | `eqoa.windows.taken(kind:string?)` | Whether any mod holds a claim on `kind`. With no argument: `{loot:bool, merchant:bool, bank:bool, raid_ready:bool, raid_roll:bool, text_dialog:bool, response_dialog:bool, group_invite:bool, revive_offer:bool, summon_offer:bool, friend_request:bool, guild_invite:bool, trade_ask:bool, trade:bool, duel_invite:bool, duel:bool, blacksmith:bool, mercenary_items:bool, mercenary_spells:bool, dye_picker:bool, fishing:bool, start_menu:bool, chat_entry:bool, map:bool, holders:table}`, where `holders` maps each held kind to the holding mod's id. |
 
-While a mod holds `"raid_ready"` or `"raid_roll"`, that strip is not drawn and takes no native keys or clicks, while its expiration timer keeps running. If the holder releases the claim, is disabled or fails, or the player turns on **Use the game's windows**, the native strip draws and responds again at once.
+While a mod holds `"raid_ready"` or `"raid_roll"`, that strip is not drawn and takes none of the game's keys or clicks, while its expiration timer keeps running. If the holder releases the claim, is disabled or fails, or the player turns on **Use the game's windows**, the native strip draws and responds again at once.
 
-While a mod holds `"friend_request"` or `"guild_invite"`, an incoming request is hidden before the native prompt draws and opens a server-origin window session of that kind. The client tracks the game's 45-second timeout: if the player has not answered within 45 seconds, the client refuses the request with the game's own refusal message and closes the session with `reason = "timeout"`. Releasing the claim, turning on **Use the game's windows**, or calling `eqoa.windows.pass` hands the request back to the game's own prompt (preserving remaining time) if in plain play, or refuses it cleanly if another window is up, on death, or when leaving the world so a request is never left hanging. Zoning, a teleport, a new world entry or a lost connection refuse a held request to the server too, with the game's own refusal. A mod whose `render`, `windows.key` or `windows.session` handler fails loses its claims (as when it is disabled), so a held request goes back to the game's own prompt with its remaining time and later requests are the game's.
+While a mod holds `"friend_request"` or `"guild_invite"`, an incoming request is hidden before the game's own prompt draws and opens a server-origin window session of that kind. The client tracks the game's 45-second timeout: if the player has not answered within 45 seconds, the client refuses the request with the game's own refusal message and closes the session with `reason = "timeout"`. Releasing the claim, turning on **Use the game's windows**, or calling `eqoa.windows.pass` hands the request back to the game's own prompt (preserving remaining time) if in plain play, or refuses it cleanly if another window is up, on death, or when leaving the world so a request is never left hanging. Zoning, a teleport, a new world entry or a lost connection refuse a held request to the server too, with the game's own refusal. A mod whose `render`, `windows.key` or `windows.session` handler fails loses its claims (as when it is disabled), so a held request goes back to the game's own prompt with its remaining time and later requests are the game's.
 
 **A claim lasts until the world changes.** Every claim, of every kind and scope (the hidden corpse, merchant and bank, the raid strips, the NPC dialogs and offers, the requests, trade, duel and blacksmith, the server windows, the Start menu, the chat line and the map), ends when the character leaves a world: a zone, a teleport, a new world entry, a lost connection. So does the hidden session it held. No event of its own says so: `world.leaving` is the signal. A mod that wants a kind in the next world claims it again on `world.entered` (or on `state.reset` with `in_world = true`); asking for a kind it already holds is a no-op that succeeds. Mods do this.
 
@@ -1555,7 +1550,7 @@ A step's fields are not always named as the function's arguments are (`kind` is 
 
 A mod runs in its own Lua 5.1 state, apart from other mods and from the game's memory.
 
-**What Lua has.** The base functions (`pairs`, `ipairs`, `pcall`, `type`, `tostring`, `setmetatable`, `select`, `unpack`, ...), `string`, `table`, `math`, and `require`. From `os` only `clock`, `date`, `remove` and `rename`; from `io` only `io.open` in text modes `"r"` and `"w"` (both work on the mod's private files, like `eqoa.files`). There is no `debug`, `coroutine`, `load`, `loadstring`, `dofile`, `loadfile`, `xpcall`, `collectgarbage`, FFI or native library loading. An instruction or memory limit cannot be swallowed with `pcall`.
+**What Lua has.** The base functions (`pairs`, `ipairs`, `pcall`, `type`, `tostring`, `setmetatable`, `select`, `unpack`, ...), `string`, `table`, `math`, and `require`. From `os` only `clock`, `date`, `remove` and `rename`; from `io` only `io.open` in text modes `"r"` and `"w"` (both work on the mod's private files, like `eqoa.files`). There is no `debug`, `coroutine`, `load`, `loadstring`, `dofile`, `loadfile`, `xpcall`, `collectgarbage`, FFI or loading a library. An instruction or memory limit cannot be swallowed with `pcall`.
 
 **`require`** loads Lua source text from the mod's own folder and its `modules/` folder (and the shared `modules/` folder of the `mods` folder), up to 1 MiB a file (design intent), never bytecode. `require("eqoa")`, `require("eqoa.<module>")` and `require("bit")` return the built-in tables.
 

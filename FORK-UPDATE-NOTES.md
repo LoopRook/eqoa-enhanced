@@ -10,6 +10,29 @@ Upstream changes remain in UPDATE-NOTES.md.
   `eqoa.imgui.WindowFlags` and `eqoa.imgui.Cond`; the other enum globals moved the same way (`ImGuiCol` is `eqoa.imgui.Col`, and so on), `ImVec2.new` and `ImVec4.new` are `eqoa.imgui.vec2` and `eqoa.imgui.vec4`, and a draw list's methods are listed as `eqoa.imgui.DrawList.<Name>`. The mods
   that ship with the client are updated; a mod of your own: replace `ImGui.` with `eqoa.imgui.` (or `local ui = eqoa.imgui`).
 
+### The manifest, for mod authors
+
+- **`mod.json` has three changes; update your mod's manifest.** `schemaVersion` is now `schema_version`; the `runtime` key is gone
+  (every mod is Lua); the `entryMode` key is gone (a mod's entry always runs once: register handlers and draw in a `render`
+  handler, as the reference says). A manifest that still has one of the old keys is refused with a line in Mods & Addons saying
+  what to do. The file must be named `mod.json`: `manifest.json` is no longer read. All the mods that ship with the client are
+  updated; a mod of yours that has `"entryMode": "once"` only has to delete the line.
+- Error texts say "mod" where they said "addon", and no longer say "spike"; the diagnostic log of the mods folder is
+  `mods_error.log` (it was `addons_error.log`).
+
+### What starts fresh, for players
+
+- **Files an earlier client wrote for the mods are not read any more; they start fresh.** If you last played a build from
+  before the profiles, or any build that wrote the older version key, then after this update: which mods you had turned on
+  (`state.json`), your mod profiles (their saved mod settings and window layout) and which profile each character uses
+  start empty. Turn your mods on again once (Mods & Addons), and your settings come back as you set them. Settings a mod
+  saved in the older per-mod files are not imported into the Default profile, and the window layout file of the older
+  client (`imgui.ini`) is not either.
+- **Mod key bindings kept in the game's own `keys.opt` are not moved to `mod-keys.opt` any more** (the Map Search keys of
+  the older builds): bind them again in Controls. A key you saved for a mod stays exactly as saved: the client no longer
+  moves a saved F10 or F4 back to a default.
+- Nothing you saved under the present version key is touched.
+
 ### Chat history and the Stats Box action, for mod authors
 
 - **`eqoa.ChatHistory()` is retired; listen to the `chat.history_scroll` event.** The event is the host's now (the same in

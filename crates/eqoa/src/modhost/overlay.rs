@@ -335,7 +335,7 @@ impl Runtime {
                 {
                     self.error = Some(e.to_string());
                     crate::modhost::api::window_sessions::mods_stopped("ended");
-                    crate::say(&format!("Addons: {e}"));
+                    crate::say(&format!("Mods: {e}"));
                 }
                 if self.error.is_none() {
                     keyboard = active.context.io().want_capture_keyboard();
@@ -576,7 +576,7 @@ impl Runtime {
                 Launch::Managed => match Active::new(&self.paths, window, device, queue, format) {
                     Ok(active) => self.graphics = Some(Graphics::Managed(Box::new(active))),
                     Err(e) => {
-                        crate::say(&format!("Addons: {e}"));
+                        crate::say(&format!("Mods: {e}"));
                         self.error = Some(e);
                     }
                 },
@@ -617,7 +617,7 @@ impl Runtime {
                         active.manager.suspend_sound();
                         crate::modhost::ui::hud_claims::publish(false);
                         self.want_mouse = false;
-                        crate::say(&format!("Addons paused: {e}"));
+                        crate::say(&format!("Mods paused: {e}"));
                         // No mod window is drawn now, so none holds a session, a question or the controller
                         crate::modhost::api::window_sessions::mods_stopped("ended");
                         self.error = Some(e);
@@ -669,7 +669,7 @@ impl Runtime {
             active.manager.shutdown();
             active.manager.flush_profile(&mut active.context, true);
             if let Err(e) = active.platform.detach_window(&mut active.context) {
-                crate::say(&format!("Addons: {e}"));
+                crate::say(&format!("Mods: {e}"));
             }
         }
         self.graphics = None;
@@ -1105,7 +1105,7 @@ fn controls(
         }
         let entries=manager.entries();
         let entries_all: Vec<(String, String)> = entries.iter().map(|e| (e.metadata.id.clone(), e.metadata.name.clone())).collect();
-        if entries.is_empty() {ui.text_wrapped("No addons found. Open Mods Folder in Options to add Lua files or addon folders, then rescan.");}
+        if entries.is_empty() {ui.text_wrapped("No mods found. Open Mods Folder in Options to add Lua files or mod folders, then rescan.");}
         for entry in entries {
             ui.separator();ui.text(format!("{} ({})",entry.metadata.name,entry.metadata.id));
             ui.text(match entry.status {crate::modhost::manager::Status::Disabled=>"Disabled",crate::modhost::manager::Status::Enabled=>"Enabled",crate::modhost::manager::Status::Failed=>"Failed — reload to retry"});
@@ -1132,7 +1132,7 @@ fn controls(
                 if ui.button(format!("Save profile##{id}")) {actions.push(Action::Save(id.clone()));}
                 ui.same_line();if ui.button(format!("Load profile##{id}")) {actions.push(Action::Load(id.clone()));}
             }
-            if !entry.initialized {ui.text("Enable this addon to initialize its settings.");}
+            if !entry.initialized {ui.text("Enable this mod to initialize its settings.");}
         }
         for diagnostic in manager.diagnostics() {
             ui.separator();ui.text_wrapped(format!("{}{}",diagnostic.id.as_ref().map(|id|format!("{id}: ")).unwrap_or_default(),diagnostic.message));
@@ -1295,7 +1295,7 @@ mod tests {
         fn native(&self, source: &str) {
             fs::create_dir(self.0.join("a")).unwrap();
             fs::write(self.0.join("a/main.lua"), source).unwrap();
-            fs::write(self.0.join("a/mod.json"),r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"a","name":"a","entry":"main.lua","enabled":true}"#).unwrap();
+            fs::write(self.0.join("a/mod.json"),r#"{"schema_version":1,"api":"eqoa/1","id":"a","name":"a","entry":"main.lua","enabled":true}"#).unwrap();
         }
     }
     impl Drop for Scratch {
@@ -1488,7 +1488,7 @@ mod tests {
         assert_eq!(crate::modhost::ui::pointer::claim_count(), 0);
         assert_eq!(crate::modhost::api::guides::guide_count(), 0);
         let flushed =
-            saved_addon().expect("device recovery must flush the old runtime's addon state");
+            saved_addon().expect("device recovery must flush the old runtime's mod state");
         assert_eq!(field(&flushed, "option"), "changed", "flushed: {flushed}");
         assert_eq!(
             field(&flushed, "saves"),
@@ -1762,7 +1762,7 @@ mod tests {
         crate::modhost::ui::input::testing_text_capture(true);
         let took_press = edge(&mut runtime, 1, ElementState::Pressed);
         crate::modhost::ui::input::testing_text_capture(false);
-        assert!(took_press, "an addon editor took the scripted press");
+        assert!(took_press, "a mod editor took the scripted press");
         assert!(
             edge(&mut runtime, 1, ElementState::Released),
             "release follows its press owner"

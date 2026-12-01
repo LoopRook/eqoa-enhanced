@@ -15,14 +15,14 @@ fn entry_of(dir: &Path, name: &str) -> Option<String> {
 pub(crate) fn write_mod_json(dir: &Path) -> bool {
     let name = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let manifest = dir.join("mod.json");
-    if manifest.exists() || dir.join("manifest.json").exists() {
+    if manifest.exists() {
         return false;
     }
     let Some(entry) = entry_of(dir, &name) else {
         return false;
     };
     let json = serde_json::json!({
-        "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": name, "name": name, "entry": entry,
+        "schema_version": 1, "api": "eqoa/1", "id": name, "name": name, "entry": entry,
     });
     fs::write(manifest, serde_json::to_vec(&json).unwrap()).unwrap();
     true

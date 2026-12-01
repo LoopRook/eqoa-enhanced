@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_mail",
   "name": "EQOA Mail",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": false,
   "provides": [
     "Mail window (Shift+M)"

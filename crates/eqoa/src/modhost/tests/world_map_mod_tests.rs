@@ -4,7 +4,7 @@
 //! Each test names its negative control: what it would see if the change were not there.
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
+use crate::modhost::vm::discovery::{DiscoveredAddon, Extensions};
 use crate::modhost::vm::host::Host;
 use crate::modhost::ui::input;
 use crate::modhost::api::core::{CORE, Core};
@@ -41,7 +41,6 @@ fn addon() -> DiscoveredAddon {
         module_dirs: vec![root()],
         resource_dirs: vec![root()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: list("capabilities"),
         extensions: Extensions { replaces: list("replaces"), provides: list("provides"), ..Default::default() },
@@ -838,7 +837,6 @@ fn round_minimap_goes_while_the_world_map_window_is_up_and_returns_when_it_close
         module_dirs: vec![round_root.clone()],
         resource_dirs: vec![round_root.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: rm["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect(),
         extensions: Extensions::default(),

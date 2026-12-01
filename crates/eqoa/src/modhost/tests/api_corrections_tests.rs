@@ -14,7 +14,7 @@ fn status(host: &Host, path: &str) -> String {
 }
 
 fn mod_host(id: &str) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     let root = crate::test_build::example_mods::dir("eqoa_stats_box"); // any mod's folder: the stats window mod, kept as an example
     Host::for_addon(&DiscoveredAddon {
         id: id.into(),
@@ -25,7 +25,6 @@ fn mod_host(id: &str) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: Vec::new(),
         extensions: Default::default(),
