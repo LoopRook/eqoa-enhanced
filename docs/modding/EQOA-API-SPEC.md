@@ -158,7 +158,7 @@ Mods & Addons lists each mod with its name and id, its state (Disabled, Enabled,
 
 - `status` is `"supported"`, `"partial"` (a module whose members differ), `"not_yet"`, `"unsupported"` or `"unknown"`.
 - `revision` is 1 for a name that is supported or partial and 0 otherwise.
-- `round` is the development round the name came from (§11); it is history, not something to test. Test `status`, or `eqoa.revision`.
+- `round` is the API revision in which the name arrived (§11). It is a record of arrival, not something to test: test `status`, or `eqoa.revision`.
 - `reason` says why a name is not supported. `children` lists the names directly below.
 
 Paths are the names on this page: a module (`eqoa.player`), a function (`eqoa.player.get`), a field of a record (`eqoa.player.Player.level`), an event (`eqoa.events.cooldown.started`) and its fields (`eqoa.events.cooldown.started.data.lockout`), an ImGui function (`ImGui.Begin`, also `eqoa.imgui.Begin`).
@@ -1641,7 +1641,7 @@ Mod keys are saved by the client per player, separately from the game's own keys
 
 ## 11. The `round` number
 
-`Capability.round` and the "Since round" column of the support table give the development round a name was built in. It is history: a mod should test `status` or `eqoa.revision`, never the round.
+`Capability.round` (the "Since round" column of the support table) is the API revision in which the name arrived. A mod should test `status` or `eqoa.revision`, never `round`.
 
 ## 12. What the client cannot give
 
