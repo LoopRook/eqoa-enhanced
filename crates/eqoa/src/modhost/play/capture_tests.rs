@@ -2346,8 +2346,8 @@ fn power_subscription_is_upstreams_row_alone_whatever_the_mana_mod_says() {
     p.session.conn = Some(usize::MAX);
     p.session.power_bars_offer = true;
     for (enabled, switched_on) in [(true, true), (true, false), (false, true), (false, false), (true, true)] {
-        options::set_addon_enabled("bars_mod", enabled);
-        assert!(options::set_toggle("bars_mod", "mana_bars", switched_on));
+        options::set_addon_enabled("eqoa_mana_bars", enabled);
+        assert!(options::set_toggle("eqoa_mana_bars", "mana_bars", switched_on));
         p.session.power_bars = vec![(42, 127)];
         let sends = p.session.sends_lost;
         begin_iteration(&mut p, false);

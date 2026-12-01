@@ -1310,7 +1310,7 @@ fn failed_option_saves_leave_a_plain_mod_option_unchanged_and_diagnose() {
     crate::modhost::ui::toggles::set_storage_root(None);
     crate::settings::testing::reset(true);
     crate::modhost::ui::toggles::reset_in_memory();
-    let host = option_test_host("bars_mod");
+    let host = option_test_host("eqoa_mana_bars");
     host.execute(
         r#"
         eqoa.options.toggle({id='mana_bars',default=true})
@@ -1322,8 +1322,8 @@ fn failed_option_saves_leave_a_plain_mod_option_unchanged_and_diagnose() {
     .unwrap();
     assert!(!crate::modhost::ui::toggles::toggle_by_item(2002));
     assert_eq!(crate::modhost::ui::toggles::value_by_item(2002), Some(true));
-    assert!(!crate::modhost::ui::toggles::set_toggle("bars_mod", "mana_bars", false));
-    assert_eq!(crate::modhost::ui::toggles::get_toggle("bars_mod", "mana_bars"), Some(true));
+    assert!(!crate::modhost::ui::toggles::set_toggle("eqoa_mana_bars", "mana_bars", false));
+    assert_eq!(crate::modhost::ui::toggles::get_toggle("eqoa_mana_bars", "mana_bars"), Some(true));
     let logs = host.drain_logs().unwrap();
     assert!(logs.iter().any(|line| line.contains("eqoa.options.set") && line.contains("io_error")), "said: {logs:?}");
     // positive control: the same calls work once storage is writable
@@ -1371,11 +1371,11 @@ fn option_and_bind_names_never_redirect_caller_identity() {
         // nothing was redirected to a stats window mod: it has no option and no key (it is not running, and since it
         // has no built-in row either)
         assert_eq!(
-            crate::modhost::ui::toggles::get_toggle("panel_mod", "stats_box"),
+            crate::modhost::ui::toggles::get_toggle("eqoa_stats_box", "stats_box"),
             None
         );
         assert_eq!(
-            crate::modhost::controls::get_key("panel_mod", "toggle"),
+            crate::modhost::controls::get_key("eqoa_stats_box", "toggle"),
             None
         );
     }
@@ -1393,38 +1393,38 @@ fn explicit_foreign_option_reads_respect_enabled_state_without_fallback() {
     crate::settings::testing::reset(false);
     crate::modhost::ui::toggles::set_storage_root(None);
     crate::modhost::ui::toggles::reset_in_memory();
-    let host = option_test_host("target_bar_mod");
+    let host = option_test_host("eqoa_target_of_target");
     host.execute(
         r#"
         assert(eqoa.options.get('mana_bars') == nil)
-        assert(eqoa.options.get('mana_bars','bars_mod') == true)
-        assert(eqoa.options.get('missing','bars_mod') == nil)
+        assert(eqoa.options.get('mana_bars','eqoa_mana_bars') == true)
+        assert(eqoa.options.get('missing','eqoa_mana_bars') == nil)
     "#,
     )
     .unwrap();
     assert!(crate::modhost::ui::toggles::effective_toggle(
-        "bars_mod",
+        "eqoa_mana_bars",
         "mana_bars"
     ));
-    crate::modhost::ui::toggles::set_addon_enabled("bars_mod", false);
+    crate::modhost::ui::toggles::set_addon_enabled("eqoa_mana_bars", false);
     assert!(!crate::modhost::ui::toggles::effective_toggle(
-        "bars_mod",
+        "eqoa_mana_bars",
         "mana_bars"
     ));
     assert_eq!(
-        crate::modhost::ui::toggles::get_toggle("bars_mod", "mana_bars"),
+        crate::modhost::ui::toggles::get_toggle("eqoa_mana_bars", "mana_bars"),
         Some(true)
     );
-    host.execute("assert(eqoa.options.get('mana_bars','bars_mod') == false)")
+    host.execute("assert(eqoa.options.get('mana_bars','eqoa_mana_bars') == false)")
         .unwrap();
-    crate::modhost::ui::toggles::set_addon_enabled("bars_mod", true);
+    crate::modhost::ui::toggles::set_addon_enabled("eqoa_mana_bars", true);
     assert!(crate::modhost::ui::toggles::set_toggle(
-        "bars_mod",
+        "eqoa_mana_bars",
         "mana_bars",
         false
     ));
     assert!(!crate::modhost::ui::toggles::effective_toggle(
-        "bars_mod",
+        "eqoa_mana_bars",
         "mana_bars"
     ));
     crate::modhost::ui::toggles::reset_in_memory();
