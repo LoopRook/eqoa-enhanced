@@ -89,11 +89,20 @@ pub(crate) const MANAGER_ID: &str = "mods_addons";
 pub(crate) const MANAGER_LABEL: &str = "Mods & Addons";
 pub(crate) const MANAGER_DEFAULT_KEY: &str = "shift+f10";
 
-/// Saved keys that were the default of a bundled binding until upstream's sync of gave the key to the
-/// game (F10 is Settings, F4 the Stat Window): (mod, binding, key). The save is dropped, once, while the game
-/// still has the key, and the binding is on its default again (the manager's is Shift+F10, Map Search's
-/// "Clear map guide" has none). A key the player chose himself, or one the game gave up, is kept.
-const KEYS_TAKEN_BY_THE_GAME: &[(&str, &str, &str)] = &[(MANAGER_ADDON, MANAGER_ID, "f10"), ("eqoa_map_search", "clear", "f4")];
+/// Saved keys that were the default of a binding until the game took the key (F10 is Settings): (mod, binding, key).
+/// The manager's is the host's own; the build lists its own mods' (`build_slots::keys_taken`). The save is dropped,
+/// once, while the game still has the key, and the binding is on its default again (the manager's is Shift+F10). A key
+/// the player chose himself, or one the game gave up, is kept.
+const KEYS_TAKEN_BY_THE_GAME: &[(&str, &str, &str)] = &[(MANAGER_ADDON, MANAGER_ID, "f10")];
+
+/// The old key of a binding that the game took: the host's, then the build's.
+fn key_taken_by_the_game(addon: &str, id: &str) -> Option<&'static str> {
+    KEYS_TAKEN_BY_THE_GAME
+        .iter()
+        .chain(crate::modhost::build_slots::keys_taken())
+        .find(|(a, i, _)| (*a, *i) == (addon, id))
+        .map(|&(_, _, old)| old)
+}
 
 /// Whether the client is somewhere the Mods & Addons window would not be shown or usable (the
 /// loading screen, the full map, a world change; at character select and with a game window up
@@ -184,7 +193,7 @@ pub fn register(addon: &str, id: &str, default_key: &str, description: &str) -> 
     let game = crate::settings::with_binds(Clone::clone);
     let mut binds = MOD_BINDS.lock().unwrap();
     let mut stored = load_saved_key(addon, id);
-    if let Some(&(_, _, old)) = KEYS_TAKEN_BY_THE_GAME.iter().find(|(a, i, _)| (*a, *i) == (addon, id)) {
+    if let Some(old) = key_taken_by_the_game(addon, id) {
         // once: the first time this binding is registered after the key went to the game, whatever the interface in use
         // then; a key bound afterwards is the player's, whichever interface is in use at a restart
         if !taken_settled(addon, id) {
@@ -1169,17 +1178,12 @@ pub(crate) fn migrate_legacy_keys() -> Result<(), String> {
     migrate_key_text(&legacy, &saved, write_config)
 }
 
+/// A line the older keys file kept under a name the build used before the mods' own (`build_slots::legacy_keys`).
 fn native_mod_key(line: &str) -> bool {
-    ["key.stats_box=", "key.map_search=", "key.map_stop="]
-        .iter()
-        .any(|prefix| line.starts_with(prefix))
+    crate::modhost::build_slots::legacy_keys().iter().any(|(old, _)| line.starts_with(old))
 }
 fn migrated_line(line: &str) -> Option<String> {
-    for (old, new) in [
-        ("key.stats_box=", "mod.eqoa_stats_box.toggle="),
-        ("key.map_search=", "mod.eqoa_map_search.open="),
-        ("key.map_stop=", "mod.eqoa_map_search.clear="),
-    ] {
+    for &(old, new) in crate::modhost::build_slots::legacy_keys() {
         if let Some(key) = line.strip_prefix(old) {
             return Some(format!("{new}{key}"));
         }
@@ -1241,11 +1245,10 @@ fn load_saved_key(addon: &str, id: &str) -> Option<String> {
         if let Some(value) = text.lines().find_map(|line| line.strip_prefix(&prefix)) {
             return Some(normalize_key(&value.trim().to_ascii_lowercase()));
         }
-        if file == LEGACY_KEYS_FILE && addon == "eqoa_stats_box" && id == "toggle" {
-            if let Some(value) = text
-                .lines()
-                .find_map(|line| line.strip_prefix("key.stats_box="))
-            {
+        // a binding the build kept under an older name in the older file, not yet moved across
+        if file == LEGACY_KEYS_FILE {
+            let old = crate::modhost::build_slots::legacy_keys().iter().find(|(_, now)| *now == prefix).map(|(old, _)| *old);
+            if let Some(value) = old.and_then(|old| text.lines().find_map(|line| line.strip_prefix(old))) {
                 return Some(normalize_key(&value.trim().to_ascii_lowercase()));
             }
         }
@@ -1325,6 +1328,7 @@ mod tests {
 
     #[test]
     fn round4b_review_key_migration_keeps_existing_mod_collision() {
+        crate::modhost::build_slots::use_test_build();
         let mut files = std::collections::HashMap::new();
         migrate_key_text(
             b"key.map_search=f8\n",
@@ -1350,6 +1354,7 @@ mod tests {
 
     #[test]
     fn round4b_migration_keeps_rebound_search_and_stop_keys() {
+        crate::modhost::build_slots::use_test_build();
         let legacy = b"key.map_search=f8\nkey.map_stop=f9\nkey.jump=space\n";
         let mut files = std::collections::HashMap::new();
         migrate_key_text(legacy, b"mod.eqoa_map_search.clear=\n", |name, bytes| {
@@ -1373,6 +1378,7 @@ mod tests {
 
     #[test]
     fn legacy_mod_key_migration_writes_destination_before_cleanup_and_retries() {
+        crate::modhost::build_slots::use_test_build();
         use std::collections::HashMap;
         let old = b"key.jump=space\nmod.third_party.open=f9\nkey.stats_box=j\nmod.eqoa_stats_box.toggle=f8\n";
         let saved = b"mod.third_party.open=f12\nmod.another.open=\n";
@@ -1448,6 +1454,7 @@ mod tests {
 
     #[test]
     fn round4b_gate_native_search_bind_rows_are_removed() {
+        crate::modhost::build_slots::use_test_build();
         assert!(row_named("map_search").is_none());
         assert!(row_named("map_stop").is_none());
     }
@@ -1490,6 +1497,7 @@ mod tests {
     /// DOES register that binding gets the saved key (so the line is read when asked for, and only then).
     #[test]
     fn a_saved_key_for_a_binding_no_mod_registers_is_unused_and_blocks_nothing() {
+        crate::modhost::build_slots::use_test_build();
         crate::settings::testing::reset(false);
         reset_in_memory();
         crate::settings::testing::put(KEYS_FILE, b"mod.eqoa_stats_box.toggle=f2
@@ -1511,6 +1519,7 @@ mod tests {
 
     #[test]
     fn retained_keys_round_trip_with_mod_key_and_restart() {
+        crate::modhost::build_slots::use_test_build();
         crate::settings::testing::reset(false);
         reset_in_memory();
         crate::settings::testing::put("keys.opt", b"key.attack=q\nkey.hide_ui=z\n");
@@ -1670,6 +1679,7 @@ mod tests {
     /// the player chose, or one the game gave up, stays.
     #[test]
     fn sync_old_default_keys_the_game_has_now_go_back_to_their_defaults() {
+        crate::modhost::build_slots::use_test_build();
         crate::settings::testing::reset(false);
         reset_in_memory();
         crate::settings::testing::put(KEYS_FILE, format!("mod.{}.mods_addons=f10
@@ -1703,6 +1713,7 @@ mod.eqoa_map_search.clear=f6
     /// restart (where the game's Settings has F10 too) wiped the player's own F10.
     #[test]
     fn sync_the_old_key_drop_is_once_and_a_later_f10_in_either_interface_stays() {
+        crate::modhost::build_slots::use_test_build();
         interface(true);
         crate::settings::testing::put(KEYS_FILE, format!("mod.{}.mods_addons=f10
 mod.eqoa_map_search.clear=f4
@@ -1733,6 +1744,7 @@ mod.eqoa_map_search.clear=f4
     /// marker is written even for a binding that had nothing saved, so a key bound later is the player's.
     #[test]
     fn sync_the_old_key_drop_also_runs_first_in_the_controller_and_marks_a_binding_with_no_save() {
+        crate::modhost::build_slots::use_test_build();
         interface(false);
         crate::settings::testing::put(KEYS_FILE, format!("mod.{}.mods_addons=f10
 ", MANAGER_ADDON).as_bytes());
@@ -1944,5 +1956,34 @@ mod.eqoa_map_search.clear=f4
         assert!(each < std::time::Duration::from_micros(100), "{each:?} a call");
         crate::settings::testing::reset(false);
         reset_in_memory();
+    }
+
+    /// A host given no slots knows no mod's key: the build's older key names are not migrated and its saved F4 is
+    /// not taken back (only the manager's F10 is the host's own). The control: the same input with this build's slots.
+    #[test]
+    fn a_host_with_no_slots_migrates_no_older_key_and_takes_back_only_the_managers() {
+        use crate::modhost::build_slots::{NEUTRAL, Scoped};
+        let legacy = b"key.map_search=f8
+key.stats_box=j
+key.jump=space
+";
+        let migrate = || {
+            let mut writes = Vec::new();
+            migrate_key_text(legacy, b"", |name, bytes| {
+                writes.push((name.to_string(), bytes.to_vec()));
+                Ok(())
+            })
+            .unwrap();
+            writes
+        };
+        {
+            let _empty = Scoped::new(NEUTRAL);
+            assert!(migrate().is_empty(), "no slot, no migration: nothing is written");
+            assert_eq!(key_taken_by_the_game(MANAGER_ADDON, MANAGER_ID), Some("f10"), "the manager's is the host's");
+            assert_eq!(key_taken_by_the_game("any_mod", "clear"), None);
+        }
+        crate::modhost::build_slots::use_test_build();
+        assert!(!migrate().is_empty(), "control: this build's slots migrate its older keys");
+        assert!(key_taken_by_the_game("eqoa_map_search", "clear").is_some(), "control: and list a key the game took");
     }
 }

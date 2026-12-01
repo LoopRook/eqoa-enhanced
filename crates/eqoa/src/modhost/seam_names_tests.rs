@@ -345,3 +345,100 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         assert!(host_lines_naming_the_project(line).is_empty(), "{line} is not caught");
     }
 }
+
+/// The lines of `source` that are not test code: an item marked `#[cfg(test)]` (a module, a function, a `use`) and the
+/// attributes before it are left out, to the end of its braces or its `;`.
+fn non_test_lines(source: &str) -> Vec<(usize, String)> {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let t = lines[i].trim_start();
+        if t.starts_with("#[cfg(test)]") || t.starts_with("#[cfg(all(test") {
+            let (mut j, mut depth, mut started) = (i + 1, 0i32, false);
+            while j < lines.len() {
+                let u = lines[j];
+                if !started && u.trim_start().starts_with("#[") {
+                    j += 1;
+                    continue;
+                }
+                depth += u.matches('{').count() as i32 - u.matches('}').count() as i32;
+                started |= u.contains('{');
+                if (started && depth <= 0) || (!started && u.trim_end().ends_with(';')) {
+                    break;
+                }
+                j += 1;
+            }
+            i = j + 1;
+            continue;
+        }
+        out.push((i + 1, lines[i].to_string()));
+        i += 1;
+    }
+    out
+}
+
+/// The lines of non-test `source` that name one of `ids` (a mod's folder name).
+fn non_test_lines_naming(source: &str, ids: &[String]) -> Vec<(usize, String)> {
+    non_test_lines(&source.replace("\r\n", "\n"))
+        .into_iter()
+        .filter(|(_, line)| ids.iter().any(|id| line.contains(id.as_str())))
+        .map(|(n, l)| (n, l.trim().to_string()))
+        .collect()
+}
+
+/// The mods the build ships: the folders of `bundled-mods/`, read now.
+fn bundled_mod_ids() -> Vec<String> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods");
+    let mut ids: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// The host's code (not its tests) names none of the mods the build ships: the build tells the host about its mods
+/// through the slots (`build_slots`), whose rows, keys and report are the build's data. A host test may use a mod as its
+/// fixture; the host's own code may not know one.
+#[test]
+fn no_non_test_host_code_names_a_bundled_mod() {
+    let ids = bundled_mod_ids();
+    assert!(ids.len() >= 20 && ids.iter().any(|i| i.starts_with("eqoa_")), "the shipped mods' folders are read ({ids:?})");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("modhost");
+    let mut files = Vec::new();
+    host_sources(&dir, &mut files);
+    let mut found = Vec::new();
+    for path in files.iter().filter(|p| p.extension().is_some_and(|e| e == "rs")) {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let in_tests_folder = path.strip_prefix(&dir).is_ok_and(|r| r.components().any(|c| c.as_os_str() == "tests"));
+        if in_tests_folder || name.contains("test") {
+            continue;
+        }
+        let source = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        for (line, text) in non_test_lines_naming(&source, &ids) {
+            found.push(format!("{}:{line}: {text}", path.strip_prefix(&dir).unwrap().display()));
+        }
+    }
+    assert!(found.is_empty(), "non-test code under modhost/ names a bundled mod:\n{}", found.join("\n"));
+}
+
+/// The control: a mod's id on a line of the host's code is caught, whichever mod; the same id in a `#[cfg(test)]` module,
+/// function or `use` is not; a word that only starts like one is not.
+#[test]
+fn the_bundled_mod_scan_catches_an_id_in_code_and_leaves_the_tests() {
+    let ids = vec!["eqoa_bag_viewer".to_string(), "eqoa_mana_bars".to_string()];
+    let code = "fn a() {\n    let id = \"eqoa_mana_bars\";\n}\n";
+    assert_eq!(non_test_lines_naming(code, &ids).len(), 1, "an id in code is caught");
+    assert_eq!(non_test_lines_naming("// the eqoa_bag_viewer's log\n", &ids).len(), 1, "an id in a comment is caught");
+    let in_tests = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    fn t() { let _ = \"eqoa_bag_viewer\"; }\n}\n\nfn b() {}\n";
+    assert!(non_test_lines_naming(in_tests, &ids).is_empty(), "an id in a test module is left out");
+    let after = format!("{in_tests}fn c() {{ let _ = \"eqoa_mana_bars\"; }}\n");
+    assert_eq!(non_test_lines_naming(&after, &ids).len(), 1, "code after the test module is still read");
+    let test_fn = "#[cfg(test)]\n#[allow(dead_code)]\nfn t() {\n    let _ = \"eqoa_bag_viewer\";\n}\nfn real() {}\n";
+    assert!(non_test_lines_naming(test_fn, &ids).is_empty(), "an id in a test function is left out");
+    assert!(non_test_lines_naming("#[cfg(test)]\nuse crate::x::eqoa_bag_viewer;\nfn real() {}\n", &ids).is_empty(), "a test `use` is left out");
+    assert!(non_test_lines_naming("let eqoa_bag = 1; let eqoa_manager = 2;\n", &ids).is_empty(), "a word that only starts like an id is not one");
+}

@@ -20,29 +20,11 @@ pub struct ModToggle {
     pub explicit_in_memory: bool,
 }
 
-/// The bundled mods' rows of the build's options page. Item 2000 was the stats window mod's until it left the bundle; it is not reused.
-pub const BUNDLED_TOGGLES: &[(&str, &str, &str, i32, bool)] = &[
-    (
-        "eqoa_target_of_target",
-        "target_of_target",
-        "Target of Target",
-        2001,
-        false,
-    ),
-    ("eqoa_mana_bars", "mana_bars", "Mana Bars", 2002, true),
-    ("eqoa_hud_numbers", "hud_numbers", "HUD Numbers", 2003, true),
-    (
-        "eqoa_hud_numbers",
-        "target_hp_percent",
-        "Target HP %",
-        2004,
-        true,
-    ),
-    ("eqoa_hud_numbers", "xp_details", "XP Details", 2005, true),
-];
-
 fn default_toggles() -> Vec<ModToggle> {
-    BUNDLED_TOGGLES
+    // a test host is this build's unless a test scopes the neutral slots (`build_slots::Scoped`)
+    #[cfg(test)]
+    crate::modhost::build_slots::use_test_build();
+    crate::modhost::build_slots::toggles()
         .iter()
         .map(|&(addon_id, id, label, item_id, default_value)| ModToggle {
             item_id,
@@ -133,7 +115,7 @@ pub fn effective_toggle(addon_id: &str, id: &str) -> bool {
 }
 
 fn bundled_info(addon_id: &str, id: &str) -> Option<(i32, &'static str, bool)> {
-    BUNDLED_TOGGLES
+    crate::modhost::build_slots::toggles()
         .iter()
         .find(|(a, i, _, _, _)| *a == addon_id && *i == id)
         .map(|(_, _, label, item, def)| (*item, *label, *def))
@@ -279,7 +261,7 @@ pub fn register_toggle(addon_id: &str, id: &str, label: &str, default_value: boo
                 .iter()
                 .map(|o| o.item_id)
                 .max()
-                .unwrap_or(MOD_OPTION_BASE + 5)
+                .unwrap_or(MOD_OPTION_BASE + crate::modhost::build_slots::toggles().len() as i32)
                 + 1;
             let item_id = bundled_info(addon_id, id)
                 .map(|(item, _, _)| item)
@@ -352,7 +334,7 @@ pub fn set_toggle_persisted(addon_id: &str, id: &str, value: bool) -> Result<(),
                 .iter()
                 .map(|o| o.item_id)
                 .max()
-                .unwrap_or(MOD_OPTION_BASE + 5)
+                .unwrap_or(MOD_OPTION_BASE + crate::modhost::build_slots::toggles().len() as i32)
                 + 1;
             let (item_id, label, def) = bundled_info(addon_id, id)
                 .map(|(i, l, d)| (i, l.to_string(), d))
@@ -431,4 +413,25 @@ pub(crate) fn item_ids_of(addon_id: &str) -> Vec<i32> {
 
 pub fn active_mod_item_ids() -> Vec<i32> {
     active_mod_items().into_iter().map(|(id,_)|id).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modhost::build_slots::{NEUTRAL, Scoped};
+
+    /// A host given no slots has no option rows for any mod; this build's slots give its five, with the ids and
+    /// defaults the options page reads.
+    #[test]
+    fn a_host_with_no_slots_has_no_mod_rows_and_this_builds_has_its_five() {
+        {
+            let _empty = Scoped::new(NEUTRAL);
+            assert!(default_toggles().is_empty(), "no slot, no rows");
+            assert_eq!(bundled_info("eqoa_mana_bars", "mana_bars"), None);
+        }
+        let rows = default_toggles();
+        assert_eq!(rows.iter().map(|r| r.item_id).collect::<Vec<_>>(), [2001, 2002, 2003, 2004, 2005], "control: this build's rows");
+        assert_eq!(bundled_info("eqoa_mana_bars", "mana_bars"), Some((2002, "Mana Bars", true)));
+        assert_eq!(bundled_info("eqoa_target_of_target", "target_of_target"), Some((2001, "Target of Target", false)));
+    }
 }

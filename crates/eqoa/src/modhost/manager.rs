@@ -507,30 +507,15 @@ impl Manager {
         self.shutdown_inner(true);
     }
 
-    /// Expose the bundled Bag Viewer's rendered loot log to the local scene runner.
-    pub(in crate::modhost) fn log_bag_viewer_scene(&self) {
-        let Some(instance) = self.entries.iter().find_map(|entry| {
-            (entry.metadata.id == "eqoa_bag_viewer"
-                && crate::modhost::profiles::is_bundled(&entry.metadata))
-            .then_some(entry.instance.as_ref())
-            .flatten()
-        }) else {
-            return;
-        };
-        let log = (|| -> mlua::Result<mlua::Table> {
-            let require = instance.host.lua.globals().get::<Function>("require")?;
-            require.call::<mlua::Table>("bags")?.raw_get("log")
-        })();
-        match log {
-            Ok(log) => {
-                for row in log.sequence_values::<mlua::Table>().take(50).flatten() {
-                    if let Ok(text) = row.raw_get::<String>("text") {
-                        crate::say(&format!("scene: Bag Viewer loot log {text}"));
-                    }
-                }
-            }
-            Err(error) => crate::say(&format!("scene: Bag Viewer loot log unavailable: {error}")),
-        }
+    /// The Lua state of the shipped mod `id`, if it is running (the build's report for the local scene runner reads its
+    /// mods through this: `build_slots::scene_report`).
+    pub(in crate::modhost) fn shipped_lua(&self, id: &str) -> Option<mlua::Lua> {
+        self.entries.iter().find_map(|entry| {
+            (entry.metadata.id == id && crate::modhost::profiles::is_bundled(&entry.metadata))
+                .then_some(entry.instance.as_ref())
+                .flatten()
+                .map(|instance| instance.host.lua.clone())
+        })
     }
 
     /// Waits for the settings writes still in the background, then reports any that failed. Called where a

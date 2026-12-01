@@ -96,6 +96,41 @@ class ForkNames(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class BundledModIds(unittest.TestCase):
+    IDS = ["eqoa_bag_viewer", "eqoa_mana_bars"]
+
+    def test_the_real_host_code_names_none(self):
+        self.assertEqual(preflight.bundled_mod_names_in_host_code(), [])
+
+    def test_non_test_lines_leave_out_test_items_and_keep_the_code_after_them(self):
+        src = 'fn a() {}\n\n#[cfg(test)]\nmod tests {\n    fn t() { let _ = "eqoa_bag_viewer"; }\n}\n\nfn b() { let _ = "eqoa_mana_bars"; }\n'
+        kept = [l for _, l in preflight.non_test_lines(src)]
+        self.assertNotIn('    fn t() { let _ = "eqoa_bag_viewer"; }', kept)
+        self.assertIn('fn b() { let _ = "eqoa_mana_bars"; }', kept, "code after a test module is read")
+        use = [l for _, l in preflight.non_test_lines("#[cfg(test)]\nuse crate::x;\nfn real() {}\n")]
+        self.assertEqual(use, ["fn real() {}", ""])
+
+    def test_a_planted_id_in_a_copy_of_the_host_is_found_and_one_in_a_test_is_not(self):
+        nl = chr(10)
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            root = tmp / "repo"
+            host = root / "crates" / "eqoa" / "src" / "modhost"
+            host.mkdir(parents=True)
+            (root / "bundled-mods" / "eqoa_bag_viewer").mkdir(parents=True)
+            in_test = nl.join(["fn a() {}", "#[cfg(test)]", 'mod tests { fn t() { "eqoa_bag_viewer"; } }', ""])
+            (host / "controls.rs").write_text(in_test, encoding="utf-8")
+            self.assertEqual(preflight.bundled_mod_names_in_host_code(root), [], "control: the id only in a test module")
+            (host / "controls.rs").write_text('fn a() { let _ = "eqoa_bag_viewer"; }' + nl, encoding="utf-8")
+            found = preflight.bundled_mod_names_in_host_code(root)
+            self.assertEqual(len(found), 1, found)
+            (host / "controls.rs").write_text("fn a() {}" + nl, encoding="utf-8")
+            (host / "a_tests.rs").write_text('const X: &str = "eqoa_bag_viewer";' + nl, encoding="utf-8")
+            self.assertEqual(preflight.bundled_mod_names_in_host_code(root), [], "a test file is not host code")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class Runner(unittest.TestCase):
     def test_it_stops_at_the_first_failure_and_says_why(self):
         ran = []

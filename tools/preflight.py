@@ -210,6 +210,52 @@ def pr_lines_naming_the_fork(source: str, forbidden: list[str], hook_words: list
     return bad
 
 
+def non_test_lines(source: str) -> list[tuple[int, str]]:
+    """The lines of `source` that are not test code: an item marked `#[cfg(test)]` (a module, a function, a `use`) and the
+    attributes before it are left out, to the end of its braces or its `;` (as `non_test_lines` in the seam-name tests)."""
+    lines = source.replace("\r\n", "\n").split("\n")
+    out, i = [], 0
+    while i < len(lines):
+        t = lines[i].lstrip()
+        if t.startswith("#[cfg(test)]") or t.startswith("#[cfg(all(test"):
+            j, depth, started = i + 1, 0, False
+            while j < len(lines):
+                u = lines[j]
+                if not started and u.lstrip().startswith("#["):
+                    j += 1
+                    continue
+                depth += u.count("{") - u.count("}")
+                started = started or "{" in u
+                if (started and depth <= 0) or (not started and u.rstrip().endswith(";")):
+                    break
+                j += 1
+            i = j + 1
+            continue
+        out.append((i + 1, lines[i]))
+        i += 1
+    return out
+
+
+def bundled_mod_ids(root: Path = ROOT) -> list[str]:
+    folder = root / "bundled-mods"
+    return sorted(p.name for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
+
+
+def bundled_mod_names_in_host_code(root: Path = ROOT) -> list[str]:
+    """Lines of the host's non-test code (`modhost/`, not a file or folder of tests) that name a mod the build ships."""
+    ids = bundled_mod_ids(root)
+    host_dir = root / "crates" / "eqoa" / "src" / "modhost"
+    found = []
+    for path in sorted(host_dir.rglob("*.rs")):
+        rel = path.relative_to(host_dir)
+        if "test" in path.name or "tests" in rel.parts:
+            continue
+        for n, line in non_test_lines(path.read_text(encoding="utf-8", errors="replace")):
+            if any(i in line for i in ids):
+                found.append(f"modhost/{rel.as_posix()}:{n}: {line.strip()} (a bundled mod's id)")
+    return found
+
+
 def fork_name_findings(root: Path = ROOT) -> list[str]:
     """What the host's three seam-name tests (`modhost/seam_names_tests.rs`) would find, without cargo. The word lists and the
     files they read are taken from that file, so a word or a file added there is checked here."""
@@ -226,6 +272,7 @@ def fork_name_findings(root: Path = ROOT) -> list[str]:
         if path.suffix in (".rs", ".lua") and path.name != "seam_names_tests.rs" and path.is_file():
             for n, text in host_lines_naming_the_build(path.read_text(encoding="utf-8", errors="replace"), host_forbidden):
                 found.append(f"modhost/{path.relative_to(host_dir).as_posix()}:{n}: {text}")
+    found.extend(bundled_mod_names_in_host_code(root))
     # 2. the files a pull request owns outright (every line) and the game's own files (the hook lines), by their include_str!
     pure_block = re.search(r"fn no_line_of_a_pull_requests_own_files_names_the_fork\(\).*?\n\}", src, re.S)
     own_block = re.search(r"fn no_hook_line_in_the_games_own_files_names_the_fork\(\).*?\n\}", src, re.S)
