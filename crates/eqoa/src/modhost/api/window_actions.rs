@@ -99,7 +99,7 @@ fn whole(v: &Value, what: &str, min: i64, max: i64) -> std::result::Result<i64, 
     Ok(n)
 }
 
-/// Round A2: a dialog or offer session's `ref` (the string, or the session table that carries it), when the value is
+/// A dialog or offer session's `ref` (the string, or the session table that carries it), when the value is
 /// one; a `WindowRef` is a userdata and is none.
 fn session_ref(v: &Value) -> Option<String> {
     match v {
@@ -175,8 +175,8 @@ pub(crate) const ANSWERS_DIALOGS: [&str; 2] = ["eqoa.actions.dialog_answer", "eq
 
 // Buying a Class Mastery skill (`classmastery.rs`, words 1663/1664) and refunding one (1665/1666) are steps the game
 // itself confirms with a Yes/No box. The rule: an irreversible step keeps its confirmation,
-// which a replacement UI may draw in its own look and a mod may never skip. Round A1 built that confirmation
-// (`confirm.rs`) for destroying an item and dropping a quest; round A5 uses it here: `mastery_buy` and
+// which a replacement UI may draw in its own look and a mod may never skip. the window API built that confirmation
+// (`confirm.rs`) for destroying an item and dropping a quest; the window API uses it here: `mastery_buy` and
 // `mastery_refund` never send at once, the client's own question goes to the player (`modhost/play/character.rs`).
 
 /// The game's Yes/No prompts (its message box, mode 14) a native mod may accept, by the tags the box answers
@@ -191,7 +191,7 @@ pub(crate) fn prompt_answerable(p1: i32, p2: i32) -> bool {
 pub(crate) const PROMPT_CONFIRM_CONTRACT: &str = "accepting this game prompt is the player's choice: a mod may decline it, and may accept it only once the mod API plan's confirm contract (window replacement) ties a mod-drawn confirmation to the player's own answer";
 
 pub(crate) fn install(lua: &Lua) -> Result<()> {
-    // round A1: `drop_quest` is supported. It never drops at once: the dispatch (`modhost/play/windows.rs`) puts the
+    // `drop_quest` is supported. It never drops at once: the dispatch (`modhost/play/windows.rs`) puts the
     // game's own "are you sure?" to the player (`confirm.rs`), and only their own Yes sends the drop.
     {
         bind(
@@ -400,7 +400,7 @@ pub(crate) fn install(lua: &Lua) -> Result<()> {
         "menu_command",
         lua.create_function(|lua, (r, command, arg): (Value, String, Option<Value>)| {
             enqueue_lua_with(lua, "eqoa.actions.menu_command", || {
-                // round A6: the first argument may be the ref of this mod's Start menu session
+                // The first argument may be the ref of this mod's Start menu session
                 if let Some(session_ref) = r.as_string().and_then(|s| s.to_str().ok().map(|s| s.to_string())) {
                     let vm = crate::modhost::api::events::bus(lua).borrow().vm;
                     if let Some(why) = report_guard(&Json::Null, Some(&command), None) {

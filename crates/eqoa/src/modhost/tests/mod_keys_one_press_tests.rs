@@ -387,7 +387,7 @@ fn one_press_l1_body() {
     let mods = [&chat];
     frames(&mods, &mut context, 3);
     // the game made first (its fixture publishes the HUD as it starts), then the mod's hide published as the runtime does
-    let mut play = crate::play::Play::bundled_ui_fixture();
+    let mut play = crate::play::Play::ui_fixture();
     keys_core::fixture_demand(true);
     KEYS_CORE.with(|c| c.borrow_mut().view.in_world = true);
     play.mode = 0;
@@ -440,7 +440,7 @@ fn keys_hud_mod(
     claims: &std::rc::Rc<std::cell::RefCell<crate::modhost::ui::hud_claims::HudClaimsRegistry>>,
 ) -> (Mod, crate::modhost::ui::hud_claims::VisibilityLease) {
     use std::{cell::RefCell, rc::Rc};
-    // a bundled mod, or one kept as an example (the stats window mod, since 2026-11-27)
+    // a bundled mod, or one kept as an example (the stats window mod, since )
     let dir = if crate::test_build::example_mods::FILES.iter().any(|f| f.package == id) {
         crate::test_build::example_mods::dir(id).parent().unwrap().canonicalize().unwrap()
     } else {
@@ -448,7 +448,7 @@ fn keys_hud_mod(
     };
     let addon = crate::modhost::vm::discovery::discover(&dir).addons.into_iter().find(|a| a.id == id).unwrap_or_else(|| panic!("{id} is bundled or an example"));
     let host = Host::for_addon(&addon).unwrap();
-    let snapshot = crate::play::Play::bundled_ui_fixture().host_snapshot(None);
+    let snapshot = crate::play::Play::ui_fixture().host_snapshot(None);
     // the fixture asks for the manager's demand; the tests here deliver as the fixture's own demand
     keys_core::fixture_demand(true);
     host.snapshot.set(snapshot);
@@ -493,7 +493,7 @@ fn one_press_stats_box_body() {
     crate::modhost::ui::hud_claims::publish_claims(&claims.borrow());
     assert!(!crate::hud::modhud::stat_window_visible(), "control: the mod holds the game's Stat Window");
     let box_on = || crate::modhost::ui::toggles::get_toggle("eqoa_stats_box", "stats_box").unwrap_or(false);
-    let mut play = crate::play::Play::bundled_ui_fixture();
+    let mut play = crate::play::Play::ui_fixture();
     let mut rt = keys_runtime();
     let mut edge = crate::binds::KeyEdge::default();
     // one physical press of `name`, with `repeats` system repeats while it is held, as the viewer takes it: the mod runtime
@@ -524,7 +524,7 @@ fn one_press_stats_box_body() {
         keys_core::flush_deferred();
         frames(mods, context, 2);
         crate::modhost::ui::hud_claims::publish_claims(&claims.borrow());
-        // (the box's switch was the game's Stat Window setting until the stats window mod left the bundle on 2026-11-27: since then
+        // (the box's switch was the game's Stat Window setting until the stats window mod left the bundle on since then
         // it is the mod's own option, and that assertion went with the client's special case)
         // one line in the mod's log for each flip ("stats window mod: <who> asked; the box is now ...")
         let flips = stats.host.drain_logs().unwrap().iter().filter(|l| l.contains("Stats window: ") && l.contains(" asked")).count();
@@ -560,7 +560,7 @@ fn one_press_stats_box_body() {
     crate::settings::testing::reset(false);
 }
 
-// ---- review of the branch (2026-11-27): points 1, 2, 3, 5 and 8 ------------------------------------------------------
+// ---- review of the branch: points 1, 2, 3, 5 and 8 ------------------------------------------------------
 
 /// A scratch window mod: claims Escape when it opens (`open()`), closes on Escape and releases it, and draws a plain ImGui
 /// window (no `claim_pointer`) at `x, y`. `fail` makes its Escape handler throw ("key") or its drawing throw ("render").

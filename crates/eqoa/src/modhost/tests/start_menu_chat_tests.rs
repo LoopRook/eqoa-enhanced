@@ -1,4 +1,4 @@
-//! Round A6 without a running game: the two new takeover kinds and their rules, the session data a mod reads, the
+//! Without a running game: the two new takeover kinds and their rules, the session data a mod reads, the
 //! chat reads (`tabs`, `reply_to`, a line's `kind`), the three actions' arguments and capabilities, and the two
 //! bundled mods (Start Menu, Chat) loaded and driven the way a player does.
 //!
@@ -414,7 +414,7 @@ fn a6_start_menu_mod_shows_the_session_and_runs_a_command_on_the_keys() {
     key(&host, "return", "");
     key(&host, "return", "");
     assert_eq!(action_broker::queued_kinds_for_test(), vec!["menu_command"], "logs {:?}", host.drain_logs());
-    // the client ends the menu when the game's entry runs (`a6_play`)
+    // the client ends the menu when the game's entry runs (`play/start_chat.rs`)
     let id = ws::get(vm, "start_menu").unwrap().id;
     ws::close(vm, &id, "command").unwrap();
     crate::modhost::api::core::flush_deferred();
@@ -1100,7 +1100,7 @@ fn a6_chat_combat_tab_does_not_write_a_mercs_or_pets_hit_as_yours() {
     );
 }
 
-/// 2026-11-26: a server that sends no tag (or none agreed yet) cannot tell the player's own hit from its pet's or
+/// a server that sends no tag (or none agreed yet) cannot tell the player's own hit from its pet's or
 /// mercenary's, all credited to the player's id. `by_player` is then nil and the Combat tab does not write "You":
 /// "Your side hits Gnoll for 12." Negative controls: the known own hit (tag read) is still "You", a stranger's hit is
 /// still named, and against the old mod (`by_player ~= false`) the unknown lines read "You hit ..." (the git stash of
@@ -1322,7 +1322,7 @@ fn a6_a_paste_reaches_only_the_mod_that_held_the_text_capture() {
     ctrl_v(&host);
     assert_eq!(state("text"), text, "the mod's entry got all of it, as typed text");
     assert_eq!(heard(&other), "", "another mod listening to input.key is not given the clipboard's text");
-    // 2026-11-27 (one press does one thing): a key typed into a mod's text box is that mod's alone; the listener used to hear
+    // (one press does one thing): a key typed into a mod's text box is that mod's alone; the listener used to hear
     // the key without its text, and now hears nothing of it
     let keys: i64 = other.lua.load("return keys").eval().unwrap();
     assert_eq!(keys, 0, "it hears nothing of a key typed into another mod's text box");
@@ -1426,7 +1426,7 @@ fn a6_a_paste_keeps_what_typing_keeps() {
 }
 
 
-// ---- click a name for a tell: `ChatMessage.sender` and `eqoa.actions.open_chat_line` (2026-11-27) ----
+// ---- click a name for a tell: `ChatMessage.sender` and `eqoa.actions.open_chat_line` ----
 
 /// `sender` is the game's own reading of who spoke (`chat::speaker`, which `Play::speaker_of` narrows to players): the bare
 /// name, tags left out, nil where no player speaks. Negative control: a line observed with no speaker carries none, and so

@@ -1,4 +1,4 @@
-//! Auto-loot follow-ups (2026-11-21), the Bag Viewer's own decisions, tested without a window or a GPU: the bundled
+//! Auto-loot follow-ups, the Bag Viewer's own decisions, tested without a window or a GPU: the bundled
 //! `bags.lua` is loaded as shipped into a plain Lua state with a fake `eqoa` and a clock the test moves.
 //! The native half (the by-id request, the fallback, the relists) is in `modhost/play/items_tests.rs`
 //! (`autoloot_*`).
@@ -382,7 +382,7 @@ fn creatures_you_hit_are_followed_every_tenth_of_a_second_and_the_idle_poll_stay
     assert_eq!(int(&lua, "B.poll_count"), base + 1);
 }
 
-// ---- Auto-loot fix round 1 (2026-11-22) ------------------------------------------------------------------------------
+// ---- Auto-loot fix round 1 ------------------------------------------------------------------------------
 
 #[test]
 fn autoloot_fix1_attempts_that_never_opened_the_corpse_do_not_use_up_the_retries() {
@@ -531,7 +531,7 @@ fn autoloot_a_corpse_the_player_closed_is_left_alone_even_with_full_bags() {
     assert_eq!(int(&lua, "#OPENS"), 1);
 }
 
-// ---- Auto-loot fix round 2 (2026-11-22) ------------------------------------------------------------------------------
+// ---- Auto-loot fix round 2 ------------------------------------------------------------------------------
 
 /// The pack is already full when Take all runs: the server cannot move anything, and the client's answer to the take is
 /// "did not change the corpse" (`ok = nil`), a refusal (`ok = false`) or the take refused at once.
@@ -672,7 +672,7 @@ fn a_corpse_seen_again_says_what_became_of_it_once_and_never_claims_a_loot_that_
     assert_eq!(int(&lua, "count_logged('Auto-loot has finished with it')"), 1);
 }
 
-// ---------------------------------------------------------------- 2026-11-26 recheck: M1 (engaged table) and M2 (sale hold)
+// ---------------------------------------------------------------- recheck: M1 (engaged table) and M2 (sale hold)
 
 #[test]
 fn recheck_m1_the_engaged_table_stays_bounded_while_auto_loot_is_off() {

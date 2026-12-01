@@ -1,4 +1,4 @@
-//! Round A12: world overlays for a mod (spec section 7, "World overlays"): `eqoa.camera.project`, which says where a
+//! World overlays for a mod (spec section 7, "World overlays"): `eqoa.camera.project`, which says where a
 //! point of the world falls on the screen a mod draws on. The three hide switches (`name_plates`, `damage_numbers`,
 //! `target_rings`) are `eqoa.hud.hide` elements (`visibility.rs`).
 //!
@@ -177,7 +177,7 @@ pub(crate) struct PlateSource {
 
 /// The creatures `Play::plates` would give a plate this frame, with the point it puts the plate at (`Puppet::name_at`:
 /// 0.6 above the name node, or over a prop's top): the same tests as `plates`, minus the loading screen and the
-/// hide switch (a mod that hides the plates still needs the points). Round A12, for `eqoa.camera.project_entity`.
+/// hide switch (a mod that hides the plates still needs the points). for `eqoa.camera.project_entity`.
 pub(crate) fn plate_points_of(sources: impl IntoIterator<Item = PlateSource>) -> Vec<(u32, [f32; 3])> {
     sources
         .into_iter()

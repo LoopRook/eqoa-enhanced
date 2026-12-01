@@ -2628,7 +2628,7 @@ mod tests {
         let config = Scratch::new();
         let mods = Scratch::new();
         crate::test_build::bundled::install_bundled_mods(&mods.0, Some(&config.0)).unwrap();
-        // (a disabled bundled package: Target of Target; the stats window mod played this part until it left the bundle, 2026-11-27)
+        // (a disabled bundled package: Target of Target; the stats window mod played this part until it left the bundle, )
         round7c_bind_older_release(&config.0, &mods.0, &[("eqoa_bag_viewer", true), ("eqoa_target_of_target", false)]);
         let manager = gpu.manager(&mods.0, Some(config.0.clone()));
         let entry = |id: &str| manager.entries().iter().find(|e| e.metadata.id == id).unwrap().enabled_intent;
@@ -2918,7 +2918,7 @@ mod tests {
         }
         for id in ids {
             // the mod's own rows as it registered them: the fixed bundled ones and the dynamic ones (the stats window mod's, an
-            // example mod since 2026-11-27, is dynamic): never an empty list, so the checks below are never vacuous
+            // example mod since is dynamic): never an empty list, so the checks below are never vacuous
             let items = crate::modhost::ui::toggles::item_ids_of(id);
             assert!(!items.is_empty(), "{id} registered its option rows");
             assert!(

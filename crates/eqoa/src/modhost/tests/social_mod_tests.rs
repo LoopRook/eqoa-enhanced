@@ -1,4 +1,4 @@
-//! Round A7: the bundled `eqoa_social` mod (Friends, Ignore, Guild, Who, Group Search + incoming Friend Request
+//! The bundled `eqoa_social` mod (Friends, Ignore, Guild, Who, Group Search + incoming Friend Request
 //! and Guild Invitation prompts). Verifies shipping off, exact capability declarations, Mods & Addons disclosures,
 //! Shift+F / Shift+G keys on Controls page, session lifecycle, mod-off control, and a headless "no text exceeds
 //! the window" check across every tab and prompt box at default size.

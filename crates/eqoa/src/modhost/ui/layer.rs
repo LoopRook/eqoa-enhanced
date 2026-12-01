@@ -107,7 +107,7 @@ impl Overlay for Layer {
             server,
         } = f;
         let window = window?;
-        // Round A12: this frame's view for `eqoa.camera.project`, before the mods' Lua runs over the frame.
+        // This frame's view for `eqoa.camera.project`, before the mods' Lua runs over the frame.
         if let Some(view_proj) = view_proj {
             crate::modhost::api::world_overlays::set_view(view_proj, size);
         }
@@ -200,7 +200,7 @@ mod tests {
             wgpu::TextureFormat::Rgba8Unorm,
             render::DEPTH_FORMAT,
         );
-        let mut p = crate::play::Play::bundled_ui_fixture();
+        let mut p = crate::play::Play::ui_fixture();
         p.map.open = true;
         p.hud.as_mut().unwrap().1.white = Some(0);
         let h = Host::new().unwrap();

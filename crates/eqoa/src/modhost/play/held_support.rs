@@ -1,4 +1,4 @@
-//! Round A9 for the blacksmith (`a9_play.rs`): a child of `support` (one declaration line there), because the smith's
+//! For the blacksmith (`play/trade.rs`): a child of `support` (one declaration line there), because the smith's
 //! id and the flag that makes the game open its window on the next step are private to that module.
 use super::Play;
 

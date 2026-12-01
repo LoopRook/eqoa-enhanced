@@ -40,30 +40,30 @@ pub(crate) enum TakeoverKind {
     Bank = 2,
     RaidReady = 3,
     RaidRoll = 4,
-    // round A2: NPC dialogs and the game's yes/no offers (`dialog_sessions`)
+    // NPC dialogs and the game's yes/no offers (`dialog_sessions`)
     TextDialog = 5,
     ResponseDialog = 6,
     GroupInvite = 7,
     ReviveOffer = 8,
     SummonOffer = 9,
-    // round A7: server-pushed social prompts
+    // Server-pushed social prompts
     FriendRequest = 10,
     GuildInvite = 11,
-    /// Round A6: the Start key's menu. A client-side window with no server session: a mod holds it whole (`all`).
+    /// The Start key's menu. A client-side window with no server session: a mod holds it whole (`all`).
     StartMenu = 12,
-    /// Round A6: the chat line the Enter key opens (the chat purpose of the game's edit box only).
+    /// The chat line the Enter key opens (the chat purpose of the game's edit box only).
     ChatEntry = 13,
-    /// Round A13: the full world map the map key opens. Client-side, no server session: a mod holds it whole (`all`).
+    /// The full world map the map key opens. Client-side, no server session: a mod holds it whole (`all`).
     Map = 14,
-    // round A9: the trade request (the game's mode 16), the trade window (15), the duel invitation (43), the duel's
+    // The trade request (the game's mode 16), the trade window (15), the duel invitation (43), the duel's
     // wager (44) and the blacksmith (19). Server-pushed, so a mod holds them whole (`all`).
     TradeAsk = 15,
     Trade = 16,
     DuelInvite = 17,
     Duel = 18,
     Blacksmith = 19,
-    /// Round A11: the server's mercenary inventory and spell windows (modes 61, 62), the dye picker (63) and the
-    /// fishing window (36), held whole (`all`) as server-opened sessions (`dialog_sessions`, `a11_play`).
+    /// The server's mercenary inventory and spell windows (modes 61, 62), the dye picker (63) and the
+    /// fishing window (36), held whole (`all`) as server-opened sessions (`dialog_sessions`, `play/merc_dye_fishing.rs`).
     MercItems = 20,
     MercSpells = 21,
     DyePicker = 22,
@@ -100,9 +100,9 @@ impl TakeoverKind {
         Self::Duel,
         Self::Blacksmith,
     ];
-    /// Round A9: the trade, duel and blacksmith windows, held as `a9_play` sessions.
+    /// The trade, duel and blacksmith windows, held as `play/trade.rs` sessions.
     pub(crate) const A9: [Self; 5] = [Self::TradeAsk, Self::Trade, Self::DuelInvite, Self::Duel, Self::Blacksmith];
-    /// The NPC dialogs and offers of round A2: scope `all` only, held as `dialog_sessions`.
+    /// The NPC dialogs and offers: scope `all` only, held as `dialog_sessions`.
     pub(crate) const DIALOGS: [Self; 9] = [
         Self::MercItems,
         Self::MercSpells,
@@ -431,7 +431,7 @@ pub(crate) fn set_use_game_windows(on: bool) {
     save_switch(on);
     crate::modhost::ui::hud_parts::sync_held();
     if on {
-        // round A1: every window a mod has open closes at once (told to its mod), a question it asked is
+        // Every window a mod has open closes at once (told to its mod), a question it asked is
         // answered No, and the held corpse, merchant and bank sessions end with the claims released below
         crate::modhost::api::window_sessions::end_all("game_windows");
     }
@@ -460,7 +460,7 @@ pub(crate) fn takeover(
         if let Some(existing) = &mut s.holders[idx] {
             if existing.vm == vm {
                 existing.scope = scope;
-                // round A2: asking again while holding keeps a dialog the mod is showing from going idle
+                // Asking again while holding keeps a dialog the mod is showing from going idle
                 crate::modhost::api::dialog_sessions::touch_vm(vm);
                 // asking again while holding renews a live hidden session's idle timer (L5): a mod
                 // that is still showing the session keeps it
@@ -531,12 +531,12 @@ pub(crate) fn release_vm(vm: u64) {
 }
 
 pub(crate) fn release_all() {
-    // round A2: the dialogs and offers in the registry are the old world's
+    // The dialogs and offers in the registry are the old world's
     crate::modhost::api::dialog_sessions::world_changed();
-    // round A1: the mod windows, held sessions, controller focus and any question end with the world
+    // The mod windows, held sessions, controller focus and any question end with the world
     crate::modhost::api::window_sessions::world_changed();
     let _ = release_claims_where("zoning", |_| true);
-    // round A11: clear published reads and signal `a11_play` to drop its local state, AFTER `dialog_sessions` and
+    // Clear published reads and signal `play/merc_dye_fishing.rs` to drop its local state, AFTER `dialog_sessions` and
     // `window_sessions` have ended held sessions with reason `"zoning"` (which never refills `give_back`)
     crate::modhost::api::merc_dye_fishing::world_changed();
     // a change of the old world's crafting, mail, auction, raid or factions is not told in the new one
@@ -669,7 +669,7 @@ pub(crate) fn hidden_holder(kind: TakeoverKind) -> Option<(u64, String)> {
     })
 }
 
-/// Round A1 `pass`: the hidden session of `kind` is handed to the game's own window. The session just stops being
+/// `pass`: the hidden session of `kind` is handed to the game's own window. The session just stops being
 /// hidden: nothing is closed and nothing is sent (the server's corpse, merchant or bank stays open and is now the
 /// player's native window). The mod keeps its claim for the next opening. False when `vm` has no hidden session of it.
 pub(crate) fn hand_back(vm: u64, kind: TakeoverKind) -> bool {

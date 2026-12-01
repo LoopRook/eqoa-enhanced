@@ -605,10 +605,10 @@ mod tests {
         ));
         let bank = Textures::new(&device, &queue, renderer);
         crate::modhost::ui::hud_layout::set_window_size(640, 448);
-        let mut p = crate::play::Play::bundled_ui_fixture();
+        let mut p = crate::play::Play::ui_fixture();
         p.map.mini.up = true;
         p.map.open = false;
-        let walker = crate::play::Play::bundled_ui_walker();
+        let walker = crate::play::Play::ui_walker();
         let h = Host::new().unwrap();
         h.snapshot.set(p.host_snapshot(Some(&walker)));
         Textures::install(&bank, &h.lua).unwrap();

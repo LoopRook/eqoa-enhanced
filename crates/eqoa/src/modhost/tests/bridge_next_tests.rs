@@ -748,7 +748,7 @@ fn host_recovery_warning_history_and_queue_are_bounded() {
     }
 }
 
-/// Spellbook 2 (2026-11-23): IsMouseDown, IsMouseReleased and GetMouseDragDelta, read from ImGui's own mouse state
+/// Spellbook 2: IsMouseDown, IsMouseReleased and GetMouseDragDelta, read from ImGui's own mouse state
 /// the way IsMouseDragging is. Values while up, pressed, dragged, released and after; and the argument checks.
 #[test]
 fn spellbook2_mouse_button_state_and_drag_delta_follow_the_real_mouse() {

@@ -1,4 +1,4 @@
-//! Round A6 from Play-shaped state: the Start key's menu and the chat line held by a mod, what the mod's actions
+//! From Play-shaped state: the Start key's menu and the chat line held by a mod, what the mod's actions
 //! send compared with the game's own controls on the same state, and the cases that must stay the game's.
 //!
 //! Each test says what its negative control is: the behaviour without the change would fail the assertion named.
@@ -1013,7 +1013,7 @@ fn a6_every_entry_of_the_discs_menu_leaves_the_player_able_to_go_on() {
             assert!(ws::get(r.hot.vm, "spellbook").is_some() && r.p.mode == 0, "{what}: EQOA Spellbook opened, not the game's page (mode {})", r.p.mode);
         }
         // Support: Request Help and Help Status open the game's own Support windows in one click (the request form,
-        // mode 31, and the inbox, mode 32; owner 2026-11-26). Send Report is the report editor no mod may open: the
+        // mode 31, and the inbox, mode 32; owner ). Send Report is the report editor no mod may open: the
         // hand-off opens the game's own Start menu for it, as before
         if command.starts_with("0xb0b1") {
             let want = if command.starts_with("0xb0b1000:") {
@@ -1177,7 +1177,7 @@ impl Rig {
     /// the viewer runs: the snapshot refresh publishes the world's state each frame, so `world.entered` follows the
     /// loading screen (`api_updates::refresh`).
     fn server_restarts_and_the_player_stays(&mut self) {
-        let mut walker = Play::bundled_ui_walker();
+        let mut walker = Play::ui_walker();
         let player = self.p.player.clone();
         let event = net::session::Event::WorldEntry { self_id: 0x100, player: player.clone(), dump: Default::default() };
         let capture = super::super::begin_game_event(&self.p, &event);
@@ -1236,7 +1236,7 @@ fn restart_walk(edit: Edit) -> Option<Rig> {
     Some(r)
 }
 
-/// What EQOA Dialogs holds: round A2's NPC dialogs and offers. `TakeoverKind::DIALOGS` also has round A11's server
+/// What a dialogs mod holds: the NPC dialogs and offers. `TakeoverKind::DIALOGS` also has the server
 /// windows, which that mod does not take.
 const NPC_DIALOGS: [TakeoverKind; 5] = [
     TakeoverKind::TextDialog,
@@ -1334,7 +1334,7 @@ impl Rig {
         window_takeover::release_vm(self.chat.vm);
         let a = bundled_edited("eqoa_chat", None);
         let host = Host::for_addon(&a).unwrap();
-        host.snapshot.set(Play::bundled_ui_fixture().host_snapshot(None));
+        host.snapshot.set(Play::ui_fixture().host_snapshot(None));
         let claims = std::rc::Rc::new(std::cell::RefCell::new(HudClaimsRegistry::new()));
         let lease = VisibilityLease::with_hud_claims(std::rc::Rc::new(std::cell::RefCell::new(HealthBarClaimsRegistry::new())), claims.clone()).unwrap();
         let health = host.snapshot.get().health;

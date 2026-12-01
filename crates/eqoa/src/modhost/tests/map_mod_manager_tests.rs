@@ -196,7 +196,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     fs::write(&path, &bytes).unwrap();
     hud_layout::set_window_size(1024, 768);
     hud_layout::set_hud_state(true, true, false, 93, 0);
-    let mut play = crate::play::Play::bundled_ui_fixture();
+    let mut play = crate::play::Play::ui_fixture();
     play.map.mini.up = true; // the stock minimap setting is on; search follows it
     let mut snapshot = play.host_snapshot(None);
     snapshot.capture_pending = false;
@@ -595,7 +595,7 @@ fn map_search_full_map_hud_scale_body() {
         input::reset_input_state();
         hud_layout::set_hud_state(true, true, false, 93, 0);
         hud_layout::set_window_size(win.0, win.1);
-        let mut play = crate::play::Play::bundled_ui_fixture();
+        let mut play = crate::play::Play::ui_fixture();
         play.test_map_search_surface(!minimap);
         play.map.mini.up = minimap;
         let mut snapshot = play.host_snapshot(None);

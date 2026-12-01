@@ -33,24 +33,24 @@ pub(crate) const PLAY_EVENTS: &[&str] = &[
     "input.pad",
 ];
 
-/// Round A3's events (frame data), driven in `frames_tests::a3_every_frame_event_reaches_lua_with_its_declared_fields`.
+/// Events (frame data), driven in `frames_tests::a3_every_frame_event_reaches_lua_with_its_declared_fields`.
 pub(crate) const FRAME_EVENTS: &[&str] = &["buffs.changed", "cast.started", "cast.ended", "quests.goals_changed"];
 
-/// Round A11's events, driven in `a11_play_tests::a11_the_reads_say_what_the_windows_hold`.
+/// Events, driven in `a11_play_tests::a11_the_reads_say_what_the_windows_hold`.
 pub(crate) const A11_EVENTS: &[&str] = &["merc.changed", "dye.changed", "fishing.changed"];
 
 /// The player's key for a HUD piece a mod holds hidden, driven in `world_overlay_tests`'
-/// `stat_window_the_games_key_is_told_to_the_holder_only` and by the stats window mod in `minimap_manager_tests`.
+/// `stat_window_the_games_key_is_told_to_the_holder_only` and by a stats window mod in the fork's `minimap_manager_tests`.
 pub(crate) const HUD_EVENTS: &[&str] = &["hud.piece_requested"];
 
 /// The change events of the systems that were poll-only (`change_events`), driven in `change_events_tests`.
 pub(crate) const CHANGE_EVENTS: &[&str] = &["craft.changed", "mail.changed", "auction.changed", "raid.changed", "factions.changed"];
 
-/// Round A1's events (window sessions, the pad focus, the question), driven in
+/// Events (window sessions, the pad focus, the question), driven in
 /// `window_session_tests::a1_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match`.
 pub(crate) const A1_EVENTS: &[&str] = &["windows.session", "windows.key", "confirm.closed"];
 
-/// Round A7's events (friends, ignore, guild, who, group search), driven in
+/// Events (friends, ignore, guild, who, group search), driven in
 /// `social_tests::a7_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match`.
 pub(crate) const A7_EVENTS: &[&str] = &[
     "friends.changed",
@@ -61,7 +61,7 @@ pub(crate) const A7_EVENTS: &[&str] = &[
     "lfg.changed",
 ];
 
-/// Round A9's events (trade, duel, blacksmith), driven in `a9_play_tests`.
+/// Events (trade, duel, blacksmith), driven in `a9_play_tests`.
 pub(crate) const A9_EVENTS: &[&str] = &[
     "trade.request",
     "trade.changed",
@@ -1310,7 +1310,7 @@ fn failed_option_saves_leave_a_plain_mod_option_unchanged_and_diagnose() {
     crate::modhost::ui::toggles::set_storage_root(None);
     crate::settings::testing::reset(true);
     crate::modhost::ui::toggles::reset_in_memory();
-    let host = option_test_host("eqoa_mana_bars");
+    let host = option_test_host("bars_mod");
     host.execute(
         r#"
         eqoa.options.toggle({id='mana_bars',default=true})
@@ -1322,8 +1322,8 @@ fn failed_option_saves_leave_a_plain_mod_option_unchanged_and_diagnose() {
     .unwrap();
     assert!(!crate::modhost::ui::toggles::toggle_by_item(2002));
     assert_eq!(crate::modhost::ui::toggles::value_by_item(2002), Some(true));
-    assert!(!crate::modhost::ui::toggles::set_toggle("eqoa_mana_bars", "mana_bars", false));
-    assert_eq!(crate::modhost::ui::toggles::get_toggle("eqoa_mana_bars", "mana_bars"), Some(true));
+    assert!(!crate::modhost::ui::toggles::set_toggle("bars_mod", "mana_bars", false));
+    assert_eq!(crate::modhost::ui::toggles::get_toggle("bars_mod", "mana_bars"), Some(true));
     let logs = host.drain_logs().unwrap();
     assert!(logs.iter().any(|line| line.contains("eqoa.options.set") && line.contains("io_error")), "said: {logs:?}");
     // positive control: the same calls work once storage is writable
@@ -1368,14 +1368,14 @@ fn option_and_bind_names_never_redirect_caller_identity() {
         .unwrap();
         assert_eq!(crate::modhost::ui::toggles::get_toggle(id, "stats_box"), Some(false));
         assert!(crate::modhost::controls::get_key(id, "toggle").is_some());
-        // nothing was redirected to the stats window mod: it has no option and no key (it is not running, and since 2026-11-27 it
+        // nothing was redirected to a stats window mod: it has no option and no key (it is not running, and since it
         // has no built-in row either)
         assert_eq!(
-            crate::modhost::ui::toggles::get_toggle("eqoa_stats_box", "stats_box"),
+            crate::modhost::ui::toggles::get_toggle("panel_mod", "stats_box"),
             None
         );
         assert_eq!(
-            crate::modhost::controls::get_key("eqoa_stats_box", "toggle"),
+            crate::modhost::controls::get_key("panel_mod", "toggle"),
             None
         );
     }
@@ -1393,38 +1393,38 @@ fn explicit_foreign_option_reads_respect_enabled_state_without_fallback() {
     crate::settings::testing::reset(false);
     crate::modhost::ui::toggles::set_storage_root(None);
     crate::modhost::ui::toggles::reset_in_memory();
-    let host = option_test_host("eqoa_target_of_target");
+    let host = option_test_host("target_bar_mod");
     host.execute(
         r#"
         assert(eqoa.options.get('mana_bars') == nil)
-        assert(eqoa.options.get('mana_bars','eqoa_mana_bars') == true)
-        assert(eqoa.options.get('missing','eqoa_mana_bars') == nil)
+        assert(eqoa.options.get('mana_bars','bars_mod') == true)
+        assert(eqoa.options.get('missing','bars_mod') == nil)
     "#,
     )
     .unwrap();
     assert!(crate::modhost::ui::toggles::effective_toggle(
-        "eqoa_mana_bars",
+        "bars_mod",
         "mana_bars"
     ));
-    crate::modhost::ui::toggles::set_addon_enabled("eqoa_mana_bars", false);
+    crate::modhost::ui::toggles::set_addon_enabled("bars_mod", false);
     assert!(!crate::modhost::ui::toggles::effective_toggle(
-        "eqoa_mana_bars",
+        "bars_mod",
         "mana_bars"
     ));
     assert_eq!(
-        crate::modhost::ui::toggles::get_toggle("eqoa_mana_bars", "mana_bars"),
+        crate::modhost::ui::toggles::get_toggle("bars_mod", "mana_bars"),
         Some(true)
     );
-    host.execute("assert(eqoa.options.get('mana_bars','eqoa_mana_bars') == false)")
+    host.execute("assert(eqoa.options.get('mana_bars','bars_mod') == false)")
         .unwrap();
-    crate::modhost::ui::toggles::set_addon_enabled("eqoa_mana_bars", true);
+    crate::modhost::ui::toggles::set_addon_enabled("bars_mod", true);
     assert!(crate::modhost::ui::toggles::set_toggle(
-        "eqoa_mana_bars",
+        "bars_mod",
         "mana_bars",
         false
     ));
     assert!(!crate::modhost::ui::toggles::effective_toggle(
-        "eqoa_mana_bars",
+        "bars_mod",
         "mana_bars"
     ));
     crate::modhost::ui::toggles::reset_in_memory();

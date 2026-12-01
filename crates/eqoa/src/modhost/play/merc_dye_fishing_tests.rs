@@ -1,5 +1,5 @@
-//! Round A11 from Play-shaped state: a window the server opens over a hidden session (the backlog item of
-//! 2026-11-18), the mercenary windows' requests, the dye picker's token and its asking first, and fishing's keys and
+//! From Play-shaped state: a window the server opens over a hidden session (the backlog item of
+//! ), the mercenary windows' requests, the dye picker's token and its asking first, and fishing's keys and
 //! requests. Where the game has a native press for the same act, the bytes are compared with that press.
 //!
 //! Each test says what its negative control is: the behaviour without the change would fail the assertion named.
@@ -255,7 +255,7 @@ fn a11_merc_requests_are_the_windows_own_bytes_one_at_a_time() {
     assert_eq!(sent_op(&mut p, 0x73, 0x7E), vec![crate::mercwnd::ask_bytes(crate::mercwnd::Ask::Stock(11, 1), 1)]);
 }
 
-/// Review of sync 2026-11-26 (M2): upstream's layout 2 sends a merc's carried food and drink as the record kind USE.
+/// Review of sync (M2): upstream's layout 2 sends a merc's carried food and drink as the record kind USE.
 /// To a mod it is still "carried" (the `eqoa/1` schema has no new kind), and Take Back takes it as it takes any carried
 /// record. Negative control: before the fix its kind read "other" and Take Back refused it as a stale handle.
 #[test]
@@ -1504,9 +1504,9 @@ fn a11_r4_low2_dye_token_cleared_when_mod_goes_in_same_step_as_death() {
     assert!(ok, "new picker after death must succeed, got {code}");
 }
 
-// ---- integration review 2026-11-25: M3 (one answer to "a mod holds a window") and P5 (order on a world change) ----------
+// ---- integration review M3 (one answer to "a mod holds a window") and P5 (order on a world change) ----------
 
-/// A text dialog a mod holds (round A2): the game's mode reads 0 while it is shown.
+/// A text dialog a mod holds: the game's mode reads 0 while it is shown.
 fn hold_a_dialog(vm: u64, addon: &str) -> String {
     assert!(window_takeover::takeover(vm, addon, TakeoverKind::TextDialog, TakeoverScope::All).is_ok());
     crate::modhost::api::dialog_sessions::hold(

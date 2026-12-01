@@ -1,4 +1,4 @@
-// Performance round (2026-11-24), the bundled mods: what Chat and the Creature Journal ask the bridge and the API for
+// Performance round, the bundled mods: what Chat and the Creature Journal ask the bridge and the API for
 // each frame. Included by start_menu_chat_tests.rs, so it shares that file's helpers (`fresh`, `addon`, `context`, `frames`).
 //
 // Each test counts calls instead of timing them (the same on any machine), and names its negative control: the change

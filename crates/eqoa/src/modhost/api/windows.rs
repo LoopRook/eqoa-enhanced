@@ -1,4 +1,4 @@
-//! Round A1: the Lua side of the modern UI's contract: window sessions (`eqoa.windows.open_session`, `session`,
+//! The Lua side of the modern UI's contract: window sessions (`eqoa.windows.open_session`, `session`,
 //! `close_session`, `pass`, `focus`, `release_focus`, `confirm`), the three item actions the Bags window needs that
 //! `eqoa/1` did not have (`destroy`, `link_item`, `hide_look`) and the "are you sure?" that `destroy` and
 //! `drop_quest` always ask (`confirm.rs`). Plain data and bindings only: `modhost/play/windows.rs` carries the actions
@@ -17,7 +17,7 @@ use crate::modhost::api::window_sessions;
 use mlua::{Lua, Result, Value};
 use serde_json::json;
 
-/// The item actions of round A1, carried by the broker as `ActionKind::A1`.
+/// The item actions, carried by the broker as `ActionKind::A1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum A1Action {
     /// Asks the player first. `count` none is the whole stack.
@@ -28,7 +28,7 @@ pub(crate) enum A1Action {
     SellMany { items: Vec<ResolvedItemSpec> },
     LinkItem { item: ResolvedItemSpec },
     HideLook { item: ResolvedItemSpec, hide: bool },
-    /// Round A2: `dialog_answer(ref, option)` (`Some`, 1-based) or `close_window(ref)` (`None`) on a dialog or offer
+    /// `dialog_answer(ref, option)` (`Some`, 1-based) or `close_window(ref)` (`None`) on a dialog or offer
     /// session. Carried out by `modhost/play/dialogs.rs` with the game's own keys.
     SessionAnswer { session: String, option: Option<usize> },
 }

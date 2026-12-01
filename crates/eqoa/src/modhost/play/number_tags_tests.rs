@@ -1,4 +1,4 @@
-//! `combat.hit`'s attribution (2026-11-26): the number tags are asked for while a mod listens to `combat.hit`, whatever
+//! `combat.hit`'s attribution: the number tags are asked for while a mod listens to `combat.hit`, whatever
 //! the Number Colors rows say, and a hit the client cannot attribute is nil, never a guess. Included from `play.rs`'s
 //! test build (one `#[path]` line) so it reaches `Play`'s own `agree_number_tags` and `damage_indication`.
 //!

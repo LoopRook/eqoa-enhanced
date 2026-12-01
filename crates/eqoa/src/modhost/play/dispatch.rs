@@ -727,6 +727,8 @@ pub(super) fn dispatch_broker_action(
                     }
                     play.do_action(0xA801_0000, 0);
                 }
+                // the two Support windows (Request Help, Help Status) open when the player picks them; only the report
+                // routes (`window_actions::report_command`, 0x0B0B_1000..) are refused, and they never run from here
                 "support" => play.start_actions(vec![(0x0B0B_1000, 0)]),
                 "support_inbox" => play.start_actions(vec![(0x0B0B_1001, 0)]),
                 "recipes" => play.start_actions(vec![(0xA701_0000, *arg)]),
@@ -866,6 +868,12 @@ pub(super) fn dispatch_broker_action(
             }
         }
         ActionKind::UnmemorizeAbility { slot, ability } => {
+            if play.is_dead() {
+                return DispatchOutcome::Refused {
+                    code: "not_ready",
+                    reason: "cannot unmemorize abilities while dead".into(),
+                };
+            }
             let found = if let Some(target_slot) = slot {
                 play.abilities
                     .values()
@@ -897,6 +905,12 @@ pub(super) fn dispatch_broker_action(
             }
         }
         ActionKind::UnmemorizeAll => {
+            if play.is_dead() {
+                return DispatchOutcome::Refused {
+                    code: "not_ready",
+                    reason: "cannot clear the ability bar while dead".into(),
+                };
+            }
             if !play.abilities.values().any(|a| a.slot >= 0) {
                 return DispatchOutcome::Refused {
                     code: "not_ready",
@@ -910,6 +924,12 @@ pub(super) fn dispatch_broker_action(
             }
         }
         ActionKind::ArrangeAbility { from, to } => {
+            if play.is_dead() {
+                return DispatchOutcome::Refused {
+                    code: "not_ready",
+                    reason: "cannot rearrange abilities while dead".into(),
+                };
+            }
             let Some(from_ab) = lookup_ability(play, from).cloned() else {
                 return DispatchOutcome::Refused {
                     code: "not_found",
@@ -1309,7 +1329,7 @@ pub(super) fn dispatch_broker_action(
                     reason: format!("member {member_id} is not eligible for master loot on this corpse"),
                 };
             }
-            // the game's own window asks "Assign <item> to <name>?" first, so the client does (`a1_play`)
+            // the game's own window asks "Assign <item> to <name>?" first, so the client does (`play/windows.rs`)
             let member = ml.members.iter().find(|(id, _)| *id == *member_id).map(|(_, n)| n.clone()).unwrap_or_default();
             windows::loot_assign_question(play, it.inv_index, &it.item.name, *member_id, &member)
         }
@@ -1353,7 +1373,7 @@ pub(super) fn dispatch_broker_action(
                     };
                 }
             }
-            // the game's own window asks before abandoning, so the client does (`a1_play`)
+            // the game's own window asks before abandoning, so the client does (`play/windows.rs`)
             windows::loot_abandon_question(play)
         }
         ActionKind::Buy { ware, count } => {
@@ -1727,7 +1747,7 @@ pub(super) fn dispatch_window_action(
     // Windows act only in the exact state their exported rows describe. Where a sub-dialog,
     // page or popup lives in private state this client does not expose (bank page, merchant
     // quantity/MBox/inspect, spellbook popup, boxed quest prompt, mastery focus) the action is
-    // refused rather than guessed (see round-6b-seams.md for the read-only accessors it needs).
+    // refused rather than guessed.
     let gate = |play: &Play, op: &str| -> std::result::Result<(), DispatchOutcome> {
         let rows_op = matches!(op, "select" | "activate" | "menu");
         let ok = match play.mode {
@@ -1774,10 +1794,14 @@ pub(super) fn dispatch_window_action(
             if current != *revision || play.quests.stamp != *stamp || now_title.as_deref() != Some(title.as_str()) {
                 return refuse("stale_handle", "the quest journal changed since the handle was taken");
             }
-            // round A1: never at once. The question goes to the player; their own Yes sends it (`windows::tick`)
+            // Never at once. The question goes to the player; their own Yes sends it (`windows::tick`)
             windows::ask_drop_quest(*index, title, *stamp, *revision)
         }
         ActionKind::MasteryShare { percent } => {
+            // the share is a control of the Class Mastery window: the game's, or a mod's window session of kind 'mastery'
+            if !capture::character::mastery_open(play) {
+                return refuse("not_ready", "the class mastery window (the game's, or a mod's window session of kind 'mastery') must be open");
+            }
             let ready = crate::modhost::api::core::CORE.with(|c| c.borrow().mastery_flags.share);
             if !ready {
                 return refuse("not_ready", "class mastery has not been received yet");
@@ -1792,7 +1816,7 @@ pub(super) fn dispatch_window_action(
         }
         ActionKind::MasteryBrowse { skill_id } | ActionKind::MasteryBuy { skill_id } | ActionKind::MasteryRefund { skill_id } => {
             let ready = crate::modhost::api::core::CORE.with(|c| c.borrow().mastery_flags.skills);
-            // round A5: the game's window, or a mod's "mastery" window session, which has its list fetched
+            // The game's window, or a mod's "mastery" window session, which has its list fetched
             if !capture::character::mastery_open(play) || !ready {
                 return refuse("not_ready", "the class mastery window (the game's, or a mod's window session of kind 'mastery') must be open with its list loaded");
             }
@@ -1818,7 +1842,7 @@ pub(super) fn dispatch_window_action(
                         if !skill.on {
                             return refuse("not_ready", "the skill is not owned");
                         }
-                        // round A5: never at once. The question goes to the player; their own Yes sends it
+                        // Never at once. The question goes to the player; their own Yes sends it
                         return capture::character::ask_mastery(play, node.x08, true, node.x10, node.x0c);
                     } else {
                         if skill.on || skill.known == 0 {

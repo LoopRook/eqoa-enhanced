@@ -1,4 +1,4 @@
-// 2026-11-24: every bundled mod that draws a window leaves the screen to the game's own full map (M). Included by start_menu_chat_tests.rs.
+// every bundled mod that draws a window leaves the screen to the game's own full map (M). Included by start_menu_chat_tests.rs.
 
 fn map_state(open: bool) {
     CORE.with(|c| {

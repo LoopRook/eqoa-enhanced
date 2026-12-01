@@ -1,4 +1,4 @@
-//! Round A9: trading, duels and the blacksmith for a mod (spec section 7, "Trade, duels and the blacksmith"): the
+//! Trading, duels and the blacksmith for a mod (spec section 7, "Trade, duels and the blacksmith"): the
 //! reads `eqoa.trade.get`, `eqoa.duel.get` and `eqoa.blacksmith.get`, the ten `eqoa.actions` below, and the events
 //! `trade.request`, `trade.changed`, `trade.accepted`, `trade.closed`, `duel.changed` and `blacksmith.changed`.
 //! Plain data and Lua bindings only: `modhost/play/trade.rs` reads the game's own state into the snapshots kept here
@@ -11,7 +11,7 @@
 //! What a result means: an action completes when the client has sent the request (`detail.sent`); the server's
 //! answer is read afterwards in the state and the events. Nothing is ever sent twice.
 //!
-//! Safety, kept here and in `a9_play.rs`, never in a mod's Lua: accepting a trade (or a duel's wager) always asks
+//! Safety, kept here and in `play/trade.rs`, never in a mod's Lua: accepting a trade (or a duel's wager) always asks
 //! the player first through A1's client-drawn question, which names what each side gives and starts on No; a held
 //! trade never accepts by itself; a held request that nobody answers is refused after 45 seconds; and a held
 //! window that ends (zoning, logout, death, the mod going away) is refused or handed back to the game's own
@@ -48,7 +48,7 @@ pub(crate) const NAMES: [&str; 10] = [
     "blacksmith_close",
 ];
 
-/// The actions of round A9, carried by the broker as `ActionKind::A9`.
+/// The actions, carried by the broker as `ActionKind::A9`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum A9Action {
     /// Yes or No to the request a held `trade_ask` shows.

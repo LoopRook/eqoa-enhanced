@@ -1,4 +1,4 @@
-//! The bundled Name Plates mod (round A12's example): ships off, loads without a diagnostic, puts its plates at
+//! The bundled Name Plates mod: ships off, loads without a diagnostic, puts its plates at
 //! `eqoa.camera.project_entity`'s point, holds back the game's plates and numbers only while it is on, honours its
 //! distance limit, and costs little a frame.
 use crate::modhost::api::broker as action_broker;
@@ -497,7 +497,7 @@ fn nameplates_a_hit_on_you_is_red_yours_is_white_and_a_big_hit_is_bigger() {
         height_of(&frame(&host, &bridge, &mut context))
     };
     assert!(big_h > usual_h, "the bigger hit's number stands taller ({big_h} vs {usual_h})");
-    // control (2026-11-26): a hit the client cannot attribute (a server that sends no tag: by_player nil) is not sampled,
+    // control: a hit the client cannot attribute (a server that sends no tag: by_player nil) is not sampled,
     // so even a big one is no bigger than a usual one; the old mod (`by_player ~= false`) counted it
     let unknown_h = {
         let (host, bridge, mut context) = numbers_only();
@@ -718,7 +718,7 @@ fn nameplates_control_a_window_without_the_layers_flags_would_be_in_front() {
     assert!(pointer_order::front_real_window_z(900.0, 700.0).is_some(), "an ordinary full-screen window counts as in front");
 }
 
-/// 2026-11-24: with the game's full map up (M) the plates and numbers drawn on the background list are not drawn; the
+/// with the game's full map up (M) the plates and numbers drawn on the background list are not drawn; the
 /// map closed, they are back. Control: the same frame with the map closed draws the plate.
 #[test]
 fn hide_under_map_nameplates_draws_nothing_while_the_game_map_is_up() {

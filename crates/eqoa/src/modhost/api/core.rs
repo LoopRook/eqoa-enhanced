@@ -849,7 +849,7 @@ pub(crate) fn observe_text_from(text: &str, color: [f32; 4], speaker: Option<(u1
     }
     let text = text[..end].to_owned();
     let channel = CORE.with(|c| c.borrow().text_channel);
-    // round A6: what the chat box's tabs sort a line by (`chat::kind_of`)
+    // What the chat box's tabs sort a line by (`chat::kind_of`)
     let kind = crate::chat::kind_of(&text, color).key();
     let links = crate::modhost::api::start_chat::take_line_links(&text);
     defer(text.len() + 256, move |c| {

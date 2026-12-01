@@ -163,23 +163,23 @@ pub(crate) enum ActionKind {
     SetWaypoint { vm: u64, addon: String, world: i32, x: f32, z: f32, label: Option<String>, keep: bool },
     /// `eqoa.map.clear_waypoint`: VM `vm`'s own waypoint taken away.
     ClearWaypoint { vm: u64 },
-    /// Round A3 (`frame_actions`): invite the target, the pet's commands, an emote, a jump, a buff taken off.
+    /// `frame_actions`: invite the target, the pet's commands, an emote, a jump, a buff taken off.
     Frame(crate::modhost::api::frame_actions::FrameAction),
-    /// Round A1: destroy (asks the player first), link item, hide look.
+    /// Destroy (asks the player first), link item, hide look.
     A1(crate::modhost::api::windows::A1Action),
-    /// Round A6: a Start menu entry of the mod's menu, the game's chat channel, a chat line with item links.
+    /// A Start menu entry of the mod's menu, the game's chat channel, a chat line with item links.
     A6(crate::modhost::api::start_chat::A6Action),
-    /// Round A8: crafting (the tray, a combine, the recipe list and detail, the keep-this-recipe answer).
+    /// Crafting (the tray, a combine, the recipe list and detail, the keep-this-recipe answer).
     A8(crate::modhost::api::craft::A8Action),
-    /// Round A9: trade, duel and blacksmith (answers, offers, the accept behind the player's own question, repairs).
+    /// Trade, duel and blacksmith (answers, offers, the accept behind the player's own question, repairs).
     A9(crate::modhost::api::trade::A9Action),
-    /// Round A11: the mercenary windows, the dye picker and fishing.
+    /// The mercenary windows, the dye picker and fishing.
     A11(crate::modhost::api::merc_dye_fishing::A11Action),
-    /// Round A10: mail (inbox, read, delete, send) and the auction (search, pages, bid, buyout, sell).
+    /// Mail (inbox, read, delete, send) and the auction (search, pages, bid, buyout, sell).
     A10(crate::modhost::api::mail_auction::A10Action),
-    /// Round A7: friends, ignore, guild, who, group search.
+    /// Friends, ignore, guild, who, group search.
     A7(crate::modhost::api::social::A7Action),
-    /// Round A5: spend training points (asks the player first), ask for a faction page or the combat record.
+    /// Spend training points (asks the player first), ask for a faction page or the combat record.
     A5(crate::modhost::api::character::A5Action),
     /// `eqoa.actions.ready_check_answer`: answer an open raid ready check.
     ReadyCheckAnswer { id: u32, ready: bool },
@@ -5637,7 +5637,7 @@ mod tests {
             .load("return assert(eqoa.capabilities.get('eqoa.actions.destroy')).status")
             .eval()
             .unwrap();
-        // round A1: destroy is supported (it asks the player first, `confirm.rs`)
+        // Destroy is supported (it asks the player first, `confirm.rs`)
         assert_eq!(destroy_status, "supported");
         for not_yet in [
             "eqoa.actions.move",

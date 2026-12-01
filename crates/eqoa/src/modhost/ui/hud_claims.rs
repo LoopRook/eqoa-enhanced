@@ -320,11 +320,11 @@ pub(crate) fn native_leaves(element: &str) -> Option<Vec<&'static str>> {
         "quest_tracker" => vec!["quest_tracker"],
         "dps_meter" => vec!["dps_meter"],
         "breath" => vec!["breath"],
-        // round A12: what the game draws in the world, for a mod that draws its own
+        // What the game draws in the world, for a mod that draws its own
         "name_plates" => vec!["name_plates"],
         "damage_numbers" => vec!["damage_numbers"],
         "target_rings" => vec!["target_rings"],
-        // the game's own Stat Window (F4, `/stats`), which a mod such as the stats window mod replaces
+        // the game's own Stat Window (F4, `/stats`), which a stats window mod replaces
         "stat_window" => vec!["stat_window"],
         "all" => ALL_UI_ELEMENTS.to_vec(),
         "all_pieces" => {
@@ -673,7 +673,7 @@ mod round4_tests {
     use super::*;
     #[test]
     fn round4_minimap_claim_uses_play_health_and_releases_without_hiding_compass() {
-        let mut p = crate::play::Play::bundled_ui_fixture();
+        let mut p = crate::play::Play::ui_fixture();
         p.map.mini.up = true;
         p.map.mini.frame_px = [474.0, 50.0, 586.0, 162.0];
         assert!(crate::modhost::minimap_contains(&p.map, [530.0, 106.0]));

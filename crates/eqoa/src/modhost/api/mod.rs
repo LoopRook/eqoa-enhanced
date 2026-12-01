@@ -960,7 +960,7 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
     "get find get_window format_hint parse_hint takeover release taken",
     6,
 ),
-// round A3, last so that no older module takes its round from these
+// Last so that no older module takes its round from these
 ("casts", "list get", 8),
 ("actions", "group_invite pet_attack pet_back_off emote jump remove_effect", 8),
 ("effects", "buffs pet", 8),
@@ -968,14 +968,14 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("player", "training breath", 8),
 ("quests", "goals", 8),
 ("target", "info", 8),
-// round A8: crafting
+// Crafting
 ("craft", "get", 8),
 (
     "actions",
     "craft_list craft_inspect craft_tray_add craft_tray_remove craft_tray_clear craft_fill craft_combine craft_keep",
     8,
 ),
-// round A9: trade, duels and the blacksmith
+// Trade, duels and the blacksmith
 ("trade", "get", 8),
 ("duel", "get", 8),
 ("blacksmith", "get", 8),
@@ -984,7 +984,7 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
     "trade_answer trade_add trade_remove trade_money trade_accept trade_unaccept trade_cancel duel_answer blacksmith_repair blacksmith_close",
     8,
 ),
-// round A11: the mercenary windows, the dye picker and fishing
+// The mercenary windows, the dye picker and fishing
 ("merc", "get", 8),
 ("dye", "get", 8),
 ("fishing", "get", 8),
@@ -993,7 +993,7 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
     "merc_give merc_equip merc_unequip merc_take merc_stock merc_spell_set merc_spells_clear merc_dismiss dye_pick dye_no_dye dye_cancel fishing_cast fishing_release fishing_reel fishing_keep fishing_pull fishing_cancel",
     8,
 ),
-// round A10: mail and the auction
+// Mail and the auction
 ("mail", "get", 8),
 ("auction", "get", 8),
 (
@@ -1001,7 +1001,7 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
     "mail_refresh mail_read mail_delete mail_take mail_send auction_search auction_page auction_my_lots auction_my_bids auction_bidders auction_bid auction_buyout auction_sell",
     8,
 ),
-// round A7: community (friends, ignore, guild, who, group search)
+// Community (friends, ignore, guild, who, group search)
 ("social", "friends ignored friend_request", 8),
 ("guild", "get invite", 8),
 ("who", "get request", 8),
@@ -1011,11 +1011,11 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
     "friend_add friend_remove friend_accept friend_refuse ignore_add ignore_remove guild_invite guild_promote guild_demote guild_kick guild_set_motd guild_accept guild_refuse",
     8,
 ),
-// round A5
+// the window API
 ("factions", "list", 8),
 ("combat", "record", 8),
 ("actions", "train_stats request_factions request_combat_record", 8),
-// round A12: world overlays
+// World overlays
 ("camera", "project project_entity", 8),
 ];
 

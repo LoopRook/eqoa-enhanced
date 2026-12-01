@@ -1,4 +1,4 @@
-//! Round A1: window sessions, "pass" and pad focus (docs/plans/eqoa-api/window-replacement-design.md, "The contract").
+//! Window sessions, "pass" and pad focus.
 //!
 //! A **session** is one opening of a window a mod shows: its own Bags, Spellbook or Journal (`open`), or a corpse,
 //! merchant or bank the mod holds hidden (`window_takeover`, derived each frame by `sync_held`). Actions that need
@@ -20,7 +20,7 @@ use crate::input::bit;
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 
-/// The windows a mod may open for itself (views: the game's window of that name stays where it is). Round A8 adds
+/// The windows a mod may open for itself (views: the game's window of that name stays where it is). the window API adds
 /// the crafting book and the experiment: while a mod holds one, the client reads the server's crafting replies
 /// (`native_a8`, `modhost/play/craft.rs`).
 pub(crate) const OWN_KINDS: [&str; 15] = [
@@ -36,7 +36,7 @@ pub(crate) const OWN_KINDS: [&str; 15] = [
     "group_search",
     "recipe_book",
     "experiment",
-    // round A10: mail and the auction (`native_a10`, `modhost/play/mail_auction.rs`)
+    // Mail and the auction (`native_a10`, `modhost/play/mail_auction.rs`)
     "mail_inbox",
     "mail_compose",
     "auction_search",
@@ -66,9 +66,9 @@ pub(crate) struct Session {
     /// `"key"` or `"mod"` for a mod's own window, `"npc"` for what the server opened.
     pub opened_from: String,
     pub revision: u64,
-    /// The takeover kind this session mirrors (held corpse, merchant or bank, or a dialog or offer of round A2).
+    /// The takeover kind this session mirrors (held corpse, merchant or bank, or a dialog or offer).
     pub held: Option<TakeoverKind>,
-    /// Round A2: what this one opening carries (a dialog's text and options, an offer's words); null for the rest.
+    /// What this one opening carries (a dialog's text and options, an offer's words); null for the rest.
     pub data: serde_json::Value,
 }
 
@@ -288,7 +288,7 @@ pub(crate) fn open(
     })
 }
 
-/// The kinds the client opens itself for the mod that holds them (round A6): the Start key's menu and the chat line.
+/// The kinds the client opens itself for the mod that holds them: the Start key's menu and the chat line.
 pub(crate) const CLIENT_KINDS: [&str; 3] = ["start_menu", "chat_entry", "map"];
 
 /// The client opens (or, if it is already open, refreshes) `vm`'s session of a client-opened kind with its data.
@@ -382,7 +382,7 @@ pub(crate) fn get(vm: u64, kind: &str) -> Option<Session> {
         return None;
     }
     let found = with(|s| s.sessions.iter().find(|x| x.vm == vm && x.kind == kind).cloned());
-    // round A2: a mod that asks for its dialog is showing it (the dialog's idle timer)
+    // A mod that asks for its dialog is showing it (the dialog's idle timer)
     if let Some(s) = &found
         && s.held.is_some_and(|k| TakeoverKind::DIALOGS.contains(&k))
     {
@@ -598,7 +598,7 @@ pub(crate) fn sync_held_request(kind: TakeoverKind, want: Option<(u64, String)>,
     }
 }
 
-/// Round A2: a dialog or offer the server sent, held for `vm` (`dialog_sessions` decides when). The session carries
+/// A dialog or offer the server sent, held for `vm` (`dialog_sessions` decides when). The session carries
 /// `data`; the registry ends it with `end_dialog_session`.
 pub(crate) fn start_dialog_session(vm: u64, addon: &str, kind: TakeoverKind, data: serde_json::Value) -> Session {
     with(|s| {
@@ -657,7 +657,7 @@ pub(crate) fn end_by_id(id: &str, reason: &str) {
     end_where(reason, |x| x.id == id);
 }
 
-/// Round A2: the registry ends one of its dialog sessions (answered, passed, walked away, ...), told to the mod.
+/// The registry ends one of its dialog sessions (answered, passed, walked away, ...), told to the mod.
 pub(crate) fn end_dialog_session(id: &str, reason: &str) {
     end_where(reason, |x| x.id == id);
 }
@@ -677,11 +677,11 @@ pub(crate) fn pass(vm: u64, id: &str) -> std::result::Result<(), (&'static str, 
         return Err(("stale_handle", "no such open window session".into()));
     };
     if session.held.is_some_and(|k| TakeoverKind::DIALOGS.contains(&k)) {
-        // round A2: the game's own window shows this dialog or offer; the client does it at the next step
+        // The game's own window shows this dialog or offer; the client does it at the next step
         return crate::modhost::api::dialog_sessions::request_pass(&session.id);
     }
     if session.kind == "map" {
-        // round A13: the game's own map opens for the mod's map session (`world_map::pass`)
+        // The game's own map opens for the mod's map session (`world_map::pass`)
         return with(|s| {
             if !s.env.plain || !s.env.passable {
                 return Err(("not_ready", "the game's map cannot open now: another window or box is up, or the camera is manual".into()));

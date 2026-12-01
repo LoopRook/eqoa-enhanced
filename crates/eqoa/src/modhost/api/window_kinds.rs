@@ -60,9 +60,9 @@ pub(crate) const SEARCH: (&str, &str) = ("search", "Player Search");
 pub(crate) const TYPING: (&str, &str) = ("typing", "Chat");
 pub(crate) const RAID_READY: (&str, &str) = ("raid_ready", "Ready Check");
 pub(crate) const RAID_ROLL: (&str, &str) = ("raid_roll", "Loot Roll");
-/// Round A6: the chat line the Enter key opens, as a window a mod can hold (the game's edit box, chat purpose only).
+/// The chat line the Enter key opens, as a window a mod can hold (the game's edit box, chat purpose only).
 pub(crate) const CHAT_ENTRY: (&str, &str) = ("chat_entry", "Chat Entry");
-/// Round A2: the game's yes/no offers (its message box, mode 14) a mod can hold under their own kinds.
+/// The game's yes/no offers (its message box, mode 14) a mod can hold under their own kinds.
 pub(crate) const GROUP_INVITE: (&str, &str) = ("group_invite", "Group Invitation");
 pub(crate) const REVIVE_OFFER: (&str, &str) = ("revive_offer", "Resurrection Offer");
 pub(crate) const SUMMON_OFFER: (&str, &str) = ("summon_offer", "Summons");
@@ -121,10 +121,10 @@ pub(in crate::modhost) fn is_request(kind: &str) -> bool {
 
 }
 
-/// Round A2: NPC dialogs and offers need scope `"all"`: the wire names no speaker, so a dialog cannot be proven to
+/// NPC dialogs and offers need scope `"all"`: the wire names no speaker, so a dialog cannot be proven to
 /// answer the mod's own `talk` (and an offer is never the mod's own action).
 pub(in crate::modhost) fn is_dialog(kind: &str) -> bool {
-    // round A11: the server's mercenary, dye and fishing windows are held the same way (scope `all`)
+    // The server's mercenary, dye and fishing windows are held the same way (scope `all`)
     matches!(
         kind,
         "text_dialog" | "response_dialog" | "group_invite" | "revive_offer" | "summon_offer"

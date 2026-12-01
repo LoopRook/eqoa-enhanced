@@ -18,8 +18,8 @@ fn ready() -> Play {
 #[test]
 fn round7c_play_records_match_declared_fields() {
     crate::modhost::big_stack(|| {
-        let mut p = Play::bundled_ui_fixture();
-        let mut walker = Play::bundled_ui_walker();
+        let mut p = Play::ui_fixture();
+        let mut walker = Play::ui_walker();
         walker.scene.grid = Some(vi::world::Grid {
             bbox: Default::default(),
             rows: 3,
@@ -166,8 +166,8 @@ fn round7c_world_events_come_from_play_changes() {
         use crate::modhost::ui::input;
         use crate::modhost::api::core as native_core;
 
-        let mut p = Play::bundled_ui_fixture();
-        let mut walker = Play::bundled_ui_walker();
+        let mut p = Play::ui_fixture();
+        let mut walker = Play::ui_walker();
         native_core::fixture_demand(true);
         let host = Host::new().unwrap();
         host.lua.globals().set("world_events", host.lua.create_sequence_from(PLAY_EVENTS.iter().copied()).unwrap()).unwrap();
@@ -269,7 +269,7 @@ fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
         use crate::modhost::api::map_waypoint;
         action_broker::reset_all_for_test();
         map_waypoint::reset_for_test();
-        let mut p = Play::bundled_ui_fixture();
+        let mut p = Play::ui_fixture();
         let world = p.world_id();
         p.map = crate::map::testing::up((640, 448));
         p.map.round4_waypoint(world, None);
@@ -400,10 +400,10 @@ impl Play {
     pub(crate) fn entity_slot_changed(&self, slot: usize) {
         capture::updates::capture(self, &capture::updates::Kind::Entity(slot), None);
     }
-    pub(crate) fn bundled_ui_walker() -> crate::walker::Walker {
+    pub(crate) fn ui_walker() -> crate::walker::Walker {
         perf_review_walker()
     }
-    pub(crate) fn fill_bundled_ui_combat_panels(&mut self) {
+    pub(crate) fn fill_ui_combat_panels(&mut self) {
         let mut id = 6;
         for def in &mut self.hud_menus.defs[1..3] {
             for entry in &mut def.entries {
@@ -430,7 +430,7 @@ impl Play {
             self.group.members.push(member);
         }
     }
-    pub(crate) fn bundled_ui_fixture() -> Self {
+    pub(crate) fn ui_fixture() -> Self {
         let mut p = ready();
         super::capture::updates::inactive();
         crate::modhost::api::core::fixture_demand(false);
@@ -2245,9 +2245,9 @@ fn round6b_non_item_chat_command_windows_weapon_sets_and_spellbook() {
         local cam = eqoa.capabilities.get("eqoa.actions.camera")
         assert(cam and cam.status == "supported")
         local drop_q = eqoa.capabilities.get("eqoa.actions.drop_quest")
-        assert(drop_q and drop_q.status == "supported") -- round A1: it asks the player first
+        assert(drop_q and drop_q.status == "supported") -- it asks the player first
         local dest = eqoa.capabilities.get("eqoa.actions.destroy")
-        assert(dest and dest.status == "supported") -- round A1: it asks the player first
+        assert(dest and dest.status == "supported") -- it asks the player first
 
         results = {}
         eqoa.events.on("action.result", function(e)
@@ -2336,7 +2336,7 @@ fn round6b_non_item_chat_command_windows_weapon_sets_and_spellbook() {
 
 #[test]
 fn power_subscription_is_upstreams_row_alone_whatever_the_mana_mod_says() {
-    // since sync 2026-11-15 upstream's Power Bars row asks the server for others' power
+    // since sync upstream's Power Bars row asks the server for others' power
     // (`settings::power_bars`, every frame); the build's hook must never ask too, or the two
     // would contradict each other every frame
     use crate::modhost::ui::toggles as options;
@@ -2346,8 +2346,8 @@ fn power_subscription_is_upstreams_row_alone_whatever_the_mana_mod_says() {
     p.session.conn = Some(usize::MAX);
     p.session.power_bars_offer = true;
     for (enabled, switched_on) in [(true, true), (true, false), (false, true), (false, false), (true, true)] {
-        options::set_addon_enabled("eqoa_mana_bars", enabled);
-        assert!(options::set_toggle("eqoa_mana_bars", "mana_bars", switched_on));
+        options::set_addon_enabled("bars_mod", enabled);
+        assert!(options::set_toggle("bars_mod", "mana_bars", switched_on));
         p.session.power_bars = vec![(42, 127)];
         let sends = p.session.sends_lost;
         begin_iteration(&mut p, false);
@@ -2466,7 +2466,7 @@ fn map_markers_use_native_quest_cache_and_filter_other_worlds() {
 
 #[test]
 fn round4_map_view_projects_native_player_scale_and_rejects_pregame() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.map.mini.up = true;
     p.map.mini.scale = 6.0;
     p.map.mini.frame_px = [474.0, 50.0, 586.0, 162.0];
@@ -2485,7 +2485,7 @@ fn round4_map_view_projects_native_player_scale_and_rejects_pregame() {
 
 #[test]
 fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.map = crate::map::testing::up((640, 448));
     p.map.open = false;
     p.map.mini.up = true;
@@ -2552,7 +2552,7 @@ fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
 
 #[test]
 fn round4_guide_follows_live_entity_and_lost_is_owner_scoped() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let h = Host::new().unwrap();
     let other = Host::new().unwrap();
     capture::updates::refresh(&p, None);
@@ -2585,7 +2585,7 @@ fn round4_guide_follows_live_entity_and_lost_is_owner_scoped() {
 
 #[test]
 fn round4_point_guide_rejects_bad_coordinates_and_ends_on_world_loss() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let h = Host::new().unwrap();
     p.host_snapshot(None);
     h.execute("lost=false;eqoa.events.on('guide.lost',function(e) assert(e.data.reason=='world_left');lost=true end);local v,e=eqoa.map.set_guide{world_id=0,x=0/0,z=0};assert(v==nil and e.code=='invalid_argument');assert(eqoa.map.set_guide{world_id=0,x=1,z=2})").unwrap();
@@ -2625,7 +2625,7 @@ fn round4_addon_input_and_render_continue_over_map_but_not_chat_or_search() {
 }
 #[test]
 fn round4_entity_journal_flags_are_protocol_values_and_corpse_delta_is_not_hp() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let e = p.entities.slots[1].as_mut().unwrap();
     e.kind = net::entity::TYPE_CREATURE;
     e.p19 = 0;
@@ -2666,7 +2666,7 @@ fn round4_entity_dots_are_plain_columns_of_the_creatures_the_native_minimap_draw
     let h = Host::new().unwrap();
     h.execute("local d,e=eqoa.entities.dots();assert(d==nil and e.code=='not_in_world','dots need a loaded world')")
         .unwrap();
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let creature = |id: u32, name: &str, p19: u8, at: [f32; 3]| net::entity::Entity {
         id,
         kind: net::entity::TYPE_CREATURE,
@@ -2755,8 +2755,8 @@ fn round4_entity_dots_are_plain_columns_of_the_creatures_the_native_minimap_draw
 #[test]
 fn round4_play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
     use crate::modhost::api::core::{CORE};
-    let mut p = Play::bundled_ui_fixture();
-    let walker = Play::bundled_ui_walker();
+    let mut p = Play::ui_fixture();
+    let walker = Play::ui_walker();
     crate::modhost::api::core::manager_demand(false);
     crate::modhost::api::core::fixture_demand(false);
     assert!(!crate::modhost::api::core::capture_requested(), "no addon wants the capture");
@@ -2812,7 +2812,7 @@ fn round4_play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
 #[test]
 fn entity_updates_keep_the_list_right_through_removals_and_the_changed_keys_are_exact() {
     use crate::modhost::api::core::{CORE};
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let _ = p.host_snapshot(None);
     let creature = |id: u32, x: f32| net::entity::Entity {
         id,
@@ -3554,7 +3554,7 @@ fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
 /// view (no view build), a real entity packet invalidates it, and a lost world leaves nothing in the game.
 #[test]
 fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let h = Host::new().unwrap();
     let first = p.host_snapshot(None);
     assert!(first.in_game);

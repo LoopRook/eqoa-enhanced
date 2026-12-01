@@ -921,7 +921,7 @@ fn update_mastery_flags(play: &Play, prev: Option<&CmFingerprint>, now: &CmFinge
                 c.mastery_flags.skills = true;
             } else if !list_came {
                 // no previous reading to compare (the world generation moved since the last one) and no list: the
-                // list is not held, so it is not "available" (round A5 fix: `cm.close()` after a mod's session)
+                // list is not held, so it is not "available" (fix: `cm.close()` after a mod's session)
                 c.mastery_flags.skills = false;
             }
         }

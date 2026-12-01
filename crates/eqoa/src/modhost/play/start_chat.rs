@@ -1,4 +1,4 @@
-//! Round A6 on `Play`: the Start menu and the chat line as windows a mod holds (`crate::modhost::api::start_chat`,
+//! On `Play`: the Start menu and the chat line as windows a mod holds (`crate::modhost::api::start_chat`,
 //! `crate::modhost::api::window_sessions`). A child of the Play adapter, so it reads `Play`'s private state; it adds no line to
 //! any upstream file.
 //!

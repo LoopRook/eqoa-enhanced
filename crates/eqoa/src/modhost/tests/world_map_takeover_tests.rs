@@ -1,4 +1,4 @@
-//! Round A13 without a running game: the `map` takeover kind and its rules, the session a mod reads, `pass`, and the
+//! Without a running game: the `map` takeover kind and its rules, the session a mod reads, `pass`, and the
 //! terrain layer's arguments and quotas. (The map key itself and the game's map coming back are in
 //! `modhost/play/world_map_tests.rs`; the picture and its pixels are in `modhost/play/map_terrain_tests.rs`.)
 //!

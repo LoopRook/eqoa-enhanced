@@ -1,4 +1,4 @@
-//! Bag Viewer: merchants and bankers in the window (the option "Merchants in Bag Viewer", 2026-11-27).
+//! Bag Viewer: merchants and bankers in the window (the option "Merchants in Bag Viewer", ).
 //! Tested without a window or a GPU: the shipped `bags.lua`, `helpers.lua`, `multi.lua` and `trade.lua` are loaded into a
 //! plain Lua state with the fake `eqoa` of `bag_helpers_tests.rs` (its fixture) and a few more calls the module uses. Each
 //! test has a negative control: the same scenario against the shipped source with one line of the feature changed

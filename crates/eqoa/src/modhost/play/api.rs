@@ -86,16 +86,16 @@ pub(crate) struct GameEventCapture {
 #[cfg(desktop)]
 pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> GameEventCapture {
     MODE_BEFORE_EVENT.with(|m| m.set(play.mode));
-    // round A6: the item links a chat line carries are told with the event before it
+    // The item links a chat line carries are told with the event before it
     if let net::session::Event::ChatLinks(links) = event {
         let spans: Vec<(u16, u16, u32)> = links.iter().map(|l| (l.start, l.len, l.id)).collect();
         crate::modhost::api::start_chat::stash_links(&spans);
     } else {
         crate::modhost::api::start_chat::event_boundary();
     }
-    // round A2: what a dialog or offer this packet brings looks like before the game handles it
+    // What a dialog or offer this packet brings looks like before the game handles it
     dialogs::pre_event(play, event);
-    // round A9: what a held trade, duel or blacksmith looks like before the packet
+    // What a held trade, duel or blacksmith looks like before the packet
     trade::pre_event(play, event);
     merc_dye_fishing::pre_event(play, event);
     let api = capture::begin_game_event(play, event);
@@ -105,7 +105,7 @@ pub(crate) fn begin_game_event(play: &Play, event: &net::session::Event) -> Game
             | net::session::Event::Teleport { .. }
             | net::session::Event::Disconnected(_)
     ) {
-        // round A11: clear `merc_dye_fishing::LOCAL` right after `api_capture` / `window_takeover::release_all` has ended any
+        // Clear `merc_dye_fishing::LOCAL` right after `api_capture` / `window_takeover::release_all` has ended any
         // held sessions (same-world teleports and respawns never set `play.world_change`); on world entry / teleport,
         // queue Cancel for any held dye picker just as the native picker cancels when mode becomes 0
         merc_dye_fishing::world_changed(!matches!(event, net::session::Event::Disconnected(_)));
@@ -269,7 +269,7 @@ pub(crate) fn take_trainer_from_host() -> bool {
     TRAINER_BY_HOST.with(|f| f.replace(false))
 }
 
-/// Round A2: right after the game handled a packet and before its window state is read (`end_game_event`), a dialog or
+/// Right after the game handled a packet and before its window state is read (`end_game_event`), a dialog or
 /// offer the packet opened or queued is taken for the mod that holds its kind. The one upstream line for A2.
 #[cfg(desktop)]
 pub(crate) fn divert_event(play: &mut Play) {
@@ -1059,7 +1059,7 @@ pub(in crate::play) fn dropped(_play: &mut Play) {
     // a mod disabled since the last game step: its pins go before the world does (a logout)
     #[cfg(desktop)]
     drain_released_waypoints(_play);
-    // round A1 / A7: no mod window, held request, question or controller focus outlives the world
+    // No mod window, held request, question or controller focus outlives the world
     #[cfg(desktop)]
     {
         let leaving = _play.quit || _play.disconnected.is_some();
@@ -1067,13 +1067,13 @@ pub(in crate::play) fn dropped(_play: &mut Play) {
         trade::play_dropped(_play, leaving);
         windows::play_dropped(leaving);
     }
-    // round A8: nothing of a mod's crafting window is left to read
+    // Nothing of a mod's crafting window is left to read
     #[cfg(desktop)]
     craft::dropped();
-    // round A10: nothing of a mod's mail or auction window is left to read
+    // Nothing of a mod's mail or auction window is left to read
     #[cfg(desktop)]
     mail_auction::dropped();
-    // round A11: nor of a mercenary, dye or fishing window
+    // Nor of a mercenary, dye or fishing window
     #[cfg(desktop)]
     merc_dye_fishing::dropped();
     // the clears above tell a mod's `changed` events (`open = false`); the world they belong to is gone, so none
@@ -1082,7 +1082,7 @@ pub(in crate::play) fn dropped(_play: &mut Play) {
     crate::modhost::api::change_events::world_changed();
 }
 
-/// Round A11: whether a window the server opens (a mercenary's, the dye picker, a fishing session) must act as the game
+/// Whether a window the server opens (a mercenary's, the dye picker, a fishing session) must act as the game
 /// acts with a window up, because a hidden session of a mod holds the game while its mode reads 0 (`merc_dye_fishing::blocked`).
 #[cfg(desktop)]
 pub(crate) fn server_window_blocked(what: &'static str) -> bool {
@@ -1090,7 +1090,7 @@ pub(crate) fn server_window_blocked(what: &'static str) -> bool {
 }
 
 
-/// Round A11: the server asked to open a mercenary window (`mode` 61 inventory, 62 spells) while a hidden session holds
+/// The server asked to open a mercenary window (`mode` 61 inventory, 62 spells) while a hidden session holds
 /// the game: true means "do not open it now"; it opens when the hidden session ends (`merc_dye_fishing::tick`).
 #[cfg(desktop)]
 pub(crate) fn merc_open_waits(_play: &mut Play, mode: i32) -> bool {
@@ -1098,7 +1098,7 @@ pub(crate) fn merc_open_waits(_play: &mut Play, mode: i32) -> bool {
 }
 
 
-/// Round A11: a fishing window a mod holds has no drawing; its cast logic runs here, once a frame (the one upstream
+/// A fishing window a mod holds has no drawing; its cast logic runs here, once a frame (the one upstream
 /// line in `fishing_frame`).
 #[cfg(desktop)]
 pub(crate) fn fishing_hidden_frame(play: &mut Play, walker: &crate::walker::Walker) {
@@ -1106,7 +1106,7 @@ pub(crate) fn fishing_hidden_frame(play: &mut Play, walker: &crate::walker::Walk
 }
 
 
-/// Round A11: a fishing session starting while a hidden session holds the game is cancelled as under any window, and
+/// A fishing session starting while a hidden session holds the game is cancelled as under any window, and
 /// the player is told why in one chat line.
 #[cfg(desktop)]
 pub(crate) fn fishing_start_blocked(play: &mut Play) -> bool {
@@ -1114,7 +1114,7 @@ pub(crate) fn fishing_start_blocked(play: &mut Play) -> bool {
 }
 
 
-/// Round A10: a mod holds its own auction window, so the auction's search pages are kept (the one line in
+/// A mod holds its own auction window, so the auction's search pages are kept (the one line in
 /// `bankplay.rs`: the game keeps a page only while its own search window, mode 39, is up).
 #[cfg(desktop)]
 pub(crate) fn auction_reading() -> bool {
@@ -1122,7 +1122,7 @@ pub(crate) fn auction_reading() -> bool {
 }
 
 
-/// Round A8: the server's crafting reply (0x1102), offered to a mod's crafting window before the game's own
+/// The server's crafting reply (0x1102), offered to a mod's crafting window before the game's own
 /// reading, which takes it only while the game's recipe book or experiment is up (`craft::reply`). True when a
 /// mod's window took it.
 #[cfg(desktop)]
@@ -1431,7 +1431,7 @@ pub(crate) fn bank_money_out(dir: u8, amount: i32) -> crate::bank::BankOut {
 }
 
 /// A skill the Class Mastery list's reply opened is kept (not dropped for want of the game's window) while a mod
-/// holds a Class Mastery window session (round A5; `play.rs` calls this where it drops the node).
+/// holds a Class Mastery window session (`play.rs` calls this where it drops the node).
 pub(crate) fn mastery_node_kept(_play: &Play) -> bool {
     #[cfg(desktop)]
     {

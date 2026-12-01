@@ -1,4 +1,4 @@
-//! Round A1 from Play-shaped state: the question that `drop_quest` and `destroy` always ask, and what the player's
+//! From Play-shaped state: the question that `drop_quest` and `destroy` always ask, and what the player's
 //! Yes then really sends; the item actions Bags needs (`link_item`, `hide_look`); the game's own window opening
 //! again when a mod passes a corpse, merchant or bank back; the per-step work (`windows::tick`).
 //!
@@ -958,7 +958,7 @@ fn a1_sell_many_stops_when_the_merchant_leaves() {
     host.execute("assert(closed[1].detail.sent_count == 1 and closed[1].detail.reason == 'the merchant window closed' and closed[1].detail.skipped[1] == 'Bone Chip')").unwrap();
 }
 
-// ---------------------------------------------------------------- 2026-11-26 (H1): a Yes is for the merchant and price asked under
+// ---------------------------------------------------------------- (H1): a Yes is for the merchant and price asked under
 
 #[test]
 fn a1_h1_a_yes_to_a_sell_is_for_the_merchant_and_the_rate_it_was_asked_under() {

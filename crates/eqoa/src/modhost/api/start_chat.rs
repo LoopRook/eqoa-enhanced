@@ -1,4 +1,4 @@
-//! Round A6: the Start menu and the chat line as windows a mod can hold (`start_menu`, `chat_entry`), the chat
+//! The Start menu and the chat line as windows a mod can hold (`start_menu`, `chat_entry`), the chat
 //! reads a chat window needs (`eqoa.chat.tabs`, `eqoa.chat.reply_to`, a line's `kind`), and the three actions
 //! (`menu_command` on a session, `set_channel`, `chat_line`). Plain data and Lua bindings only:
 //! `modhost/play/start_chat.rs` fills the state from `Play`, opens the sessions and carries the actions out.

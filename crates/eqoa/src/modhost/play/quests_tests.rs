@@ -93,7 +93,7 @@ fn quest_packet(index: u32, title: &str) -> Vec<u8> {
 #[test]
 fn round6a_quests_dump_add_remove_stale_and_zoning() {
     let mut p = ready();
-    let mut w = Play::bundled_ui_walker();
+    let mut w = Play::ui_walker();
     let h = Host::new().unwrap();
     h.execute(
         r#"
@@ -215,7 +215,7 @@ fn round6a_quests_dump_add_remove_stale_and_zoning() {
 #[test]
 fn round6a_mastery_uninitialized_dump_and_reply_subops() {
     let mut p = ready();
-    let mut w = Play::bundled_ui_walker();
+    let mut w = Play::ui_walker();
     let h = host_host("mastery");
     h.execute(
         r#"
@@ -451,7 +451,7 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
     let p = ready();
     crate::modhost::api::core::fixture_demand(false);
     crate::modhost::api::core::manager_demand(true);
-    let mut w = Play::bundled_ui_walker();
+    let mut w = Play::ui_walker();
     let h = host_host("camera");
 
     // Third person camera state
@@ -566,7 +566,7 @@ fn round6a_windows_modes_dialogs_hints_and_outside_world() {
     crate::modhost::native_tests::install_field_check(&h).unwrap();
     // Enter world
     let mut p = ready();
-    let w = Play::bundled_ui_walker();
+    let w = Play::ui_walker();
     let mut lines = vec![String::new(); 250];
     lines[160] = "Exit".into();
     lines[211] = "Select".into();
@@ -709,7 +709,7 @@ impl IconProvider for TestUiProvider {
 #[test]
 fn round6a_host_icons_merchant_hint_hotbar_items_and_zero_addon() {
     let mut p = ready();
-    let w = Play::bundled_ui_walker();
+    let w = Play::ui_walker();
     let mut lines = vec![String::new(); 250];
     lines[160] = "Exit".into();
     p.words = vi::strtab::StringTable::parse(lines.join("\n").as_bytes());
@@ -824,7 +824,7 @@ fn round6a_host_icons_merchant_hint_hotbar_items_and_zero_addon() {
 #[test]
 fn round6a_seam_dialogs_privchat_response_pages_and_confirm_yes_no() {
     let mut p = ready();
-    let w = Play::bundled_ui_walker();
+    let w = Play::ui_walker();
     let h = host_host("seam_dialogs");
     crate::modhost::native_tests::install_field_check(&h).unwrap();
     let mut lines = vec![String::new(); 300];
@@ -935,7 +935,7 @@ fn round6a_seam_dialogs_privchat_response_pages_and_confirm_yes_no() {
 #[test]
 fn round6a_seam_loot_bank_questlog_and_start_menu_rows() {
     let mut p = ready();
-    let w = Play::bundled_ui_walker();
+    let w = Play::ui_walker();
     let h = host_host("seam_windows");
     let mut lines = vec![String::new(); 500];
     lines[117] = "TAKE ALL".into();
@@ -968,7 +968,7 @@ fn round6a_seam_loot_bank_questlog_and_start_menu_rows() {
     lw.signed(2).u32(0);
     lw.bytes(&encode_net_item(101, 10, "Gnoll Fang"));
     lw.bytes(&encode_net_item(102, 11, "Rusty Dirk"));
-    let mut mut_w = Play::bundled_ui_walker();
+    let mut mut_w = Play::ui_walker();
     apply(&mut p, &mut mut_w, Event::Opcode { op: 0x0018, data: lw.data });
     p.run_npcw(&vui, &mut null_r);
     // Arrow down twice in loot window -> sel = 2 ("Rusty Dirk" row 3)
@@ -1095,7 +1095,7 @@ fn round6a_seam_loot_bank_questlog_and_start_menu_rows() {
 #[test]
 fn round6a_seam_trainer_mastery_and_spellbook_rows() {
     let mut p = ready();
-    let w = Play::bundled_ui_walker();
+    let w = Play::ui_walker();
     let h = host_host("seam_skills");
     let mut lines = vec![String::new(); 1800];
     for (idx, word) in [
@@ -1248,8 +1248,8 @@ fn round6a_seam_trainer_mastery_and_spellbook_rows() {
 #[test]
 fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
     let mut p = ready();
-    let w = Play::bundled_ui_walker();
-    let mut mut_w = Play::bundled_ui_walker();
+    let w = Play::ui_walker();
+    let mut mut_w = Play::ui_walker();
     let h = host_host("m5_items");
     let vui = crate::ui::Vui::new(Default::default(), Default::default(), vec![]);
     let mut null_r = crate::pointer::testing::NullRaster;
@@ -1338,7 +1338,7 @@ fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
 #[test]
 fn round6a_fix_m6_quests_full_log_stamp_change_fires_and_stales() {
     let mut p = ready();
-    let mut w = Play::bundled_ui_walker();
+    let mut w = Play::ui_walker();
     let h = Host::new().unwrap();
     h.execute("qlog = {} eqoa.events.on('quests.changed', function(e) qlog[#qlog + 1] = e.data end)").unwrap();
     let mut dump = Box::<net::dump::MemoryDump>::default();

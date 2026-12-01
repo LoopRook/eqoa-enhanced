@@ -1,4 +1,4 @@
-//! Round A10: mail and the auction for a mod (spec section 7, "Mail and auction"): the `eqoa.mail.get` and
+//! Mail and the auction for a mod (spec section 7, "Mail and auction"): the `eqoa.mail.get` and
 //! `eqoa.auction.get` reads and the actions `eqoa.actions.mail_*` and `auction_*`, over three windows a mod can open
 //! for itself (`window_sessions::OWN_KINDS`): `mail_inbox`, `mail_compose` and `auction_search`. Plain data and
 //! bindings only: `modhost/play/mail_auction.rs` reads the game's gram client and auction state into the snapshots kept
@@ -59,7 +59,7 @@ pub(crate) struct SearchArgs {
     pub attack: Option<i32>,
 }
 
-/// The actions of round A10, carried by the broker as `ActionKind::A10`.
+/// The actions, carried by the broker as `ActionKind::A10`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum A10Action {
     MailRefresh,

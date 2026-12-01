@@ -1,4 +1,4 @@
-//! Round A1: the question a mod's destroy and drop-quest ask the player first.
+//! The question a mod's destroy and drop-quest ask the player first.
 //!
 //! The rule: an irreversible step keeps its "are you sure?", starting on No, and a mod can
 //! never skip it. `eqoa.actions.destroy` and `eqoa.actions.drop_quest` therefore never act: they open ONE question
@@ -61,31 +61,31 @@ pub(crate) enum Act {
     LootAssign { key: u32, item: String, member_id: u32, member: String, corpse: Option<u32> },
     /// `eqoa.actions.loot_abandon`: the master looter lets the whole corpse go to anyone.
     LootAbandon { corpse: Option<u32> },
-    /// Round A7: guild kick, accepting a friend request, accepting a guild invitation.
+    /// Guild kick, accepting a friend request, accepting a guild invitation.
     GuildKick { member_id: i32, name: String },
     FriendAccept { request_id: u32, name: String },
     GuildAccept { inviter_id: u32, inviter: String, guild: String },
-    /// Round A9: accepting a trade (`duel` false) or a duel's wager (`duel` true). `digest` stands for both sides'
+    /// Accepting a trade (`duel` false) or a duel's wager (`duel` true). `digest` stands for both sides'
     /// offers as the question showed them: the Yes is carried out only if they are still exactly those.
     TradeAccept { duel: bool, digest: u64 },
-    /// Round A2: accepting a summons or a resurrection the game offered (`dialog_sessions`); `session` is the offer's.
+    /// Accepting a summons or a resurrection the game offered (`dialog_sessions`); `session` is the offer's.
     AcceptOffer { session: String, summons: bool },
-    /// Round A5: spend training points, by stat in the game's order (`native_a5::STAT_NAMES`).
+    /// Spend training points, by stat in the game's order (`native_a5::STAT_NAMES`).
     TrainStats { points: [i32; 7] },
-    /// Round A5: buy (`refund` false) or switch off (`refund` true) a Class Mastery skill. `class` and `parent` are
+    /// Buy (`refund` false) or switch off (`refund` true) a Class Mastery skill. `class` and `parent` are
     /// the inspected skill's category and rank below, which the Master Class rule is judged by again at the Yes.
     Mastery { skill_id: i32, name: String, refund: bool, class: u8, parent: i32 },
-    /// Round A11: send the player's mercenary away (the game's Dismiss Mercenary, 0x7E5C).
+    /// Send the player's mercenary away (the game's Dismiss Mercenary, 0x7E5C).
     DismissMerc,
-    /// Round A11: answer the dye picker of `token` with a colour (`Some`) or with "No dye" (`None`).
+    /// Answer the dye picker of `token` with a colour (`Some`) or with "No dye" (`None`).
     DyeAnswer { token: u32, rgba: Option<u32> },
-    /// Round A10: delete a mail (`subject` is what the question named, checked again at the Yes).
+    /// Delete a mail (`subject` is what the question named, checked again at the Yes).
     MailDelete { id: u32, subject: String },
-    /// Round A10: send a mail that carries tunar or an item: (the game's pack key, the item's id, how many, its name).
+    /// Send a mail that carries tunar or an item: (the game's pack key, the item's id, how many, its name).
     MailSend { to: String, subject: String, body: String, tunar: u32, item: Option<(u32, i64, i64, String)> },
-    /// Round A10: a bid (`buyout` false) or a buyout (true) on `lot` at `price` each for `count`.
+    /// A bid (`buyout` false) or a buyout (true) on `lot` at `price` each for `count`.
     AuctionBid { lot: i64, price: i32, count: i32, buyout: bool, name: String },
-    /// Round A10: put a bank item up: its bank record key, its id, how many, the starting price, the buyout, and
+    /// Put a bank item up: its bank record key, its id, how many, the starting price, the buyout, and
     /// the time in minutes.
     AuctionSell { key: u32, id: i64, name: String, count: i32, price: i32, buyout: i32, minutes: i32 },
 }
@@ -200,7 +200,7 @@ pub(crate) fn open(
     open_with(vm, addon, session, act, text, ask_tick, false)
 }
 
-/// Round A2: the question for accepting a resurrection, which is offered to a character who is dead (so a dead
+/// The question for accepting a resurrection, which is offered to a character who is dead (so a dead
 /// character may be asked; one out of the world still may not).
 pub(crate) fn open_for_offer(
     vm: u64,

@@ -227,7 +227,7 @@ fn round4_seven_mods_in_a_real_shaped_scene_body() {
     use crate::modhost::ui::hud_layer;
     let real = crate::map::extension::use_real_ui(true);
     eprintln!("R4P art: {}", if real { "the disc's atlas and strings (surfaces and font are stand-ins)" } else { "stand-ins (no disc)" });
-    // the bundled HUD and map mods (the stats window mod was the seventh until it left the bundle on 2026-11-27)
+    // the bundled HUD and map mods (the stats window mod was the seventh until it left the bundle on )
     const SEVEN: [&str; 6] = ["eqoa_target_of_target", "eqoa_mana_bars", "eqoa_hud_numbers", "eqoa_creature_journal", "eqoa_map_search", "eqoa_round_minimap"];
     let samples: usize = std::env::var("R4C_SAMPLES").ok().and_then(|v| v.parse().ok()).unwrap_or(200);
     let mut rows: Vec<(String, Vec<&str>)> = vec![("no mods".into(), vec![])];

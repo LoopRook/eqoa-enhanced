@@ -1,4 +1,4 @@
-//! Round A13's terrain layer on a real (software or hardware) GPU: the overview picture the game's map holds is drawn
+//! Terrain layer on a real (software or hardware) GPU: the overview picture the game's map holds is drawn
 //! into a mod's terrain picture, and a known world point lands on the pixel the transform names.
 //! Without a GPU adapter the drawing test logs SKIP (counted in the report); the transform tests need none.
 use super::*;
@@ -266,7 +266,7 @@ fn covers_of(world: i32, extent: [f32; 4]) -> Vec<[f32; 4]> {
     crate::map::hidden::covers(world, extent).collect()
 }
 
-/// Review of sync 2026-11-26 (M1): the mod's terrain picture covers Night Chain 4 as the game's map does
+/// Review of sync (M1): the mod's terrain picture covers Night Chain 4 as the game's map does
 /// (`crate::map::hidden`, read from it, not copied): in the overview, and in a view at the tile zoom with the
 /// isle's tiles under it; a view away from it, and another world, get none. Negative control: the same plan
 /// with no covers handed to it (as before the fix) has the isle's floor and nothing over it.

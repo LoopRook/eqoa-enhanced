@@ -330,7 +330,7 @@ pub(super) fn install(lua: &Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>) -> R
                 let value:String=lua.unpack_multi(args)?;
                 let value = text(&value)?;
                 f.borrow_mut().check()?;
-                // round A1: a tooltip is drawn above every window, the client's question included, so while the
+                // A tooltip is drawn above every window, the client's question included, so while the
                 // question is up a mod's tooltip is not drawn (a silent no-op)
                 if name == "SetTooltip" && crate::modhost::api::confirm::is_open() {
                     return Ok(());

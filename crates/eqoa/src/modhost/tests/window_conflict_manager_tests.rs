@@ -23,7 +23,7 @@ fn two_mods_one_window_turning_the_holder_off_gives_the_loser_the_window_at_once
     let Some(mut gpu) = Gpu::new() else { return };
     let scripts = Scratch::new();
     let config = Scratch::new();
-    conflict_mod(&scripts, "aa_holder", "EQOA Dialog Window");
+    conflict_mod(&scripts, "aa_holder", "Dialog Window");
     conflict_mod(&scripts, "bb_loser", "Quest Turn-in Helper");
     let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
     for _ in 0..4 {
@@ -37,7 +37,7 @@ fn two_mods_one_window_turning_the_holder_off_gives_the_loser_the_window_at_once
     );
     assert_eq!(
         crate::modhost::api::window_conflict::box_lines(&name),
-        ["Dialog window: EQOA Dialog Window is using it, so Quest Turn-in Helper's is not shown."]
+        ["Dialog window: Dialog Window is using it, so Quest Turn-in Helper's is not shown."]
     );
     assert_eq!(crate::modhost::api::window_conflict::unmet_lines("bb_loser", &name).len(), 1);
     // the player turns the holder off in Mods & Addons
@@ -62,7 +62,7 @@ fn a_loser_in_the_middle_of_typing_is_not_reloaded_when_the_holder_is_turned_off
     let Some(mut gpu) = Gpu::new() else { return };
     let scripts = Scratch::new();
     let config = Scratch::new();
-    conflict_mod(&scripts, "aa_holder", "EQOA Dialog Window");
+    conflict_mod(&scripts, "aa_holder", "Dialog Window");
     conflict_mod(&scripts, "bb_loser", "Quest Turn-in Helper");
     let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
     for _ in 0..4 {

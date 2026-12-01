@@ -1,4 +1,4 @@
-//! The session contract across rounds (integration review 2026-11-25, P4): what a session's `data` holds, kind by
+//! The session contract across rounds (integration review P4): what a session's `data` holds, kind by
 //! kind. A field a kind's `data` carries is declared on `eqoa.windows.SessionData`; reading a declared field a kind does
 //! not carry is nil and silent; a name nothing declares is still `unknown_symbol`. The spec's table is checked against the
 //! list the code declares from, so the two cannot drift.

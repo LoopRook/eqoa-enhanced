@@ -1,4 +1,4 @@
-//! Round A4 tests: HUD piece hiding & input suppression (seams 3-6), raid list & strip
+//! Tests: HUD piece hiding & input suppression (seams 3-6), raid list & strip
 //! takeover (seams 7-10), master-loot reads & actions, and the bundled target-frame demo mod.
 //! Every test includes an explicit negative control.
 
@@ -190,13 +190,13 @@ fn sample_corpse_payload(items: &[NetItem]) -> Vec<u8> {
 }
 
 fn publish_play(p: &mut Play) {
-    let walker = crate::play::Play::bundled_ui_walker();
+    let walker = crate::play::Play::ui_walker();
     super::begin_iteration(p, false);
     let _ = p.host_snapshot(Some(&walker));
 }
 
 fn step_actions(p: &mut Play) {
-    let walker = crate::play::Play::bundled_ui_walker();
+    let walker = crate::play::Play::ui_walker();
     super::begin_iteration(p, true);
     let _ = p.host_snapshot(Some(&walker));
 }
@@ -225,8 +225,8 @@ fn attach_hud_visibility(
 
 #[test]
 fn a4_hud_hide_tokens_roundtrip_and_all_token() {
-    let mut p = crate::play::Play::bundled_ui_fixture();
-    let walker = crate::play::Play::bundled_ui_walker();
+    let mut p = crate::play::Play::ui_fixture();
+    let walker = crate::play::Play::ui_walker();
     reset_a4_state();
     super::begin_iteration(&mut p, false);
     let snap = p.host_snapshot(Some(&walker)).managed();
@@ -1371,7 +1371,7 @@ fn a4_master_loot_read_actions_and_refusals() {
         .eval()
         .unwrap();
     assert_eq!(assign_state, "completed");
-    // 2026-11-25: the game's window asks "Assign <item> to <name>?" first, so the client does: nothing is sent until the
+    // the game's window asks "Assign <item> to <name>?" first, so the client does: nothing is sent until the
     // player's own Yes (negative control: the old behaviour sent at once, with `record` holding the Assign here)
     assert!(p.session.record.as_ref().unwrap().is_empty(), "asking assigns nothing");
     let q = crate::modhost::api::confirm::current_for_test().expect("the assign question is up");
@@ -1443,7 +1443,7 @@ fn a4_master_loot_read_actions_and_refusals() {
         assert_eq!(sent[0].1, RaidCmd::Abandon.bytes());
     }
 
-    // 2026-11-26 (H1): a Yes is for the corpse the question was put under. Another corpse's window by then: nothing is
+    // (H1): a Yes is for the corpse the question was put under. Another corpse's window by then: nothing is
     // sent (negative control: without the corpse check the Abandon / Assign goes to the other corpse)
     for (what, assign) in [("abandon", false), ("assign", true)] {
         for (changed, expect_sent) in [(true, 0usize), (false, 1usize)] {
@@ -1520,8 +1520,8 @@ fn a4_target_frame_demo_mod_off_by_default_and_replaces_target_when_enabled() {
             "disclosure must name Target frame: {lines:?}"
         );
 
-        let mut p = crate::play::Play::bundled_ui_fixture();
-        let walker = crate::play::Play::bundled_ui_walker();
+        let mut p = crate::play::Play::ui_fixture();
+        let walker = crate::play::Play::ui_walker();
         reset_a4_state();
 
         // While disabled (not loaded), native target piece is untouched and visible.

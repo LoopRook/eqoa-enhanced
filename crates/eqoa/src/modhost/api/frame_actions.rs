@@ -1,4 +1,4 @@
-//! Round A3: the small actions a unit-frame mod needs (spec section 8): invite the target to a group, send the
+//! The small actions a unit-frame mod needs (spec section 8): invite the target to a group, send the
 //! pet in or call it off, an emote, a jump, and taking a removable buff off. Each is one typed action through the
 //! broker (`ActionKind::Frame`), judged by its own capability (`eqoa.actions.<name>`), and runs through the game's
 //! own function for it at the next game step (`a3_capture::dispatch`).
@@ -18,7 +18,7 @@ use mlua::{Result, Value};
 /// The four emotes the game's start menu offers, in its order (its entries 0x0601 to 0x0604: Wave, Bow, Point, Cheer).
 pub(crate) const EMOTES: [&str; 4] = ["wave", "bow", "point", "cheer"];
 
-/// What the broker carries for the actions of round A3.
+/// What the broker carries for the actions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum FrameAction {
     /// No args: invite the current target (A3). With `id`/`name`: invite that player directly (`invite_to_group`, A7).

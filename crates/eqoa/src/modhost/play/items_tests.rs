@@ -4539,7 +4539,7 @@ fn round7c_zoning_ends_the_list_graces() {
     window_takeover::reset_all_for_test();
 }
 
-// ---- Auto-loot follow-ups (2026-11-21): the corpse is opened by its id -----------------------------------------------
+// ---- Auto-loot follow-ups: the corpse is opened by its id -----------------------------------------------
 //
 // `eqoa.actions.open_loot(id, {keep_target = true})` sends 0x0015 with the corpse's id and changes nothing else of the
 // player's: the target and the auto-attack stay (a fight goes on), the takeover keys everything by the corpse the mod
@@ -4939,7 +4939,7 @@ fn autoloot_loot_changed_says_who_closed_the_window() {
     bid_reset();
 }
 
-// ---- Auto-loot fix round 1 (2026-11-22): review findings on the by-id open -------------------------------------------
+// ---- Auto-loot fix round 1: review findings on the by-id open -------------------------------------------
 
 /// HIGH 1: a zone change forgets a by-id request still waiting for its answer (the player's own open in the new zone
 /// must not confirm the method), and a disconnect (another server may answer differently) forgets the chosen method.

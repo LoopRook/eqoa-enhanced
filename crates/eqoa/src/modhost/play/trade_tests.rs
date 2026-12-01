@@ -1,4 +1,4 @@
-//! Round A9 from Play-shaped state: trade requests and trades, duel invitations and wagers, the blacksmith, held as
+//! From Play-shaped state: trade requests and trades, duel invitations and wagers, the blacksmith, held as
 //! hidden window sessions (`trade_ask`, `trade`, `duel_invite`, `duel`, `blacksmith`, scope `all`).
 //!
 //! Every test states its negative control. The bytes a mod's action sends are compared with the bytes the game's own
@@ -891,7 +891,7 @@ fn a9_the_labels_name_what_the_manifest_declares() {
     assert!(crate::modhost::overlay::autonomous_action_label(&caps(&["eqoa.actions.chat"])).is_some(), "the control: another action still is");
 }
 
-// ---- the fix round (review 2026-11-24) ----
+// ---- the fix round (review ) ----
 
 fn frame(p: &mut Play, host: &Host) {
     step(p, host);

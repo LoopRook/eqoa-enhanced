@@ -448,7 +448,7 @@ impl Runtime {
     }
 
     fn route_key(&mut self, event: KeyRoute<'_>, plain_play: bool, keyboard: bool) -> bool {
-        // round A1: the player's own key press answers the question a mod's destroy or drop-quest put to them
+        // The player's own key press answers the question a mod's destroy or drop-quest put to them
         // (`confirm.rs`); a synthetic or repeated event never does
         if event.down && !event.repeat && !event.synthetic && crate::modhost::api::confirm::is_open() && crate::modhost::api::confirm::key(event.logical) {
             return true;
@@ -618,7 +618,7 @@ impl Runtime {
                         crate::modhost::ui::hud_claims::publish(false);
                         self.want_mouse = false;
                         crate::say(&format!("Addons paused: {e}"));
-                        // round A1: no mod window is drawn now, so none holds a session, a question or the controller
+                        // No mod window is drawn now, so none holds a session, a question or the controller
                         crate::modhost::api::window_sessions::mods_stopped("ended");
                         self.error = Some(e);
                     }
@@ -882,7 +882,7 @@ pub(in crate::modhost) fn dispatch_frame(
     selected
 }
 
-/// round A1: the question a mod's destroy or drop-quest put to the player is the client's. It is drawn LAST, after
+/// The question a mod's destroy or drop-quest put to the player is the client's. It is drawn LAST, after
 /// every mod window (`mods` draws them), and brought to the front each frame, so nothing a mod draws can cover it,
 /// take the click meant for its buttons or ride on it.
 pub(in crate::modhost) fn with_question_on_top<R>(ui: &Ui, mods: impl FnOnce() -> R) -> R {
@@ -931,18 +931,18 @@ pub(crate) fn autonomous_action_label(caps: &[String]) -> Option<String> {
                 "command" => "command (slash lines)",
                 // its own line (`TEXT_BOXES_LABEL`)
                 "input_text" => continue,
-                // round A1 / A7: these never act on their own: the player's Yes is asked first (`asks_first_label`)
+                // These never act on their own: the player's Yes is asked first (`asks_first_label`)
                 "destroy" | "destroy_many" | "drop_quest" | "guild_kick" | "friend_accept" | "guild_accept" | "loot_assign" | "loot_abandon" => continue,
-                // round A8: their own line (`native_a8::crafting_label`)
+                // Their own line (`native_a8::crafting_label`)
                 k if k.starts_with("craft_") => continue,
-                // round A9: their own lines (`native_a9::trading_label`, `asks_first_label`)
+                // Their own lines (`native_a9::trading_label`, `asks_first_label`)
                 "blacksmith_repair" => "repair items (spends your coin)",
                 k if crate::modhost::api::trade::NAMES.contains(&k) => continue,
-                // round A11: their own line (`native_a11::a11_label`)
+                // Their own line (`native_a11::a11_label`)
                 k if crate::modhost::api::merc_dye_fishing::NAMES.contains(&k) => continue,
-                // round A10: their own line (`native_a10::mail_label`) or asked first (`asks_first_label`)
+                // Their own line (`native_a10::mail_label`) or asked first (`asks_first_label`)
                 k if crate::modhost::api::mail_auction::is_a10_action(k) => continue,
-                // round A5: the same for spending training points and the two Class Mastery steps
+                // The same for spending training points and the two Class Mastery steps
                 "train_stats" | "mastery_buy" | "mastery_refund" => continue,
                 "open_chat_line" => "open your chat line with a text in it (you still press Enter to send it)",
                 "request_factions" => "ask for faction standings",
@@ -1024,7 +1024,7 @@ pub(crate) fn disclosure_lines(addon: &crate::modhost::vm::discovery::Discovered
     let mut lines = Vec::new();
     lines.extend(autonomous_action_label(caps));
     let can_takeover = crate::modhost::api::capability_grants(caps, "eqoa.windows.takeover");
-    // round A1: what the mod adds (its windows and their keys) before what it hides
+    // What the mod adds (its windows and their keys) before what it hides
     if !addon.extensions.provides.is_empty() {
         lines.push(format!("Provides: {}", addon.extensions.provides.join(", ")));
     }
@@ -1169,7 +1169,7 @@ fn render_managed(
         let (snapshot_start_menu, snapshot_in_game) = (snapshot.start_menu, snapshot.in_game);
         let mut open = plan.controls.unwrap_or(false);
         let mut show_manager = false;
-        // 2026-11-27h: the pointer is settled for the frame before ANY window is built, the client's own (Mods & Addons,
+        // h: the pointer is settled for the frame before ANY window is built, the client's own (Mods & Addons,
         // the profile set-up) included: a click on a mod window in front of Mods & Addons is not also a click on it
         // (`pointer_order::windows_in_order`)
         let mut state = (&mut *manager, Some(plan), &mut open, &mut show_manager);
@@ -1384,7 +1384,7 @@ mod tests {
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let root = Scratch::new();
         let config = Scratch::new();
-        let mut p = crate::play::Play::bundled_ui_fixture();
+        let mut p = crate::play::Play::ui_fixture();
         p.map.mini.up = true;
         p.host_snapshot(None);
         // The mod's option is 'default' until its 3rd frame, then 'changed'.
@@ -2734,7 +2734,7 @@ mod tests {
         assert!(declares_dialog_actions(&["eqoa.actions.activate_row".into()]));
     }
 
-    /// Round A1: only the player's own, first (not repeated, not synthetic) Enter or arrow answers the question
+    /// Only the player's own, first (not repeated, not synthetic) Enter or arrow answers the question
     /// a mod's destroy or drop-quest put to them. The negative control is the same press made synthetic or a
     /// repeat: it answers nothing, and goes on to the game as any key does.
     #[test]

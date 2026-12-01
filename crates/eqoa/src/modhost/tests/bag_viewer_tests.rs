@@ -121,12 +121,12 @@ impl Bv {
                 }
             }
         }
-        let mut play = crate::play::Play::bundled_ui_fixture();
+        let mut play = crate::play::Play::ui_fixture();
         play.bags_player(0, 0, 50);
         play.bags_words();
         play.bags_set(&bv_world());
         let manager = gpu.manager(&root.0, Some(config.0.clone()));
-        let walker = crate::play::Play::bundled_ui_walker();
+        let walker = crate::play::Play::ui_walker();
         Some(Bv { gpu, _root: root, _config: config, manager, play, walker, win, target: None })
     }
     fn enable(&mut self) {
@@ -337,7 +337,7 @@ fn round5b_off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_op
     assert!(!entry.metadata.initially_enabled);
     assert_eq!(crate::modhost::controls::get_key(BV, "open"), None, "no Controls row while it is off");
     bv.enable();
-    // round A1: the row exists and starts on Shift+B (B is upstream's Controls-page key and I is Camera up, so neither is free)
+    // The row exists and starts on Shift+B (B is upstream's Controls-page key and I is Camera up, so neither is free)
     assert_eq!(crate::modhost::controls::get_key(BV, "open"), Some("shift+b".to_string()));
     assert_eq!(bv.eval::<Option<String>>("eqoa.binds.get('open')"), Some("shift+b".to_string()));
     bv.key(Key::Character("9".into()));
@@ -1048,7 +1048,7 @@ fn round6b_bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclick
     let labels = bv.menu_labels();
     assert!(labels.iter().any(|l| l == "Use"), "{labels:?}");
     assert!(labels.iter().any(|l| l == "Quick slot 1"), "{labels:?}");
-    // round A1: the only Destroy row only asks ("Destroy..."): the client puts its own question to the player
+    // The only Destroy row only asks ("Destroy..."): the client puts its own question to the player
     let destroys: Vec<_> = labels.iter().filter(|l| l.to_lowercase().contains("destroy")).collect();
     assert_eq!(destroys, ["Destroy..."], "{labels:?}");
 
@@ -1318,7 +1318,7 @@ fn round6c_bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_
 
 #[test]
 fn round6c_bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot() {
-    // (2026-11-25: Sell junk is one `sell_many` call; the Stop button and the batch's progress are gone with the batch)
+    //
     big_stack(round6c_bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot_body)
 }
 fn round6c_bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot_body() {
@@ -1383,7 +1383,7 @@ fn round6c_bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot_b
     bv.play.bags_broker_tick();
     bv.frames(1);
     assert_eq!(bv.play.bags_sends_lost(), sends_after_s1, "step 2 waits for step 1 server reply");
-    // 2026-11-26 (M2): a sale in the client's hands has nothing for Stop to stop, so no Stop button is drawn for it
+    // (M2): a sale in the client's hands has nothing for Stop to stop, so no Stop button is drawn for it
     assert!(bv.action_hit("Stop").is_none(), "no dead Stop button while sell_many runs");
 
     // Server confirms step 1 (Rat Pelt at inv slot 1); the merchant is then closed -> the run stops cleanly. (A sale in the
@@ -3483,10 +3483,10 @@ fn round65_fix4_item1_bags_window_costs_under_a_millisecond_a_frame_body() {
         eprintln!("R65P     {l}");
     }
     // bags.lua rescans at most once per SCAN_MIN (0.25 s): 4 a second is the design's ceiling. A slow
-    // runner sees a few extra invalidations (3.4 on GitHub's Windows runner, 2026-11-19), so the bound is the cap.
+    // runner sees a few extra invalidations (3.4 on GitHub's Windows runner, ), so the bound is the cap.
     // Counted over a window of `secs`, one scan every 0.25 s gives at most `secs / 0.25 + 1` scans (the one at the
     // window's start and one per interval after it): bounding the rate at 4.0 flaked at 4.1 to 4.2 on a run of about
-    // a second (CI and this PC, 2026-11-20). The cap itself is unchanged.
+    // a second (CI and this PC, ). The cap itself is unchanged.
     let scans = open.lists_per_s * open.secs;
     assert!(
         scans <= open.secs * 4.0 + 1.0 + 1e-6,
@@ -5141,7 +5141,7 @@ fn round7c_bag_viewer_second_sell_before_the_merchant_answers_is_refused_body() 
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Auto-loot follow-ups (2026-11-21): the end-to-end run of the by-id open in a fight ---------------------------------
+// ---- Auto-loot follow-ups: the end-to-end run of the by-id open in a fight ---------------------------------
 
 /// A kill of yours dies while another creature is fighting you (targeted, auto-attack on). With the by-id open the corpse
 /// is asked for at once and the fight goes on: the target stays on the live creature and the auto-attack keeps swinging,
@@ -5215,7 +5215,7 @@ fn autoloot_e2e_loots_a_kill_in_the_middle_of_a_fight_without_moving_the_target_
     }
 }
 
-// ---- Auto-loot fix round 2 (2026-11-22) ------------------------------------------------------------------------------
+// ---- Auto-loot fix round 2 ------------------------------------------------------------------------------
 
 /// A disconnect (another server may answer differently) makes Bag Viewer forget which way the client opened corpses;
 /// a zone change (the same server) does not.
@@ -5247,7 +5247,7 @@ fn autoloot_fix2_world_leaving_by_disconnect_resets_the_method_but_a_zone_does_n
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- A0 helper mods (2026-11-22): the buttons, the switches and the marks, drawn and clicked ---------------------------
+// ---- A0 helper mods: the buttons, the switches and the marks, drawn and clicked ---------------------------
 // The behaviour (what each helper sells, buys, banks and says) is tested without a window in `bag_helpers_tests.rs`; this
 // one shows that the real window draws them and that a click reaches them.
 #[test]
@@ -5364,7 +5364,7 @@ fn hide_under_map_bag_viewer_body() {
     bv.clean();
 }
 
-/// What the log 2026-11-24 showed (corpse 0x187fc): Auto-loot opens a corpse, the server lists it, the mod asks
+/// What the log showed (corpse 0x187fc): Auto-loot opens a corpse, the server lists it, the mod asks
 /// for Take all, and the server closes and lists the corpse again (it does so after the coin it hands over). Replayed
 /// at 60 drawn frames a second with the game stepping on every other frame. `gap` frames pass between the open's list
 /// and the close, `relist_after` frames between the close and the second list. Returns (did the Take all go out, the
@@ -5537,7 +5537,7 @@ fn bv_say_yes(bv: &mut Bv) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Merchants and bankers in the window (the option "Merchants in Bag Viewer", 2026-11-27). The Lua logic is
+// Merchants and bankers in the window (the option "Merchants in Bag Viewer", ). The Lua logic is
 // `bag_trade_tests.rs` (no GPU); these drive the drawn panels with real clicks and keys. Pictures: EQOA_R5B_CAPTURE_DIR.
 
 fn trade_wares() -> serde_json::Value {
@@ -5892,7 +5892,7 @@ fn trade_window_bank_body() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// the log findings (2026-11-27, `eqoa-audit-owner-logs-2026-11-27.md` M2): the game's own merchant window opened
+// the log findings: the game's own merchant window opened
 // three times with no claim held, right after declining the junk sale and twice right after Escape. One press of Esc
 // leaves the mod's window and nothing else opens; the merchant's late list is never the game's window.
 

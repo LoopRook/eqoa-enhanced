@@ -188,8 +188,8 @@ fn imgui_context() -> dear_imgui_rs::Context {
 /// the entry, `enabled`, `world.entered`, `state.reset`, `render` and whatever it queued. Returns the first
 /// Lua error, or every diagnostic the frames left.
 fn run_package(addon: &DiscoveredAddon, data: PathBuf) -> Result<Vec<String>, String> {
-    let play = crate::play::Play::bundled_ui_fixture();
-    let walker = crate::play::Play::bundled_ui_walker();
+    let play = crate::play::Play::ui_fixture();
+    let walker = crate::play::Play::ui_walker();
     crate::modhost::ui::hud_layout::set_window_size(640, 448);
 
     let host = Host::for_addon(addon).map_err(|e| e.to_string())?;
@@ -722,7 +722,7 @@ fn docs_a_wrong_or_unbacked_tested_limit_is_caught() {
     assert!(limit_problems(&stray).iter().any(|p| p.contains("outside the limits table")));
 }
 
-/// Integration review P1 (2026-11-25): every item-definition and ability id is the spec's `Id`, a decimal string, in
+/// Integration review P1: every item-definition and ability id is the spec's `Id`, a decimal string, in
 /// every round. Each field of the surface file named `id` or `*_id` is classified here, once: as an `Id` (with the
 /// words the spec must use for it) or as a whole number, with the kind of number it is. A new id field fails the
 /// check until someone decides which it is, so a round cannot hand an item or ability id over as a Lua number

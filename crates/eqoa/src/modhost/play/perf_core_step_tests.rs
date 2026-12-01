@@ -113,7 +113,7 @@ fn a_value_changed_between_steps_shows_on_the_next_game_step() {
 #[test]
 fn the_players_position_and_heading_are_fresh_on_every_drawn_frame() {
     let (mut p, h) = setup();
-    let mut w = Play::bundled_ui_walker();
+    let mut w = Play::ui_walker();
     crate::modhost::api::core::iteration(true);
     p.dump.player.exp = 1;
     p.host_snapshot(Some(&w));
@@ -225,7 +225,7 @@ fn an_action_result_on_a_game_step_frame_sees_the_new_player_state() {
 fn perf_core_step_timing() {
     fn per_call(game_steps: bool) -> f64 {
         let (mut p, _host) = setup();
-        let mut w = Play::bundled_ui_walker();
+        let mut w = Play::ui_walker();
         let frames = 600;
         let start = std::time::Instant::now();
         for i in 0..frames {

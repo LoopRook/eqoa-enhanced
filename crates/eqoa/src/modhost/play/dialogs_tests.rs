@@ -1,4 +1,4 @@
-//! Round A2 from Play-shaped state: NPC dialogs and the game's yes/no offers a mod holds. A packet is handled by the
+//! From Play-shaped state: NPC dialogs and the game's yes/no offers a mod holds. A packet is handled by the
 //! game's own code (`Play::show_dialog`, `dialog_box`, `summon_prompt`, the invitation's handler) between the client's
 //! own begin/divert/end hooks, so the tests see what a held dialog does in the real order.
 //!
