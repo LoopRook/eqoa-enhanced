@@ -1,4 +1,4 @@
-//! Round A10 from Play-shaped state: mail (inbox, read, delete, send, take) and the auction (search, pages, bid,
+//! From Play-shaped state: mail (inbox, read, delete, send, take) and the auction (search, pages, bid,
 //! buyout, sell) for a mod's window, the request bytes against the game's own builders (and, for a search, against
 //! the game's own search window pressed on the same state), the one pending request, the questions that come first,
 //! and the game's own windows unchanged with no mod holding the kind.
@@ -825,7 +825,7 @@ fn a10_dead_or_out_of_the_world_nothing_is_sent() {
     assert!(crate::modhost::api::mail_auction::current_mail().is_none() && crate::modhost::api::mail_auction::current_auction().is_none());
 }
 
-// ---- the fix round (review of 2026-11-24) ----
+// ---- the fix round (review of ) ----
 
 fn live_rig() -> (Play, Host) {
     // the play fixture sets the feature word itself, so the live word is set after it is made

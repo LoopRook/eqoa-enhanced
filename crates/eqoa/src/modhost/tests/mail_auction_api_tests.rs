@@ -1,4 +1,4 @@
-//! Round A10: mail and the auction for a mod without a running game: the capability gates, the argument checks, the
+//! Mail and the auction for a mod without a running game: the capability gates, the argument checks, the
 //! three window kinds, the Mods & Addons lines, the questions' texts, and the records the reads return. The
 //! `Play`-driven parts (the requests, the questions' Yes, the one pending request, the replies read for the mod's
 //! window) are in `modhost/play/mail_auction_tests.rs`.

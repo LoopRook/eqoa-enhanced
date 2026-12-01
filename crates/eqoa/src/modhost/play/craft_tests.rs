@@ -1,4 +1,4 @@
-//! Round A8 from Play-shaped state: the server's crafting replies read for a mod's window, the recipe list and
+//! From Play-shaped state: the server's crafting replies read for a mod's window, the recipe list and
 //! detail, the tray, one combine, the keep-this-recipe question, and the game's own windows unchanged with the mod off.
 //!
 //! Each test says what its negative control is: the behaviour without the change would fail the assertion named.

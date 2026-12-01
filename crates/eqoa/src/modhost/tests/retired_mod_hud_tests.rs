@@ -1,6 +1,6 @@
 // Included in manager::tests (like manager_profiles_tests.rs): the real VM/GPU lifecycle seam.
 //
-// D1 of the legacy retirement (2026-11-28): a player who had one of the three HUD UI packs on has
+// D1 of the legacy retirement: a player who had one of the three HUD UI packs on has
 // that mod's folder taken out at start (or keeps an edited copy that is no longer run). A HUD part a mod held is held
 // per running mod, so a mod that is gone must leave the game's HUD whole, and its saved state stays on disk.
 

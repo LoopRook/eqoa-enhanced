@@ -28,7 +28,7 @@ fn rig() -> (Play, Host) {
 }
 
 /// `rig` for the steps the game confirms: `drop_quest`, `mastery_buy` and `mastery_refund` all ask the player first
-/// (round A1 for the quest, round A5 for the two Class Mastery steps).
+/// (for the quest, the window API for the two Class Mastery steps).
 fn rig_confirm_gated() -> (Play, Host) {
     rig()
 }
@@ -114,7 +114,7 @@ fn round6d_drop_quest_sends_native_remove_and_refuses_stale_or_ungestured() {
     let sent = p.session.sends_lost;
     gesture(&mut p, &host, "return eqoa.actions.drop_quest(eqoa.quests.list()[2].ref)");
     assert!(last_ok(&host));
-    // round A1: the call only asks (the client's own question, on No); the player's Yes sends the drop
+    // The call only asks (the client's own question, on No); the player's Yes sends the drop
     assert_eq!(p.session.sends_lost, sent, "nothing is sent by the call itself");
     crate::modhost::api::confirm::key(&winit::keyboard::Key::Named(winit::keyboard::NamedKey::ArrowRight));
     crate::modhost::api::confirm::key(&winit::keyboard::Key::Named(winit::keyboard::NamedKey::Enter));
@@ -151,6 +151,13 @@ fn round6d_mastery_actions_use_native_requests_and_gates() {
     p.cm.skills = vec![crate::classmastery::Skill { id: 100, x00: 1, known: 1, ..Default::default() }];
     quests::refresh(&p, None);
 
+    // the share is a control of the Class Mastery window: with it closed nothing is sent
+    let sent = p.session.sends_lost;
+    gesture(&mut p, &host, "return eqoa.actions.mastery_share(0.25)");
+    expect_code(&host, "not_ready");
+    assert_eq!((p.cm.pending, p.session.sends_lost), (0, sent), "a share with no window sent something");
+    p.mode = 40;
+
     // the share: exact steps only; one request at a time (the part's pending lock)
     gesture(&mut p, &host, "return eqoa.actions.mastery_share(0.555)");
     expect_code(&host, "invalid_argument");
@@ -162,6 +169,7 @@ fn round6d_mastery_actions_use_native_requests_and_gates() {
 
     // browse, buy and refund need the open window; buy and refund need the inspected node
     p.cm.pending = 0;
+    p.mode = 0;
     gesture(&mut p, &host, "return eqoa.actions.mastery_browse(100)");
     expect_code(&host, "not_ready");
     p.mode = 40;
@@ -179,7 +187,7 @@ fn round6d_mastery_actions_use_native_requests_and_gates() {
     expect_code(&host, "not_ready");
     gesture(&mut p, &host, "return eqoa.actions.mastery_buy(100)");
     assert!(last_ok(&host));
-    assert_eq!(p.cm.pending, 0, "round A5: the call only asks; nothing is sent before the player's Yes");
+    assert_eq!(p.cm.pending, 0, "the call only asks; nothing is sent before the player's Yes");
     player_says_yes(&mut p);
     assert_eq!(p.cm.pending, 2, "Part::send02 is the purchase");
     p.cm.pending = 0;
@@ -189,7 +197,7 @@ fn round6d_mastery_actions_use_native_requests_and_gates() {
     expect_code(&host, "not_ready");
     gesture(&mut p, &host, "return eqoa.actions.mastery_refund(100)");
     assert!(last_ok(&host));
-    assert_eq!(p.cm.pending, 0, "round A5: the call only asks");
+    assert_eq!(p.cm.pending, 0, "the call only asks");
     player_says_yes(&mut p);
     assert_eq!(p.cm.pending, 3, "Part::send03 is the refund");
 }
@@ -344,7 +352,7 @@ fn round6d_review_d_mastery_buy_refund_use_the_live_skill_list() {
     assert_eq!(p.cm.pending, 0, "no duplicate purchase request");
     gesture(&mut p, &host, "return eqoa.actions.mastery_refund(100)");
     assert!(last_ok(&host));
-    assert_eq!(p.cm.pending, 0, "round A5: the call only asks");
+    assert_eq!(p.cm.pending, 0, "the call only asks");
     player_says_yes(&mut p);
     assert_eq!(p.cm.pending, 3);
 }
@@ -473,12 +481,12 @@ fn round6d_capabilities_are_supported_for_what_is_wired() {
     let (_p, host) = rig();
     host.execute(
         r#"
-        -- round A1: drop_quest is supported (the player's own question comes first)
+        -- drop_quest is supported (the player's own question comes first)
         for _, n in ipairs({"mastery_share","mastery_browse","close_window","select_row","activate_row","dialog_answer","input_text","menu_command","drop_quest","destroy"}) do
             local c = eqoa.capabilities.get("eqoa.actions." .. n)
             assert(c and c.status == "supported", n)
         end
-        -- round A5: the mastery steps the game confirms are supported: each asks the player first
+        -- the mastery steps the game confirms are supported: each asks the player first
         for _, n in ipairs({"mastery_buy","mastery_refund","train_stats","request_factions","request_combat_record"}) do
             local c = eqoa.capabilities.get("eqoa.actions." .. n)
             assert(c and c.status == "supported", n)

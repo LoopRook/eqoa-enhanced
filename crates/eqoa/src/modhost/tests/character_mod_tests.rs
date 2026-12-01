@@ -1,4 +1,4 @@
-//! Round A5: the bundled Character mod (`bundled-mods/eqoa_character`). It ships off, on Shift+C, says what it
+//! The bundled Character mod (`bundled-mods/eqoa_character`). It ships off, on Shift+C, says what it
 //! provides and what it asks the player first, opens and closes like the other windows, draws every tab inside its
 //! window at the default size (long names and many rows included), and each control asks for the right thing:
 //! placing points and Train, a Class Mastery session while its tab is up with Buy and Refund, the factions' pages and

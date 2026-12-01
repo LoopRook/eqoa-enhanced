@@ -1,4 +1,4 @@
-//! Round A13's bundled mod, EQOA World Map, loaded and driven the way a player does: the map session, the keys it holds,
+//! Bundled mod, EQOA World Map, loaded and driven the way a player does: the map session, the keys it holds,
 //! `pass`, the pins and their settings, the search and the text fitting the window.
 //!
 //! Each test names its negative control: what it would see if the change were not there.
@@ -850,7 +850,7 @@ fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_wh
     // both mods see one set of hide claims, as the manager gives them (`hidden_by` reads it)
     let health = Rc::new(RefCell::new(crate::modhost::ui::claims::HealthBarClaimsRegistry::new()));
     let claims = Rc::new(RefCell::new(crate::modhost::ui::hud_claims::HudClaimsRegistry::new()));
-    let mut fixture = crate::play::Play::bundled_ui_fixture();
+    let mut fixture = crate::play::Play::ui_fixture();
     let snapshot = fixture.host_snapshot(None);
     let mut leases = Vec::new();
     for h in [&map.host, &host] {
@@ -887,7 +887,7 @@ fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_wh
 
 #[test]
 fn a13_world_map_asks_for_its_picture_at_scale_one_or_more_even_when_zoomed_closer() {
-    // 2026-11-26 (H2): the API refuses a picture closer than 1 unit a pixel; the mod magnifies the 1-unit picture.
+    // (H2): the API refuses a picture closer than 1 unit a pixel; the mod magnifies the 1-unit picture.
     // Negative control: asking for the saved 0.25 itself gives "The map picture is not available" (terrain nil).
     fresh();
     let mut rig = rig([1024.0, 768.0], None);

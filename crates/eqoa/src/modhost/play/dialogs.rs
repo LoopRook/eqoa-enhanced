@@ -1,4 +1,4 @@
-//! Round A2 on `Play`: NPC dialogs and the game's yes/no offers a mod holds (`crate::modhost::api::dialog_sessions`). A child of the
+//! On `Play`: NPC dialogs and the game's yes/no offers a mod holds (`crate::modhost::api::dialog_sessions`). A child of the
 //! Play adapter, so it reads `Play`'s private state; it adds no line to any upstream file.
 //!
 //! The game handles each packet as it always does (so its sounds and its own queue rules run); right after, the client

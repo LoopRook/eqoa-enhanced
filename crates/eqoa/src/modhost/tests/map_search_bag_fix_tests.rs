@@ -1,4 +1,4 @@
-//! Batch 8 second review (2026-11-26): the Map Search and Bag Viewer fixes, tested without a window or a GPU. The mods'
+//! Batch 8 second review: the Map Search and Bag Viewer fixes, tested without a window or a GPU. The mods'
 //! shipped Lua is loaded into a plain Lua state with a fake `eqoa` (the pattern of `bag_helpers_tests.rs`); `main.lua`
 //! itself runs, its event handlers recorded and fired by the test as the client fires them. Each test has a negative
 //! control: the same check against the shipped source with the fix's lines put back as they were (the mutations).

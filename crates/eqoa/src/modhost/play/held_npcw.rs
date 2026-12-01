@@ -1,4 +1,4 @@
-//! Round A1 `pass` for the corpse and merchant windows (`eqoa.windows.pass`, `crate::modhost::api::window_sessions`): a child of
+//! `pass` for the corpse and merchant windows (`eqoa.windows.pass`, `crate::modhost::api::window_sessions`): a child of
 //! `npcw` (one declaration line there), because the flags that make the game open its window on the next step are
 //! private to that module. A hidden session's window was never opened: the hooks at 0x0018 and 0x00B7 put the mode
 //! and the flag back. A pass puts them where the server's reply would have put them, and the game's own window opens
@@ -36,7 +36,7 @@ pub(in crate::play) fn show_merchant(play: &mut Play) {
     play.mode = 10;
 }
 
-// ---- Round A9: the trade window held by a mod (`a9_play.rs`). The trade window's flags and its private
+// ---- the trade window held by a mod (`play/trade.rs`). The trade window's flags and its private
 // helpers (`trade_cancel`, `trade_send`, `chat_mode`, `coin`) are `npcw`'s, so they are reached from here. ----
 
 /// The trade window's two accept marks, as the game's own window shows them.

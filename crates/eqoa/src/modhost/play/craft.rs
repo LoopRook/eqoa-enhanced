@@ -1,4 +1,4 @@
-//! Round A8 on `Play`: crafting for a mod window (`crate::modhost::api::craft`). A child of the Play adapter, so it reads
+//! On `Play`: crafting for a mod window (`crate::modhost::api::craft`). A child of the Play adapter, so it reads
 //! `Play`'s private state (`craft`, `words`, `dump`); it adds one line to `play.rs` (the match arm that offers the
 //! server's crafting reply to `reply` first).
 //!

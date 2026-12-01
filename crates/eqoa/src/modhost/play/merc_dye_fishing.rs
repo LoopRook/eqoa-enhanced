@@ -1,4 +1,4 @@
-//! Round A11 on `Play`: the mercenary windows, the dye picker and fishing for a mod (`crate::modhost::api::merc_dye_fishing`). A child of
+//! On `Play`: the mercenary windows, the dye picker and fishing for a mod (`crate::modhost::api::merc_dye_fishing`). A child of
 //! the Play adapter, so it reads `Play`'s private state (`merc`, `dyepick`, `fish`); upstream's three files carry one
 //! hook each (`mercplay.rs`, `dyeplay.rs`, `fishplay.rs`), all asking [`blocked`], and `dyeplay.rs` one visibility.
 //!

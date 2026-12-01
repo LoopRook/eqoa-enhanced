@@ -1,4 +1,4 @@
-//! Round A13: the world map's terrain as a picture a mod can draw (`eqoa.map.terrain`), so a mod-drawn map needs no
+//! The world map's terrain as a picture a mod can draw (`eqoa.map.terrain`), so a mod-drawn map needs no
 //! terrain drawing of its own. Two shapes:
 //!
 //! - the whole world (no `center`): the overview the game's map holds, scaled to the size asked for;

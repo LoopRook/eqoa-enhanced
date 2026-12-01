@@ -1,4 +1,4 @@
-//! Bag Viewer multi-select (2026-11-23): Ctrl+click and Shift+click pick slots, one menu acts on all of them. Tested without a
+//! Bag Viewer multi-select: Ctrl+click and Shift+click pick slots, one menu acts on all of them. Tested without a
 //! window or a GPU: the shipped `bags.lua`, `helpers.lua` and `multi.lua` are loaded into a plain Lua state with the fake
 //! `eqoa` of `bag_helpers_tests.rs` (its fixture), and each test has a negative control: the same scenario against the shipped
 //! source with one line of the feature changed (`mutated`), which must give the other answer. The window wiring (real clicks

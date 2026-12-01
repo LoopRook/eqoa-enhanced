@@ -1,4 +1,4 @@
-//! Round A13 from Play-shaped state: the map key opens the mod's map when a mod holds the kind, the game's own map when
+//! From Play-shaped state: the map key opens the mod's map when a mod holds the kind, the game's own map when
 //! none does, the key again closes the mod's, `pass` gives the game's map back for one opening, and a release or a
 //! disable ends the mod's map.
 //!

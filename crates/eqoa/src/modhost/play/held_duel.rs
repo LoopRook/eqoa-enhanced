@@ -1,4 +1,4 @@
-//! Round A9 for the duel windows (`a9_play.rs`): a child of `duelplay` (one declaration line there), because
+//! For the duel windows (`play/trade.rs`): a child of `duelplay` (one declaration line there), because
 //! the window's focus flag (`activate`) and its key queue are private to that module.
 use super::Play;
 

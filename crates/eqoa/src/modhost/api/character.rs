@@ -1,8 +1,8 @@
-//! Round A5: the character window's contract (spec sections 4 "Training", 7 "Class Mastery" and 8): spending training
+//! The character window's contract (spec sections 4 "Training", 7 "Class Mastery" and 8): spending training
 //! points, the faction standings and the combat record. Plain data and Lua bindings only: `modhost/play/character.rs`
 //! fills the reads from `Play` and carries the actions out, so nothing here knows the app.
 //!
-//! What a result means: `train_stats` (like `mastery_buy` and `mastery_refund`, which round A5 makes supported) never
+//! What a result means: `train_stats` (like `mastery_buy` and `mastery_refund`, which the window API makes supported) never
 //! acts at once. It completes when the client has put its own "are you sure?" to the player (`detail.asked`, see
 //! `confirm.rs`); only the player's own Yes sends the request, and the mod hears that as `confirm.closed` with
 //! `detail.sent` (never `confirmed`: the server's answer is the training points and stats changing). The two asks
@@ -22,7 +22,7 @@ pub(crate) const STAT_NAMES: [&str; 7] = ["strength", "stamina", "agility", "dex
 /// Most points one `train_stats` call may name for one stat (a sanity bound; the points the character has decide).
 const MAX_POINTS: i64 = 100_000;
 
-/// What the broker carries for the actions of round A5.
+/// What the broker carries for the actions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum A5Action {
     /// Asks the player first: spend these points, by stat in `STAT_NAMES` order.

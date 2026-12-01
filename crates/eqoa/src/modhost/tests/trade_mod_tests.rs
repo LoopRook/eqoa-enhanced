@@ -1,4 +1,4 @@
-//! Round A9's two bundled mods: EQOA Trade (`eqoa_trade`) and the Bag Viewer's repair panel. Headless: the mods run
+//! Two bundled mods: EQOA Trade (`eqoa_trade`) and the Bag Viewer's repair panel. Headless: the mods run
 //! on a real host and a real ImGui context, the game's state is what `native_a9` is given, and what a mod asks for is
 //! read from the action broker's queue. Each test says what its control is.
 use crate::modhost::window_mods_tests::{addon as plain_addon, context, fixture, frames, manifest, root};

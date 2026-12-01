@@ -207,7 +207,7 @@ fn round7h_7_steps_the_game_confirms_never_send_on_their_own() {
     p.mode = 22;
     p.cm.m.x08 = 50;
     p.cm.skills = vec![crate::classmastery::Skill { id: 100, x00: 1, known: 1, ..Default::default() }];
-    // round A1: drop_quest is no longer here: it is supported and asks the player first (`a1_play_tests`)
+    // Drop_quest is no longer here: it is supported and asks the player first (`a1_play_tests`)
     for (name, call) in [
         ("mastery_buy", "eqoa.actions.mastery_buy(100)"),
         ("mastery_refund", "eqoa.actions.mastery_refund(100)"),
@@ -355,4 +355,32 @@ fn round7h_fix2_cancel_cannot_unsend_a_request_and_its_result_still_arrives() {
     host.execute("q = eqoa.actions.assign_ability(2, 601); local v, err = eqoa.actions.cancel(q); assert(v == true and err == nil)")
         .unwrap();
     done(&host);
+}
+
+
+/// The spellbook's other three actions follow `assign_ability`: the character dead, the Abilities page cannot be used, so
+/// nothing is sent. The control is the same call with the character alive, which is sent.
+#[test]
+fn unmemorize_ability_unmemorize_all_and_arrange_ability_do_nothing_while_dead_as_assign_ability_does() {
+    for call in ["unmemorize_ability(1)", "unmemorize_all()", "arrange_ability(601, 602)"] {
+        for dead in [false, true] {
+            let (mut p, host) = rig();
+            p.abilities.insert(601, net::dump::Ability { id: 601, display_index: 3, valid: 1, slot: 0, name: "Heal".into(), ..Default::default() });
+            p.abilities.insert(602, net::dump::Ability { id: 602, display_index: 4, valid: 1, slot: -1, name: "Bolt".into(), ..Default::default() });
+            if dead {
+                p.death = Some(crate::death::DeathCam::new([0.; 3], [0., 0., 1.], [0.; 3]));
+            }
+            let sent = p.session.sends_lost;
+            gesture(&mut p, &host, &format!("return eqoa.actions.{call}"));
+            if dead {
+                host.execute(&format!(
+                    "local c = (last_err and last_err.code) or (results[1] and results[1].code); assert(c == 'not_ready', '{call} dead: ' .. tostring(c))"
+                ))
+                .unwrap();
+                assert_eq!(p.session.sends_lost, sent, "{call} sent something while dead");
+            } else {
+                host.execute(&format!("assert(last_req ~= nil, 'control, {call} alive: ' .. tostring(last_err and last_err.code))")).unwrap();
+            }
+        }
+    }
 }

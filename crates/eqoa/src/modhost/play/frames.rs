@@ -1,4 +1,4 @@
-//! Round A3 capture: what `Play` holds that a frame mod needs, handed to `crate::modhost::api::frames` as plain data, and the
+//! Capture: what `Play` holds that a frame mod needs, handed to `crate::modhost::api::frames` as plain data, and the
 //! dispatch of the small actions (`crate::modhost::api::frame_actions`). A child of the Play adapter, so it reads `Play`'s private
 //! state; it adds no line to any upstream file.
 use super::Play;

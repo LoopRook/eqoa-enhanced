@@ -1,4 +1,4 @@
-//! Round A7 from Play-shaped state: friends, ignore, guild, who, group search, optional-arg `group_invite`,
+//! From Play-shaped state: friends, ignore, guild, who, group search, optional-arg `group_invite`,
 //! held `friend_request`/`guild_invite` sessions with 45-second auto-refusal, A1 client-drawn confirmations
 //! for `guild_kick`/`friend_accept`/`guild_accept`, and exact wire-byte parity against the game's own builders.
 //!

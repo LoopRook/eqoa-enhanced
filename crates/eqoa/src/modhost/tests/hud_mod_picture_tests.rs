@@ -38,7 +38,7 @@ impl Drop for TestDir {
 
 fn bundled_tree() -> TestDir {
     let root = TestDir::new();
-    // the bundled mods and the stats window mod, an example mod since it left the bundle on 2026-11-27
+    // the bundled mods and the stats window mod, an example mod since it left the bundle on 
     for file in crate::test_build::example_mods::with_bundled() {
         let path = root.path().join(file.path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -289,7 +289,7 @@ fn assert_pixels_match(name: &str, size: (u32, u32), native: &[u8], modded: &[u8
             ([28., 323., 140., 10.], "left", "bottom"),
             ([28., 333., 140., 10.], "left", "bottom"),
         ],
-        // the target's bar; the group's are upstream's own since sync 2026-11-15
+        // the target's bar; the group's are upstream's own since sync 
         // (`MANA_GROUP_BANDS`, cleared from the capture)
         "mana_bars" => &[([28., 406., 140., 10.], "left", "bottom")],
         "hud_numbers" => &[
@@ -545,7 +545,7 @@ fn target_plate_fade_and_name_clipping_match_native_drawing() {
     }
 }
 
-/// The capture's two group power gauges (the native Mana Bars of round 3). Since sync 2026-11-15
+/// The capture's two group power gauges (the native Mana Bars of round 3). Since sync 
 /// upstream draws the group's power bars itself and the mod no longer does: they are cleared from
 /// the reference, so the blank-background check proves the mod draws nothing there.
 const MANA_GROUP_BANDS: [([f32; 4], &str, &str); 2] =
@@ -1028,7 +1028,7 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
         .unwrap();
     nums.execute("assert(eqoa.options.get('hud_numbers') and eqoa.options.get('xp_details') and eqoa.options.get('target_hp_percent'))").unwrap();
     // Change the same item the native HUD page of the build changes; Lua must observe it. (The mod's row: an ordinary mod option row
-    // since the stats window mod left the bundle on 2026-11-27; it had the fixed item 2000 until then.)
+    // since the stats window mod left the bundle on ; it had the fixed item 2000 until then.)
     let rows = crate::modhost::ui::toggles::item_ids_of("eqoa_stats_box");
     assert_eq!(rows.len(), 1, "the row the mod's main.lua registered: {rows:?}");
     let stats_item = rows[0];
@@ -1355,7 +1355,7 @@ fn round3_capabilities_and_stats_records_match_public_contract() {
 }
 #[test]
 fn mana_mod_leaves_group_power_to_upstream_and_keeps_the_target_bar() {
-    // since sync 2026-11-15 upstream draws the group's and the pet's power bars (Power Bars)
+    // since sync upstream draws the group's and the pet's power bars (Power Bars)
     let tree = bundled_tree();
     crate::modhost::ui::toggles::reset_in_memory();
     let host = load_hud_mod(&tree, "eqoa_mana_bars");

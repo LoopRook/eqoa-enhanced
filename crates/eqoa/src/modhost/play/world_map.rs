@@ -1,4 +1,4 @@
-//! Round A13 on `Play`: the world map as a window a mod holds (`TakeoverKind::Map`, scope `all`, a client-side
+//! On `Play`: the world map as a window a mod holds (`TakeoverKind::Map`, scope `all`, a client-side
 //! view session). A child of the Play adapter, so it reads `Play`'s private state; it adds no line to any upstream file.
 //!
 //! The map key (or the compass, the minimap, `eqoa.map.open()`) calls `Map::show`. Each step (`tick`, from

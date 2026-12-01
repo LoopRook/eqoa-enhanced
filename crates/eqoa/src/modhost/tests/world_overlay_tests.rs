@@ -1,4 +1,4 @@
-//! Round A12: world overlays for a mod. `eqoa.camera.project` (the maths, then through Lua) and the three hide
+//! World overlays for a mod. `eqoa.camera.project` (the maths, then through Lua) and the three hide
 //! switches (`name_plates`, `damage_numbers`, `target_rings`) on `eqoa.hud.hide`.
 use crate::modhost::ui::claims::{HealthBarClaimsRegistry, HealthSnapshot};
 use crate::modhost::vm::host::Host;
@@ -56,7 +56,7 @@ fn in_world_host() -> Host {
     crate::settings::testing::reset(false);
     CORE.with(|c| *c.borrow_mut() = Core::default());
     native_a12::clear_view();
-    let p = crate::play::Play::bundled_ui_fixture();
+    let p = crate::play::Play::ui_fixture();
     let h = Host::new().unwrap();
     h.snapshot.set(p.host_snapshot(None));
     h
@@ -135,7 +135,7 @@ struct Hud {
 }
 
 fn hud_on(claims: Rc<RefCell<HudClaimsRegistry>>) -> Hud {
-    let p = crate::play::Play::bundled_ui_fixture();
+    let p = crate::play::Play::ui_fixture();
     let host = Host::new().unwrap();
     let snapshot = p.host_snapshot(None);
     host.snapshot.set(snapshot);
@@ -404,7 +404,7 @@ fn a12_project_through_lua_gives_a_number_or_nil_only_when_behind() {
 fn a12_the_entity_record_carries_the_plates_quest_mark_and_merc_tag() {
     crate::settings::testing::reset(false);
     CORE.with(|c| *c.borrow_mut() = Core::default());
-    let mut p = crate::play::Play::bundled_ui_fixture();
+    let mut p = crate::play::Play::ui_fixture();
     let creature = |id: u32, name: &str, p256: u8| net::entity::Entity {
         id,
         kind: net::entity::TYPE_CREATURE,

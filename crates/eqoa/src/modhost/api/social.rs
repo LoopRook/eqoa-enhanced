@@ -1,4 +1,4 @@
-//! Round A7: community reads, events, actions and request sessions (friends, ignore, guild, who, group search).
+//! Community reads, events, actions and request sessions (friends, ignore, guild, who, group search).
 //! Plain data and Lua bindings only: `modhost/play/social.rs` fills this from `Play` and carries out actions through the
 //! game's own public builders (`social.rs`, `guild.rs`, `wholist.rs`, `groupsearch.rs`), so nothing here knows `Play`.
 //!

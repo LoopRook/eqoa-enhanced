@@ -288,7 +288,7 @@ impl TestGpu {
 }
 
 pub(in crate::modhost) fn rich_in_game_snapshot() -> Snapshot {
-    crate::play::Play::bundled_ui_fixture().host_snapshot(None)
+    crate::play::Play::ui_fixture().host_snapshot(None)
 }
 
 fn create_test_play() -> crate::play::Play {

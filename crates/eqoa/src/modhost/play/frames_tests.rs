@@ -1,4 +1,4 @@
-//! Round A3: frame data and the small actions, from Play-shaped state (what the server sent, what the client
+//! Frame data and the small actions, from Play-shaped state (what the server sent, what the client
 //! holds), through the Lua API a mod sees. Each read and each action has a test with a control: the same call where
 //! the data or the permission is absent.
 use super::*;
@@ -614,7 +614,7 @@ fn a3_training_points_breath_and_the_targets_title_guild_and_consider_colour() {
 fn a3_breath_knows_the_body_is_under_water_when_the_walk_is_given() {
     let (mut p, h) = world();
     p.dump.player.p30 = 255;
-    let w = Play::bundled_ui_walker();
+    let w = Play::ui_walker();
     h.snapshot.set(p.host_snapshot(Some(&w)));
     native_events::dispatch(&h).unwrap();
     h.execute("local b = eqoa.player.breath(); assert(b.fraction == 1 and b.underwater == false, tostring(b.underwater))").unwrap();
@@ -924,7 +924,7 @@ fn a3_jump_asks_the_walk_where_the_server_offers_it_and_is_unsupported_elsewhere
     // P3: `requested`, never `asked` (a mod that waits for `confirm.closed` on `asked` would wait forever on a jump)
     h.execute("local r = results[#results]; assert(r.detail.requested == true and r.detail.asked == nil and r.detail.confirm == nil)").unwrap();
     assert!(frames::jump_pending(), "the walk is asked at the next frame that has it");
-    let mut w = Play::bundled_ui_walker();
+    let mut w = Play::ui_walker();
     frames::apply_jump(&mut p, &mut w);
     assert!(!frames::jump_pending(), "the request was taken once");
     frames::apply_jump(&mut p, &mut w);

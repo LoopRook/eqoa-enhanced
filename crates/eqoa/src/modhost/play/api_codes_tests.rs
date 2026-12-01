@@ -1,4 +1,4 @@
-//! Integration review P2 (2026-11-25): one situation, one error code, across the rounds. Each test pins one row of
+//! Integration review P2: one situation, one error code, across the rounds. Each test pins one row of
 //! the spec's section 1 table ("Which code for which situation") in at least two rounds, so a round that answers the
 //! same situation with another code fails here.
 //!
@@ -156,7 +156,7 @@ fn codes_bad_argument_a_number_for_an_id_is_invalid_argument() {
     assert_eq!(crate::modhost::api::broker::queued_kinds_for_test().len(), 9);
 }
 
-/// Row "the client never lets a mod do this": `permission_denied`, in round 6 (0.7.0) and round A6 (a report route),
+/// Row "the client never lets a mod do this": `permission_denied`, in round 6 (0.7.0) and the window API (a report route),
 /// and for a capability the mod lacks (A6's rule 4).
 #[test]
 fn codes_policy_refusal_is_permission_denied() {
@@ -177,7 +177,7 @@ fn codes_policy_refusal_is_permission_denied() {
     assert_eq!(crate::modhost::api::broker::queued_kinds_for_test().len(), 1);
 }
 
-/// Row "a mod holds as many as it may": `quota`, for round A1's windows as for round 2's subscriptions (0.7.0).
+/// Row "a mod holds as many as it may": `quota`, for the windows as for round 2's subscriptions (0.7.0).
 #[test]
 fn codes_too_many_windows_is_quota() {
     fresh();
@@ -195,7 +195,7 @@ fn codes_too_many_windows_is_quota() {
     .unwrap();
 }
 
-/// Row "the handle, ref or row no longer names what it named": `stale_handle`, in round A1 and round A10.
+/// Row "the handle, ref or row no longer names what it named": `stale_handle`, and the window API.
 #[test]
 fn codes_a_gone_handle_is_stale_handle() {
     let mut p = ready();

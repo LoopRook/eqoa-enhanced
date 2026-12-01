@@ -1,4 +1,4 @@
-//! A0 helper mods (2026-11-22): Sell junk, Restock and Bank marked in the Bag Viewer, tested without a window or a GPU.
+//! A0 helper mods: Sell junk, Restock and Bank marked in the Bag Viewer, tested without a window or a GPU.
 //! The bundled `bags.lua` and `helpers.lua` are loaded as shipped into a plain Lua state with a fake `eqoa` and a clock the
 //! test moves (the pattern of `autoloot_logic_tests.rs`). Each test has a negative control: the same check run against
 //! the shipped source with one line of the feature changed (`mutated`), which must give the other answer.
@@ -386,7 +386,7 @@ fn line4_a_merchant_you_talk_to_yourself_opens_the_games_window_and_helpers_act_
     let lua = world();
     run(&lua, JUNK_PACK);
     run(&lua, "H.keep['1'] = 9; H.bank['1'] = true");
-    // Sell junk and Restock are off by default (Bank is on since 2026-11-26, and no banker is near here): standing at the
+    // Sell junk and Restock are off by default (Bank is on since and no banker is near here): standing at the
     // merchant does nothing
     assert!(!boolean(&lua, "H.auto_on('sell') or H.auto_on('restock')") && boolean(&lua, "H.is_on('Hero', 'bank')"));
     run(&lua, "for i = 1, 8 do later(1); H.auto_poll(true) end");
@@ -494,7 +494,7 @@ fn line5_sell_by_hand_asks_first_for_quick_slotted_no_trade_and_non_ordinary_ite
         put_npcs(3.0, nil)
         open_merchant({})
     "#;
-    // 2026-11-25: the client asks (`eqoa.actions.sell` puts the game's own question to the player where the game's
+    // the client asks (`eqoa.actions.sell` puts the game's own question to the player where the game's
     // merchant window asks), so the mod makes ONE call and asks nothing of its own: the player is asked once, not twice
     for (idx, id) in [(1, 30), (2, 31), (3, 32), (5, 34)] {
         let lua = world();

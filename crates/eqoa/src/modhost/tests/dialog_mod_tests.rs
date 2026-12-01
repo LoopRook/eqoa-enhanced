@@ -1,4 +1,4 @@
-//! Round A2: the bundled Dialog Window mod. It ships off, declares what it calls, holds its kinds with scope all, and
+//! The bundled Dialog Window mod. It ships off, declares what it calls, holds its kinds with scope all, and
 //! reacts to a dialog session the client starts (the registry the packets feed: `dialog_sessions`). The quest
 //! hand-in helper is part of it: an answer is marked by the quest's own words, and Speed through hand-ins steps
 //! through a talk with someone the journal sends the player to.
@@ -211,7 +211,7 @@ fn a2_dialogs_match_on_the_options_words_never_on_their_position() {
     }
 }
 
-// ---- Speed through hand-ins (2026-11-27) -------------------------------------------------------------------------
+// ---- Speed through hand-ins -------------------------------------------------------------------------
 // With the switch on, a talk to someone the journal sends the player to (a quest "?" step mark on their name) is stepped
 // through by the mod: Done is pressed, the single real answer is picked, and it stops at a real choice. These replace the
 // tests of the retired "Auto-answer hand-ins" rule (`a2_dialogs_answer_a_hand_in_by_themselves_only_when_told_to_and_only_with_one_real_answer`).
@@ -666,7 +666,7 @@ fn a2_dialog_window_draws_a_dialog_answers_with_a_key_and_gives_it_back_on_escap
     press(&r.host, "2");
     assert_eq!(action_broker::queued_kinds_for_test(), vec!["dialog_answer"], "key 2 answers the second option");
     // Escape leaves the conversation (the game's own "no choice"): the game's own window does NOT open (a test in play
-    // 2026-11-27: Escape in a conversation opened the game's dialog). Negative control: the mod before the fix passed
+    // Escape in a conversation opened the game's dialog). Negative control: the mod before the fix passed
     // the dialog back (`take_passes` of 1, no close queued).
     action_broker::reset_all_for_test();
     dialog_sessions::take_passes();

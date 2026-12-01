@@ -1,4 +1,4 @@
-//! Round A1 on `Play`: what the modern UI's contract needs from the running game (`crate::modhost::api::window_sessions`,
+//! On `Play`: what the modern UI's contract needs from the running game (`crate::modhost::api::window_sessions`,
 //! `crate::modhost::api::confirm`, `crate::modhost::api::windows`). A child of the Play adapter, so it reads `Play`'s private state; it
 //! adds no line to any upstream file.
 //!
@@ -35,7 +35,7 @@ fn item_index(play: &Play, item: &ResolvedItemSpec) -> Result<usize, DispatchOut
 }
 
 pub(crate) fn dispatch(play: &mut Play, action: &A1Action) -> DispatchOutcome {
-    // round A2: a dialog or offer is answered whatever the character's state (a resurrection is offered to the dead)
+    // A dialog or offer is answered whatever the character's state (a resurrection is offered to the dead)
     if let A1Action::SessionAnswer { session, option } = action {
         use super::dialogs::{Choice, dispatch_answer};
         return dispatch_answer(play, session, option.map_or(Choice::Close, Choice::Option));
@@ -85,7 +85,7 @@ pub(crate) fn dispatch(play: &mut Play, action: &A1Action) -> DispatchOutcome {
                 Ok(i) => i,
                 Err(e) => return e,
             };
-            // round A6: a mod that holds the chat line is offered the link instead (its session's `offer`)
+            // A mod that holds the chat line is offered the link instead (its session's `offer`)
             if let Some(done) = super::start_chat::offer_link(play, idx) {
                 return done;
             }
@@ -381,15 +381,15 @@ fn carry_out(play: &mut Play, p: &Pending) -> Result<(), String> {
         Act::GuildKick { .. } | Act::FriendAccept { .. } | Act::GuildAccept { .. } => {
             super::social::carry_out(play, &p.act)
         }
-        // round A9: a trade or a duel's wager accepted, after re-checking what the question showed
+        // A trade or a duel's wager accepted, after re-checking what the question showed
         Act::TradeAccept { .. } => super::trade::carry_out(play, &p.act),
-        // round A10: mail and the auction
+        // Mail and the auction
         Act::MailDelete { .. } | Act::MailSend { .. } | Act::AuctionBid { .. } | Act::AuctionSell { .. } => {
             super::mail_auction::carry_out(play, &p.act)
         }
-        // round A5: the character window's steps are carried out where they are judged (`a5_capture`)
+        // The character window's steps are carried out where they are judged (`a5_capture`)
         Act::TrainStats { .. } | Act::Mastery { .. } => super::capture::character::carry_out(play, &p.act),
-        // round A11: the mercenary's dismissal and the dye picker's colour
+        // The mercenary's dismissal and the dye picker's colour
         Act::DismissMerc | Act::DyeAnswer { .. } => super::merc_dye_fishing::carry_out(play, &p.act),
     }
 }
@@ -447,7 +447,7 @@ pub(crate) fn tick(play: &mut Play) {
     // a pass: the game's own window for a held session, as the server's reply would have opened it
     for (vm, kind) in window_sessions::take_passes() {
         if kind == TakeoverKind::Map {
-            // round A13: the game's own map for the mod's map session; a map that cannot open now leaves the session
+            // The game's own map for the mod's map session; a map that cannot open now leaves the session
             let _ = super::world_map::pass(play, vm);
             window_sessions::cancel_pass(vm, kind);
             continue;

@@ -1,5 +1,5 @@
 //! The outgoing chat queue `eqoa.actions` sends through: the line's capability, the queue and its cancellation. (The
-//! legacy chat adapter and the chat snapshot left with the legacy layer, 2026-11-28.)
+//! legacy chat adapter and the chat snapshot left with the legacy layer, .)
 
 use std::cell::RefCell;
 

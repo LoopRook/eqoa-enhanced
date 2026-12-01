@@ -1,4 +1,4 @@
-//! Raid list, ready-check, loot-roll strip session data, and master-loot state/actions (round A4).
+//! Raid list, ready-check, loot-roll strip session data, and master-loot state/actions.
 //!
 //! Kept in its own file with strip data shaped like the window-replacement design's session table
 //! (`{kind, origin, revision, data}`) so ready checks and loot rolls can be wired onto A1's
@@ -297,7 +297,7 @@ pub(crate) fn reset() {
     STORE.with(|s| *s.borrow_mut() = RaidStripStore::default());
 }
 
-/// Session-shaped table for an open ready check (matches `window-replacement-design.md`).
+/// Session-shaped table for an open ready check (matches the window sessions' contract).
 pub(crate) fn ready_session_json() -> Option<Json> {
     STORE.with(|s| {
         let s = s.borrow();
@@ -318,7 +318,7 @@ pub(crate) fn ready_session_json() -> Option<Json> {
     })
 }
 
-/// Session-shaped table for open loot rolls (matches `window-replacement-design.md`).
+/// Session-shaped table for open loot rolls (matches the window sessions' contract).
 pub(crate) fn roll_session_json() -> Option<Json> {
     STORE.with(|s| {
         let s = s.borrow();

@@ -1,4 +1,4 @@
-//! Round A3: the bundled Frames demo mod ships off, declares only what it uses, loads and draws without a
+//! The bundled Frames demo mod ships off, declares only what it uses, loads and draws without a
 //! diagnostic on protocol-shaped state, and does nothing at all until it is enabled.
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
@@ -433,7 +433,7 @@ fn a3_frames_mod_shows_the_pets_effects_as_the_dimmer_pet_section_never_as_butto
     assert!(host.drain_logs().unwrap().is_empty());
 }
 
-/// Performance round 2026-11-24: what the mod may call does not change while it runs, so each capability is asked once
+/// Performance round what the mod may call does not change while it runs, so each capability is asked once
 /// (before: every drawn frame asked for each of them again). The mod's own file runs against a stand-in `eqoa` that
 /// counts `eqoa.capabilities.has` (the first frame is the control: it must ask).
 #[test]

@@ -507,7 +507,7 @@ mod tests {
         }
     }
 
-    /// M4 of the 2026-11-25 delta review: with a window of no size (a minimised window) no field of the layout is NaN
+    /// M4 of the delta review: with a window of no size (a minimised window) no field of the layout is NaN
     /// (JSON null), in the PC interface or the Controller's, with the HUD as it stands and with pieces moved. Negative
     /// control (run red): with `Beyond::of` in place of `beyond_of` the PC target and every moved piece gave null.
     #[test]

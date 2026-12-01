@@ -1,5 +1,4 @@
-//! Round A2: NPC dialogs and the game's yes/no offers a mod holds (docs/plans/eqoa-api/window-replacement-design.md,
-//! "NPC dialogs" and "Invitations and offers").
+//! NPC dialogs and the game's yes/no offers a mod holds.
 //!
 //! A mod that holds `text_dialog`, `response_dialog`, `group_invite`, `revive_offer` or `summon_offer` (scope `all`
 //! only: the wire names no speaker, so a dialog cannot be proven to answer the mod's own `talk`) gets each such
@@ -41,8 +40,8 @@ pub(crate) enum Item {
     Invite { id: u32, name: String, text: String },
     /// A summons (`summons`) or a resurrection offered by `name` (`Play::summon_prompt`).
     Offer { summons: bool, name: String, text: Vec<u16> },
-    /// Round A11: a window the server opened (a mercenary's inventory or spells, the dye picker, a fishing session): its
-    /// kind and the session's `data` (`a11_play`).
+    /// A window the server opened (a mercenary's inventory or spells, the dye picker, a fishing session): its
+    /// kind and the session's `data` (`play/merc_dye_fishing.rs`).
     Window { kind: TakeoverKind, data: Value },
 }
 
@@ -110,7 +109,7 @@ struct State {
     slot: Option<Active>,
     /// The summons or resurrection offer showing (the game's message box).
     offer: Option<Active>,
-    /// Round A11: the server windows held, at most one of each kind.
+    /// The server windows held, at most one of each kind.
     wins: Vec<Active>,
     texts: VecDeque<Item>,
     boxed: Option<Item>,
@@ -556,7 +555,7 @@ pub(crate) fn windows() -> Vec<Active> {
     with(|s| s.wins.clone())
 }
 
-/// Whether a window of `kind` is currently held or queued to be given back (`a11_play` orphaned-dye check at death).
+/// Whether a window of `kind` is currently held or queued to be given back (`play/merc_dye_fishing.rs` orphaned-dye check at death).
 pub(crate) fn tracks_window(kind: TakeoverKind) -> bool {
     if !is_busy() {
         return false;

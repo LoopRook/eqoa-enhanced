@@ -91,7 +91,7 @@ fn creature(id: u32, name: &str, level: u8, pos: [f32; 3]) -> net::entity::Entit
 }
 #[test]
 fn round4b_journal_records_play_entities_with_native_filters_and_dedupe() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.session.self_id = Some(5000);
     p.pet_id = 91;
     let mut entities = vec![
@@ -175,7 +175,7 @@ fn round4b_journal_records_play_entities_with_native_filters_and_dedupe() {
 }
 #[test]
 fn round4b_journal_reloads_large_file_imports_host_and_exports_current_snapshot() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(
         90000,
         "New live creature",
@@ -269,7 +269,7 @@ fn round4b_journal_reloads_large_file_imports_host_and_exports_current_snapshot(
 }
 #[test]
 fn round4b_journal_saves_after_quiet_and_preserves_invalid_existing_json() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(700, "Quiet Bat", 3, [4., 5., 6.]))];
     p.host_snapshot(None);
     let (_scratch, host, path) = journal();
@@ -320,7 +320,7 @@ fn round4b_journal_saves_after_quiet_and_preserves_invalid_existing_json() {
 }
 #[test]
 fn round4b_journal_max_interval_flushes_during_continuous_discoveries() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(3000, "Continuous Bat", 8, [100., 2., 200.]))];
     p.host_snapshot(None);
     let (_scratch, host, path) = journal();
@@ -372,7 +372,7 @@ fn round4b_text_editor_receives_keys_and_releases_held_gameplay() {
     use crate::modhost::ui::input as addon_input;
     use winit::keyboard::{Key, NamedKey};
     addon_input::reset_input_state();
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.host_snapshot(None);
     let h = Host::new().unwrap();
     h.execute("texts='';arrows=0;eqoa.events.on('input.key',function(e) if e.data.down then if e.data.text then texts=texts..e.data.text end;if e.data.key=='up' then arrows=arrows+1 end end end);assert(eqoa.input.capture_text(true))").unwrap();
@@ -481,7 +481,7 @@ fn round4b_search_selects_live_with_dots_follows_and_falls_back_to_known() {
     use winit::keyboard::{Key, NamedKey};
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.map.mini.up = true; // the stock minimap setting is on; search follows it
     let mut bat = creature(6000, "MPOG Bat", 15, [200., 2., 300.]);
     bat.p19 = 255;
@@ -584,7 +584,7 @@ fn round4b_search_group_departure_places_and_unicode_editor_limit() {
     use winit::keyboard::{Key, NamedKey};
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.map.mini.up = true; // the stock minimap setting is on; search follows it
     p.group.in_group = true;
     p.group.members = vec![crate::group::Member {
@@ -649,7 +649,7 @@ fn round4b_search_group_departure_places_and_unicode_editor_limit() {
 
 #[test]
 fn round4b_journal_protects_existing_json_array_root() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(700, "Array Bat", 3, [4., 5., 6.]))];
     p.host_snapshot(None);
     let (_scratch, host, path) = journal();
@@ -681,7 +681,7 @@ fn round4b_search_lists_inactive_group_member_as_unavailable() {
     use winit::keyboard::{Key, NamedKey};
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.session.self_id = Some(5000);
     p.group.in_group = true;
     p.entities.slots = vec![Some(creature(77, "Absent Friend", 15, [700., 0., 800.]))];
@@ -742,7 +742,7 @@ fn round4b_search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
     input::reset_input_state();
     actions::clear_actions();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     crate::settings::set_minimap(false).unwrap();
     p.host_snapshot(None);
     let scratch = Scratch::new();
@@ -778,7 +778,7 @@ fn round4b_search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
 fn round4b_journal_caps_total_and_import_and_export_truncated_view() {
     use crate::modhost::ui::toggles as options;
     for (initial, n, limit) in [(true, 80001, 80000), (false, 50001, 50000)] {
-        let mut p = Play::bundled_ui_fixture();
+        let mut p = Play::ui_fixture();
         p.entities.slots.clear();
         p.host_snapshot(None);
         let (scratch, host, path) = journal();
@@ -875,7 +875,7 @@ fn owner1126_map_search_creature_results_come_within_a_few_frames_and_the_index_
     use winit::keyboard::{Key, NamedKey};
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let mut bat = creature(6000, "Quick test bat", 15, [200., 2., 300.]);
     bat.p19 = 255;
     p.entities.slots = vec![Some(bat)];
@@ -932,7 +932,7 @@ fn round4b_fix_moving_world_finishes_search_and_enter() {
     use winit::keyboard::{Key, NamedKey};
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let mut bat = creature(6000, "Moving test bat", 15, [200., 2., 300.]);
     bat.p19 = 255;
     p.entities.slots = vec![Some(bat)];
@@ -966,7 +966,7 @@ fn round4b_fix_moving_world_finishes_search_and_enter() {
 
 #[test]
 fn round4b_fix_journal_reports_early_export_refusal() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.host_snapshot(None);
     let (scratch, h, path) = journal();
     let (search, search_addon) = search_host(&scratch);
@@ -1003,7 +1003,7 @@ fn round4b_fix_journal_reports_early_export_refusal() {
 
 #[test]
 fn round4b_fix_journal_records_actor_position_and_protocol_fallback() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     let mut a = creature(6000, "Actor bat", 15, [10., 0., 20.]);
     a.actor_pos = [110., 5., 120.];
     let mut b = creature(6001, "Fallback bat", 15, [210., 0., 220.]);
@@ -1037,7 +1037,7 @@ fn round4b_fix_journal_records_actor_position_and_protocol_fallback() {
 
 #[test]
 fn round4b_fix_save_deadline_restarts_after_snapshot() {
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.entities.slots.clear();
     p.host_snapshot(None);
     let (_scratch, h, path) = journal();
@@ -1104,7 +1104,7 @@ fn round4b_fix_known_guide_upgrades_and_waypoint_tracks_changes() {
     use crate::modhost::api::core as native_core;
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.entities.slots.clear();
     p.map.open = true;
     p.host_snapshot(None);
@@ -1192,7 +1192,7 @@ fn round4b_fix_closed_search_defers_observation_and_shared_reload() {
     use crate::modhost::ui::input;
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.host_snapshot(None);
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
@@ -1209,7 +1209,7 @@ fn round4b_fix_busy_world_max_journal_cost_and_incremental_queries() {
     use std::time::{Duration, Instant};
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.entities.slots = (0..200)
         .map(|i| {
             let mut e = creature(
@@ -1344,7 +1344,7 @@ fn round4b_fix_busy_world_max_journal_cost_and_incremental_queries() {
     eprintln!("R4 B2 Lua memory peak (sampled after each step): search={peak} journal={jpeak} of {heap}");
     // The hosts with files had a 128 MiB heap (JSON_HEAP, now 256 MiB) and the garbage of a load or an index build counts until the
     // collector runs, so the peak is about twice what the mod really holds. Sampled after each step, this test's 80,000
-    // spawns / 10,000 names peaked at 131 MB (98%) on the merged tree of 2026-11-26, which failed "not enough memory" now and
+    // spawns / 10,000 names peaked at 131 MB (98%) on the merged tree of which failed "not enough memory" now and
     // then; it is about 111 MB (83%) now (before the H2 change 104-110 MB). The guard is 90%: a peak past it is a thin margin
     // and fails here, loudly, not now and then in some other run.
     assert!(peak < heap / 10 * 9, "Map Search peaked at {peak} bytes; the guard is 90% of {heap} bytes (the heap itself is 256 MiB)");
@@ -1359,7 +1359,7 @@ fn round4b_fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
     use crate::modhost::ui::input;
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.map.open = true;
     p.host_snapshot(None);
     let (scratch, j, path) = journal();
@@ -1444,7 +1444,7 @@ fn round4b_fix_wheel_is_local_and_steps_whole_rows() {
     use crate::modhost::ui::input;
     input::reset_input_state();
     crate::settings::testing::reset(false);
-    let mut p = Play::bundled_ui_fixture();
+    let mut p = Play::ui_fixture();
     p.map.open = true;
     p.host_snapshot(None);
     let scratch = Scratch::new();

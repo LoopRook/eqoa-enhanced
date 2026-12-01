@@ -57,9 +57,9 @@ impl Rm {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, file.data).unwrap();
         }
-        let mut play = crate::play::Play::bundled_ui_fixture();
+        let mut play = crate::play::Play::ui_fixture();
         play.map.mini.up = true;
-        let walker = crate::play::Play::bundled_ui_walker();
+        let walker = crate::play::Play::ui_walker();
         let at = walker.cam.walk.phys.position;
         let me = [at.x.0, at.y.0, at.z.0];
         // a creature 40 units east and 30 south of the player at (100, 200)
@@ -903,7 +903,7 @@ fn round_minimap_follows_hud_scale_in_both_interfaces_body() {
     crate::settings::testing::reset(false);
 }
 
-/// The stats window mod (an example mod since 2026-11-27) replaces the game's Stat Window through the API: while
+/// The stats window mod (an example mod since ) replaces the game's Stat Window through the API: while
 /// it holds the window the game's window never shows (the box up or not), the game's own key and `/stats` open and close the box
 /// (`hud.piece_requested`), in both interfaces, and the player's own Stat Window setting is left untouched; with the mod off, or
 /// "Use the game's windows" on, they are the game's. A mod that does not hold the window is not told.
@@ -935,7 +935,7 @@ fn stats_box_answers_the_games_stat_window_key_and_command_body() {
         assert!(rm.manager.is_hud_element_hidden("stat_window"), "{note}: the game's Stat Window is held while the box is off");
         assert!(!crate::hud::modhud::stat_window_visible(), "{note}: and the game is told so");
         // the game's key opens the box and closes it; the player's own Stat Window setting is not touched while the window is
-        // held (the spec's promise; until 2026-11-27 the client made the box's switch that setting, a special case now gone)
+        // held (the spec's promise; until the client made the box's switch that setting, a special case now gone)
         for (step, want) in [("F4", true), ("F4", false), ("F4", true)] {
             rm.play.toggle_stat_window();
             rm.frames(3);
@@ -1065,7 +1065,7 @@ fn round4c_frame_time_with_all_map_mods_in_a_busy_world_body() {
     // the disc's own HUD art when `$EQOA_ISO` is set (the frame, the font): the real minimap chrome
     let real_art = crate::map::extension::use_real_ui(true);
     eprintln!("R4C art: {}", if real_art { "the disc's UI.CSF and SUPPORT atlas" } else { "stand-in (no disc)" });
-    // the round 3 HUD mods still bundled (the stats window mod was the fourth until it left the bundle on 2026-11-27)
+    // the round 3 HUD mods still bundled (the stats window mod was the fourth until it left the bundle on )
     const ROUND3: [&str; 3] = ["eqoa_target_of_target", "eqoa_mana_bars", "eqoa_hud_numbers"];
     const ROUND4: [&str; 3] = ["eqoa_creature_journal", "eqoa_map_search", "eqoa_round_minimap"];
     let mut results = Vec::new();
@@ -1309,7 +1309,7 @@ fn every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics() {
     big_stack(every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics_body)
 }
 fn every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics_body() {
-    // the bundled mods and the ones kept as examples (the stats window mod, since 2026-11-27): an example a player copies runs clean too
+    // the bundled mods and the ones kept as examples (the stats window mod, since ): an example a player copies runs clean too
     let mut packages: Vec<&str> = crate::test_build::example_mods::with_bundled().map(|f| f.package).collect();
     packages.sort();
     packages.dedup();

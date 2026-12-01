@@ -1,6 +1,6 @@
-//! Round A9 on `Play`: trading, duels and the blacksmith for a mod (`crate::modhost::api::trade`). A child of the Play
+//! On `Play`: trading, duels and the blacksmith for a mod (`crate::modhost::api::trade`). A child of the Play
 //! adapter, so it reads `Play`'s private state; the three small private corners it needs are reached through
-//! children of `npcw`, `duelplay` and `support` (`a1_pass_npcw.rs`, `a9_pass_duel.rs`, `a9_pass_support.rs`).
+//! children of `npcw`, `duelplay` and `support` (`held_npcw.rs`, `held_duel.rs`, `held_support.rs`).
 //!
 //! A mod that holds `trade_ask`, `trade`, `duel_invite`, `duel` or `blacksmith` (scope `all`) is given the window
 //! the game would have drawn: after the packet that opened it is handled (`post_event`, or `tick` for a window the
@@ -149,7 +149,7 @@ fn holder(kind: TakeoverKind) -> Option<(u64, String)> {
     window_takeover::holder_vm(kind).zip(window_takeover::holder_of(kind))
 }
 
-/// Something of round A9 is held or wanted: the per-step work has something to do.
+/// Something is held or wanted: the per-step work has something to do.
 fn engaged() -> bool {
     hidden_active()
         || local(|l| !l.parked.is_empty() || !l.owed.is_empty())

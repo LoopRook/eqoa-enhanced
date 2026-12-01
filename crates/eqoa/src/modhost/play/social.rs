@@ -1,4 +1,4 @@
-//! Round A7 on `Play`: captures friends, ignore, guild, who, group search and incoming social requests into
+//! On `Play`: captures friends, ignore, guild, who, group search and incoming social requests into
 //! `crate::modhost::api::social`, runs the 45-second timeout on held `friend_request`/`guild_invite` sessions, and dispatches
 //! community actions through the game's own public builders (`social.rs`, `guild.rs`, `wholist.rs`, `groupsearch.rs`).
 //! A child of the Play adapter, so it adds zero lines to any upstream file.

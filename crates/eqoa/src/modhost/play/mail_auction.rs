@@ -1,4 +1,4 @@
-//! Round A10 on `Play`: mail and the auction for a mod window (`crate::modhost::api::mail_auction`). A child of the Play adapter, so
+//! On `Play`: mail and the auction for a mod window (`crate::modhost::api::mail_auction`). A child of the Play adapter, so
 //! it reads `Play`'s private state (`mail`, `bank`, `dump`); it adds one line to `bankplay.rs` (the auction replies'
 //! "the search window is up" test also holds while a mod holds its own auction window).
 //!

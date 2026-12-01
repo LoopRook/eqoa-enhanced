@@ -356,7 +356,7 @@ mod tests {
     use super::*;
     #[test]
     fn round4_map_text_capture_owns_keys_and_releases_but_unclaimed_keys_pass() {
-        let mut p = crate::play::Play::bundled_ui_fixture();
+        let mut p = crate::play::Play::ui_fixture();
         p.map.open = true;
         let h = Host::new().unwrap();
         h.snapshot.set(p.host_snapshot(None));
@@ -410,7 +410,7 @@ mod tests {
         use winit::event::{
             DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
         };
-        let mut p = crate::play::Play::bundled_ui_fixture();
+        let mut p = crate::play::Play::ui_fixture();
         let h = Host::new().unwrap();
         crate::modhost::ui::hud_layout::set_window_size(1920, 1080);
         h.snapshot.set(p.host_snapshot(None));

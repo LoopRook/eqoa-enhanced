@@ -1,4 +1,4 @@
-//! Round A11: the mercenary windows, the dye picker and fishing for a mod (spec section 7, "Mercenaries, the dye
+//! The mercenary windows, the dye picker and fishing for a mod (spec section 7, "Mercenaries, the dye
 //! picker and fishing"): the reads `eqoa.merc.get`, `eqoa.dye.get` and `eqoa.fishing.get`, and the actions whose
 //! names begin `merc_`, `dye_` and `fishing_`. Plain data and bindings only: `modhost/play/merc_dye_fishing.rs` reads the game's
 //! own state into the snapshots kept here and carries the actions out through the game's own request builders.
@@ -38,7 +38,7 @@ pub(crate) const NAMES: [&str; 17] = [
     "fishing_cancel",
 ];
 
-/// The actions of round A11, carried by the broker as `ActionKind::A11`.
+/// The actions, carried by the broker as `ActionKind::A11`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum A11Action {
     /// The game's Give to Merc: a record of the player's own pack.
@@ -103,7 +103,7 @@ thread_local! {
     /// What the client last read of each window (`modhost/play/merc_dye_fishing.rs`), or none while there is nothing to read.
     static STATE: RefCell<[Option<Json>; 3]> = const { RefCell::new([None, None, None]) };
     static REVISION: Cell<u64> = const { Cell::new(0) };
-    /// Bumped on every world transition (`window_takeover::release_all`), so `a11_play` always drops its local state.
+    /// Bumped on every world transition (`window_takeover::release_all`), so `play/merc_dye_fishing.rs` always drops its local state.
     static WORLD_GEN: Cell<u64> = const { Cell::new(0) };
 }
 
@@ -175,7 +175,7 @@ pub(crate) fn clear_all() {
 }
 
 /// The world changed (`WorldEntry`, `Teleport`, `Disconnected`, runtime reset): clear all published reads and bump the
-/// generation so `a11_play` drops its local state as well.
+/// generation so `play/merc_dye_fishing.rs` drops its local state as well.
 pub(crate) fn world_changed() {
     WORLD_GEN.with(|g| g.set(g.get().wrapping_add(1)));
     clear_all();

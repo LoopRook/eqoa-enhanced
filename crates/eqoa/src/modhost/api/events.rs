@@ -818,18 +818,18 @@ fn deliver_data(
                 b.subscriptions.retain(|s| s.token != t);
                 b.subs_changed();
             }
-            // round A1 fix: a mod whose window code or key handling just failed has no working window; the
+            // Fix: a mod whose window code or key handling just failed has no working window; the
             // controller and its held sessions are the game's again at once, not at some later disable
-            // round A2 fix: and its claims go with them (as a disable does), so the next NPC dialog or offer shows in
+            // Fix: and its claims go with them (as a disable does), so the next NPC dialog or offer shows in
             // the game's own window at once, not hidden for a mod that can no longer show it
-            // round A6: the same for the Start key and Enter (every kind it holds), and the mod is told its client-opened
+            // The same for the Start key and Enter (every kind it holds), and the mod is told its client-opened
             // windows closed (`failed`)
             if matches!(e.name.as_str(), "render" | "windows.key" | "windows.session") {
                 let vm = shared.borrow().vm;
                 crate::modhost::api::window_takeover::release_vm(vm);
                 crate::modhost::api::window_sessions::end_vm_told(vm, "failed");
             }
-            // 2026-11-27: a window whose key handling or drawing just failed cannot act on Escape: its claim of Escape
+            // a window whose key handling or drawing just failed cannot act on Escape: its claim of Escape
             // ends, and the window before it holds Escape (or the game has it), never a window that cannot close
             if matches!(e.name.as_str(), "render" | "input.key") {
                 let vm = shared.borrow().vm;

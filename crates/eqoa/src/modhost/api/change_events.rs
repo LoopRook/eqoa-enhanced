@@ -1,5 +1,5 @@
 //! Change events for the systems a mod could only poll (spec section 3, "The events"): `craft.changed`,
-//! `mail.changed`, `auction.changed`, `raid.changed` and `factions.changed`. They have the shape of round A11's
+//! `mail.changed`, `auction.changed`, `raid.changed` and `factions.changed`. They have the shape of the window API's
 //! `merc.changed`, `dye.changed` and `fishing.changed`: `{revision:uint, open:bool}`, no payload (a mod reads the
 //! system with its own `get`). The write site that learns of a change (`native_a8::publish`, `native_a10`'s mail and
 //! auction slots, `native_a5::set_factions`, `raid_strips::update`) calls `note`; `flush`, once per game iteration

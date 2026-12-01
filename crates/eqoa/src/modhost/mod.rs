@@ -123,10 +123,6 @@ pub(crate) mod window_mods_tests;
 pub(crate) mod click_through_tests;
 #[cfg(desktop)]
 #[cfg(test)]
-#[path = "tests/menu_routes_tests.rs"]
-pub(crate) mod menu_routes_tests;
-#[cfg(desktop)]
-#[cfg(test)]
 #[path = "tests/reclaim_tests.rs"]
 pub(crate) mod reclaim_tests;
 #[cfg(desktop)]
@@ -291,7 +287,7 @@ pub(crate) fn prepare_controls(
     {
         api::core::presentation();
         ui::input::observe_report(_report, _connected, _gameplay);
-        // round A1: a mod window's pad focus takes the d-pad, confirm and back (after the report is seen, before the game)
+        // A mod window's pad focus takes the d-pad, confirm and back (after the report is seen, before the game)
         if _gameplay {
             api::start_chat::note_pad(_report.buttons);
             api::window_sessions::apply_pad(_report);
@@ -335,7 +331,7 @@ pub(crate) fn take_close_options_on_open() -> bool {
 /// Runs a test's body on its own thread with a 16 MiB stack. The GPU addon harnesses hold a `Play`
 /// (about 110 KB), a `Manager` and more by value (`Bv` about 170 KB, `Rm` about 190 KB), and a debug
 /// build copies them several times while building one, so these tests sit near the 2 MiB default
-/// test-thread stack; CI's build went over it (2026-11-19, STATUS_STACK_OVERFLOW, which aborts the
+/// test-thread stack; CI's build went over it (STATUS_STACK_OVERFLOW, which aborts the
 /// whole test binary). A panic in the body fails the test as before.
 #[cfg(test)]
 pub(crate) fn big_stack(body: fn()) {

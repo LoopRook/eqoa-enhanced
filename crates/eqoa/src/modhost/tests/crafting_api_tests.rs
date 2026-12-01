@@ -1,4 +1,4 @@
-//! Round A8: crafting for a mod without a running game: the capability gates, the argument checks, the two window
+//! Crafting for a mod without a running game: the capability gates, the argument checks, the two window
 //! kinds, the Mods & Addons line, the record the read returns, and the bundled Crafting mod (its key, its windows,
 //! what it asks the game for when clicked, and that no text leaves its window). The `Play`-driven parts (replies
 //! read for the mod's window, the tray, one combine, the keep-this-recipe question) are in

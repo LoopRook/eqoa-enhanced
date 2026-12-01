@@ -217,7 +217,7 @@ fn craft_mail_auction_events_arrive_after_a_zone_change() {
 fn a_dropped_world_leaves_no_change_event_pending() {
     fresh();
     let _h = listener();
-    let p = crate::play::Play::bundled_ui_fixture();
+    let p = crate::play::Play::ui_fixture();
     change_events::note(change_events::Sys::Craft, 1, false);
     assert!(change_events::pending_for_test(), "the change is waiting to be told");
     drop(p);

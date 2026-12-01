@@ -1,4 +1,4 @@
-//! Round A1: the two new bundled mod windows, Spellbook and Quest Journal. Each ships off, declares exactly what
+//! The two new bundled mod windows, Spellbook and Quest Journal. Each ships off, declares exactly what
 //! it calls, opens on its key into a session, draws without a diagnostic, closes on the key again, on Escape, and
 //! when the client ends its session (zoning, death, the player's switch), and draws nothing once closed.
 use crate::modhost::api::broker as action_broker;
@@ -15,7 +15,7 @@ use dear_imgui_rs::Context;
 use serde_json::json;
 use std::path::PathBuf;
 
-pub(in crate::modhost) fn root(id: &str) -> PathBuf {
+pub(crate) fn root(id: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").join(id).canonicalize().unwrap()
 }
 
@@ -43,7 +43,7 @@ pub(in crate::modhost) fn addon(id: &str) -> DiscoveredAddon {
     }
 }
 
-pub(in crate::modhost) fn context() -> Context {
+pub(crate) fn context() -> Context {
     let mut context = Context::create();
     context.set_ini_filename::<PathBuf>(None).unwrap();
     context.io_mut().set_display_size([1024.0, 768.0]);
@@ -52,7 +52,7 @@ pub(in crate::modhost) fn context() -> Context {
     context
 }
 
-pub(in crate::modhost) fn fixture() {
+pub(crate) fn fixture() {
     CORE.with(|c| *c.borrow_mut() = Core::default());
     action_broker::reset_all_for_test();
     ws::reset_for_test();
@@ -70,7 +70,7 @@ pub(in crate::modhost) fn fixture() {
     });
 }
 
-pub(in crate::modhost) fn frames(host: &Host, bridge: &Bridge, context: &mut Context, n: usize) -> usize {
+pub(crate) fn frames(host: &Host, bridge: &Bridge, context: &mut Context, n: usize) -> usize {
     let mut vertices = 0;
     for _ in 0..n {
         context.frame();
@@ -85,7 +85,7 @@ pub(in crate::modhost) fn frames(host: &Host, bridge: &Bridge, context: &mut Con
     vertices
 }
 
-pub(in crate::modhost) fn press(host: &Host, key: &str, combo: &str) {
+pub(crate) fn press(host: &Host, key: &str, combo: &str) {
     CORE.with(|c| {
         c.borrow_mut().emit(
             "input.key",
@@ -98,7 +98,7 @@ pub(in crate::modhost) fn press(host: &Host, key: &str, combo: &str) {
 /// Every `eqoa.<module>.<name>` the script calls that needs a declaration is declared.
 fn declared_covers_used(id: &str) {
     let mut src = std::fs::read_to_string(root(id).join("main.lua")).unwrap();
-    // a mod may keep its code in modules (round A5: the Character mod): what they call counts as the mod's
+    // a mod may keep its code in modules: what they call counts as the mod's
     if let Ok(dir) = std::fs::read_dir(root(id).join("modules")) {
         for entry in dir.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "lua")) {
             src.push('\n');
@@ -128,7 +128,7 @@ fn declared_covers_used(id: &str) {
         assert!(used("eqoa.actions.").iter().any(|u| u == name), "{id} declares {cap} and never calls it");
     }
     for name in used("eqoa.windows.") {
-        // `confirm` only reads whether the client's own question is up (round A5: a mod leaves Escape to it)
+        // `confirm` only reads whether the client's own question is up
         assert!(matches!(name.as_str(), "open_session" | "close_session" | "confirm"), "{id} uses eqoa.windows.{name}");
         assert!(declared.contains(&"eqoa.windows.session".to_string()), "{id} must declare eqoa.windows.session");
     }
@@ -673,7 +673,7 @@ fn a1_owner_fix_spellbook_text_stays_inside_its_window() {
     assert!(red >= y0 + 367.0 * k - 1.0, "the status starts under the description: {red}");
 }
 
-// ---- Spellbook 2 (2026-11-23): search, level groups, scope buttons, icons, drag and drop -------------------------
+// ---- Spellbook 2: search, level groups, scope buttons, icons, drag and drop -------------------------
 // Geometry is the mod's, in HUD pixels: search box x 8..112, y 22..36; scope buttons 38 wide, 41 apart from x 118
 // (Self, Target, Group, Pet, All); list from y 40, 12 rows of 13; slots 30 wide, 32 apart, from (8, 228); the
 // Memorize button at (8.., 395..411); the window 332 x 419.

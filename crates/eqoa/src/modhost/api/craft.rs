@@ -1,4 +1,4 @@
-//! Round A8: crafting for a mod (spec section 7, "Crafting"): the `eqoa.craft.get` read and the eight
+//! Crafting for a mod (spec section 7, "Crafting"): the `eqoa.craft.get` read and the eight
 //! `eqoa.actions.craft_*` actions, over the two windows a mod can open for itself, `recipe_book` and
 //! `experiment` (`window_sessions::OWN_KINDS`). Plain data and bindings only: `modhost/play/craft.rs` reads the game's
 //! crafting state into the snapshot kept here and carries the actions out through `Craft`'s own request builders.
@@ -31,7 +31,7 @@ pub(crate) const NAMES: [&str; 8] = [
     "craft_keep",
 ];
 
-/// The actions of round A8, carried by the broker as `ActionKind::A8`.
+/// The actions, carried by the broker as `ActionKind::A8`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum A8Action {
     /// Ask for a skill's recipe list (`Craft::send6`).

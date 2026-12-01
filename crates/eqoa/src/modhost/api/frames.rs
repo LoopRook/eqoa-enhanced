@@ -1,4 +1,4 @@
-//! Round A3: the data a unit-frame mod needs (spec section 4 "Frames"). Plain data and Lua bindings only:
+//! The data a unit-frame mod needs (spec section 4 "Frames"). Plain data and Lua bindings only:
 //! `modhost/play/frames.rs` fills this from `Play`, so nothing here knows the app.
 //!
 //! What it holds, and what the client really knows:

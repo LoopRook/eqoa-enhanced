@@ -1,4 +1,4 @@
-//! Round A5 on `Play`: what the character window's mod needs from the running game (`crate::modhost::api::character`). A child of
+//! On `Play`: what the character window's mod needs from the running game (`crate::modhost::api::character`). A child of
 //! the Play adapter, so it reads `Play`'s private state.
 //!
 //! - **Reads** (`refresh`): the faction page and the combat record as the game holds them, handed to `native_a5` as

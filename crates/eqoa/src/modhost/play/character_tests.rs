@@ -1,4 +1,4 @@
-//! Round A5 from Play-shaped state: the training points and their spending, Class Mastery from a mod's window
+//! From Play-shaped state: the training points and their spending, Class Mastery from a mod's window
 //! session, the faction page and the combat record, through the Lua API a mod sees. The steps that cannot be taken
 //! back (spending points, buying or switching off a skill) always ask the player first.
 //!

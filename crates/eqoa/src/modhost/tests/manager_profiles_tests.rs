@@ -1698,7 +1698,7 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
     let key = |id: &str| Storage::key(addons.iter().find(|a| a.id == id).unwrap()).unwrap();
     assert!(addons.iter().find(|a| a.id == "eqoa_hud_numbers").unwrap().initially_enabled);
     // The player once switched Target of Target (on by default) off by hand: an explicit false stays. (The stats window mod
-    // played this part until it left the bundle on 2026-11-27.)
+    // played this part until it left the bundle on .)
     let mut default = store.read("Default").unwrap();
     default.enabled.insert(key("eqoa_target_of_target"), false);
     store.write("Default", &default).unwrap();
