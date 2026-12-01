@@ -40,7 +40,7 @@ pub(crate) const FRAME_EVENTS: &[&str] = &["buffs.changed", "cast.started", "cas
 pub(crate) const A11_EVENTS: &[&str] = &["merc.changed", "dye.changed", "fishing.changed"];
 
 /// The player's key for a HUD piece a mod holds hidden, driven in `world_overlay_tests`'
-/// `stat_window_the_games_key_is_told_to_the_holder_only` and by a stats window mod in the fork's `minimap_manager_tests`.
+/// `stat_window_the_games_key_is_told_to_the_holder_only` and by a stats window mod's own tests.
 pub(crate) const HUD_EVENTS: &[&str] = &["hud.piece_requested"];
 
 /// The change events of the systems that were poll-only (`change_events`), driven in `change_events_tests`.

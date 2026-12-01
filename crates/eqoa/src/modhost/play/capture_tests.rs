@@ -3553,7 +3553,7 @@ fn review_fix_m1_accepted_chat_retries_modal_and_diagnoses_world_loss() {
 /// The fixture's game state reaches the mods (player, abilities, entities, group), a second frame reuses the cached
 /// view (no view build), a real entity packet invalidates it, and a lost world leaves nothing in the game.
 #[test]
-fn bundled_ui_fixture_projects_native_state_and_invalidates_cached_values() {
+fn ui_fixture_projects_native_state_and_invalidates_cached_values() {
     let mut p = Play::ui_fixture();
     let h = Host::new().unwrap();
     let first = p.host_snapshot(None);

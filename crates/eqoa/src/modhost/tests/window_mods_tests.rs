@@ -15,7 +15,7 @@ use dear_imgui_rs::Context;
 use serde_json::json;
 use std::path::PathBuf;
 
-pub(in crate::modhost) fn root(id: &str) -> PathBuf {
+pub(crate) fn root(id: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods").join(id).canonicalize().unwrap()
 }
 
@@ -43,7 +43,7 @@ pub(in crate::modhost) fn addon(id: &str) -> DiscoveredAddon {
     }
 }
 
-pub(in crate::modhost) fn context() -> Context {
+pub(crate) fn context() -> Context {
     let mut context = Context::create();
     context.set_ini_filename::<PathBuf>(None).unwrap();
     context.io_mut().set_display_size([1024.0, 768.0]);
@@ -52,7 +52,7 @@ pub(in crate::modhost) fn context() -> Context {
     context
 }
 
-pub(in crate::modhost) fn fixture() {
+pub(crate) fn fixture() {
     CORE.with(|c| *c.borrow_mut() = Core::default());
     action_broker::reset_all_for_test();
     ws::reset_for_test();
@@ -70,7 +70,7 @@ pub(in crate::modhost) fn fixture() {
     });
 }
 
-pub(in crate::modhost) fn frames(host: &Host, bridge: &Bridge, context: &mut Context, n: usize) -> usize {
+pub(crate) fn frames(host: &Host, bridge: &Bridge, context: &mut Context, n: usize) -> usize {
     let mut vertices = 0;
     for _ in 0..n {
         context.frame();
@@ -85,7 +85,7 @@ pub(in crate::modhost) fn frames(host: &Host, bridge: &Bridge, context: &mut Con
     vertices
 }
 
-pub(in crate::modhost) fn press(host: &Host, key: &str, combo: &str) {
+pub(crate) fn press(host: &Host, key: &str, combo: &str) {
     CORE.with(|c| {
         c.borrow_mut().emit(
             "input.key",

@@ -370,12 +370,14 @@ fn unmemorize_ability_unmemorize_all_and_arrange_ability_do_nothing_while_dead_a
             if dead {
                 p.death = Some(crate::death::DeathCam::new([0.; 3], [0., 0., 1.], [0.; 3]));
             }
+            let sent = p.session.sends_lost;
             gesture(&mut p, &host, &format!("return eqoa.actions.{call}"));
             if dead {
                 host.execute(&format!(
-                    "local c = (last_err and last_err.code) or (results[1] and results[1].code); assert(c == 'not_ready' and last_req == nil, '{call} dead: ' .. tostring(c))"
+                    "local c = (last_err and last_err.code) or (results[1] and results[1].code); assert(c == 'not_ready', '{call} dead: ' .. tostring(c))"
                 ))
                 .unwrap();
+                assert_eq!(p.session.sends_lost, sent, "{call} sent something while dead");
             } else {
                 host.execute(&format!("assert(last_req ~= nil, 'control, {call} alive: ' .. tostring(last_err and last_err.code))")).unwrap();
             }
