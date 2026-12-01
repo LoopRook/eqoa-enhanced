@@ -1256,7 +1256,7 @@ mod tests {
     include!("tests/minimap_manager_tests.rs");
     include!("tests/bag_viewer_tests.rs");
     include!("tests/bag_multi_window_tests.rs");
-    include!("tests/perf_round_tests.rs");
+    include!("tests/perf_scene_tests.rs");
     include!("tests/retired_mod_hud_tests.rs");
     include!("tests/window_conflict_manager_tests.rs");
 
