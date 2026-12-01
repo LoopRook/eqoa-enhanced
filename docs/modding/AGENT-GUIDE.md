@@ -9,10 +9,8 @@ One page for an AI agent. The requester describes what they want to see in the g
 2. Pick the closest published mod from the mods repository and read its `main.lua`.
 3. List the API areas you need and look each up in [EQOA-API-SPEC.md](EQOA-API-SPEC.md). Then check the
    generated [SUPPORT-TABLE.md](SUPPORT-TABLE.md) (or ask the running client with
-   `eqoa.capabilities.get(path)`). Treat `not_yet` and `unsupported` as "cannot be built"; tell the requester
-   rather than faking it. Never invent function names. Prefer proven names: those on the provisional list
-   ([PROVISIONAL.md](PROVISIONAL.md)) work but no published mod uses them yet, so they may still be corrected
-   after the final freeze.
+   `eqoa.capabilities.get(path)`). Treat `unknown` as "cannot be built"; tell the requester
+   rather than faking it. Never invent function names.
 
 ## 2. Start from the template
 
@@ -59,4 +57,4 @@ and what was and was not tested. Do not paste API names at them.
 ## Never
 
 Commit game data, disc images or local paths. Claim a feature works because it loads. Rely on a function the
-capability query calls `not_yet`.
+capability query calls `unknown`.

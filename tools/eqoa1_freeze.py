@@ -3,12 +3,13 @@
 
   python tools/eqoa1_freeze.py update [--surface docs/modding/eqoa-1-surface.json]
                                       [--record docs/modding/eqoa-1-frozen.json]
-                                      [--allow-downgrade]
+                                      [--allow-downgrade --reason "why these names go"]
 
 The record lists every `supported` path (names only). `update` only ever adds paths and does not touch
 the file when nothing is added. It refuses (exit 1, nothing written) when the surface would remove a
 recorded path or lower its status below `supported`, unless --allow-downgrade is given;
-that override needs the owner's approval and a player note (docs/modding/VERSIONING.md).
+that override needs the owner's approval and a player note (docs/modding/VERSIONING.md), and `--reason` says
+why (the removed names and the reason are printed, for the update notes and the report).
 """
 import argparse, json, sys
 from pathlib import Path
@@ -39,7 +40,10 @@ def render(frozen):
     return json.dumps(frozen, indent=1, sort_keys=True) + "\n"
 
 
-def update(surface_path, record_path, allow_downgrade):
+def update(surface_path, record_path, allow_downgrade, reason=None):
+    if allow_downgrade and not (reason or "").strip():
+        print("--allow-downgrade needs --reason: say why these names are removed", file=sys.stderr)
+        return 2
     surface = json.loads(Path(surface_path).read_text(encoding="utf-8"))
     record_path = Path(record_path)
     old = (
@@ -59,6 +63,9 @@ def update(surface_path, record_path, allow_downgrade):
     merged = set(old["supported"])
     if allow_downgrade:
         merged -= {line.split(":")[0] for line in bad}  # the approved change
+        print(f"removing {len(bad)} frozen names, reason: {reason.strip()}")
+        for line in bad:
+            print("  " + line)
     added = supported_paths(surface) - merged
     merged |= added
     old["supported"] = sorted(merged)
@@ -76,8 +83,9 @@ def main(argv=None):
     ap.add_argument("--surface", default=str(SURFACE))
     ap.add_argument("--record", default=str(RECORD))
     ap.add_argument("--allow-downgrade", action="store_true")
+    ap.add_argument("--reason", help="required with --allow-downgrade")
     a = ap.parse_args(argv)
-    return update(a.surface, a.record, a.allow_downgrade)
+    return update(a.surface, a.record, a.allow_downgrade, a.reason)
 
 
 if __name__ == "__main__":

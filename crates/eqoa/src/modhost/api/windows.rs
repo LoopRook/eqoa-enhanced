@@ -47,7 +47,6 @@ impl A1Action {
     }
 }
 
-const ROUND: u8 = 8;
 
 fn vm_and_addon(lua: &Lua) -> (u64, String) {
     let vm = crate::modhost::api::events::bus(lua).borrow().vm;
@@ -79,9 +78,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.windows.Session", "ref kind title origin opened_from revision focused data"),
         ("eqoa.windows.Confirm", "id kind text"),
     ] {
-        describe(lua, path, "supported", Some(ROUND), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 
@@ -292,8 +291,8 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     }
     // Bag Viewer multi-select: one question for a list of whole stacks (never more than the pack holds at once)
     const MAX_DESTROY_MANY: usize = 64;
-    describe(lua, "eqoa.actions.destroy_many", "supported", Some(ROUND), "");
-    describe(lua, "eqoa.actions.sell_many", "supported", Some(ROUND), "");
+    describe(lua, "eqoa.actions.destroy_many");
+    describe(lua, "eqoa.actions.sell_many");
     for (name, sell) in [("destroy_many", false), ("sell_many", true)] {
         let symbol: &'static str = if sell { "eqoa.actions.sell_many" } else { "eqoa.actions.destroy_many" };
         bind(

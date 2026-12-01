@@ -125,8 +125,8 @@ if eqoa.capabilities.has("eqoa.effects.list") then
     -- nil with err.code == "unavailable" means the server has not sent the effects yet
 end
 
-local c = eqoa.capabilities.get("eqoa.actions.move")
--- c.status is "supported", "partial", "not_yet", "unsupported" or "unknown"; c.reason says why
+local c = eqoa.capabilities.get("eqoa.actions.cast")
+-- c.status is "supported" or "unknown" (a name this client does not have)
 ```
 
 `supported` means the function works, not that there is data right now. `eqoa.revision` (1 today) rises
@@ -260,8 +260,8 @@ end)
 Things to know:
 
 - Actions work only in the game world, and most need the character alive with no game window up.
-- `eqoa.actions.destroy` does not exist for mods (`unsupported`); held movement and camera controls
-  (`move`, `look`, `buttons`) are not built yet (`not_yet`).
+- `eqoa.actions.destroy` does not exist for mods (`unsupported`); there is no
+  action that moves the character or the camera stick.
 - A mod can never send a bug report or type a password.
 - To work at a merchant, banker or corpse without the game's window appearing, see "Taking over a
   window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map);

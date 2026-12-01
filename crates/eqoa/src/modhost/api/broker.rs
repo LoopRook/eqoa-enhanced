@@ -483,7 +483,6 @@ pub(crate) struct BatchResultRecord {
     pub queued_tick: u64,
     pub completed_tick: Option<u64>,
     pub failed_step: Option<usize>,
-    pub detail: Option<Json>,
 }
 
 #[derive(Clone, Debug)]
@@ -583,7 +582,6 @@ impl VmBroker {
             queued_tick: batch.queued_tick,
             completed_tick: Some(now_tick),
             failed_step,
-            detail: None,
         };
         self.upsert_batch_retained(rec.clone());
         if emit_event {
@@ -614,7 +612,6 @@ impl VmBroker {
             queued_tick: batch.queued_tick,
             completed_tick: None,
             failed_step: None,
-            detail: None,
         };
         self.upsert_batch_retained(rec.clone());
         self.pending_batch_events.push_back((false, rec));
@@ -925,7 +922,6 @@ impl BrokerState {
             queued_tick: now_tick,
             completed_tick: None,
             failed_step: None,
-            detail: None,
         });
         Ok(BatchId { vm, id })
     }
@@ -3144,7 +3140,6 @@ pub(crate) const BATCH_RESULT_KEYS: &[&str] = &[
     "queued_tick",
     "completed_tick",
     "failed_step",
-    "detail",
 ];
 
 fn batch_result_raw_table(lua: &Lua, rec: &BatchResultRecord) -> Result<mlua::Table> {
@@ -3175,12 +3170,6 @@ fn batch_result_raw_table(lua: &Lua, rec: &BatchResultRecord) -> Result<mlua::Ta
     }
     if let Some(failed_step) = rec.failed_step {
         tbl.raw_set("failed_step", failed_step)?;
-    }
-    if let Some(detail) = &rec.detail {
-        tbl.raw_set(
-            "detail",
-            record(lua, "eqoa.actions.BatchResult.detail", detail)?,
-        )?;
     }
     Ok(tbl)
 }
@@ -3843,16 +3832,10 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     describe(
         lua,
         "eqoa.actions.RequestId",
-        "supported",
-        Some(6),
-        "opaque action request handle",
     );
     describe(
         lua,
         "eqoa.actions.ActionResult",
-        "supported",
-        Some(6),
-        "action status and result record",
     );
     for field in [
         "request_id",
@@ -3870,44 +3853,22 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         describe(
             lua,
             &format!("eqoa.actions.ActionResult.{field}"),
-            "supported",
-            Some(6),
-            "ActionResult field",
         );
     }
 
     describe(
         lua,
         "eqoa.actions.BatchId",
-        "supported",
-        Some(6),
-        "opaque action batch handle",
     );
     describe(
         lua,
         "eqoa.actions.BatchResult",
-        "supported",
-        Some(6),
-        "batch progress and completion record",
     );
     for field in BATCH_RESULT_KEYS {
         let path = format!("eqoa.actions.BatchResult.{field}");
-        match crate::modhost::api::unprojected_field("eqoa.actions.BatchResult", field) {
-            Some(reason) => describe(lua, &path, "unsupported", None, reason),
-            None => describe(lua, &path, "supported", Some(6), "BatchResult field"),
-        }
+        describe(lua, &path);
     }
 
-    for name in ["move", "look", "buttons"] {
-        crate::modhost::api::refuse_native(
-            lua,
-            "actions",
-            name,
-            "not_yet",
-            Some(6),
-            "continuous controls come after the upstream PR (a later API)",
-        )?;
-    }
     bind(
         lua,
         "actions",
@@ -5619,17 +5580,20 @@ mod tests {
             .unwrap();
         // Destroy is supported (it asks the player first, `confirm.rs`)
         assert_eq!(destroy_status, "supported");
-        for not_yet in [
+        // Held movement, the camera stick and the controller buttons are not part of the API: unknown, and nothing to call.
+        for gone in [
             "eqoa.actions.move",
             "eqoa.actions.look",
             "eqoa.actions.buttons",
         ] {
             let status: String = host
                 .lua
-                .load(format!("return assert(eqoa.capabilities.get('{not_yet}')).status"))
+                .load(format!("return assert(eqoa.capabilities.get('{gone}')).status"))
                 .eval()
                 .unwrap();
-            assert_eq!(status, "not_yet", "{not_yet} must be not_yet");
+            assert_eq!(status, "unknown", "{gone} is not a name of the API");
+            let callable: bool = host.lua.load(format!("return rawget(eqoa.actions, '{}') ~= nil", &gone["eqoa.actions.".len()..])).eval().unwrap();
+            assert!(!callable, "{gone} has no function");
         }
         reset_all_for_test();
     }
@@ -5663,6 +5627,8 @@ mod tests {
                 .unwrap();
             assert_eq!(status, "supported", "{sym} must be supported");
         }
+        // a batch never fills detail: each step reports in its own action.result
+        assert!(!BATCH_RESULT_KEYS.contains(&"detail"));
         for field in BATCH_RESULT_KEYS {
             let sym = format!("eqoa.actions.BatchResult.{field}");
             let status: String = host
@@ -5670,9 +5636,7 @@ mod tests {
                 .load(format!("return assert(eqoa.capabilities.get('{sym}')).status"))
                 .eval()
                 .unwrap();
-            // a batch never fills detail: each step reports in its own action.result
-            let expected = if *field == "detail" { "unsupported" } else { "supported" };
-            assert_eq!(status, expected, "{sym} must be {expected}");
+            assert_eq!(status, "supported", "{sym} must be supported");
         }
 
         // Batch starts autonomously; 2nd batch while 1st runs -> busy; 3-step serial execution waits for server reply.

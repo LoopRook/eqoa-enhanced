@@ -4,30 +4,7 @@ Plain words for mod authors. The reference is [EQOA-API-SPEC.md](EQOA-API-SPEC.m
 
 **Status:** `eqoa/1` is a stable candidate; final when the upstream client takes it. The guard test described
 below is on and no breaking changes are expected. The promise takes full effect at the final freeze. Until
-then a rare correction can still happen, and every one is listed in the client's update notes. At the final freeze the names fall into two groups,
-proven and provisional (next section); the promise below applies in full to the proven ones.
-
-## Proven and provisional names
-
-At the final freeze every `eqoa/1` name is either proven or provisional. The list of provisional names is
-[PROVISIONAL.md](PROVISIONAL.md); the machine-readable form is
-[eqoa-1-tiers.json](eqoa-1-tiers.json). A name that is not on the list is proven.
-
-- **Proven** means a published mod uses it, so it has been exercised in real play. A mod
-  published and later withdrawn still counts. A proven
-  name gets the full promise on this page: it never changes and never disappears.
-- **Provisional** means the name is covered by the client's automated tests but no published mod uses it
-  yet. It works as documented, but it can still be **corrected** after the final freeze if real use shows
-  a mistake in the name, a field, a result or a limit. Every correction to a provisional name is listed in
-  the update notes, with the name; a correction that is not listed there is a bug in the client.
-- **Graduating:** a provisional name becomes proven once a published mod uses it. It is then
-  promised in full, and a name never goes back from proven to provisional. If you want a provisional name
-  to be promised, use it in a mod and tell us.
-- Provisional is a statement about how far a name has been used, not about whether it works. Nothing in
-  `eqoa.capabilities` changes: a provisional name still reports `supported`.
-
-Until the final freeze the list is a forecast: it is regenerated whenever a published mod starts or stops
-using a name, and a name only moves toward proven unless the project's maintainers decide otherwise.
+then a rare correction can still happen, and every one is listed in the client's update notes. From the final freeze every name has the full promise below.
 
 ## What never changes under `eqoa/1`
 
@@ -78,11 +55,12 @@ nothing is migrated for you. There is no `eqoa/2` today.
 if eqoa.capabilities.has("eqoa.effects.list") then
     local effects = eqoa.effects.list()
 end
-local c = eqoa.capabilities.get("eqoa.actions.cast")  -- c.status: supported | partial | not_yet | unsupported | unknown
+local c = eqoa.capabilities.get("eqoa.actions.cast")  -- c.status: supported | unknown
 ```
 
-- `not_yet`: planned, not built. `unsupported`: left out on purpose, or no backend on this platform.
-  `unknown`: the name is not part of the API (check the spelling).
+- `supported`: this client has the name. `unknown`: it does not (check the spelling, or the client is older than the name).
+  A call that cannot work here still answers with an `Error` whose `code` says why (`unsupported`, for a platform with
+  no backend, among others).
 - `supported` means the function exists. It does not mean there is data right now: no player yet, a closed
   window, an unloaded asset all still return their normal empty answers.
 - The `capabilities` list in `mod.json` is a different thing: it is what your mod declares to the player,
@@ -93,8 +71,7 @@ local c = eqoa.capabilities.get("eqoa.actions.cast")  -- c.status: supported | p
 
 The support table is generated from the code, but a mistake is possible. If `capabilities.has` says yes and
 the call is really a stub (or the reverse), that is a bug in the client, not in your mod. It is corrected in
-the next release by building the function or by changing the answer to the truth (a stub becomes `not_yet`
-or `unsupported`). A test stops any supported name from disappearing or losing its
+the next release by building the function or by removing the name. A test stops any supported name from disappearing or losing its
 status, so such a downgrade is a deliberate exception: the project's maintainers approve it, the frozen surface
 file is changed in the open, and the update notes say so. Report a case with the path and the `Capability`
 record the client gave you.

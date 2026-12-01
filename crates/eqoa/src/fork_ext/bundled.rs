@@ -54,8 +54,7 @@ pub const PACKAGES: &[&str] = &[
 /// profile that still has the mod on loads nothing and the game works as without it, and it is taken off the record. A
 /// folder with any file the player changed or added is the player's own mod now: kept, said once, taken off the record;
 /// so is a copy the player makes later (it is never on the record), and one the bundler never installed. A removal the
-/// system refuses is said with its reason and tried again at the next start. `tools/api_tiers.py` reads this list: an
-/// example in `docs/modding-enhanced/examples/` proves `eqoa/1` names only if it is one of these.
+/// system refuses is said with its reason and tried again at the next start.
 ///
 /// The three FrontiersForge UIs (Wereoxxs UI, ARPG UI, Avoids' Modern UI) joined the list on 2026-11-28 (the client
 /// runs `eqoa/1` mods only). Their shipped hashes stay in `bundled_shipped_hashes.txt` so an untouched copy is

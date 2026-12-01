@@ -17,7 +17,6 @@ use mlua::{Result, Value};
 use serde_json::{Value as Json, json};
 use std::cell::{Cell, RefCell};
 
-pub(crate) const ROUND: u8 = 8;
 
 /// The names of the new actions, as capabilities (`eqoa.actions.<name>`).
 pub(crate) const NAMES: [&str; 13] = [
@@ -315,9 +314,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.auction.Bid", "lot price count escrow"),
         ("eqoa.auction.Sellable", "slot id name quantity value"),
     ] {
-        describe(lua, path, "supported", Some(ROUND), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

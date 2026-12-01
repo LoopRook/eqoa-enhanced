@@ -492,7 +492,7 @@ fn capabilities_are_supported_for_what_is_wired() {
             assert(c and c.status == "supported", n)
         end
         local b = eqoa.capabilities.get("eqoa.actions.buttons")
-        assert(b and b.status ~= "supported")
+        assert(b and b.status == "unknown")
         "#,
     )
     .unwrap();

@@ -800,9 +800,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             "id name group role class_id leader helper main_assist merc",
         ),
     ] {
-        describe(lua, path, "supported", Some(8), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(8), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
     Ok(())

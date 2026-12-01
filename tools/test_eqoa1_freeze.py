@@ -8,13 +8,13 @@ def surface(rows):
 
 
 class Freeze(unittest.TestCase):
-    def run_update(self, rows, record=None, allow=False):
+    def run_update(self, rows, record=None, allow=False, reason="approved test removal"):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / "s.json").write_text(json.dumps(surface(rows)))
             if record is not None:
                 (d / "r.json").write_text(json.dumps({"schema_version": 1, "api": "eqoa/1", "supported": record}))
-            code = f.update(d / "s.json", d / "r.json", allow)
+            code = f.update(d / "s.json", d / "r.json", allow, reason)
             out = json.loads((d / "r.json").read_text()) if (d / "r.json").exists() else None
             return code, out
 
@@ -34,6 +34,12 @@ class Freeze(unittest.TestCase):
     def test_override_applies_the_downgrade(self):
         code, out = self.run_update([("a", "unsupported", []), ("n", "supported", [])], ["a"], True)
         self.assertEqual((code, out["supported"]), (0, ["n"]))
+
+    def test_override_needs_a_reason(self):
+        code, out = self.run_update([("a", "unsupported", [])], ["a"], True, reason="")
+        self.assertEqual((code, out["supported"]), (2, ["a"]))  # untouched: no reason, no removal
+        code, out = self.run_update([("a", "unsupported", [])], ["a"], True, reason="   ")
+        self.assertEqual(code, 2)
 
     def test_leaf_gaining_a_child_is_allowed_and_a_noop_leaves_the_file_alone(self):
         code, out = self.run_update([("a", "supported", ["a.b"]), ("a.b", "supported", [])], ["a"])

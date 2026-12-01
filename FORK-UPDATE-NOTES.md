@@ -33,6 +33,19 @@ Upstream changes remain in UPDATE-NOTES.md.
   moves a saved F10 or F4 back to a default.
 - Nothing you saved under the present version key is touched.
 
+### Capability record and statuses simplified, for mod authors
+
+- **A `Capability` is `{path, status, children}`.** `round` and the per-name `revision` are removed (use `eqoa.revision` for the
+  API as a whole), and so is `reason`. `status` is `"supported"` or `"unknown"`: a name this client does not have has no row, and
+  `capabilities.get` says `unknown` for it. The statuses `partial`, `not_yet` and `unsupported` are no longer capability statuses
+  (`unsupported` and `not_yet` stay as error codes of a call). No mod that shipped with the client read the removed fields.
+- **Names that were listed only to say they are absent are gone:** `eqoa.actions.move`, `look`, `buttons`, `eqoa.map.images`,
+  `eqoa.map.load_image`, `eqoa.fonts.game`, `eqoa.textures.formats.png/.rgba/.jpeg`, `ffi`, the 19 ImGui names that were refused,
+  and the record fields `Error.retry_after`, `ChatMessage.channel_code/outgoing`, `HotbarSlot.command/icon`,
+  `SurfaceInfo.source_format` and `BatchResult.detail` (with the batch events' `detail`). No alias.
+- **The proven/provisional tiers are gone** (`PROVISIONAL.md`, `eqoa-1-tiers.json`, `eqoa-1-corrections.json`): every name has one status.
+- The support table lists names only; manifest capabilities (`eqoa.map.waypoint`) have their own section.
+
 ### Chat history and the Stats Box action, for mod authors
 
 - **`eqoa.ChatHistory()` is retired; listen to the `chat.history_scroll` event.** The event is the host's now (the same in

@@ -150,10 +150,9 @@ fn play_records_match_declared_fields() {
             fields('map.Waypoint', map.waypoint, 'label owner')
             -- level_min/level_max: only a camp; label: only a community or waypoint mark; step: only a quest mark
             fields('map.Marker', eqoa.map.markers(map.world_id)[1], 'level_min level_max label step')
-            local _, err = eqoa.actions.move()
+            local _, err = eqoa.actions.status(1)
             fields('Error', err)
-            -- reason: only a capability described with one
-            fields('capabilities.Capability', eqoa.capabilities.get('eqoa.api'), 'reason')
+            fields('capabilities.Capability', eqoa.capabilities.get('eqoa.api'))
         "#).unwrap();
     });
 }

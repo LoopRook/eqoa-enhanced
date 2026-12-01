@@ -18,7 +18,6 @@ use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
-const ROUND: u8 = 8;
 
 /// The game's own request timeout (`social.rs:555`, `guild.rs:654`): 45 seconds.
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
@@ -852,9 +851,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             "id name race_id race_name class_id class_name level world_id position",
         ),
     ] {
-        describe(lua, path, "supported", Some(ROUND), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

@@ -10,10 +10,8 @@ What Enhanced 0.7.0 shipped is the first published form of every name. Where a f
 situation with a different code from the one the reference gives for that situation, it keeps its 0.7.0
 answer; the last column of the error-code table in [the reference](../modding/EQOA-API-SPEC.md) lists them.
 
-A mod that shipped with Enhanced and was later kept as an example instead ([examples/](examples/), the Stats
-Box) still counts as a published mod for the proven tier. Mods shipped with the client are in `bundled-mods/`
-and listed in [EXAMPLES.md](EXAMPLES.md). Corrections to provisional names are listed in
-`FORK-UPDATE-NOTES.md`, as a correction to a provisional name must be.
+Mods shipped with the client are in `bundled-mods/` and listed in [EXAMPLES.md](EXAMPLES.md); a mod kept as an example
+instead (the Stats Box) is in [examples/](examples/). Corrections are listed in `FORK-UPDATE-NOTES.md`.
 
 A downgrade of a supported name needs the owner's approval, a change to the frozen record in the open and a
 line in `FORK-UPDATE-NOTES.md`.
@@ -28,7 +26,7 @@ FrontiersForge (no mod.json). This client runs eqoa/1 mods only." and no way to 
 
 ## Development rounds
 
-`Capability.round` and the "Since round" column of the support table say in which development round a name was built. They are history: a mod should test `status` or `eqoa.revision`, never the round.
+The development rounds below are history. The capability record no longer carries a round, and the support table has no "Since round" column; a mod tests `status` (or `eqoa.revision`).
 
 | Round | What it added |
 |---|---|

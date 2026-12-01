@@ -207,7 +207,7 @@ fn install_event_fields(lua: &mlua::Lua) {
         ("cooldown.ended", "ability ability_id display_key lockout"),
         (
             "chat.message",
-            "seq time text color channel channel_code sender outgoing kind links",
+            "seq time text color channel sender kind links",
         ),
         ("chat.history_scroll", "active steps"),
         (
@@ -226,11 +226,11 @@ fn install_event_fields(lua: &mlua::Lua) {
         ),
         (
             "batch.progress",
-            "batch_id state ok completed total current_step code reason queued_tick completed_tick failed_step detail",
+            "batch_id state ok completed total current_step code reason queued_tick completed_tick failed_step",
         ),
         (
             "batch.result",
-            "batch_id state ok completed total current_step code reason queued_tick completed_tick failed_step detail",
+            "batch_id state ok completed total current_step code reason queued_tick completed_tick failed_step",
         ),
         ("events.dropped", "first_seq last_seq count streams"),
         ("windows.session", "owner phase ref kind origin opened_from revision reason data"),
@@ -259,27 +259,20 @@ fn install_event_fields(lua: &mlua::Lua) {
     ] {
         let payload = format!("eqoa.events.{name}.data");
         for field in fields.split_whitespace() {
-            let reason = crate::modhost::api::unprojected_field(&payload, field);
-            crate::modhost::api::describe(
-                lua,
-                &format!("{payload}.{field}"),
-                if reason.is_some() { "unsupported" } else { "supported" },
-                reason.is_none().then(|| event_round(name)),
-                reason.unwrap_or_default(),
-            );
+            crate::modhost::api::describe(lua, &format!("{payload}.{field}"));
         }
     }
     // The press as the game names it, the modifiers held written before the key
     // ("ctrl+u"): what a key binding is matched by.
-    crate::modhost::api::describe(lua, "eqoa.events.input.key.data.combo", "supported", Some(7), "");
+    crate::modhost::api::describe(lua, "eqoa.events.input.key.data.combo");
     // Which modifiers were held at a press or a wheel step
     for event in ["pointer.pressed", "pointer.wheel"] {
         for field in ["ctrl", "shift", "alt"] {
-            crate::modhost::api::describe(lua, &format!("eqoa.events.{event}.data.{field}"), "supported", Some(8), "");
+            crate::modhost::api::describe(lua, &format!("eqoa.events.{event}.data.{field}"));
         }
     }
     // Who closed a corpse window: only on `loot.changed` with cause `close` (after the 0.7.0 release)
-    crate::modhost::api::describe(lua, "eqoa.events.loot.changed.data.closed_by", "supported", Some(7), "");
+    crate::modhost::api::describe(lua, "eqoa.events.loot.changed.data.closed_by");
 }
 
 fn event_round(name: &str) -> u8 {
@@ -339,9 +332,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         crate::modhost::api::describe(
             lua,
             &format!("eqoa.events.{name}"),
-            "supported",
-            Some(event_round(name)),
-            "",
         );
     }
     install_event_fields(lua);

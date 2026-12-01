@@ -316,7 +316,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     lua.set_named_registry_value("eqoa_json_array", array)?;
     let modules: Table = lua.named_registry_value("eqoa_modules")?;
     modules.get::<Table>("files")?.set("null", null)?;
-    crate::modhost::api::describe(lua, "eqoa.files.null", "supported", Some(4), "");
+    crate::modhost::api::describe(lua, "eqoa.files.null");
     bind(
         lua,
         "files",
