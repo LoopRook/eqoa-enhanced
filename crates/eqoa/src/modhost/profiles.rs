@@ -160,14 +160,18 @@ impl Document {
         changed
     }
     fn json(&self) -> Json {
-        json!({"schemaVersion":self.schema,"enabled":self.enabled,"addons":self.addons,"layout":self.layout})
+        json!({"schema_version":self.schema,"enabled":self.enabled,"addons":self.addons,"layout":self.layout})
     }
     fn parse(json: Json) -> Result<Self, String> {
+        // a profile an earlier client wrote (its version key was `schemaVersion`) starts fresh; the next save replaces it
+        if json.get("schemaVersion").is_some() && json.get("schema_version").is_none() {
+            return Ok(Self::empty());
+        }
         let obj = json
             .as_object()
             .filter(|v| v.len() == 4)
             .ok_or("Invalid mod profile schema")?;
-        if obj.get("schemaVersion").and_then(Json::as_u64) != Some(1) {
+        if obj.get("schema_version").and_then(Json::as_u64) != Some(1) {
             return Err("Unsupported mod profile schema".into());
         }
         let mut doc = Self::empty();
@@ -215,9 +219,13 @@ struct Bindings {
 }
 impl Bindings {
     fn parse(json: Json) -> Result<Self, String> {
+        // assignments an earlier client wrote (`schemaVersion`) start fresh
+        if json.get("schemaVersion").is_some() && json.get("schema_version").is_none() {
+            return Ok(Self::default());
+        }
         let obj = json
             .as_object()
-            .filter(|v| v.len() == 3 && v.get("schemaVersion").and_then(Json::as_u64) == Some(1))
+            .filter(|v| v.len() == 3 && v.get("schema_version").and_then(Json::as_u64) == Some(1))
             .ok_or("Invalid character profile assignments")?;
         let mut bindings = Self::default();
         for (field, out) in [
@@ -456,7 +464,7 @@ impl Store {
     fn write_bindings(&self, bindings: &Bindings) -> Result<(), String> {
         write_json(
             &self.root()?.join("characters.json"),
-            &json!({"schemaVersion":1,"characters":bindings.characters,"classes":bindings.classes}),
+            &json!({"schema_version":1,"characters":bindings.characters,"classes":bindings.classes}),
         )
     }
     /// Seed roles exactly once. All creators share the same OS lock; a role
@@ -679,7 +687,7 @@ impl Store {
             .insert(id, profile.to_owned());
         write_json(
             &root.join("characters.json"),
-            &json!({"schemaVersion":1,"characters":bindings.characters,"classes":bindings.classes}),
+            &json!({"schema_version":1,"characters":bindings.characters,"classes":bindings.classes}),
         )
     }
 }
@@ -815,12 +823,34 @@ mod tests {
         // two other profiles hold 9 MiB each of one mod: that mod's next save is refused, a save without it is not
         let big = format!("{:064x}", 0);
         for name in ["Healer", "Melee"] {
-            let text = serde_json::json!({"schemaVersion": 1, "addons": {big.clone(): "x".repeat(9 * 1024 * 1024)}});
+            let text = serde_json::json!({"schema_version": 1, "addons": {big.clone(): "x".repeat(9 * 1024 * 1024)}});
             fs::write(store.path(name).unwrap(), serde_json::to_vec(&text).unwrap()).unwrap();
         }
         assert!(store.write("Tank", &doc).unwrap_err().contains("16 MiB"));
         doc.addons.remove(&big);
         store.write("Tank", &doc).unwrap();
+    }
+    /// Profiles and assignments an earlier client wrote (their version key was `schemaVersion`) start fresh: the Default
+    /// reads as an empty profile, the assignments as none. The controls: the same file with the new key and a wrong
+    /// version is refused, and a profile in the present shape is read as it is.
+    #[test]
+    fn mod_profiles_files_of_an_earlier_client_start_fresh() {
+        let scratch = Scratch::new();
+        let store = Store::new(Some(scratch.0.clone()));
+        let mut doc = Document::empty();
+        doc.layout = "[Window][Mine]
+Pos=1,2
+".into();
+        store.create("Tank", &doc).unwrap();
+        assert_eq!(store.read("Tank").unwrap(), doc, "a profile in the present shape is read as it is");
+        let path = store.path("Tank").unwrap();
+        fs::write(&path, br#"{"schemaVersion":1,"enabled":{},"addons":{},"layout":"old"}"#).unwrap();
+        assert_eq!(store.read("Tank").unwrap(), Document::empty(), "an earlier client's profile starts fresh");
+        fs::write(&path, br#"{"schema_version":2,"enabled":{},"addons":{},"layout":"x"}"#).unwrap();
+        assert!(store.read("Tank").is_err(), "control: a wrong version is refused");
+        let bindings = store.root().unwrap().join("characters.json");
+        fs::write(&bindings, br#"{"schemaVersion":1,"characters":{"s":{"c":"Tank"}},"classes":{}}"#).unwrap();
+        assert!(store.resolve(&character("s", "c", 1)).unwrap().1, "older assignments are not read: the Default, by fallback");
     }
     #[test]
     fn mod_profiles_corrupt_file_is_never_overwritten_or_deleted() {
@@ -830,7 +860,7 @@ mod tests {
         let path = store.path("Tank").unwrap();
         for bytes in [
             b"{broken".as_slice(),
-            br#"{"schemaVersion":999}"#.as_slice(),
+            br#"{"schema_version":999}"#.as_slice(),
         ] {
             fs::write(&path, bytes).unwrap();
             assert!(store.read("Tank").is_err());

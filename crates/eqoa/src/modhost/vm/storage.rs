@@ -227,58 +227,33 @@ impl Storage {
             .join("state.json"))
     }
 
-    /// The disclosures beside `state.json`: `state.json` keeps exactly the two
-    /// keys 0.6.0 and earlier write and accept, so a player can go back to an older build and keep every
-    /// enable; the authority each enable was given under lives in this build-owned file.
-    fn disclosures_path(&self) -> Result<PathBuf, String> {
-        Ok(self.root.as_ref()
-            .ok_or("mod configuration directory unavailable")?
-            .join("disclosures.json"))
-    }
-
+    /// `state.json`: the enable flags and, beside them, the authority each enable was given under.
     fn write_registry(&self, registry: &Registry) -> Result<(), String> {
-        write_json(&self.registry_path()?, &json!({"schemaVersion": 1, "enabled": registry.enabled}))?;
-        // The enabled flags the records were written with: when an older build rewrites state.json, the
-        // records no longer describe it and read as absent (each enabled package adopts its disclosure once).
-        let beside = json!({
-            "schemaVersion": 1,
-            "enabled": registry.enabled,
-            "disclosures": Json::Object(registry.disclosures.iter()
-                .map(|(id, disclosure)| (id.clone(), disclosure.to_json())).collect()),
-        });
-        write_json(&self.disclosures_path()?, &beside)
-    }
-
-    /// The records in `disclosures.json` that still describe `state.json`: a record is kept while its package's
-    /// enabled flag is what it was when the record was written; one an older build changed since reads as
-    /// absent (that package adopts its disclosure once). A missing or unreadable file: none, never an error.
-    fn disclosures_beside(&self, enabled: &serde_json::Map<String, Json>) -> BTreeMap<String, Disclosure> {
-        let Ok(Some(value)) = self.disclosures_path().and_then(|path| read_json(&path)) else {
-            return BTreeMap::new();
-        };
-        let (Some(1), Some(written)) = (value["schemaVersion"].as_u64(), value["enabled"].as_object()) else {
-            return BTreeMap::new();
-        };
-        let mut records = parse_disclosures(&value["disclosures"]).unwrap_or_default();
-        records.retain(|_, record| match &record.key {
-            Some(key) => written.get(key) == enabled.get(key),
-            None => written == enabled,
-        });
-        records
+        write_json(
+            &self.registry_path()?,
+            &json!({
+                "schema_version": 1,
+                "enabled": registry.enabled,
+                "disclosures": Json::Object(registry.disclosures.iter()
+                    .map(|(id, disclosure)| (id.clone(), disclosure.to_json())).collect()),
+            }),
+        )
     }
 
     fn registry(&self) -> Result<Registry, String> {
         let Some(value) = read_json(&self.registry_path()?)? else {
             return Ok(Default::default());
         };
-        // Two keys, as 0.6.0 writes; a third `disclosures` key is what an earlier build of this branch wrote,
-        // read once and moved beside the file on the next write.
+        // a file an earlier client wrote (its version key was `schemaVersion`) starts fresh; the next save replaces it
+        if value.get("schemaVersion").is_some() && value.get("schema_version").is_none() {
+            return Ok(Default::default());
+        }
         let object = value
             .as_object()
-            .filter(|o| o.len() == 2 || (o.len() == 3 && o.contains_key("disclosures")))
+            .filter(|o| o.keys().all(|k| matches!(k.as_str(), "schema_version" | "enabled" | "disclosures")))
             .ok_or("invalid mod state registry")?;
-        if object.get("schemaVersion").and_then(Json::as_u64) != Some(1) {
-            return Err("unsupported mod state schemaVersion".into());
+        if object.get("schema_version").and_then(Json::as_u64) != Some(1) {
+            return Err("unsupported mod state schema_version".into());
         }
         let enabled = object
             .get("enabled")
@@ -292,7 +267,7 @@ impl Storage {
         }
         let disclosures = match object.get("disclosures") {
             Some(value) => parse_disclosures(value).unwrap_or_default(),
-            None => self.disclosures_beside(enabled),
+            None => BTreeMap::new(),
         };
         Ok(Registry { enabled: enabled.clone(), disclosures })
     }
@@ -529,38 +504,11 @@ mod tests {
         }
     }
 
-    /// 0.6.0's acceptance rule for `state.json`, copied from `Storage::registry` at 0e35c35e
-    /// (`crates/eqoa/src/modhost/vm/storage.rs:395-420`): exactly two keys, schema 1, boolean flags.
-    fn accepted_by_0_6_0(bytes: &[u8]) -> Result<serde_json::Map<String, Json>, String> {
-        let value: Json = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
-        let object = value
-            .as_object()
-            .filter(|o| o.len() == 2)
-            .ok_or("invalid mod state registry")?;
-        if object.get("schemaVersion").and_then(Json::as_u64) != Some(1) {
-            return Err("unsupported mod state schemaVersion".into());
-        }
-        let enabled = object
-            .get("enabled")
-            .and_then(Json::as_object)
-            .ok_or("invalid mod enabled registry")?;
-        for (key, value) in enabled {
-            validate_key(key)?;
-            if !value.is_boolean() {
-                return Err("mod enabled state must be boolean".into());
-            }
-        }
-        Ok(enabled.clone())
-    }
-
-    /// 0.6.0's writer (`Storage::set_enabled` at 0e35c35e): the whole file, two keys.
-    fn write_as_0_6_0(state: &Path, enabled: serde_json::Map<String, Json>) {
-        fs::write(state, serde_json::to_vec(&json!({"schemaVersion": 1, "enabled": enabled})).unwrap()).unwrap();
-    }
-
-    /// A downgrade reads what this build wrote, and this build reads what 0.6.0 wrote.
+    /// `state.json` keeps the enables and their disclosures together and reads them back. A file an earlier client
+    /// wrote (the key `schemaVersion`) starts fresh instead of failing every start; the control: a file with the right key
+    /// and a wrong version is still refused, and so is one with an unknown key.
     #[test]
-    fn state_json_stays_compatible_with_0_6_0_both_ways() {
+    fn state_json_keeps_enables_and_disclosures_together_and_an_older_file_starts_fresh() {
         let s = Scratch::new();
         let addon = s.addon();
         let key = s.key();
@@ -568,41 +516,21 @@ mod tests {
         let record = Disclosure::for_addon(&addon);
         storage.update_enable_state(Some((&key, true)), Some((&addon.id, &record))).unwrap();
         let state = s.0.join("addons/state.json");
-
-        // this build -> 0.6.0: the old reader accepts the file and keeps the enable
-        let old_view = accepted_by_0_6_0(&fs::read(&state).unwrap())
-            .expect("0.6.0 must accept the state.json this build writes");
-        assert_eq!(old_view.get(&key), Some(&Json::Bool(true)));
-        assert!(storage.disclosures().unwrap().contains_key(&addon.id), "the disclosure is kept beside it");
-
-        // 0.6.0 -> this build: the old build rewrites state.json (the player toggles the mod there)
-        let mut toggled = old_view.clone();
-        toggled.insert(key.clone(), Json::Bool(false));
-        write_as_0_6_0(&state, toggled);
-        assert_eq!(storage.enabled(&key).unwrap(), Some(false), "this build reads 0.6.0's file");
-        assert!(
-            storage.disclosures().unwrap().is_empty(),
-            "a disclosure record older than the enabled flags is stale: adopt again, never block"
-        );
-
-        // a missing or unreadable disclosure file reads as no records (adopt once), never an error
-        storage.update_enable_state(Some((&key, true)), Some((&addon.id, &record))).unwrap();
-        let beside = s.0.join("addons/disclosures.json");
-        fs::write(&beside, b"{not json").unwrap();
-        assert!(storage.disclosures().unwrap().is_empty());
-        fs::remove_file(&beside).unwrap();
-        assert!(storage.disclosures().unwrap().is_empty());
-        assert_eq!(storage.enabled(&key).unwrap(), Some(true));
-
-        // the three-key file an earlier build of this branch wrote still loads, and the next write repairs it
-        let mut legacy = json!({"schemaVersion": 1, "enabled": {key.clone(): true}});
-        legacy["disclosures"] = json!({addon.id.clone(): record.to_json()});
-        fs::write(&state, serde_json::to_vec(&legacy).unwrap()).unwrap();
+        let written: Json = serde_json::from_slice(&fs::read(&state).unwrap()).unwrap();
+        assert_eq!(written["schema_version"], 1);
+        assert_eq!(written["enabled"][&key], true);
+        assert!(written["disclosures"].get(&addon.id).is_some());
         assert_eq!(storage.enabled(&key).unwrap(), Some(true));
         assert!(storage.disclosures().unwrap().contains_key(&addon.id));
-        storage.update_enable_state(Some((&key, true)), None).unwrap();
-        accepted_by_0_6_0(&fs::read(&state).unwrap()).expect("rewritten in 0.6.0's shape");
-        assert!(storage.disclosures().unwrap().contains_key(&addon.id), "its records moved beside it");
+        // an older client's file starts fresh
+        fs::write(&state, serde_json::to_vec(&json!({"schemaVersion": 1, "enabled": {key.clone(): true}})).unwrap()).unwrap();
+        assert_eq!(storage.enabled(&key).unwrap(), None, "the older file is not read");
+        assert!(storage.disclosures().unwrap().is_empty());
+        // controls: a wrong version and an unknown key are errors, not a fresh start
+        fs::write(&state, serde_json::to_vec(&json!({"schema_version": 2, "enabled": {}})).unwrap()).unwrap();
+        assert!(storage.enabled(&key).is_err());
+        fs::write(&state, serde_json::to_vec(&json!({"schema_version": 1, "enabled": {}, "extra": 1})).unwrap()).unwrap();
+        assert!(storage.enabled(&key).is_err());
     }
 
     // The inputs are a neutral package id; the algorithm is the v1 one that stored players' files under their packages' older ids
@@ -786,7 +714,7 @@ mod tests {
         }
         fs::write(
             store.root.as_ref().unwrap().join("state.json"),
-            r#"{"schemaVersion":999,"enabled":{}}"#,
+            r#"{"schema_version":999,"enabled":{}}"#,
         )
         .unwrap();
         assert!(store.enabled(&key).is_err());

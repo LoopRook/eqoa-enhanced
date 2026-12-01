@@ -2647,7 +2647,7 @@ mod tests {
         let state = config.0.join("addons/state.json");
         let mut enabled = serde_json::from_slice::<serde_json::Value>(&fs::read(&state).unwrap()).unwrap()["enabled"].clone();
         enabled[&q_key] = serde_json::json!(false);
-        fs::write(&state, serde_json::to_vec(&serde_json::json!({"schemaVersion": 1, "enabled": enabled})).unwrap()).unwrap();
+        fs::write(&state, serde_json::to_vec(&serde_json::json!({"schema_version": 1, "enabled": enabled})).unwrap()).unwrap();
         // P's update widens its grants
         let manifest = scripts.0.join("p_mod/mod.json");
         let mut raw: serde_json::Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();

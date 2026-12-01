@@ -14,7 +14,6 @@ use std::sync::atomic::AtomicU64;
 use vi::ui::{Raster, UI_COLORS, Vui, Window, wide};
 
 pub(crate) const KEYS_FILE: &str = "mod-keys.opt";
-const LEGACY_KEYS_FILE: &str = "keys.opt";
 const KEY_X: i32 = 280;
 const KEY_W: i32 = 110;
 const PAD_X: i32 = 138;
@@ -89,14 +88,6 @@ pub(crate) const MANAGER_ID: &str = "mods_addons";
 pub(crate) const MANAGER_LABEL: &str = "Mods & Addons";
 pub(crate) const MANAGER_DEFAULT_KEY: &str = "shift+f10";
 
-#[cfg(desktop)]
-fn legacy_keys() -> &'static [(&'static str, &'static str)] {
-    crate::modhost::build_slots::legacy_keys()
-}
-#[cfg(not(desktop))]
-fn legacy_keys() -> &'static [(&'static str, &'static str)] {
-    &[]
-}
 
 /// Whether the client is somewhere the Mods & Addons window would not be shown or usable (the
 /// loading screen, the full map, a world change; at character select and with a game window up
@@ -1151,96 +1142,14 @@ fn mod_row_capture(
     true
 }
 
-/// Copy every old mod binding before removing it from the native binds file.
-/// Existing values in mod-keys.opt win, including an explicitly unbound key.
-pub(crate) fn migrate_legacy_keys() -> Result<(), String> {
-    let Some(legacy) = read_config(LEGACY_KEYS_FILE) else {
-        return Ok(());
-    };
-    let saved = read_config(KEYS_FILE).unwrap_or_default();
-    migrate_key_text(&legacy, &saved, write_config)
-}
-
-/// A line the older keys file kept under a name the build used before the mods' own (`build_slots::legacy_keys`).
-fn native_mod_key(line: &str) -> bool {
-    legacy_keys().iter().any(|(old, _)| line.starts_with(old))
-}
-fn migrated_line(line: &str) -> Option<String> {
-    for &(old, new) in legacy_keys() {
-        if let Some(key) = line.strip_prefix(old) {
-            return Some(format!("{new}{key}"));
-        }
-    }
-    (line.starts_with("mod.") && line.contains('=')).then(|| line.to_string())
-}
-
-fn migrate_key_text(
-    legacy: &[u8],
-    saved: &[u8],
-    mut write: impl FnMut(&str, &[u8]) -> Result<(), String>,
-) -> Result<(), String> {
-    let legacy = String::from_utf8_lossy(legacy);
-    let mut out = String::from_utf8_lossy(saved).into_owned();
-    let mut cleaned = String::new();
-    let mut migrated = false;
-    // Explicit mod.* choices beat the older stats window mod row, regardless of order.
-    let lines: Vec<_> = legacy.lines().collect();
-    for line in lines
-        .iter()
-        .filter(|line| !native_mod_key(line))
-        .chain(lines.iter().filter(|line| native_mod_key(line)))
-    {
-        if let Some(line) = migrated_line(line) {
-            migrated = true;
-            let (name, _) = line.split_once('=').unwrap();
-            if !out
-                .lines()
-                .any(|old| old.split_once('=').is_some_and(|(key, _)| key == name))
-            {
-                if !out.is_empty() && !out.ends_with('\n') {
-                    out.push('\n');
-                }
-                out.push_str(&line);
-                out.push('\n');
-            }
-        }
-    }
-    if !migrated {
-        return Ok(());
-    }
-    for line in legacy.lines().filter(|line| migrated_line(line).is_none()) {
-        cleaned.push_str(line);
-        cleaned.push('\n');
-    }
-    // Always confirm the destination write, even if a previous cleanup failed.
-    write(KEYS_FILE, out.as_bytes())?;
-    write(LEGACY_KEYS_FILE, cleaned.as_bytes())
-}
-
 fn load_saved_key(addon: &str, id: &str) -> Option<String> {
-    if let Err(error) = migrate_legacy_keys() {
-        eprintln!("settings: mod key migration: {error}");
-    }
     let prefix = format!("mod.{addon}.{id}=");
-    for file in [KEYS_FILE, LEGACY_KEYS_FILE] {
-        let bytes = read_config(file).unwrap_or_default();
-        let text = String::from_utf8_lossy(&bytes);
-        if let Some(value) = text.lines().find_map(|line| line.strip_prefix(&prefix)) {
-            return Some(normalize_key(&value.trim().to_ascii_lowercase()));
-        }
-        // a binding the build kept under an older name in the older file, not yet moved across
-        if file == LEGACY_KEYS_FILE {
-            let old = legacy_keys().iter().find(|(_, now)| *now == prefix).map(|(old, _)| *old);
-            if let Some(value) = old.and_then(|old| text.lines().find_map(|line| line.strip_prefix(old))) {
-                return Some(normalize_key(&value.trim().to_ascii_lowercase()));
-            }
-        }
-    }
-    None
+    let bytes = read_config(KEYS_FILE).unwrap_or_default();
+    let text = String::from_utf8_lossy(&bytes);
+    text.lines().find_map(|line| line.strip_prefix(&prefix)).map(|value| normalize_key(&value.trim().to_ascii_lowercase()))
 }
 
 pub fn save_mod_bind(addon: &str, id: &str, key: &str) -> Result<(), String> {
-    migrate_legacy_keys()?;
     let existing = read_config(KEYS_FILE).unwrap_or_default();
     let text = String::from_utf8_lossy(&existing);
     let key_line = format!("mod.{addon}.{id}={key}");
@@ -1704,39 +1613,5 @@ mod tests {
         assert!(each < std::time::Duration::from_micros(100), "{each:?} a call");
         crate::settings::testing::reset(false);
         reset_in_memory();
-    }
-
-    /// A host moves only the older key names and takes back only the keys its slots list, and the manager's own F10: with
-    /// no slots nothing is migrated and nothing but the manager's is taken back; with a build's list, its pairs move.
-    #[test]
-    fn a_host_moves_the_older_keys_and_takes_back_the_keys_its_slots_list_and_no_others() {
-        use crate::modhost::build_slots::{NEUTRAL, Scoped, Slots};
-        let legacy = b"key.demo_open=f8
-key.demo_stop=f9
-key.jump=space
-";
-        let migrate = || {
-            let mut writes = Vec::new();
-            migrate_key_text(legacy, b"", |name, bytes| {
-                writes.push((name.to_string(), String::from_utf8_lossy(bytes).into_owned()));
-                Ok(())
-            })
-            .unwrap();
-            writes
-        };
-        {
-            let _empty = Scoped::new(NEUTRAL);
-            assert!(migrate().is_empty(), "no slot, no migration: nothing is written");
-        }
-        let _listed = Scoped::new(Slots {
-            legacy_keys: &[("key.demo_open=", "mod.demo_mod.open="), ("key.demo_stop=", "mod.demo_mod.clear=")],
-            ..NEUTRAL
-        });
-        let writes = migrate();
-        assert_eq!(writes.len(), 2, "the destination and the cleaned older file");
-        assert!(writes[0].1.contains("mod.demo_mod.open=f8
-") && writes[0].1.contains("mod.demo_mod.clear=f9
-"), "{writes:?}");
-        assert!(writes[1].1.contains("key.jump=space") && !writes[1].1.contains("key.demo_open"), "{writes:?}");
     }
 }

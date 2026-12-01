@@ -20,7 +20,6 @@ pub(crate) fn slots() {
         extra_api: super::stats_box_action::install,
         honours: super::stats_box_action::honours,
         toggles: BUNDLED_TOGGLES,
-        legacy_keys: LEGACY_KEYS,
         scene_report,
         hud_right_side_names: &["stats_box"],
         #[cfg(test)]
@@ -36,13 +35,6 @@ pub(crate) const BUNDLED_TOGGLES: &[crate::modhost::build_slots::BundledToggle] 
     ("eqoa_hud_numbers", "hud_numbers", "HUD Numbers", 2003, true),
     ("eqoa_hud_numbers", "target_hp_percent", "Target HP %", 2004, true),
     ("eqoa_hud_numbers", "xp_details", "XP Details", 2005, true),
-];
-
-/// The keys the older client kept under `key.<name>=`, and the mods' own lines they became.
-const LEGACY_KEYS: &[(&str, &str)] = &[
-    ("key.stats_box=", "mod.eqoa_stats_box.toggle="),
-    ("key.map_search=", "mod.eqoa_map_search.open="),
-    ("key.map_stop=", "mod.eqoa_map_search.clear="),
 ];
 
 /// The bundled Bag Viewer's rendered loot log, for the local scene runner (the host's `EQOA_SCENE_LOG=1`).
@@ -82,10 +74,9 @@ fn prepare() {
 /// A player of an earlier build has two entries of the host's under this build's names: the "Use the game's windows"
 /// switch in `enhanced.opt`, and the Mods & Addons key under the owner `enhanced` (with its marker line). Once the host's
 /// own are absent they are MOVED across: the old line goes in the same write, so nothing can bring it back (a key the
-/// host later drops, or Controls' Defaults, stays dropped). An old install's `keys.opt` is the host's to carry over first.
+/// host later drops, or Controls' Defaults, stays dropped).
 fn migrate_host_entries() {
     use crate::settings::{read_config, write_config};
-    let _ = crate::modhost::controls::migrate_legacy_keys();
     let text = |name: &str| read_config(name).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     let mv = |from: &str, to: &str, lines: &[(&str, &str)]| {
         let mut old = text(from);
@@ -242,18 +233,16 @@ mod tests {
         assert!(crate::modhost::tools::metadata_for_test("2000-01-01", false)["client_version"].is_null(), "control: a file names no build");
     }
 
-    /// The build gives the host its five option rows, its three older key names.
+    /// The build gives the host its five option rows.
     #[test]
-    fn this_builds_slots_list_its_rows_and_keys() {
+    fn this_builds_slots_list_its_rows() {
         super::slots();
         let rows = build_slots::toggles();
         assert_eq!(rows.iter().map(|r| r.3).collect::<Vec<_>>(), [2001, 2002, 2003, 2004, 2005]);
         assert_eq!(rows[1], ("eqoa_mana_bars", "mana_bars", "Mana Bars", 2002, true));
-        assert_eq!(build_slots::legacy_keys().len(), 3);
-        assert!(build_slots::legacy_keys().contains(&("key.map_search=", "mod.eqoa_map_search.open=")));
         // control: the neutral slots list none of them
         let _empty = Scoped::new(NEUTRAL);
-        assert!(build_slots::toggles().is_empty() && build_slots::legacy_keys().is_empty());
+        assert!(build_slots::toggles().is_empty());
     }
 
     /// The build answers `hud.visible('stats_box')` as the HUD's right side being up, as `plain_play`; the host alone does not

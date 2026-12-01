@@ -14,13 +14,18 @@ Upstream changes remain in UPDATE-NOTES.md.
 - Error texts say "mod" where they said "addon", and no longer say "spike"; the diagnostic log of the mods folder is
   `mods_error.log` (it was `addons_error.log`).
 
-### What resets, for players
+### What starts fresh, for players
 
-- **Settings from before the mod host moved to profiles are not carried over any more.** A mod's saved settings and
-  enabled/disabled choices that an old client kept in the older per-mod files, and the older window layout file, are no
-  longer imported when the client first makes your Default profile; and a mod's saved key that the game has since taken
-  (the Mods & Addons key on F10) is no longer moved to its default once: it stays as you saved it. If you played a build
-  from before the profiles, re-enable your mods and re-bind your keys once.
+- **Files an earlier client wrote for the mods are not read any more; they start fresh.** If you last played a build from
+  before the profiles, or any build that wrote the older version key, then after this update: which mods you had turned on
+  (`state.json`), your mod profiles (their saved mod settings and window layout) and which profile each character uses
+  start empty. Turn your mods on again once (Mods & Addons), and your settings come back as you set them. Settings a mod
+  saved in the older per-mod files are not imported into the Default profile, and the window layout file of the older
+  client (`imgui.ini`) is not either.
+- **Mod key bindings kept in the game's own `keys.opt` are not moved to `mod-keys.opt` any more** (the Map Search keys of
+  the older builds): bind them again in Controls. A key you saved for a mod stays exactly as saved: the client no longer
+  moves a saved F10 or F4 back to a default.
+- Nothing you saved under the present version key is touched.
 
 ### Chat history and the Stats Box action, for mod authors
 
