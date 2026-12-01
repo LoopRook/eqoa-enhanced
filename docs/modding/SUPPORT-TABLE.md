@@ -52,7 +52,7 @@ Statuses and round labels are the running client's registry claims. Legacy and I
 | `eqoa.actions.batch_status` | supported | 6 |  |
 | `eqoa.actions.blacksmith_close` | supported | 8 |  |
 | `eqoa.actions.blacksmith_repair` | supported | 8 |  |
-| `eqoa.actions.buttons` | not_yet | 6 | continuous controls come after the upstream PR (mod API plan, round 8) |
+| `eqoa.actions.buttons` | not_yet | 6 | continuous controls come after the upstream PR (a later API) |
 | `eqoa.actions.buy` | supported | 6 |  |
 | `eqoa.actions.camera` | supported | 6 |  |
 | `eqoa.actions.cancel` | supported | 6 |  |
@@ -106,7 +106,7 @@ Statuses and round labels are the running client's registry claims. Legacy and I
 | `eqoa.actions.interact` | supported | 6 |  |
 | `eqoa.actions.jump` | supported | 8 |  |
 | `eqoa.actions.link_item` | supported | 2 |  |
-| `eqoa.actions.look` | not_yet | 6 | continuous controls come after the upstream PR (mod API plan, round 8) |
+| `eqoa.actions.look` | not_yet | 6 | continuous controls come after the upstream PR (a later API) |
 | `eqoa.actions.loot` | supported | 6 |  |
 | `eqoa.actions.loot_abandon` | supported | 7 |  |
 | `eqoa.actions.loot_all` | supported | 6 |  |
@@ -130,7 +130,7 @@ Statuses and round labels are the running client's registry claims. Legacy and I
 | `eqoa.actions.merc_stock` | supported | 8 |  |
 | `eqoa.actions.merc_take` | supported | 8 |  |
 | `eqoa.actions.merc_unequip` | supported | 8 |  |
-| `eqoa.actions.move` | not_yet | 6 | continuous controls come after the upstream PR (mod API plan, round 8) |
+| `eqoa.actions.move` | not_yet | 6 | continuous controls come after the upstream PR (a later API) |
 | `eqoa.actions.open_chat_line` | supported | 2 |  |
 | `eqoa.actions.open_link` | supported | 2 |  |
 | `eqoa.actions.open_loot` | supported | 6 |  |
