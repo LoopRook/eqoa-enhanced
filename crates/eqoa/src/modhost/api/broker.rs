@@ -483,7 +483,6 @@ pub(crate) struct BatchResultRecord {
     pub queued_tick: u64,
     pub completed_tick: Option<u64>,
     pub failed_step: Option<usize>,
-    pub detail: Option<Json>,
 }
 
 #[derive(Clone, Debug)]
@@ -583,7 +582,6 @@ impl VmBroker {
             queued_tick: batch.queued_tick,
             completed_tick: Some(now_tick),
             failed_step,
-            detail: None,
         };
         self.upsert_batch_retained(rec.clone());
         if emit_event {
@@ -614,7 +612,6 @@ impl VmBroker {
             queued_tick: batch.queued_tick,
             completed_tick: None,
             failed_step: None,
-            detail: None,
         };
         self.upsert_batch_retained(rec.clone());
         self.pending_batch_events.push_back((false, rec));
@@ -925,7 +922,6 @@ impl BrokerState {
             queued_tick: now_tick,
             completed_tick: None,
             failed_step: None,
-            detail: None,
         });
         Ok(BatchId { vm, id })
     }
@@ -3174,12 +3170,6 @@ fn batch_result_raw_table(lua: &Lua, rec: &BatchResultRecord) -> Result<mlua::Ta
     }
     if let Some(failed_step) = rec.failed_step {
         tbl.raw_set("failed_step", failed_step)?;
-    }
-    if let Some(detail) = &rec.detail {
-        tbl.raw_set(
-            "detail",
-            record(lua, "eqoa.actions.BatchResult.detail", detail)?,
-        )?;
     }
     Ok(tbl)
 }
