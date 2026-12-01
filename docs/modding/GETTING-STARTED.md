@@ -270,7 +270,7 @@ Things to know:
   (`move`, `look`, `buttons`) are not built yet (`not_yet`).
 - A mod can never send a bug report or type a password.
 - To work at a merchant, banker or corpse without the game's window appearing, see "Taking over a
-  window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map-rounds-4-and-6);
+  window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map);
   the bag viewer in the mods repository does it.
 
 ## 11. Where to go next

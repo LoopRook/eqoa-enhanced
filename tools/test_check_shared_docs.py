@@ -28,6 +28,11 @@ class SharedDocs(unittest.TestCase):
         self.assertEqual(self.found({"A.md": "text about a fortress, the zone Forkwatch and a reinforcement"}), [])
         self.assertEqual(self.found({"A.md": "the HUD piece `plain_play` and boxes of stats"}), [], "control: a neutral piece name")
 
+    def test_round_labels_fail_and_ordinary_words_do_not(self):
+        for text in ("(round A2)", "Round 8 added", "### Mail (round A10)", "from round A3 on", "round8"):
+            self.assertTrue(self.found({"A.md": text}), text)
+        self.assertEqual(self.found({"A.md": "a round of fighting, melee rounds, the wrong way round, a round minimap"}), [])
+
     def test_a_version_fails_other_numbers_do_not(self):
         self.assertTrue(self.found({"A.md": "from 0.7.0 on"}))
         self.assertTrue(self.found({"a.json": '{"client": "0.7.1"}'}))
