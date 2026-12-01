@@ -1205,7 +1205,7 @@ pub(super) fn install(lua: &Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>) -> R
             },
         )?,
     )?;
-    let windows: Table = lua.globals().get("ImGuiWindowFlags")?;
+    let windows: Table = imgui.get("WindowFlags")?;
     for &(name, value) in WINDOWS {
         windows.set(name, value)?;
     }

@@ -867,10 +867,10 @@ mod tests {
         let render_fn = host
             .compile(
                 r#"
-                if ImGui.Begin("Shared Color Test", true, ImGuiWindowFlags.AlwaysAutoResize) then
-                    ImGui.Image(shared_tex, 16, 16)
+                if eqoa.imgui.Begin("Shared Color Test", true, eqoa.imgui.WindowFlags.AlwaysAutoResize) then
+                    eqoa.imgui.Image(shared_tex, 16, 16)
                 end
-                ImGui.End()
+                eqoa.imgui.End()
             "#,
             )
             .unwrap();
@@ -1286,10 +1286,10 @@ mod tests {
                     tex = SERVICES.load_texture("purple.png")
                     assert(tex ~= nil)
                 end
-                if ImGui.Begin("Texture Test", true, ImGuiWindowFlags.AlwaysAutoResize) then
-                    ImGui.Image(tex, 32, 32)
+                if eqoa.imgui.Begin("Texture Test", true, eqoa.imgui.WindowFlags.AlwaysAutoResize) then
+                    eqoa.imgui.Image(tex, 32, 32)
                 end
-                ImGui.End()
+                eqoa.imgui.End()
             "#,
             )
             .unwrap();

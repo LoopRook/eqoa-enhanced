@@ -47,7 +47,7 @@ fn case_8_constant_tables_have_their_own_descriptor() {
     host.execute("assert(eqoa.entities.status.poisoned == 4 and eqoa.abilities.scope.target == 1)").unwrap();
 }
 
-/// Item 9: each draw-list method is in the registry as `ImDrawList.<Name>`, read from the methods the draw
+/// Item 9: each draw-list method is in the registry as `eqoa.imgui.DrawList.<Name>`, read from the methods the draw
 /// list really has: every described name is callable on a live draw list, and nothing else is described.
 #[test]
 fn case_9_draw_list_methods_are_described_from_their_registration() {
@@ -61,9 +61,9 @@ fn case_9_draw_list_methods_are_described_from_their_registration() {
     host.execute(
         r#"
         described = {}
-        for _, c in ipairs(eqoa.capabilities.list('ImDrawList')) do
-            if c.path ~= 'ImDrawList' then described[#described + 1] = c.path:sub(#'ImDrawList.' + 1) end
-            assert(c.status == 'supported' or c.path == 'ImDrawList', c.path .. ' is ' .. c.status)
+        for _, c in ipairs(eqoa.capabilities.list('eqoa.imgui.DrawList')) do
+            if c.path ~= 'eqoa.imgui.DrawList' then described[#described + 1] = c.path:sub(#'eqoa.imgui.DrawList.' + 1) end
+            assert(c.status == 'supported' or c.path == 'eqoa.imgui.DrawList', c.path .. ' is ' .. c.status)
         end
         table.sort(described)
         local want = {'AddCircle', 'AddCircleFilled', 'AddImage', 'AddImageRounded', 'AddLine', 'AddNgon',
@@ -71,7 +71,7 @@ fn case_9_draw_list_methods_are_described_from_their_registration() {
             'PopClipRect', 'PushClipRect'}
         assert(#described == #want, 'described: ' .. table.concat(described, ' '))
         for i, name in ipairs(want) do assert(described[i] == name, 'described: ' .. table.concat(described, ' ')) end
-        assert(eqoa.capabilities.get('ImDrawList.AddQuad').status == 'unknown')
+        assert(eqoa.capabilities.get('eqoa.imgui.DrawList.AddQuad').status == 'unknown')
     "#,
     )
     .unwrap();
@@ -80,7 +80,7 @@ fn case_9_draw_list_methods_are_described_from_their_registration() {
         .invoke(|| {
             host.execute(
                 r#"
-                local dl = ImGui.GetBackgroundDrawList()
+                local dl = eqoa.imgui.GetBackgroundDrawList()
                 for _, name in ipairs(described) do
                     assert(type(dl[name]) == 'function', name .. ' is described but not a method')
                 end
@@ -89,6 +89,33 @@ fn case_9_draw_list_methods_are_described_from_their_registration() {
         })
         .unwrap();
     drop(context.render_legacy());
+}
+
+/// The ImGui bridge has one name: the globals `ImGui`, `ImGuiWindowFlags` and `ImGuiCond` do not exist, and the
+/// flag tables and the draw-list names are under `eqoa.imgui`.
+const ONE_IMGUI_NAME: &str = r#"
+    assert(ImGui == nil, 'global ImGui')
+    assert(ImGuiWindowFlags == nil, 'global ImGuiWindowFlags')
+    assert(ImGuiCond == nil, 'global ImGuiCond')
+    assert(type(eqoa.imgui.Begin) == 'function')
+    assert(type(eqoa.imgui.WindowFlags) == 'table' and eqoa.imgui.WindowFlags.NoTitleBar ~= nil)
+    assert(type(eqoa.imgui.Cond) == 'table' and eqoa.imgui.Cond.Always ~= nil)
+    assert(eqoa.capabilities.get('eqoa.imgui.WindowFlags.NoTitleBar').status == 'supported')
+    assert(eqoa.capabilities.get('eqoa.imgui.Cond.Always').status == 'supported')
+    assert(eqoa.capabilities.get('eqoa.imgui.DrawList.AddLine').status == 'supported')
+    assert(eqoa.capabilities.get('ImGui.Begin').status == 'unknown')
+    assert(eqoa.capabilities.get('ImGuiWindowFlags.NoTitleBar').status == 'unknown')
+    assert(eqoa.capabilities.get('ImDrawList.AddLine').status == 'unknown')
+"#;
+
+#[test]
+fn imgui_is_reached_only_through_eqoa_imgui() {
+    let host = Host::new().unwrap();
+    let _bridge = crate::modhost::ui::imgui::Bridge::install(&host).unwrap();
+    host.execute(ONE_IMGUI_NAME).unwrap();
+    // the control: the old shape (the globals installed beside `eqoa.imgui`) fails the same check
+    host.execute("ImGui = eqoa.imgui; ImGuiWindowFlags = eqoa.imgui.WindowFlags; ImGuiCond = eqoa.imgui.Cond").unwrap();
+    assert!(host.execute(ONE_IMGUI_NAME).is_err(), "the check must fail when the old globals exist");
 }
 
 /// Item 10: `eqoa.options.button` returns an `eqoa.options.Button` whose fields are declared.

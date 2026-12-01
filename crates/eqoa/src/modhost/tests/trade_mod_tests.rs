@@ -697,9 +697,9 @@ fn trade_mod_buttons_work_in_the_middle_and_empty_enter_and_double_clicks_offer_
         r#"
         eqoa.events.on("render", function()
             local ui = eqoa.imgui
-            ui.SetNextWindowPos(500, 500, ImGuiCond.Always)
-            ui.SetNextWindowSize(300, 0, ImGuiCond.Always)
-            if ui.Begin("ctl##eqoa_ctl", nil, ImGuiWindowFlags.NoSavedSettings) then
+            ui.SetNextWindowPos(500, 500, eqoa.imgui.Cond.Always)
+            ui.SetNextWindowSize(300, 0, eqoa.imgui.Cond.Always)
+            if ui.Begin("ctl##eqoa_ctl", nil, eqoa.imgui.WindowFlags.NoSavedSettings) then
                 ui.Selectable("row##ctl_row", false)
                 ui.SameLine()
                 ui.Button("Btn##ctl_btn")

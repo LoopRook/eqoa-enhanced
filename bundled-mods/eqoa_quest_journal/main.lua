@@ -157,9 +157,9 @@ function draw()
 
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    ui.Begin("eqoa_quest_journal_layer", nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground
-        + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar
-        + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs)
+    ui.Begin("eqoa_quest_journal_layer", nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground
+        + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar
+        + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs)
     ui.SetWindowFontScale(k * 11 / 13)
     local dl = ui.GetWindowDrawList()
     local c = {

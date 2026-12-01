@@ -17,10 +17,10 @@ const FIXTURE_MOD: &str = r#"
     results.player_present = eqoa.capabilities.has('eqoa.player.get')
     eqoa.events.on('render', function()
         frames = frames + 1
-        if ImGui.Begin('Fixture window') then
-            ImGui.Text('hello from the fixture')
+        if eqoa.imgui.Begin('Fixture window') then
+            eqoa.imgui.Text('hello from the fixture')
         end
-        ImGui.End()
+        eqoa.imgui.End()
     end)
 "#;
 

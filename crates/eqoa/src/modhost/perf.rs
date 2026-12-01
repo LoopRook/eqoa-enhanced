@@ -216,7 +216,7 @@ pub(crate) fn wrap_imgui(lua: &mlua::Lua, imgui: &mlua::Table) -> mlua::Result<(
     for (key, value) in pairs {
         if let mlua::Value::Function(f) = value {
             let name = match &key {
-                mlua::Value::String(s) => format!("ImGui.{}", s.to_string_lossy()),
+                mlua::Value::String(s) => format!("eqoa.imgui.{}", s.to_string_lossy()),
                 _ => continue,
             };
             let wrapped = lua.create_function(move |_, args: mlua::MultiValue| {

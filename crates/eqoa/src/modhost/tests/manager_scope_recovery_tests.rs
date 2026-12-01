@@ -12,8 +12,8 @@ fn host_recovery_caught_error_keeps_addon_running_and_warns_once() {
         ticks=(ticks or 0)+1
         if real_error then error('uncaught real error') end
         assert(not pcall(function()
-            ImGui.Begin('caught window')
-            ImGui.PushStyleColor(ImGuiCol.Text,1,0,0,1)
+            eqoa.imgui.Begin('caught window')
+            eqoa.imgui.PushStyleColor(ImGuiCol.Text,1,0,0,1)
             error('caught before End')
         end))
     "#,
@@ -78,8 +78,8 @@ fn host_recovery_distinct_leaks_have_distinct_bounded_diagnostics() {
         r#"
         ticks=(ticks or 0)+1
         assert(not pcall(function()
-            ImGui.Begin('caught window')
-            if ticks>2 then ImGui.BeginGroup() end
+            eqoa.imgui.Begin('caught window')
+            if ticks>2 then eqoa.imgui.BeginGroup() end
             error('caught')
         end))
     "#,

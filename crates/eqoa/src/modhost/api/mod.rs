@@ -303,7 +303,7 @@ pub(crate) fn refuse_member(
     shape: RefusalShape,
 ) -> Result<()> {
     let _ = shape;
-    let (module, name) = path.rsplit_once(['.', ':']).expect("qualified member path");
+    let (_, name) = path.rsplit_once(['.', ':']).expect("qualified member path");
     let symbol = path.to_owned();
     table.raw_set(
         name,
@@ -317,11 +317,6 @@ pub(crate) fn refuse_member(
     describe(lua, path, status, round, reason);
     #[cfg(test)]
     DECLARED_REFUSALS.with(|d| d.borrow_mut().insert(path.to_owned(), (code, shape)));
-    if module == "ImGui" {
-        describe(lua, &format!("eqoa.imgui.{name}"), status, round, reason);
-        #[cfg(test)]
-        DECLARED_REFUSALS.with(|d| d.borrow_mut().insert(format!("eqoa.imgui.{name}"), (code, shape)));
-    }
     Ok(())
 }
 

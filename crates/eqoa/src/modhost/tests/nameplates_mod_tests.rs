@@ -640,8 +640,8 @@ fn lists(host: &Host, bridge: &Bridge, context: &mut Context) -> Vec<Vec<[f32; 2
     draw.draw_data().draw_lists().map(|l| l.vtx_buffer().iter().map(|v| v.pos).collect()).collect()
 }
 
-const OTHER_WINDOW: &str = "eqoa.events.on('render', function() ImGui.SetNextWindowPos(60, 60); \
-    ImGui.SetNextWindowSize(300, 200); ImGui.Begin('np_other_window'); ImGui.Text('a real window'); ImGui.End() end)";
+const OTHER_WINDOW: &str = "eqoa.events.on('render', function() eqoa.imgui.SetNextWindowPos(60, 60); \
+    eqoa.imgui.SetNextWindowSize(300, 200); eqoa.imgui.Begin('np_other_window'); eqoa.imgui.Text('a real window'); eqoa.imgui.End() end)";
 
 #[test]
 fn nameplates_plates_are_behind_every_window_whether_it_opened_before_or_after_the_layer() {
@@ -710,8 +710,8 @@ fn nameplates_control_a_window_without_the_layers_flags_would_be_in_front() {
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
     let bridge = Bridge::install(&host).unwrap();
-    host.execute("eqoa.events.on('render', function() ImGui.SetNextWindowPos(0, 0); ImGui.SetNextWindowSize(1024, 768); \
-        ImGui.Begin('np_unflagged'); ImGui.End() end)").unwrap();
+    host.execute("eqoa.events.on('render', function() eqoa.imgui.SetNextWindowPos(0, 0); eqoa.imgui.SetNextWindowSize(1024, 768); \
+        eqoa.imgui.Begin('np_unflagged'); eqoa.imgui.End() end)").unwrap();
     for _ in 0..3 {
         lists(&host, &bridge, &mut context);
     }

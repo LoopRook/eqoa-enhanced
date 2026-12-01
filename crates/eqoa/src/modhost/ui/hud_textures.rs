@@ -112,7 +112,7 @@ pub(crate) fn image(lua: &Lua, t: &Table) -> Result<mlua::MultiValue> {
             );
         }
         // h: a texture image is drawn where the mod draws it, in the one order every mod window shares: inside a
-        // window (between its `ImGui.Begin` and `End`) in that window's own place; anywhere else with the HUD, under every
+        // window (between its `eqoa.imgui.Begin` and `End`) in that window's own place; anywhere else with the HUD, under every
         // mod window (ImGui's background list, as the game's own HUD art is). It used to go to ImGui's FOREGROUND list, over
         // every window: the round minimap's picture then sat over a window the player had brought to the front while its
         // ring, drawn in the mod's layer window, sat under it.

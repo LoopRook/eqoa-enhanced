@@ -714,9 +714,9 @@ eqoa.events.on("render", function()
 
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    ui.Begin("eqoa_chat_layer", nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground
-        + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar
-        + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs)
+    ui.Begin("eqoa_chat_layer", nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground
+        + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar
+        + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs)
     ui.SetWindowFontScale(k * 10 / 13)
     -- one reference measure a frame says whether the scale or the font moved since the remembered measures were made
     local mkey = k .. "|" .. ui.CalcTextSize("Mgj WW")

@@ -1502,10 +1502,10 @@ mod tests {
             if not registered then
                 registered=true
                 local function texture() return SERVICES.create_texture_from_memory(string.char(255,0,0,255),1,1) end
-                SERVICES.register_callback(SERVICES.callback_type.Settings,function() settings_seen=SERVICES.test_start_menu_open();settings_texture=texture();ImGui.Text('settings') end)
+                SERVICES.register_callback(SERVICES.callback_type.Settings,function() settings_seen=SERVICES.test_start_menu_open();settings_texture=texture();eqoa.imgui.Text('settings') end)
                 SERVICES.register_callback(SERVICES.callback_type.Save,function() save_seen=SERVICES.test_start_menu_open();save_texture=texture();return {[3]=7} end)
                 SERVICES.register_callback(SERVICES.callback_type.Load,function(saved) loaded=saved[3];load_seen=SERVICES.test_start_menu_open();load_texture=texture() end)
-                SERVICES.register_callback(SERVICES.callback_type.OnEject,function() eject_count=(eject_count or 0)+1;eject_texture=texture();ImGui.Text('not allowed outside frame') end)
+                SERVICES.register_callback(SERVICES.callback_type.OnEject,function() eject_count=(eject_count or 0)+1;eject_texture=texture();eqoa.imgui.Text('not allowed outside frame') end)
             end
         "#);
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -1671,20 +1671,20 @@ mod tests {
             if count==1 then
                 SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() error('cleanup-controlled') end)
             end
-            ImGui.Begin('victim')
-            ImGui.Image(texture,64,64)
+            eqoa.imgui.Begin('victim')
+            eqoa.imgui.Image(texture,64,64)
             if count==2 then error('primary-controlled') end
-            ImGui.End()
+            eqoa.imgui.End()
         "#);
         scripts.package("b",true,r#"
             count=(count or 0)+1
             if not texture then texture=SERVICES.create_texture_from_memory(string.char(0,255,0,255),1,1) end
             if count>=4 then
-                ImGui.Begin('cached healthy texture')
-                ImGui.Image(texture,64,64)
-                ImGui.End()
+                eqoa.imgui.Begin('cached healthy texture')
+                eqoa.imgui.Image(texture,64,64)
+                eqoa.imgui.End()
             else
-                ImGui.GetBackgroundDrawList():AddLine(ImVec2.new(0,16),ImVec2.new(256,16),ImGui.GetColorU32(0,1,0,1),8)
+                eqoa.imgui.GetBackgroundDrawList():AddLine(ImVec2.new(0,16),ImVec2.new(256,16),eqoa.imgui.GetColorU32(0,1,0,1),8)
             end
         "#);
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -2811,7 +2811,7 @@ mod tests {
             local ui = eqoa.imgui
             ui.SetNextWindowPos(0, 0)
             ui.SetNextWindowSize(120, 80)
-            local flags = ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoMove
+            local flags = eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoMove
             if ui.Begin("frame_btn_win", nil, flags) then
                 if ui.Button("DoAssist", 100, 60) then
                     click_req, click_err = eqoa.actions.assist()
@@ -2825,19 +2825,19 @@ mod tests {
         )
         .unwrap();
 
-        // 2. Legacy widget mod (using ImGui.Button in entry and Settings callback).
+        // 2. Legacy widget mod (using eqoa.imgui.Button in entry and Settings callback).
         scripts.package(
             "host_btn",
             true,
             r#"
-            ImGui.SetNextWindowPos(120, 0)
-            ImGui.SetNextWindowSize(120, 80)
-            if ImGui.Begin("host_btn_win") then
-                if ImGui.Button("LegacyDo", 100, 50) then
+            eqoa.imgui.SetNextWindowPos(120, 0)
+            eqoa.imgui.SetNextWindowSize(120, 80)
+            if eqoa.imgui.Begin("host_btn_win") then
+                if eqoa.imgui.Button("LegacyDo", 100, 50) then
                     host_clicked = (host_clicked or 0) + 1
                 end
             end
-            ImGui.End()
+            eqoa.imgui.End()
         "#,
         );
 
@@ -2885,7 +2885,7 @@ mod tests {
         );
         assert!(s_req.is_some(), "second action in same callback also succeeds (s_code={s_code:?})");
 
-        // Physical hover + click on legacy mod's ImGui.Button(LegacyDo) inside Manager::frame.
+        // Physical hover + click on legacy mod's eqoa.imgui.Button(LegacyDo) inside Manager::frame.
         gpu.context.io_mut().add_mouse_pos_event([170.0, 40.0]);
         gpu.frame(&mut manager);
         gpu.frame(&mut manager);
@@ -2902,7 +2902,7 @@ mod tests {
         assert_eq!(
             host_lua.globals().get::<Option<i32>>("host_clicked").unwrap(),
             Some(1),
-            "Legacy ImGui.Button clicked cleanly through Manager::frame"
+            "Legacy eqoa.imgui.Button clicked cleanly through Manager::frame"
         );
 
         manager.shutdown();

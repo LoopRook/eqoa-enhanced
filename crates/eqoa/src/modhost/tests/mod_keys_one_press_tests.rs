@@ -572,8 +572,8 @@ fn keys_window_mod(name: &str, x: f32, y: f32, fail: &str) -> Mod {
          eqoa.events.on('render', function()\n\
            if not open then return end\n\
            if '{fail}' == 'render' then error('drawing failed') end\n\
-           ui.SetNextWindowPos({x}, {y}, ImGuiCond.Always)\n\
-           ui.SetNextWindowSize(180, 120, ImGuiCond.Always)\n\
+           ui.SetNextWindowPos({x}, {y}, eqoa.imgui.Cond.Always)\n\
+           ui.SetNextWindowSize(180, 120, eqoa.imgui.Cond.Always)\n\
            ui.Begin('Plain##{name}', true, 0)\n\
            ui.End()\n\
          end)\n\

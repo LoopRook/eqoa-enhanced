@@ -453,7 +453,7 @@ eqoa.events.on("render", function()
     want("target_rings", S.hide_rings)
     colors()
     if not LAYER_FLAGS then
-        local f = ImGuiWindowFlags
+        local f = eqoa.imgui.WindowFlags
         LAYER_FLAGS = f.NoDecoration + f.NoInputs + f.NoBackground + f.NoMove + f.NoSavedSettings
             + f.NoFocusOnAppearing + f.NoBringToFrontOnFocus
     end

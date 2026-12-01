@@ -1708,9 +1708,9 @@ fn window_over_minimap_body() {
                 local ui, c = eqoa.imgui, round_minimap.circle
                 if not c or not round_minimap.shown then return end
                 local x0, y0, w, h = c.cx - c.r - 60, c.cy - 30, c.r + 60, 60
-                ui.SetNextWindowPos(x0, y0, ImGuiCond.Always)
-                ui.SetNextWindowSize(w, h, ImGuiCond.Always)
-                ui.Begin('owner1127h_window', nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoSavedSettings)
+                ui.SetNextWindowPos(x0, y0, eqoa.imgui.Cond.Always)
+                ui.SetNextWindowSize(w, h, eqoa.imgui.Cond.Always)
+                ui.Begin('owner1127h_window', nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoSavedSettings)
                 ui.GetWindowDrawList():AddRectFilled(ImVec2.new(x0, y0), ImVec2.new(x0 + w, y0 + h), ui.GetColorU32(0, 0, 1, 1))
                 ui.End()
             end)"#,

@@ -106,7 +106,7 @@ local function draw()
     s.panel_rect={x=px,y=py,w=pw,h=ph};s.button_rect={x=x,y=y,w=bw,h=20*k};s.scale=k
     s.list_rect={x=px+6*k,y=py+92*k,w=pw-12*k,h=rows*28*k}
     ui.SetNextWindowPos(0,0);ui.SetNextWindowSize(w,h)
-    local flags=ImGuiWindowFlags.NoTitleBar+ImGuiWindowFlags.NoBackground+ImGuiWindowFlags.NoMove+ImGuiWindowFlags.NoResize+ImGuiWindowFlags.NoScrollbar+ImGuiWindowFlags.NoSavedSettings+ImGuiWindowFlags.NoInputs
+    local flags=eqoa.imgui.WindowFlags.NoTitleBar+eqoa.imgui.WindowFlags.NoBackground+eqoa.imgui.WindowFlags.NoMove+eqoa.imgui.WindowFlags.NoResize+eqoa.imgui.WindowFlags.NoScrollbar+eqoa.imgui.WindowFlags.NoSavedSettings+eqoa.imgui.WindowFlags.NoInputs
     ui.Begin("eqoa_map_search_layer",nil,flags)
     if font then ui.PushFont(font) end
     ui.SetWindowFontScale(k*12/13) -- the native font's 12 frame pixels, from the 13 pixel face

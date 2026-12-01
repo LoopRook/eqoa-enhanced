@@ -330,9 +330,6 @@ fn markdown(doc: &Json) -> String {
         let path = string(row, "path");
         let parts: Vec<_> = path.split('.').collect();
         if path.starts_with("eqoa.imgui")
-            || path.starts_with("ImGui.")
-            || path.starts_with("ImGuiWindowFlags.")
-            || path.starts_with("ImGuiCond.")
             || path.contains("DrawList.")
         {
             imgui.push(row);

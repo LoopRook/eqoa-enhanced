@@ -484,9 +484,9 @@ function draw()
 
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    local flags = ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoMove +
-        ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings +
-        ImGuiWindowFlags.NoInputs
+    local flags = eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoMove +
+        eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar + eqoa.imgui.WindowFlags.NoSavedSettings +
+        eqoa.imgui.WindowFlags.NoInputs
     ui.Begin("eqoa_bag_viewer_layer", nil, flags)
     ui.SetWindowFontScale(k * 11 / 13)
     local dl = ui.GetWindowDrawList()

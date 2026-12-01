@@ -281,7 +281,7 @@ fn no_planned_row_names_a_closed_round_or_part() {
             host.execute(
                 r#"
                 local caps = eqoa.capabilities
-                assert(caps.get('ImGui.BeginTooltip').status ~= 'unknown', 'bridge refusals are listed')
+                assert(caps.get('eqoa.imgui.BeginTooltip').status ~= 'unknown', 'bridge refusals are listed')
                 local stale = {}
                 for _, row in ipairs(caps.list('')) do
                     if row.status == 'not_yet' then
@@ -354,11 +354,11 @@ const INSPECT_REFUSALS: &str = r#"
 
 /// Every callable that refuses on the reference host, by name: a refusal added, removed or turned into a real
 /// binding changes this list on purpose.
-const EXPECTED_REFUSING_CALLABLES: &str = "ImGui.BeginItemTooltip ImGui.BeginTooltip ImGui.EndTooltip \
-ImGui.GetForegroundDrawList ImGui.GetMousePos ImGui.GetMousePosOnOpeningCurrentPopup \
-ImGui.GetMouseWheel ImGui.IsMouseClicked ImGui.IsMouseDoubleClicked ImGui.IsMousePosValid \
-ImGui.PopItemWidth ImGui.PopStyleVar ImGui.PushItemWidth ImGui.PushStyleVar \
-ImGui.ResetMouseDragDelta ImGui.SetMouseCursor ImGui.SetMousePos ImGui.SetNextWindowFocus ImGui.SetWindowFocus \
+const EXPECTED_REFUSING_CALLABLES: &str = "eqoa.imgui.BeginItemTooltip eqoa.imgui.BeginTooltip eqoa.imgui.EndTooltip \
+eqoa.imgui.GetForegroundDrawList eqoa.imgui.GetMousePos eqoa.imgui.GetMousePosOnOpeningCurrentPopup \
+eqoa.imgui.GetMouseWheel eqoa.imgui.IsMouseClicked eqoa.imgui.IsMouseDoubleClicked eqoa.imgui.IsMousePosValid \
+eqoa.imgui.PopItemWidth eqoa.imgui.PopStyleVar eqoa.imgui.PushItemWidth eqoa.imgui.PushStyleVar \
+eqoa.imgui.ResetMouseDragDelta eqoa.imgui.SetMouseCursor eqoa.imgui.SetMousePos eqoa.imgui.SetNextWindowFocus eqoa.imgui.SetWindowFocus \
 eqoa.actions.buttons eqoa.actions.look eqoa.actions.move eqoa.fonts.default eqoa.fonts.game \
 eqoa.fonts.load eqoa.fonts.release eqoa.hud.hidden_by eqoa.hud.hide eqoa.hud.show eqoa.icons.class \
 eqoa.icons.disposition eqoa.icons.info eqoa.icons.resource eqoa.icons.ui eqoa.imgui.BeginItemTooltip \

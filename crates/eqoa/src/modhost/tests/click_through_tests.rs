@@ -302,9 +302,9 @@ const IMGUI_WINDOW: &str = r#"
     local ui = eqoa.imgui
     wx, wy, ww, wh = 20, 20, 200, 200
     eqoa.events.on("render", function()
-        ui.SetNextWindowPos(wx, wy, ImGuiCond.Always)
-        ui.SetNextWindowSize(ww, wh, ImGuiCond.Always)
-        ui.Begin("click_through_imgui_window", true, ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize)
+        ui.SetNextWindowPos(wx, wy, eqoa.imgui.Cond.Always)
+        ui.SetNextWindowSize(ww, wh, eqoa.imgui.Cond.Always)
+        ui.Begin("click_through_imgui_window", true, eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize)
         hovered = ui.IsWindowHovered()
         ui.Button("hold")
         ui.End()

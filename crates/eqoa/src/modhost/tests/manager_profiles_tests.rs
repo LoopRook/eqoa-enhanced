@@ -15,7 +15,7 @@ fn mod_profiles_two_characters_restore_save_state_and_layout_on_fresh_vms() {
         frames=(frames or 0)+1
         SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
         SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)
-        ImGui.Begin('Orb');ImGui.End()
+        eqoa.imgui.Begin('Orb');eqoa.imgui.End()
     "#,
     );
     let addon = crate::modhost::vm::discovery::discover(&root.0).addons.remove(0);
@@ -348,7 +348,7 @@ fn mod_profiles_missing_window_layout_does_not_inherit_previous_geometry() {
     root.package(
         "a",
         true,
-        "ImGui.SetNextWindowPos(40,50,4);ImGui.Begin('Orb');x,y=ImGui.GetWindowPos();ImGui.End()",
+        "eqoa.imgui.SetNextWindowPos(40,50,4);eqoa.imgui.Begin('Orb');x,y=eqoa.imgui.GetWindowPos();eqoa.imgui.End()",
     );
     let addon = crate::modhost::vm::discovery::discover(&root.0).addons.remove(0);
     let key = Storage::key(&addon).unwrap();
@@ -386,7 +386,7 @@ fn mod_profiles_disabled_windows_do_not_contaminate_saved_layout() {
     };
     let root = Scratch::new();
     let config = Scratch::new();
-    root.package("a",true,"ImGui.SetNextWindowPos(40,50,4);ImGui.SetNextWindowSize(70,60,4);ImGui.Begin('Orb');x,y=ImGui.GetWindowPos();ImGui.End()");
+    root.package("a",true,"eqoa.imgui.SetNextWindowPos(40,50,4);eqoa.imgui.SetNextWindowSize(70,60,4);eqoa.imgui.Begin('Orb');x,y=eqoa.imgui.GetWindowPos();eqoa.imgui.End()");
     let addon = crate::modhost::vm::discovery::discover(&root.0).addons.remove(0);
     let key = Storage::key(&addon).unwrap();
     let store = Store::new(Some(config.0.clone()));
@@ -552,7 +552,7 @@ fn mod_profiles_active_load_preserves_unsaved_session_until_explicit_revert() {
         "[Window][Orb]\nPos=11,22\nSize=80,80\nCollapsed=0\n\n",
     )
     .unwrap();
-    root.package("a", true, "value=value or 0; frames=(frames or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); ImGui.Begin('Orb');ImGui.End()");
+    root.package("a", true, "value=value or 0; frames=(frames or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); eqoa.imgui.Begin('Orb');eqoa.imgui.End()");
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
     manager.enable_profiles(Some(config.0.clone()));
     manager.profile_boundary(&mut gpu.context, None, "server.example");
@@ -713,7 +713,7 @@ fn mod_profiles_logout_then_unassigned_character_previews_saved_role() {
         value=value or 0; frames=(frames or 0)+1
         SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
         SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)
-        ImGui.Begin('Orb'); ImGui.End()
+        eqoa.imgui.Begin('Orb'); eqoa.imgui.End()
     "#,
     );
     root.package("extra", false, "");
@@ -1514,7 +1514,7 @@ fn mod_profiles_role_setup_new_character_never_inherits_previous_live_state() {
     let root = Scratch::new();
     let config = Scratch::new();
     let store = Store::new(Some(config.0.clone()));
-    root.package("a",true,"value=0; transient=(transient or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end); ImGui.Begin('Orb');ImGui.End()");
+    root.package("a",true,"value=0; transient=(transient or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end); eqoa.imgui.Begin('Orb');eqoa.imgui.End()");
     root.package("extra", false, "");
     let addons = crate::modhost::vm::discovery::discover(&root.0).addons;
     let key = Storage::key(addons.iter().find(|a| a.id == "a").unwrap()).unwrap();

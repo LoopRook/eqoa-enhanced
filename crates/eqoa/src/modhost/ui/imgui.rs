@@ -287,7 +287,7 @@ impl Bridge {
                     if crate::modhost::api::confirm::reserved(&label) {
                         // the client's own question window (`confirm.rs`) is not a mod's to open or add to
                         return Err(mlua::Error::runtime(
-                            "ImGui.Begin: a window id starting '###eqoa-client-' is the client's",
+                            "eqoa.imgui.Begin: a window id starting '###eqoa-client-' is the client's",
                         ));
                     }
                     let label = text(&label)?;
@@ -775,12 +775,11 @@ impl Bridge {
             })?,
         )?;
         crate::modhost::perf::wrap_imgui(lua, &imgui)?;
-        lua.globals().set("ImGui", imgui.clone())?;
         let flags = lua.create_table()?;
         flags.set("NoTitleBar", sys::ImGuiWindowFlags_NoTitleBar)?;
         flags.set("AlwaysAutoResize", sys::ImGuiWindowFlags_AlwaysAutoResize)?;
         flags.set("NoBackground", sys::ImGuiWindowFlags_NoBackground)?;
-        lua.globals().set("ImGuiWindowFlags", flags)?;
+        imgui.set("WindowFlags", flags)?;
         let flags = lua.create_table()?;
         flags.set(
             "EnterReturnsTrue",
@@ -846,7 +845,7 @@ impl Bridge {
         ] {
             conds.set(name, cond as i32)?;
         }
-        lua.globals().set("ImGuiCond", conds)?;
+        imgui.set("Cond", conds)?;
         widgets::install(lua, &imgui, &frame)?;
         crate::modhost::api::media::imgui(lua, &imgui)?;
         Ok(Self { frame })
@@ -1000,15 +999,15 @@ mod tests {
         let host = Host::new().unwrap();
         let bridge = Bridge::install(&host).unwrap();
         let script = host.compile(r#"
-            local w,h = ImGui.GetDisplaySize(); assert(w==800 and h==600)
-            dl = ImGui.GetBackgroundDrawList()
-            dl:AddLine(ImVec2.new(0,0),ImVec2.new(w,h),ImGui.GetColorU32(1,0,0,1),2)
-            assert(ImGui.Begin('test',true,ImGuiWindowFlags.NoTitleBar))
-            local n,changed = ImGui.SliderInt('n',12,0,20); assert(n==12 and type(changed)=='boolean')
-            local text,entered = ImGui.InputText('text','hello',ImGuiInputTextFlags.EnterReturnsTrue)
+            local w,h = eqoa.imgui.GetDisplaySize(); assert(w==800 and h==600)
+            dl = eqoa.imgui.GetBackgroundDrawList()
+            dl:AddLine(ImVec2.new(0,0),ImVec2.new(w,h),eqoa.imgui.GetColorU32(1,0,0,1),2)
+            assert(eqoa.imgui.Begin('test',true,eqoa.imgui.WindowFlags.NoTitleBar))
+            local n,changed = eqoa.imgui.SliderInt('n',12,0,20); assert(n==12 and type(changed)=='boolean')
+            local text,entered = eqoa.imgui.InputText('text','hello',ImGuiInputTextFlags.EnterReturnsTrue)
             assert(text=='hello' and type(entered)=='boolean')
-            local color,edited = ImGui.ColorEdit4('color',{1,0,0,1}); assert(color[1]==1 and type(edited)=='boolean')
-            ImGui.End()
+            local color,edited = eqoa.imgui.ColorEdit4('color',{1,0,0,1}); assert(color[1]==1 and type(edited)=='boolean')
+            eqoa.imgui.End()
         "#).unwrap();
         context.frame();
         bridge.invoke(|| host.run(&script)).unwrap();
@@ -1026,12 +1025,12 @@ mod tests {
                 .to_string()
                 .contains("expired")
         );
-        let broken = host.compile("ImGui.Begin('broken'); ImGui.PushStyleColor(ImGuiCol.Text,1,0,0,1); error('controlled')").unwrap();
+        let broken = host.compile("eqoa.imgui.Begin('broken'); eqoa.imgui.PushStyleColor(ImGuiCol.Text,1,0,0,1); error('controlled')").unwrap();
         assert!(bridge.invoke(|| host.run(&broken)).is_err());
         let survivor = Host::new().unwrap();
         let survivor_bridge = Bridge::install(&survivor).unwrap();
         let good = survivor
-            .compile("assert(ImGui.Begin('survivor')); ImGui.Text('alive'); ImGui.End()")
+            .compile("assert(eqoa.imgui.Begin('survivor')); eqoa.imgui.Text('alive'); eqoa.imgui.End()")
             .unwrap();
         survivor_bridge.invoke(|| survivor.run(&good)).unwrap();
         drop(context.render_legacy());
@@ -1100,14 +1099,14 @@ mod tests {
         let script = host
             .compile(
                 r#"
-            assert(ImGui.Begin('chk_test', true, ImGuiWindowFlags.NoTitleBar))
-            local val, pressed = ImGui.Checkbox('test_box', false)
+            assert(eqoa.imgui.Begin('chk_test', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            local val, pressed = eqoa.imgui.Checkbox('test_box', false)
             assert(type(val) == 'boolean' and val == false)
             assert(type(pressed) == 'boolean')
             -- Single-return compatibility as used in retro_health_hearts line 79
-            local single = ImGui.Checkbox('test_box2', true)
+            local single = eqoa.imgui.Checkbox('test_box2', true)
             assert(single == true)
-            ImGui.End()
+            eqoa.imgui.End()
         "#,
             )
             .unwrap();
@@ -1119,23 +1118,23 @@ mod tests {
         let script = host
             .compile(
                 r#"
-            assert(ImGui.Begin('cursor_test', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.Text('header')
-            local cx, cy = ImGui.GetCursorPos()
+            assert(eqoa.imgui.Begin('cursor_test', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.Text('header')
+            local cx, cy = eqoa.imgui.GetCursorPos()
             assert(type(cx) == 'number' and type(cy) == 'number')
-            local sx, sy = ImGui.GetCursorScreenPos()
+            local sx, sy = eqoa.imgui.GetCursorScreenPos()
             assert(type(sx) == 'number' and type(sy) == 'number')
-            ImGui.SetCursorPos(cx, cy)
-            local nx, ny = ImGui.GetCursorPos()
+            eqoa.imgui.SetCursorPos(cx, cy)
+            local nx, ny = eqoa.imgui.GetCursorPos()
             assert(nx == cx and ny == cy)
-            ImGui.Text('content')
-            ImGui.SameLine()
-            ImGui.Text('inline')
-            ImGui.SameLine(50.0)
-            ImGui.Text('spaced')
-            ImGui.SameLine(50.0, 5.0)
-            ImGui.Text('spaced2')
-            ImGui.End()
+            eqoa.imgui.Text('content')
+            eqoa.imgui.SameLine()
+            eqoa.imgui.Text('inline')
+            eqoa.imgui.SameLine(50.0)
+            eqoa.imgui.Text('spaced')
+            eqoa.imgui.SameLine(50.0, 5.0)
+            eqoa.imgui.Text('spaced2')
+            eqoa.imgui.End()
         "#,
             )
             .unwrap();
@@ -1147,13 +1146,13 @@ mod tests {
         let script = host
             .compile(
                 r#"
-            assert(ImGui.Begin('clip_test', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.PushClipRect(10, 10, 100, 100, true)
-            ImGui.PushClipRect(20, 20, 80, 80, true)
-            ImGui.Text('inside nested clip')
-            ImGui.PopClipRect()
-            ImGui.PopClipRect()
-            ImGui.End()
+            assert(eqoa.imgui.Begin('clip_test', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.PushClipRect(10, 10, 100, 100, true)
+            eqoa.imgui.PushClipRect(20, 20, 80, 80, true)
+            eqoa.imgui.Text('inside nested clip')
+            eqoa.imgui.PopClipRect()
+            eqoa.imgui.PopClipRect()
+            eqoa.imgui.End()
         "#,
             )
             .unwrap();
@@ -1166,10 +1165,10 @@ mod tests {
         let bad_clip = host
             .compile(
                 r#"
-            assert(ImGui.Begin('bad_clip', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.PushClipRect(5, 5, 50, 50, true)
-            ImGui.PushClipRect(10, 10, 40, 40, true)
-            ImGui.End() -- Must report Lua error BEFORE native End
+            assert(eqoa.imgui.Begin('bad_clip', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.PushClipRect(5, 5, 50, 50, true)
+            eqoa.imgui.PushClipRect(10, 10, 40, 40, true)
+            eqoa.imgui.End() -- Must report Lua error BEFORE native End
         "#,
             )
             .unwrap();
@@ -1180,9 +1179,9 @@ mod tests {
         let good_mod = host
             .compile(
                 r#"
-            assert(ImGui.Begin('healthy_mod', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.Text('recovered cleanly')
-            ImGui.End()
+            assert(eqoa.imgui.Begin('healthy_mod', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.Text('recovered cleanly')
+            eqoa.imgui.End()
         "#,
             )
             .unwrap();
@@ -1194,10 +1193,10 @@ mod tests {
         let cross_clip = host
             .compile(
                 r#"
-            assert(ImGui.Begin('parent_win', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.PushClipRect(1, 1, 20, 20, true)
-            assert(ImGui.Begin('child_win', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.PopClipRect() -- Must fail: cannot pop parent window clip rect
+            assert(eqoa.imgui.Begin('parent_win', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.PushClipRect(1, 1, 20, 20, true)
+            assert(eqoa.imgui.Begin('child_win', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.PopClipRect() -- Must fail: cannot pop parent window clip rect
         "#,
             )
             .unwrap();
@@ -1208,9 +1207,9 @@ mod tests {
         let recover_win = host
             .compile(
                 r#"
-            assert(ImGui.Begin('recovered_win', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.Text('recovered after child pop error')
-            ImGui.End()
+            assert(eqoa.imgui.Begin('recovered_win', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.Text('recovered after child pop error')
+            eqoa.imgui.End()
         "#,
             )
             .unwrap();
@@ -1304,28 +1303,28 @@ mod tests {
         // Image B: 6-arg top-right UV crop (32x32) with non-white tint [1.0, 0.5, 1.0, 1.0] -> interior green ~ 128
         // Image C: 6-arg bottom-right transparent UV crop (32x32), white tint, opaque blue background -> interior BLUE
         let render_script = host.compile(r#"
-            assert(ImGui.Begin('img_test', true, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground))
+            assert(eqoa.imgui.Begin('img_test', true, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground))
             -- Image A: 3 arguments (full texture)
-            img_a_x, img_a_y = ImGui.GetCursorScreenPos()
-            ImGui.Image(tex, 32, 32)
+            img_a_x, img_a_y = eqoa.imgui.GetCursorScreenPos()
+            eqoa.imgui.Image(tex, 32, 32)
 
             -- Image B: 6 arguments (top-right UV crop with 0.5 green tint)
-            img_b_x, img_b_y = ImGui.GetCursorScreenPos()
+            img_b_x, img_b_y = eqoa.imgui.GetCursorScreenPos()
             local size = ImVec2.new(32, 32)
             local uv0_b = ImVec2.new(0.5, 0.0)
             local uv1_b = ImVec2.new(1.0, 0.5)
             local tint_b = ImVec4.new(1.0, 0.5, 1.0, 1.0)
             local bg_b = ImVec4.new(0.0, 0.0, 0.0, 0.0)
-            ImGui.Image(tex, size, uv0_b, uv1_b, tint_b, bg_b)
+            eqoa.imgui.Image(tex, size, uv0_b, uv1_b, tint_b, bg_b)
 
             -- Image C: 6 arguments (bottom-right transparent UV crop with opaque blue border/background)
-            img_c_x, img_c_y = ImGui.GetCursorScreenPos()
+            img_c_x, img_c_y = eqoa.imgui.GetCursorScreenPos()
             local uv0_c = ImVec2.new(0.5, 0.5)
             local uv1_c = ImVec2.new(1.0, 1.0)
             local tint_c = ImVec4.new(1.0, 1.0, 1.0, 1.0)
             local bg_c = ImVec4.new(0.0, 0.0, 1.0, 1.0)
-            ImGui.Image(tex, size, uv0_c, uv1_c, tint_c, bg_c)
-            ImGui.End()
+            eqoa.imgui.Image(tex, size, uv0_c, uv1_c, tint_c, bg_c)
+            eqoa.imgui.End()
         "#).unwrap();
 
         for pass_index in 0..2 {
@@ -1462,18 +1461,18 @@ mod tests {
         context.frame();
 
         // 1. Invalid argument counts on valid texture handle (e.g. 2 args or 4 args)
-        let invalid_argc = host.compile("ImGui.Image(tex, 16)").unwrap();
+        let invalid_argc = host.compile("eqoa.imgui.Image(tex, 16)").unwrap();
         let err = bridge.invoke(|| host.run(&invalid_argc)).unwrap_err();
         assert!(err.to_string().contains("invalid Image arguments"));
 
         // 2. Non-positive dimensions on valid texture handle
-        let non_pos = host.compile("ImGui.Image(tex, -10, 20)").unwrap();
+        let non_pos = host.compile("eqoa.imgui.Image(tex, -10, 20)").unwrap();
         let err = bridge.invoke(|| host.run(&non_pos)).unwrap_err();
         assert!(err.to_string().contains("positive"));
 
         // 3. Invalid handle type (passing ImVec2 instead of texture Handle)
         let invalid_type = host
-            .compile("ImGui.Image(ImVec2.new(10, 10), 16, 16)")
+            .compile("eqoa.imgui.Image(ImVec2.new(10, 10), 16, 16)")
             .unwrap();
         let err = bridge.invoke(|| host.run(&invalid_type)).unwrap_err();
         assert!(err.to_string().contains("userdata") || err.to_string().contains("Handle"));
@@ -1486,9 +1485,9 @@ mod tests {
         let draw_before_release = host
             .compile(
                 r#"
-            assert(ImGui.Begin('retire_test', true, ImGuiWindowFlags.NoTitleBar))
-            ImGui.Image(tex, 16, 16)
-            ImGui.End()
+            assert(eqoa.imgui.Begin('retire_test', true, eqoa.imgui.WindowFlags.NoTitleBar))
+            eqoa.imgui.Image(tex, 16, 16)
+            eqoa.imgui.End()
         "#,
             )
             .unwrap();
@@ -1499,7 +1498,7 @@ mod tests {
             .unwrap();
 
         // Next call with released handle must fail with 'expired'
-        let stale_call = host.compile("ImGui.Image(tex, 16, 16)").unwrap();
+        let stale_call = host.compile("eqoa.imgui.Image(tex, 16, 16)").unwrap();
         let err = bridge.invoke(|| host.run(&stale_call)).unwrap_err();
         assert!(err.to_string().contains("expired"));
 

@@ -745,8 +745,8 @@ function draw(e)
     state.rect, state.area = rect, area
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    ui.Begin("eqoa_world_map_layer", nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoMove
-        + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs)
+    ui.Begin("eqoa_world_map_layer", nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoMove
+        + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs)
     -- the window is the map's whatever else happens this frame: clicks on it never reach the game. Claimed inside the
     -- ImGui window being built, which is what puts it in the window order (the front one is the one that is clicked).
     eqoa.input.claim_pointer({ x = rect.x, y = rect.y, width = rect.w, height = rect.h })

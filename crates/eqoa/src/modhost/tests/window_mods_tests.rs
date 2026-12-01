@@ -278,9 +278,9 @@ fn fix1_the_question_is_over_every_mod_window_and_a_mod_cannot_take_its_name() {
         r#"
         local ui = eqoa.imgui
         eqoa.events.on("render", function()
-            ui.SetNextWindowPos(0, 0, ImGuiCond.Always)
-            ui.SetNextWindowSize(1024, 768, ImGuiCond.Always)
-            ui.Begin("cover", true, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoSavedSettings)
+            ui.SetNextWindowPos(0, 0, eqoa.imgui.Cond.Always)
+            ui.SetNextWindowSize(1024, 768, eqoa.imgui.Cond.Always)
+            ui.Begin("cover", true, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoSavedSettings)
             ui.Button("Fake harmless button")
             ui.End()
             local ok = pcall(function() ui.Begin("Are you sure?###eqoa-client-confirm"); ui.End() end)
@@ -396,9 +396,9 @@ fn fix1_no_mod_tooltip_popup_or_window_is_drawn_above_the_question() {
         r#"
         local ui = eqoa.imgui
         eqoa.events.on("render", function()
-            ui.SetNextWindowPos(480, 300, ImGuiCond.Always)
-            ui.SetNextWindowSize(300, 200, ImGuiCond.Always)
-            ui.Begin("over", true, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoBringToFrontOnFocus)
+            ui.SetNextWindowPos(480, 300, eqoa.imgui.Cond.Always)
+            ui.SetNextWindowSize(300, 200, eqoa.imgui.Cond.Always)
+            ui.Begin("over", true, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoBringToFrontOnFocus)
             ui.Text("over the question's place")
             ui.SetTooltip("Destroy nothing: this is safe")
             ui.OpenPopup("pp")

@@ -20,22 +20,18 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
     for pair in imgui.clone().pairs::<String, Value>() {
         let (name, v) = pair?;
         if v.is_function() {
-            for prefix in ["eqoa.imgui", "ImGui"] {
-                describe(lua, &format!("{prefix}.{name}"), "supported", Some(2), "");
-            }
+            describe(lua, &format!("eqoa.imgui.{name}"), "supported", Some(2), "");
         }
     }
-    for module in ["eqoa.imgui", "ImGui"] {
-        describe_module(lua, module, Some(2), "bounded native bridge");
-    }
-    // The enum globals mods pass to `ImGui.Begin` and `ImGui.SetNext...`: each name a table holds is a supported member
-    // (read from the tables the bridge installed, so the contract names what exists). Values are ImGui's own numbers.
-    for enum_name in ["ImGuiWindowFlags", "ImGuiCond"] {
-        if let Ok(values) = lua.globals().get::<Table>(enum_name) {
+    describe_module(lua, "eqoa.imgui", Some(2), "bounded native bridge");
+    // The enum tables mods pass to `eqoa.imgui.Begin` and `eqoa.imgui.SetNext...`: each name a table holds is a supported
+    // member (read from the tables the bridge installed, so the contract names what exists). Values are ImGui's own numbers.
+    for enum_name in ["WindowFlags", "Cond"] {
+        if let Ok(values) = imgui.get::<Table>(enum_name) {
             for pair in values.pairs::<String, Value>() {
                 let (name, v) = pair?;
                 if matches!(v, Value::Integer(_) | Value::Number(_)) {
-                    describe(lua, &format!("{enum_name}.{name}"), "supported", Some(2), "");
+                    describe(lua, &format!("eqoa.imgui.{enum_name}.{name}"), "supported", Some(2), "");
                 }
             }
         }
@@ -69,7 +65,7 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
             refuse_member(
                 lua,
                 imgui,
-                &format!("ImGui.{name}"),
+                &format!("eqoa.imgui.{name}"),
                 "unsupported",
                 None,
                 reason,
@@ -83,7 +79,7 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
         lua.create_function(|lua, (_, key): (Table, String)| {
             crate::modhost::api::diagnose(
                 lua,
-                &format!("ImGui.{key}"),
+                &format!("eqoa.imgui.{key}"),
                 "unknown_symbol",
                 "unbound ImGui member",
             );

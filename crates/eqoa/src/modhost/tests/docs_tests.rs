@@ -879,8 +879,8 @@ fn in_frame(source: &str) -> mlua::Result<()> {
 fn docs_limit_imgui_scopes_are_64() {
     let nested = |pushes: usize| {
         in_frame(&format!(
-            "ImGui.Begin('scopes') for i = 1, {pushes} do ImGui.PushTextWrapPos() end \
-             for i = 1, {pushes} do ImGui.PopTextWrapPos() end ImGui.End()"
+            "eqoa.imgui.Begin('scopes') for i = 1, {pushes} do eqoa.imgui.PushTextWrapPos() end \
+             for i = 1, {pushes} do eqoa.imgui.PopTextWrapPos() end eqoa.imgui.End()"
         ))
     };
     nested(63).expect("a window and 63 pushes are 64 open scopes");
@@ -891,7 +891,7 @@ fn docs_limit_imgui_scopes_are_64() {
 /// One run of a mod's handlers may make 131,072 ImGui calls; the next call is refused.
 #[test]
 fn docs_limit_imgui_calls_are_131072_a_run() {
-    in_frame("for i = 1, 131072 do ImGui.GetTime() end").expect("131,072 calls fit");
-    let error = in_frame("for i = 1, 131073 do ImGui.GetTime() end").expect_err("one call more is refused").to_string();
+    in_frame("for i = 1, 131072 do eqoa.imgui.GetTime() end").expect("131,072 calls fit");
+    let error = in_frame("for i = 1, 131073 do eqoa.imgui.GetTime() end").expect_err("one call more is refused").to_string();
     assert!(error.contains("ImGui call budget exceeded: 131073 calls (limit: 131072)"), "{error}");
 }

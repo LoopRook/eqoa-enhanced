@@ -66,7 +66,7 @@ pub(super) fn install(lua: &mlua::Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>
             })?,
         )?;
     }
-    // Each method a draw list has is in the registry as `ImDrawList.<Name>`, read from the type's own
+    // Each method a draw list has is in the registry as `eqoa.imgui.DrawList.<Name>`, read from the type's own
     // registration (`methods` below), so the registry follows what is built. The probe is
     // never drawn with.
     if lua.named_registry_value::<Table>("eqoa_root").is_err() {
@@ -82,7 +82,7 @@ pub(super) fn install(lua: &mlua::Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>
         for pair in index.pairs::<String, mlua::Value>() {
             let (name, value) = pair?;
             if value.is_function() {
-                crate::modhost::api::describe(lua, &format!("ImDrawList.{name}"), "supported", Some(2), "");
+                crate::modhost::api::describe(lua, &format!("eqoa.imgui.DrawList.{name}"), "supported", Some(2), "");
             }
         }
     }

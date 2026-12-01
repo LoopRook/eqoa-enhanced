@@ -414,7 +414,7 @@ fn replay_live_enter(focus_cleanup: bool) {
     bridge.invoke(|| host.run_addon(addon)).unwrap();
     gpu.render();
 
-    // Verify that chat_ui consumed focus_requested via ImGui.SetKeyboardFocusHere()
+    // Verify that chat_ui consumed focus_requested via eqoa.imgui.SetKeyboardFocusHere()
     let focus_requested: bool = host
         .lua
         .load("return chat_state.focus_requested")

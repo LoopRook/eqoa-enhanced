@@ -4,7 +4,7 @@
 // Addons. The runtime now builds every frame's windows through `pointer_order::windows_in_order`: the pointer first, then the
 // client's windows, then the mods'. Included by click_through_tests.rs (its real Spellbook window, its frame and press
 // helpers). The Spellbook stands in for the Auction: both draw a claimed window in their own layer (`claim_pointer` inside
-// `ImGui.Begin`), which is what the order reads.
+// `eqoa.imgui.Begin`), which is what the order reads.
 
 /// A real ImGui window of the client's, built in the frame's client part as Mods & Addons is: one big button. Its place and
 /// size are its own once made (FirstUseEver), so a click can bring it to the front.

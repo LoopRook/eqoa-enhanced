@@ -307,9 +307,9 @@ local function draw()
     -- (`NoBringToFrontOnFocus` puts it behind every other window when it is made and keeps it there), so every mod window
     -- is wholly over the minimap, never between its picture and its ring; name plates (drawn under the windows) stay under
     -- it, as the game draws the names under its minimap.
-    local flags = ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize
-        + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs
-        + ImGuiWindowFlags.NoBringToFrontOnFocus + ImGuiWindowFlags.NoFocusOnAppearing
+    local flags = eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize
+        + eqoa.imgui.WindowFlags.NoScrollbar + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs
+        + eqoa.imgui.WindowFlags.NoBringToFrontOnFocus + eqoa.imgui.WindowFlags.NoFocusOnAppearing
     ui.Begin("eqoa_round_minimap_layer", nil, flags)
     picture()
     local dl = ui.GetWindowDrawList()

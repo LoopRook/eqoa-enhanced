@@ -58,8 +58,7 @@ eqoa.events.on("render", function()
 end)
 ```
 
-Draw only inside a `render` handler. Drawing is done with ImGui (`eqoa.imgui` is the same object as the
-global `ImGui`).
+Draw only inside a `render` handler. Drawing is done with ImGui (`eqoa.imgui`).
 
 ## 4. Turning it on, reloading, finding errors
 
