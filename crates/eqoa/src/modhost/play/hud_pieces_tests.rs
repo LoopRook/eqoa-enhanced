@@ -1941,3 +1941,49 @@ fn a4_spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
 
     publish_claims(&HudClaimsRegistry::new());
 }
+
+
+/// A raid strip a mod holds takes no click, wheel or touch even where it was drawn a frame before the claim (`roll_point`,
+/// `roll_wheel` and `rolls_cover` ask `held::` first): the strips' rectangles are the last draw's, so only the hook can
+/// tell the claim. The control: once the holder lets go, the same points are the strips' again.
+#[test]
+fn a_raid_strip_a_mod_holds_takes_no_click_wheel_or_touch_where_it_was_drawn_before_the_claim() {
+    let mut p = ready_play();
+    let vui = test_vui_with_atlas();
+    p.ready_check(ReadyCheck { id: 301, asker: "Leader".into(), seconds: 60 });
+    p.raid_roll(Roll { id: 302, seconds: 60, may_need: true, item: Some(Box::new(sample_net_item(9301, "Test Scale", 55))) });
+    let mut drawn = CountingRaster::default();
+    p.run_rolls(&vui, &mut drawn);
+    assert!(drawn.total() > 0, "both strips are drawn before any claim");
+    let size = (640, 448);
+    let find = |hit: &dyn Fn([f32; 2]) -> bool| {
+        (0..448).step_by(4).flat_map(|y| (0..640).step_by(4).map(move |x| [x as f32, y as f32])).find(|pt| hit(*pt))
+    };
+    let ready_at = find(&|f| p.raid.ready.covers(f)).expect("the drawn ready strip covers some point");
+    let roll_at = find(&|at| p.rolls_cover(at, size)).expect("the drawn roll strip covers some point");
+    let h_ready = host_with("ready_hold", &["eqoa.windows.takeover"], &["raid_ready"]);
+    let h_roll = host_with("roll_hold", &["eqoa.windows.takeover"], &["raid_roll"]);
+    assert!(p.rolls_cover(roll_at, size), "control: the drawn roll strip covers its point");
+    assert!(p.roll_wheel((roll_at[0] as f64, roll_at[1] as f64), size, 1.0), "control: the wheel is the roll strip's");
+    h_ready.lua.load(r#"assert(eqoa.windows.takeover("raid_ready", { scope = "all" }))"#).exec().unwrap();
+    assert!(!p.roll_point(ready_at), "a held ready check takes no click");
+    h_roll.lua.load(r#"assert(eqoa.windows.takeover("raid_roll", { scope = "all" }))"#).exec().unwrap();
+    assert!(!p.rolls_cover(roll_at, size), "held, the roll strip covers nothing");
+    assert!(!p.roll_wheel((roll_at[0] as f64, roll_at[1] as f64), size, 1.0), "held, it takes no wheel");
+    native_events::clear(&h_ready);
+    native_events::clear(&h_roll);
+    assert!(p.rolls_cover(roll_at, size), "control: let go, the roll strip covers its point again");
+    window_takeover::reset_all_for_test();
+}
+
+
+/// A new `Play` gives its map the mods' layer (the line in `Play::new`): the map reads the layer's rectangles when it draws.
+/// The control is the layer's absence from a map nobody gave it.
+#[test]
+fn a_new_play_gives_its_map_the_mods_layer() {
+    let p = ready_play();
+    assert!(p.map.overlay.is_some(), "the map has the mods' layer");
+    let mut bare = crate::map::Map::default();
+    bare.overlay = None;
+    assert!(bare.overlay.is_none(), "control: a map nobody gave the layer has none");
+}

@@ -5190,3 +5190,20 @@ fn corpse_tab_scope_all_loot_claim_lists_the_hand_opened_corpse_and_take_and_tak
     window_takeover::reset_all_for_test();
     action_broker::reset_all_for_test();
 }
+
+/// A bank the server opens while a mod holds the bank (scope all) does not come up as the game's window: the line in
+/// `bankplay.rs` that asks `window_taken` after 0x124D. The control: with nobody holding the bank, the game's own
+/// window comes up on the same reply.
+#[test]
+fn a_bank_the_server_opens_for_a_mod_that_holds_it_does_not_come_up_as_the_games_window() {
+    use crate::modhost::api::window_takeover::{self, TakeoverKind, TakeoverScope};
+    window_takeover::reset_all_for_test();
+    let mut p = r65fix_world();
+    apply(&mut p, opcode(0x124D, vec![]));
+    assert_eq!(p.mode, 11, "control: the game's own bank window comes up");
+    p.mode = 0;
+    assert!(window_takeover::takeover(1, "r65fix_mod", TakeoverKind::Bank, TakeoverScope::All).is_ok());
+    apply(&mut p, opcode(0x124D, vec![]));
+    assert_eq!(p.mode, 0, "held by a mod: the game's window does not open");
+    window_takeover::reset_all_for_test();
+}
