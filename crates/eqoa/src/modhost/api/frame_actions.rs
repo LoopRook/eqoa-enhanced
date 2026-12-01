@@ -11,7 +11,9 @@ use crate::modhost::api::broker::{ActionKind, enqueue_lua, enqueue_lua_with};
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::bind;
 use crate::modhost::api::frames as native_a3;
-use mlua::{Lua, Result, Value};
+#[cfg(test)]
+use mlua::Lua;
+use mlua::{Result, Value};
 
 /// The four emotes the game's start menu offers, in its order (its entries 0x0601 to 0x0604: Wave, Bow, Point, Cheer).
 pub(crate) const EMOTES: [&str; 4] = ["wave", "bow", "point", "cheer"];

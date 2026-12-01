@@ -302,6 +302,7 @@ pub(crate) fn refuse_member(
     reason: &'static str,
     shape: RefusalShape,
 ) -> Result<()> {
+    let _ = shape;
     let (module, name) = path.rsplit_once(['.', ':']).expect("qualified member path");
     let symbol = path.to_owned();
     table.raw_set(

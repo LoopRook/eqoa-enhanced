@@ -1987,3 +1987,24 @@ fn a_new_play_gives_its_map_the_mods_layer() {
     bare.overlay = None;
     assert!(bare.overlay.is_none(), "control: a map nobody gave the layer has none");
 }
+
+
+/// The game's chat-history scroll key (R2, or C) is tapped for the mods while one holds the game's chat window: the line in
+/// `Play::chat_scroll_key`. The control: outside chat-history mode (33) the same key reaches no scroll, so nothing is tapped.
+#[test]
+fn the_games_chat_scroll_key_is_tapped_for_a_mod_that_holds_the_chat_window() {
+    use crate::hideui::{Part, Parts};
+    crate::modhost::chat_history::reset();
+    crate::hideui::hold(Parts::NONE.with(Part::Chat));
+    let mut p = ready_play();
+    p.mode = 33;
+    p.chat_history_key(19, true);
+    assert_eq!(crate::modhost::chat_history::total(), 1, "held by a mod: the key steps its history");
+    p.chat_history_key(19, false);
+    crate::modhost::chat_history::reset();
+    p.mode = 0;
+    p.chat_history_key(19, true);
+    assert_eq!(crate::modhost::chat_history::total(), 0, "control: outside the history mode nothing is tapped");
+    crate::hideui::hold(Parts::NONE);
+    crate::modhost::chat_history::reset();
+}

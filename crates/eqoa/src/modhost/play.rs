@@ -413,6 +413,7 @@ pub(super) fn hud_stale(play: &mut Play) -> bool {
 }
 
 /// `hud_stale` with the game's own terms: the whole "is the kept HUD stale" answer, for the tests that drive it.
+#[cfg(test)]
 pub(super) fn health_redraw(play: &mut Play, step: bool, loading_changed: bool) -> bool {
     let stale = hud_stale(play);
     stale || step || loading_changed

@@ -1,4 +1,8 @@
 //! The mod host: what runs mods, what they may call, and what draws their windows.
+//!
+//! The game API that mods read and act through is here; some items are only used by tests or by the tools of the pull request
+//! that follows, so dead code is allowed in this module.
+#![allow(dead_code)]
 #[cfg(desktop)]
 pub(crate) mod build_slots;
 #[cfg(desktop)]

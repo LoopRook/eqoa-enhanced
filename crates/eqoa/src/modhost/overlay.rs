@@ -1142,6 +1142,7 @@ fn controls(
     actions
 }
 
+#[cfg_attr(not(test), allow(unused_mut))]
 fn render_managed(
     context: &mut Context,
     renderer: &Rc<RefCell<WgpuRenderer>>,

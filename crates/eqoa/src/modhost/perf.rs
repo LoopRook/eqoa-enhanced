@@ -8,8 +8,10 @@
 //! table and the draw lists); `draw` is the native HUD layer drawing the addon's queue; `imgui` is
 //! the shared ImGui render. A second line, `addon-api: <id> <call> <n>x <ms>, ...`, names each
 //! addon's costliest `eqoa.*` calls (the per-frame time and number of calls).
+#[cfg(test)]
+use std::cell::Cell;
 use std::{
-    cell::{Cell, RefCell},
+    cell::RefCell,
     collections::BTreeMap,
     sync::OnceLock,
     time::{Duration, Instant},

@@ -5,6 +5,7 @@ use mlua::chunk::ChunkMode;
 use mlua::{Lua, Result as LuaResult, Table, Value};
 use std::cell::RefCell;
 use std::collections::HashMap;
+#[cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
