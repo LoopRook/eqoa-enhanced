@@ -1635,7 +1635,7 @@ fn mod_hud_visibility_tracks_live_menu_map_loading_and_hide_ui() {
     crate::hideui::show();
     p.mode = 0;
     begin_iteration(&mut p, false);
-    assert!(visible("target") && visible("stats_box"));
+    assert!(visible("target") && visible("plain_play"));
     p.mode = 13;
     begin_iteration(&mut p, false);
     assert!(
@@ -1646,14 +1646,14 @@ fn mod_hud_visibility_tracks_live_menu_map_loading_and_hide_ui() {
     p.map.open = true;
     begin_iteration(&mut p, false);
     assert!(
-        !visible("target") && !visible("stats_box"),
+        !visible("target") && !visible("plain_play"),
         "full map hides mod HUD"
     );
     p.map.open = false;
     begin_iteration(&mut p, false);
     assert!(visible("target"), "plain play control");
     crate::hideui::toggle();
-    assert!(!visible("target") && !visible("stats_box"));
+    assert!(!visible("target") && !visible("plain_play"));
     crate::hideui::show();
     p.hud = None;
     begin_iteration(&mut p, false);

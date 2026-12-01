@@ -472,3 +472,58 @@ fn real() {{}}
     assert!(non_test_lines_naming("let eqoa_bag = 1; let eqoa_manager = 2;
 ", &ids).is_empty(), "a word that only starts like an id is not one");
 }
+
+/// What a file of the host's code may not say anywhere, its own test modules included: a retired mod of the build (its
+/// id, its HUD piece and option name) and the build's scene-log switch. A real mod is only a fixture in a separate test
+/// file (a file under `tests/` or one whose name holds `test`); a test inside a code file uses a neutral fixture.
+const RETIRED_WORDS: [&str; 4] = ["eqoa_stats_box", "eqoa_best_gear", "stats_box", "SCENE_BAG"];
+
+/// The lines of `source` that carry a retired word.
+fn lines_with_retired_words(source: &str, words: &[String]) -> Vec<(usize, String)> {
+    source
+        .replace("
+", "
+")
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| words.iter().any(|w| line.contains(w.as_str())))
+        .map(|(i, l)| (i + 1, l.trim().to_string()))
+        .collect()
+}
+
+#[test]
+fn no_host_code_file_names_a_retired_mod_even_in_its_own_tests() {
+    let words: Vec<String> = RETIRED_WORDS.iter().map(|w| w.to_string()).collect();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("modhost");
+    let mut files = Vec::new();
+    host_sources(&dir, &mut files);
+    let mut found = Vec::new();
+    for path in files.iter().filter(|p| p.extension().is_some_and(|e| e == "rs")) {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let in_tests_folder = path.strip_prefix(&dir).is_ok_and(|r| r.components().any(|c| c.as_os_str() == "tests"));
+        if in_tests_folder || name.contains("test") {
+            continue;
+        }
+        let source = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        for (line, text) in lines_with_retired_words(&source, &words) {
+            found.push(format!("{}:{line}: {text}", path.strip_prefix(&dir).unwrap().display()));
+        }
+    }
+    assert!(found.is_empty(), "host code files that name a retired mod:
+{}", found.join("
+"));
+}
+
+/// The control: each word is caught on a code line and in an in-file test module line; a neutral fixture is not.
+#[test]
+fn the_retired_mod_scan_catches_each_word_and_leaves_neutral_fixtures() {
+    let words: Vec<String> = RETIRED_WORDS.iter().map(|w| w.to_string()).collect();
+    for word in ["eqoa_s~tats_box", "eqoa_b~est_gear", "s~tats_box", "SCENE_B~AG"].map(p) {
+        assert_eq!(lines_with_retired_words(&format!("fn a() {{ let _ = \"{word}\"; }}"), &words).len(), 1, "{word} in code");
+        assert_eq!(lines_with_retired_words(&format!("#[cfg(test)]
+mod tests {{
+    register(\"{word}\");
+}}"), &words).len(), 1, "{word} in an in-file test");
+    }
+    assert!(lines_with_retired_words("register(\"example_mod\", \"toggle\"); // EQOA_SCENE_LOG", &words).is_empty());
+}

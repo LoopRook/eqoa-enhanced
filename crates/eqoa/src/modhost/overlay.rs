@@ -663,7 +663,7 @@ impl Runtime {
         }
         self.stopped = true;
         if let Some(Graphics::Managed(active)) = self.graphics.as_mut() {
-            if std::env::var("EQOA_SCENE_BAG_LOG").is_ok_and(|value| value == "1") {
+            if std::env::var("EQOA_SCENE_LOG").is_ok_and(|value| value == "1") {
                 crate::modhost::build_slots::scene_report(&|id| active.manager.shipped_lua(id));
             }
             active.manager.shutdown();

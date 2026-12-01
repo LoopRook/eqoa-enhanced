@@ -1197,7 +1197,7 @@ mod round7a_tests {
     use crate::modhost::vm::host::Host;
     use crate::modhost::api as native;
     fn addon_host(name: &str) -> Host {
-        let root = std::env::temp_dir().join(format!("eqoa_round7a_{name}_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("eqoa_scratch_{name}_{}", std::process::id()));
         let dir = root.join("fixture");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.lua"), "-- round7a fixture").unwrap();
@@ -1294,7 +1294,7 @@ mod round7a_more_tests {
     #[test]
     fn round7a_files_list_overlay_and_bounds() {
         let root = std::env::temp_dir().join(format!(
-            "eqoa_round7a_files_{}_{:?}",
+            "eqoa_scratch_files_{}_{:?}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

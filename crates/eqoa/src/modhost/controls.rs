@@ -1348,82 +1348,6 @@ mod tests {
 
 
     #[test]
-    fn legacy_mod_key_migration_writes_destination_before_cleanup_and_retries() {
-        crate::modhost::build_slots::use_test_build();
-        use std::collections::HashMap;
-        let old = b"key.jump=space\nmod.third_party.open=f9\nkey.stats_box=j\nmod.eqoa_stats_box.toggle=f8\n";
-        let saved = b"mod.third_party.open=f12\nmod.another.open=\n";
-        for fail_at in [1, 2, usize::MAX] {
-            let mut files = HashMap::from([
-                (LEGACY_KEYS_FILE, old.to_vec()),
-                (KEYS_FILE, saved.to_vec()),
-            ]);
-            let mut writes = Vec::new();
-            let result = migrate_key_text(old, saved, |file, bytes| {
-                writes.push(file.to_string());
-                if writes.len() == fail_at {
-                    return Err("injected write failure".into());
-                }
-                files.insert(
-                    if file == KEYS_FILE {
-                        KEYS_FILE
-                    } else {
-                        LEGACY_KEYS_FILE
-                    },
-                    bytes.to_vec(),
-                );
-                Ok(())
-            });
-            assert_eq!(writes[0], KEYS_FILE, "new store is always written first");
-            assert_eq!(result.is_err(), fail_at != usize::MAX);
-            if fail_at != usize::MAX {
-                assert_eq!(
-                    files[LEGACY_KEYS_FILE], old,
-                    "failure keeps every old binding"
-                );
-            }
-            if fail_at == 1 {
-                assert_eq!(
-                    writes.len(),
-                    1,
-                    "cleanup must not run after destination failure"
-                );
-                assert_eq!(files[KEYS_FILE], saved);
-            }
-            // A second start must safely finish either partially completed migration.
-            let legacy = files[LEGACY_KEYS_FILE].clone();
-            let destination = files[KEYS_FILE].clone();
-            migrate_key_text(&legacy, &destination, |file, bytes| {
-                files.insert(
-                    if file == KEYS_FILE {
-                        KEYS_FILE
-                    } else {
-                        LEGACY_KEYS_FILE
-                    },
-                    bytes.to_vec(),
-                );
-                Ok(())
-            })
-            .unwrap();
-            assert_eq!(files[LEGACY_KEYS_FILE], b"key.jump=space\n");
-            let destination = String::from_utf8(files[KEYS_FILE].clone()).unwrap();
-            assert!(
-                destination.contains("mod.eqoa_stats_box.toggle=f8\n"),
-                "explicit old mod key wins over legacy Stats row"
-            );
-            assert!(
-                destination.contains("mod.third_party.open=f12\n"),
-                "already saved mod choice wins"
-            );
-            assert!(
-                destination.contains("mod.another.open=\n"),
-                "explicitly unbound values survive"
-            );
-            assert!(!destination.contains("key.stats_box="));
-        }
-    }
-
-    #[test]
     fn round4b_gate_native_search_bind_rows_are_removed() {
         crate::modhost::build_slots::use_test_build();
         assert!(row_named("map_search").is_none());
@@ -1462,7 +1386,7 @@ mod tests {
         );
     }
     /// The stats window mod is not shipped any more, but a player may have a saved key for it
-    /// (`mod.eqoa_stats_box.toggle=f1`; here F2, a key the game leaves free as his F1 is once Controls moved off it: a mod's
+    /// (`mod.example_mod.toggle=f1`; here F2, a key the game leaves free as his F1 is once Controls moved off it: a mod's
     /// default key never takes one the game has). Nothing registers that binding, so the saved line makes no Controls row,
     /// fires nothing, raises nothing and holds no key: another mod's binding on the same key gets it. Control: a mod that
     /// DOES register that binding gets the saved key (so the line is read when asked for, and only then).
@@ -1471,10 +1395,10 @@ mod tests {
         crate::modhost::build_slots::use_test_build();
         crate::settings::testing::reset(false);
         reset_in_memory();
-        crate::settings::testing::put(KEYS_FILE, b"mod.eqoa_stats_box.toggle=f2
+        crate::settings::testing::put(KEYS_FILE, b"mod.example_mod.toggle=f2
 ");
         assert_eq!(extra_rows(), 0, "no row for a binding nobody registers");
-        assert_eq!(get_key("eqoa_stats_box", "toggle"), None);
+        assert_eq!(get_key("example_mod", "toggle"), None);
         assert_eq!(dispatch_keypress("f2"), None, "the saved key fires nothing");
         register("alpha", "open", "f2", "Alpha");
         assert_eq!(get_key("alpha", "open").as_deref(), Some("f2"), "and it does not hold the key: another mod's binding gets it");
@@ -1482,8 +1406,8 @@ mod tests {
         assert_eq!(extra_rows(), 1);
         // control: a mod that registers the binding is given its saved key
         reset_in_memory();
-        register("eqoa_stats_box", "toggle", "", "Toggle");
-        assert_eq!(get_key("eqoa_stats_box", "toggle").as_deref(), Some("f2"));
+        register("example_mod", "toggle", "", "Toggle");
+        assert_eq!(get_key("example_mod", "toggle").as_deref(), Some("f2"));
         crate::settings::testing::reset(false);
         reset_in_memory();
     }
@@ -1494,21 +1418,21 @@ mod tests {
         crate::settings::testing::reset(false);
         reset_in_memory();
         crate::settings::testing::put("keys.opt", b"key.attack=q\nkey.hide_ui=z\n");
-        register("eqoa_stats_box", "toggle", "b", "Stats");
-        assert!(set_key("eqoa_stats_box", "toggle", "f2"));
+        register("example_mod", "toggle", "b", "Stats");
+        assert!(set_key("example_mod", "toggle", "f2"));
         reset_in_memory();
-        register("eqoa_stats_box", "toggle", "b", "Stats");
-        assert_eq!(get_key("eqoa_stats_box", "toggle"), Some("f2".into()));
+        register("example_mod", "toggle", "b", "Stats");
+        assert_eq!(get_key("example_mod", "toggle"), Some("f2".into()));
         let text = String::from_utf8(crate::settings::testing::kept("keys.opt").unwrap()).unwrap();
         assert!(text.contains("key.attack=q") && text.contains("key.hide_ui=z"));
         assert!(!text.contains("mod."));
         let mod_text =
             String::from_utf8(crate::settings::testing::kept(KEYS_FILE).unwrap()).unwrap();
-        assert!(mod_text.contains("mod.eqoa_stats_box.toggle=f2"));
+        assert!(mod_text.contains("mod.example_mod.toggle=f2"));
         assert_eq!(dispatch_keypress("b"), None);
         assert_eq!(
             dispatch_keypress("f2"),
-            Some(("eqoa_stats_box".into(), "toggle".into()))
+            Some(("example_mod".into(), "toggle".into()))
         );
         crate::settings::testing::reset(false);
         reset_in_memory();

@@ -1427,7 +1427,7 @@ mod round7a_tests {
     #[test]
     fn round7a_real_addon_texture_install_serves_icon_textures() {
         let root =
-            std::env::temp_dir().join(format!("eqoa_round7a_texture_{}", std::process::id()));
+            std::env::temp_dir().join(format!("eqoa_scratch_texture_{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
         crate::modhost::fixture::eqoa1(&root);
