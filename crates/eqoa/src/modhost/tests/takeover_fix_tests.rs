@@ -325,7 +325,7 @@ const INSPECT_REFUSALS: &str = r#"
                     if type(fn) == 'function' then
                         checked = checked + 1
                         names[#names + 1] = row.path
-                        local code, shape = round7c_declared_refusal(row.path)
+                        local code, shape = declared_refusal(row.path)
                         local r = pack(invoke(row.path, fn))
                         local n, value, second, third = r.n - 1, r[2], r[3], r[4]
                         local function bad(what) issues[#issues + 1] = row.path .. ': ' .. what end
@@ -379,7 +379,7 @@ fn install_refusal_inspector(host: &Host) {
             Ok((declared.map(|d| d.0), declared.map(|d| d.1)))
         })
         .unwrap();
-    host.lua.globals().set("round7c_declared_refusal", declared).unwrap();
+    host.lua.globals().set("declared_refusal", declared).unwrap();
     host.execute(INSPECT_REFUSALS).unwrap();
 }
 
@@ -392,13 +392,13 @@ fn every_refusing_member_reports_its_status_through_its_call() {
                 r#"
                 local issues, checked, names = inspect_refusals(function(_, fn) return pcall(fn) end)
                 table.sort(names)
-                round7c_refusing_paths = table.concat(names, ' ')
+                refusing_paths = table.concat(names, ' ')
                 assert(#issues == 0, #issues .. ' refusal shape issues:\n' .. table.concat(issues, '\n'))
-                round7c_checked = checked
+                checked_rows = checked
                 "#,
             ).unwrap();
-            let checked: u32 = host.lua.globals().get("round7c_checked").unwrap();
-            let paths: String = host.lua.globals().get("round7c_refusing_paths").unwrap();
+            let checked: u32 = host.lua.globals().get("checked_rows").unwrap();
+            let paths: String = host.lua.globals().get("refusing_paths").unwrap();
             eprintln!("refusing members checked through their call: {checked}");
             let expected: Vec<&str> = EXPECTED_REFUSING_CALLABLES.split_whitespace().collect();
             assert_eq!(expected.len(), 64, "the pinned list holds every refusing callable");

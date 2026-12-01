@@ -126,7 +126,7 @@ function field_issues(name, record, optional, extra, present, payload_free)
         if status == 'supported' then local _ = record[key] end
     end
     local keys, listed = {}, {}
-    for _, key in ipairs(round7c_record_keys(record)) do keys[#keys + 1] = key; listed[key] = true end
+    for _, key in ipairs(record_keys_of(record)) do keys[#keys + 1] = key; listed[key] = true end
     for _, key in ipairs(extra or {}) do
         if not listed[key] then keys[#keys + 1] = key; listed[key] = true end
     end
@@ -175,14 +175,14 @@ EVENT_OPTIONAL = {
     -- handle: only a font that fell back to the default; request: only a file or JSON request
     ['resource.failed'] = 'handle request',
 }
--- The declared fields any delivery of each event filled (`round7c_note` records them as they arrive).
-round7c_present = {}
-function round7c_note(name, event)
+-- The declared fields any delivery of each event filled (`note_event` records them as they arrive).
+present_fields = {}
+function note_event(name, event)
     local path = 'eqoa.events.' .. name .. '.data'
     local described = eqoa.capabilities.get(path)
     if not described or event.data == nil then return end
-    local present = round7c_present[name] or {}
-    round7c_present[name] = present
+    local present = present_fields[name] or {}
+    present_fields[name] = present
     for _, field in ipairs(described.children) do
         local key = field:sub(#path + 2)
         if eqoa.capabilities.get(field).status == 'supported' and event.data[key] ~= nil then
@@ -199,7 +199,7 @@ function event_fields(seen, names)
             issues[#issues + 1] = name .. ' was not seen'
         else
             local issues_here = field_issues('events.' .. name .. '.data', event.data, EVENT_OPTIONAL[name],
-                round7c_event_keys(name), round7c_present[name], true)
+                event_keys_of(name), present_fields[name], true)
             for _, issue in ipairs(issues_here) do
                 issues[#issues + 1] = issue
             end
@@ -220,7 +220,7 @@ pub(crate) fn install_field_check_lua(lua: &mlua::Lua) -> mlua::Result<()> {
     use mlua::{Table, Value};
 
     lua.globals().set(
-        "round7c_record_keys",
+        "record_keys_of",
         lua.create_function(|lua, record: Table| {
             let backing = record
                 .metatable()
@@ -234,7 +234,7 @@ pub(crate) fn install_field_check_lua(lua: &mlua::Lua) -> mlua::Result<()> {
         })?,
     )?;
     lua.globals().set(
-        "round7c_event_keys",
+        "event_keys_of",
         lua.create_function(|lua, name: String| {
             lua.create_sequence_from(crate::modhost::api::events::data_keys_for_test(&name))
         })?,
@@ -373,7 +373,7 @@ fn host_service_events_reach_lua_from_their_producers() {
         seen = {}
         for _, name in ipairs(service_events) do
             assert(eqoa.capabilities.has('eqoa.events.' .. name), name)
-            assert(eqoa.events.on(name, function(e) seen[name] = e; round7c_note(name, e) end))
+            assert(eqoa.events.on(name, function(e) seen[name] = e; note_event(name, e) end))
         end
         assert(eqoa.events.after(0, function(e) seen.timer = e end))
         assert(eqoa.events.on('chat.message', function() end))
@@ -1006,7 +1006,6 @@ fn hud_frame_and_layout_and_visible() {
         assert(#l.group_members == 4, "4 group members")
         assert(l.group_members[1].health ~= nil, "member 1 health")
         assert(l.pet.panel ~= nil, "pet panel")
-        assert(l.stats_box == nil, "stats window removed from layout API")
     "#,
     )
     .unwrap();
@@ -1353,12 +1352,12 @@ fn option_and_bind_names_never_redirect_caller_identity() {
         let host = option_test_host(id);
         host.execute(
             &r#"
-            assert(eqoa.options.get('stats_box') == nil)
-            local toggle = eqoa.options.toggle({id='stats_box',default=true})
+            assert(eqoa.options.get('example_option') == nil)
+            local toggle = eqoa.options.toggle({id='example_option',default=true})
             assert(toggle.value == true)
-            assert(eqoa.options.get('stats_box') == true)
-            assert(eqoa.options.set('stats_box',false))
-            assert(eqoa.options.get('stats_box') == false)
+            assert(eqoa.options.get('example_option') == true)
+            assert(eqoa.options.set('example_option',false))
+            assert(eqoa.options.get('example_option') == false)
             assert(eqoa.input.bind({id='toggle',label='Toggle Stats',default_key='@K@'}, function() end))
             assert(eqoa.binds.get('toggle') == '@K@')
             assert(eqoa.binds.register('toggle','@K@','Toggle Stats'))
@@ -1366,21 +1365,21 @@ fn option_and_bind_names_never_redirect_caller_identity() {
             .replace("@K@", key),
         )
         .unwrap();
-        assert_eq!(crate::modhost::ui::toggles::get_toggle(id, "stats_box"), Some(false));
+        assert_eq!(crate::modhost::ui::toggles::get_toggle(id, "example_option"), Some(false));
         assert!(crate::modhost::controls::get_key(id, "toggle").is_some());
-        // nothing was redirected to a stats window mod: it has no option and no key (it is not running, and since it
+        // nothing was redirected to another mod: it has no option and no key (it is not running, and it
         // has no built-in row either)
         assert_eq!(
-            crate::modhost::ui::toggles::get_toggle("eqoa_stats_box", "stats_box"),
+            crate::modhost::ui::toggles::get_toggle("example_other", "example_option"),
             None
         );
         assert_eq!(
-            crate::modhost::controls::get_key("eqoa_stats_box", "toggle"),
+            crate::modhost::controls::get_key("example_other", "toggle"),
             None
         );
     }
     assert_eq!(
-        crate::modhost::ui::toggles::get_toggle("unregistered", "stats_box"),
+        crate::modhost::ui::toggles::get_toggle("unregistered", "example_option"),
         None
     );
     crate::modhost::ui::toggles::reset_in_memory();

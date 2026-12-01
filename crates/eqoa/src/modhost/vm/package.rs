@@ -1192,7 +1192,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod round7a_tests {
+mod api_refusal_tests {
     use crate::modhost::vm::discovery::discover;
     use crate::modhost::vm::host::Host;
     use crate::modhost::api as native;
@@ -1218,19 +1218,19 @@ mod round7a_tests {
         };
     }
     check!(
-        round7a_hidden_by_refuses_without_lease,
+        hidden_by_refuses_without_lease,
         r#"
         local v,e = eqoa.hud.hidden_by('health'); assert(v == nil and e.code == 'unavailable')
     "#
     );
     check!(
-        round7a_game_font_refuses,
+        game_font_refuses,
         r#"
         local v,e = eqoa.fonts.game(); assert(v == nil and e.code == 'unsupported')
     "#
     );
     check!(
-        round7a_map_refusals,
+        map_refusals,
         r#"
         for _,n in ipairs({'images','load_image','set_waypoint','clear_waypoint'}) do
             local v,e = eqoa.map[n](); assert(v == nil)
@@ -1240,14 +1240,14 @@ mod round7a_tests {
     "#
     );
     check!(
-        round7a_merchant_hint_supported,
+        merchant_hint_supported,
         r#"
         assert(eqoa.capabilities.get('eqoa.items.MerchantState.button_hint').status == 'supported')
     "#
     );
 
     check!(
-        round7a_bit_descriptors_registered,
+        bit_descriptors_registered,
         r#"
         for _,n in ipairs({'tobit','bnot','band','bor','bxor','lshift','rshift','arshift'}) do
             assert(eqoa.capabilities.get('bit.'..n).status=='supported')
@@ -1289,7 +1289,7 @@ mod round7a_tests {
 }
 
 #[cfg(test)]
-mod round7a_more_tests {
+mod files_list_tests {
     use super::super::*;
     #[test]
     fn files_list_overlay_and_bounds() {

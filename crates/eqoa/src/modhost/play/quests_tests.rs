@@ -25,7 +25,7 @@ fn ready() -> Play {
 
 fn host_host(tag: &str) -> Host {
     let root = std::env::temp_dir().join(format!(
-        "eqoa_r6a_{tag}_{}",
+        "quests_fixture_{tag}_{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);

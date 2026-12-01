@@ -566,3 +566,166 @@ mod tests {{
     }
     assert!(lines_with_retired_words("register(\"example_mod\", \"toggle\"); // EQOA_SCENE_LOG", &words).is_empty());
 }
+
+/// A work round's label in any shape, a name in code (`round7c_x`) and a string included: `round 7h`, `round7c`, `round-4`,
+/// `Round A5`. The word alone (`a round of easing`, `rounded`, `ground`) and the folder `docs/round3-captures` are not one.
+fn names_a_round(line: &str) -> bool {
+    let low = line.to_ascii_lowercase().replace("docs/round3-captures", "");
+    let b = low.as_bytes();
+    low.match_indices("round").any(|(i, _)| {
+        let after = &b[i + 5..];
+        let mut k = 0;
+        while after.get(k).is_some_and(|c| matches!(c, b' ' | b'-')) {
+            k += 1;
+        }
+        if after.get(k).is_some_and(u8::is_ascii_lowercase) && after.get(k + 1).is_some_and(u8::is_ascii_digit) {
+            k += 1;
+        }
+        after.get(k).is_some_and(u8::is_ascii_digit) && (i == 0 || !b[i - 1].is_ascii_alphabetic())
+    })
+}
+
+/// The files under `modhost/` that load a real bundled mod (or test the build's own rows and keys for one): the only
+/// files that may name a mod the build ships. Each is a test file; the rest of the host (code and tests) uses neutral
+/// fixtures. A file leaves this list when its last real mod does (`the_real_mod_test_files_each_name_a_real_mod`).
+const REAL_MOD_TEST_FILES: [&str; 48] = [
+    "play/capture_tests.rs",
+    "play/craft_tests.rs",
+    "play/dialogs_tests.rs",
+    "play/hud_pieces_tests.rs",
+    "play/mail_auction_tests.rs",
+    "play/map_mod_tests.rs",
+    "play/start_chat_tests.rs",
+    "tests/api_corrections_tests.rs",
+    "tests/async_json_bundled_tests.rs",
+    "tests/autoloot_logic_tests.rs",
+    "tests/bag_corpse_tab_tests.rs",
+    "tests/bag_helpers_tests.rs",
+    "tests/bag_multi_tests.rs",
+    "tests/bag_tooltip_corpse_tests.rs",
+    "tests/bag_trade_tests.rs",
+    "tests/bag_viewer_tests.rs",
+    "tests/character_mod_tests.rs",
+    "tests/chat_hud_scale_tests.rs",
+    "tests/chat_ui_tests.rs",
+    "tests/click_through_tests.rs",
+    "tests/controls_build_key_tests.rs",
+    "tests/crafting_api_tests.rs",
+    "tests/dialog_mod_tests.rs",
+    "tests/file_io_bundled_tests.rs",
+    "tests/frames_mod_tests.rs",
+    "tests/hide_under_map_tests.rs",
+    "tests/hud_mod_picture_tests.rs",
+    "tests/manager_profiles_tests.rs",
+    "tests/map_mod_manager_tests.rs",
+    "tests/map_search_bag_fix_tests.rs",
+    "tests/minimap_manager_tests.rs",
+    "tests/mod_keys_one_press_tests.rs",
+    "tests/nameplates_mod_tests.rs",
+    "tests/native_tests.rs",
+    "tests/overlay_bundled_tests.rs",
+    "tests/perf_mods_tests.rs",
+    "tests/perf_scene_tests.rs",
+    "tests/quest_journal_wrap_tests.rs",
+    "tests/reclaim_tests.rs",
+    "tests/retired_mod_hud_tests.rs",
+    "tests/shipped_package_tests.rs",
+    "tests/social_mod_tests.rs",
+    "tests/start_menu_chat_tests.rs",
+    "tests/trade_mod_tests.rs",
+    "tests/window_mods_tests.rs",
+    "tests/window_order_tests.rs",
+    "tests/window_session_tests.rs",
+    "tests/world_map_mod_tests.rs",
+];
+
+/// The lines of `source` that name one of `words` (a shipped mod's id or a retired word) or a work round.
+fn lines_naming_a_mod_or_a_round(source: &str, words: &[String]) -> Vec<(usize, String)> {
+    source
+        .replace("\r\n", "\n")
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| names_a_round(line) || words.iter().any(|w| line.contains(w.as_str())))
+        .map(|(i, l)| (i + 1, l.trim().to_string()))
+        .collect()
+}
+
+fn mod_and_retired_words() -> Vec<String> {
+    let mut words = bundled_mod_ids();
+    words.extend(RETIRED_WORDS.iter().map(|w| w.to_string()));
+    words
+}
+
+/// Every file under `modhost/` as (path below it with `/`, source), the seam test aside.
+fn host_files_by_path() -> Vec<(String, String)> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("modhost");
+    let mut files = Vec::new();
+    host_sources(&dir, &mut files);
+    files
+        .iter()
+        .map(|path| {
+            let rel = path.strip_prefix(&dir).unwrap().to_string_lossy().replace('\\', "/");
+            (rel, std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
+        })
+        .collect()
+}
+
+/// No file under `modhost/` names a mod the build ships, a retired mod or a work round (in a comment, a string or an
+/// identifier), except the test files on `REAL_MOD_TEST_FILES`, which load a real mod.
+#[test]
+fn only_a_real_mod_test_file_names_a_shipped_mod_or_a_round() {
+    let words = mod_and_retired_words();
+    let mut found = Vec::new();
+    for (rel, source) in host_files_by_path() {
+        if REAL_MOD_TEST_FILES.contains(&rel.as_str()) {
+            continue;
+        }
+        for (line, text) in lines_naming_a_mod_or_a_round(&source, &words) {
+            found.push(format!("{rel}:{line}: {text}"));
+        }
+    }
+    assert!(found.is_empty(), "files under modhost/ that name a shipped mod or a round and are not on the list of real-mod test files:\n{}", found.join("\n"));
+}
+
+/// The list is kept honest: each file on it exists, is a test file and still names a shipped mod.
+#[test]
+fn the_real_mod_test_files_each_name_a_real_mod() {
+    let words = mod_and_retired_words();
+    let files = host_files_by_path();
+    for name in REAL_MOD_TEST_FILES {
+        let source = &files.iter().find(|(rel, _)| rel == name).unwrap_or_else(|| panic!("{name} is on the list and is not a file")).1;
+        assert!(name.contains("test"), "{name}: only test files may load a real mod");
+        assert!(words.iter().any(|w| source.contains(w.as_str())), "{name} names no shipped mod any more: take it off the list");
+    }
+}
+
+/// The control: a round in a comment, a string, a test's name and a Lua global is caught, whichever shape; a shipped mod
+/// is caught; the game's own words are not.
+#[test]
+fn the_mod_and_round_scan_catches_each_shape_and_leaves_the_words_of_the_code() {
+    let words = vec![p("eqoa_b~ag_viewer"), p("eqoa_m~ana_bars"), p("s~tats_box")];
+    for line in [
+        "// r~ound 7h of the build",
+        "fn r~ound7a_files_list() {}",
+        "    r~ound7c_note(name, e)",
+        "    \"R~ound A5\"",
+        "    mod r~ound4_tests {",
+        "    let a = \"eqoa_b~ag_viewer\";",
+        "    get_toggle(id, \"s~tats_box\")",
+        "// the eqoa_m~ana_bars row",
+    ]
+    .map(p)
+    {
+        assert_eq!(lines_naming_a_mod_or_a_round(&line, &words).len(), 1, "{line} is caught");
+    }
+    for line in [
+        "// a round of the camera's easing",
+        "    let rounded = x.round() as i32;",
+        "    // the ground 7 tiles away; Around 5 of them",
+        "    let d = \"docs/round3-captures\";",
+        "    let id = \"example_mod\";",
+        "    let eqoa_bag = 1;",
+    ] {
+        assert!(lines_naming_a_mod_or_a_round(line, &words).is_empty(), "{line} is not caught");
+    }
+}

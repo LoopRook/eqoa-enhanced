@@ -177,7 +177,7 @@ fn world_events_come_from_play_changes() {
             seen = {}
             for _, name in ipairs(world_events) do
                 assert(eqoa.capabilities.has('eqoa.events.' .. name), name)
-                assert(eqoa.events.on(name, function(e) seen[name] = e; round7c_note(name, e) end))
+                assert(eqoa.events.on(name, function(e) seen[name] = e; note_event(name, e) end))
             end
             "#,
         )
