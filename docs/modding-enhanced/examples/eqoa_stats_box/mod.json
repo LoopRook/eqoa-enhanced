@@ -23,7 +23,7 @@
     "eqoa.text.localized",
     "eqoa.options.toggle",
     "eqoa.options.get",
-    "eqoa.windows.open",
+    "eqoa.actions.open_window",
     "eqoa.log.write",
     "eqoa.events.on",
     "eqoa.imgui"

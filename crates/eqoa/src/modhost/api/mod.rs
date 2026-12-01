@@ -807,7 +807,6 @@ pub(crate) fn bind(lua: &Lua, module: &str, name: &str, function: Function) -> R
                     | "eqoa.player.get"
                     | "eqoa.player.stats"
                     | "eqoa.actions.assist"
-                    | "eqoa.actions.target_target"
                     | "eqoa.target.get"
                     | "eqoa.group.get"
                     | "eqoa.entities.list"
@@ -886,10 +885,10 @@ fn register_descriptor(lua: &Lua, module: &str, name: &str) {
 /// The table is what a manifest's capability is checked against (`registers`).
 pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("abilities", "list get find in_range", 2),
-("actions", "assist target_target", 3),
+("actions", "assist", 3),
 (
     "actions",
-    "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot weapon_set prepare_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money chat command autorun follow stop camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
+    "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot weapon_set prepare_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money command autorun follow stop camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
     6,
 ),
 (
@@ -954,7 +953,6 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("target", "get", 2),
 ("text", "localized", 2),
 ("textures", "load rgba release", 2),
-("windows", "open", 3),
 (
     "windows",
     "get find get_window format_hint parse_hint takeover release taken",

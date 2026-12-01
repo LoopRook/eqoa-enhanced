@@ -21,6 +21,6 @@ What it shows:
   turned off or failing, the mod lets go and the game's window works as it always did (the player's own on/off choice for it is
   kept untouched).
 
-API: `eqoa.player.stats`, `eqoa.hud.panel/text/frame/visible/hide/show`, `eqoa.text.localized`, `eqoa.windows.open`,
+API: `eqoa.player.stats`, `eqoa.hud.panel/text/frame/visible/hide/show`, `eqoa.text.localized`, `eqoa.actions.open_window`,
 `eqoa.options.toggle/get`, `eqoa.input.bind`, `eqoa.actions.toggle_stats_box`, `eqoa.events.on` (`hud.piece_requested`,
 `player.stats_changed`, `render`, `state.reset`), `eqoa.imgui`.

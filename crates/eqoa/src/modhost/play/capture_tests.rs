@@ -2274,14 +2274,14 @@ fn non_item_chat_command_windows_weapon_sets_and_spellbook() {
     };
 
     // Synthetic report guard via chat and command -> refused permission_denied
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.chat('/bug fake') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.batch({{kind='chat', text='/bug fake'}}) end");
     host.execute("assert(last_req == nil and last_err.code == 'permission_denied')").unwrap();
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.chat('/tell Alice #bug') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.batch({{kind='chat', text='/tell Alice #bug'}}) end");
     host.execute("assert(last_req == nil and last_err.code == 'permission_denied')").unwrap();
     run_lua(&mut p, "next_fn = function() return eqoa.actions.command('bug') end");
     host.execute("assert(last_req == nil and last_err.code == 'permission_denied')").unwrap();
     let sends_before = p.session.sends_lost;
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.chat('/say hello world') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.batch({{kind='chat', text='/say hello world'}}) end");
     assert!(p.session.sends_lost > sends_before);
 
     // open_window("summary") opens mode 12, then refuses second window while mode != 0

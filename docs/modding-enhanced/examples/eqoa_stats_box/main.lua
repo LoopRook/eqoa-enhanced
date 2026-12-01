@@ -130,7 +130,7 @@ eqoa.events.on("render", function()
                 + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings) then
             eqoa.imgui.SetCursorScreenPos(sx, sy)
             if eqoa.imgui.InvisibleButton("stats_box_button", sw, sh) then
-                eqoa.windows.open("summary")
+                eqoa.actions.open_window("summary")
             end
         end
         eqoa.imgui.End()

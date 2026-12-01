@@ -3540,7 +3540,7 @@ fn parse_batch_step(raw: Value) -> std::result::Result<ActionKind, (&'static str
         .trim()
         .to_ascii_lowercase();
     match kind.as_str() {
-        "assist" | "target_target" => Ok(ActionKind::Assist),
+        "assist" => Ok(ActionKind::Assist),
         "interact" => Ok(ActionKind::Interact),
         "open_loot" => Ok(ActionKind::OpenLoot {
             entity_id: parse_entity_id(step_field(&t, "entity_id", Some(1)))?,
@@ -4174,7 +4174,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         })?,
     )?;
 
-    for action_name in ["assist", "target_target"] {
+    for action_name in ["assist"] {
         let sym = format!("eqoa.actions.{action_name}");
         bind(
             lua,
@@ -4682,23 +4682,6 @@ fn install_non_item_actions(lua: &Lua) -> Result<()> {
                 }
                 _ => Err(("invalid_argument", "use_hotbar expects (slot) or (bar, slot)".into())),
             })
-        })?,
-    )?;
-
-    bind(
-        lua,
-        "actions",
-        "chat",
-        lua.create_function(|lua, (text, channel): (Value, Value)| {
-            if !channel.is_nil() {
-                return error(
-                    lua,
-                    "eqoa.actions.chat",
-                    "unsupported",
-                    "use eqoa.actions.command with the channel's slash command to select a channel",
-                );
-            }
-            enqueue_chat_line(lua, text, false)
         })?,
     )?;
 
@@ -5586,12 +5569,10 @@ mod tests {
             "eqoa.actions.target",
             "eqoa.actions.cycle_target",
             "eqoa.actions.assist",
-            "eqoa.actions.target_target",
             "eqoa.actions.interact",
             "eqoa.actions.attack",
             "eqoa.actions.cast",
             "eqoa.actions.use_hotbar",
-            "eqoa.actions.chat",
             "eqoa.actions.command",
             "eqoa.actions.autorun",
             "eqoa.actions.follow",
