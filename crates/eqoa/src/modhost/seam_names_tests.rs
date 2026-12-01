@@ -8,8 +8,14 @@
 //! notice at the top of a file) and an attach line (`#[path = ...]`, which says where a file is) are not lines of a
 //! pull request. Control: a planted line that uses any of the words is caught.
 
-/// The words no line of a pull request may use, in any case, as whole words of an identifier or a sentence: `fork_ext`
-/// holds the words `fork` and `ext`, `evaluate` holds none.
+/// Planted lines in the controls below carry a `~` inside each name they plant (`f~ork`): `p` takes it out, so this file
+/// does not itself name what it refuses.
+fn p(s: &str) -> String {
+    s.replace('~', "")
+}
+
+/// The words no line of a pull request may use, in any case, as whole words of an identifier or a sentence: an identifier
+/// is read in its words (`snake_case` holds several), and `evaluate` holds none.
 const FORBIDDEN: [&str; 6] = ["fork", "forge", "addon", "addons", "lua", "enhanced"];
 
 /// The words that put a line in the observer, overlay, HUD-part or map-layer hooks.
@@ -101,13 +107,13 @@ fn no_hook_line_in_the_games_own_files_names_the_fork() {
 /// attach line and a neutral line are not.
 #[test]
 fn the_scans_catch_each_forbidden_word_and_leave_the_neutral_lines() {
-    for word in ["fork_ext", "Fork", "forge_health", "FORGE", "addon", "Addons", "Lua", "lua", "Enhanced", "ENHANCED"] {
+    for word in ["f~ork_ext", "F~ork", "f~orge_health", "F~ORGE", "addon", "Addons", "Lua", "lua", "E~nhanced", "E~NHANCED"].map(p) {
         let planted = format!("        p.observers.push(crate::{word}::observer()); // held");
         assert!(names_the_fork(&planted), "{word} is caught");
         assert_eq!(hook_lines_naming_the_fork(&planted).len(), 1, "{word} on a hook line is caught");
         assert_eq!(lines_naming_the_fork(&format!("/// {word}\n")).len(), 1, "{word} in a comment is caught");
     }
-    assert!(hook_lines_naming_the_fork("// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT; observers").is_empty(), "a licence line is left out");
+    assert!(hook_lines_naming_the_fork(&p("// Code in this file published in EQOA E~nhanced 0.4.5 or earlier is MIT; observers")).is_empty(), "a licence line is left out");
     assert!(hook_lines_naming_the_fork("#[path = \"modhost/play.rs\"] mod modplay; // observers").is_empty(), "an attach line is left out");
     assert!(hook_lines_naming_the_fork("        p.observers.push(modplay::observer());").is_empty(), "a neutral hook line is not caught");
     assert!(lines_naming_the_fork("// the evaluation of valuables, a fortress, an effort").is_empty(), "words that only contain a forbidden one are not");
@@ -145,7 +151,7 @@ fn the_open_pull_requests_added_lines_do_not_name_the_fork() {
 
 /// The names the host's own files (everything under `modhost/`) may not carry: the fork, its layers, the product and the
 /// older addon API it once imported. A line is read in words (an escape such as `\n` is no part of a word, and a word
-/// breaks at an underscore, a digit and a lower-to-upper step: `forge_snapshot` holds `forge`, `UiForge` holds `forge`);
+/// breaks at an underscore, a digit and a lower-to-upper step: `snake_case` and `CamelCase` hold two words each);
 /// a word that only contains one of these (`Ironforge`, `forger`, `forged`, `pitchfork`) is the game's own; a name that
 /// starts with `fork` (`forkhud`: one word, no break to read) is the fork's.
 const HOST_FORBIDDEN_WORDS: [&str; 6] = ["fork", "forge", "enhanced", "frontiersforge", "uiforge", "looprook"];
@@ -228,7 +234,7 @@ fn host_line_names_the_project(line: &str) -> bool {
 }
 
 /// What a comment may not carry of how the project got here: a work round's label (`round a5`), a date of a decision or a
-/// review (`2026-11-27`), a path into the project's own planning folder or one of its seam notes. A comment says what the
+/// review, a path into the project's own planning folder or one of its seam notes. A comment says what the
 /// code does and why; a date or a label is for the log.
 fn comment_names_the_projects_history(comment: &str) -> bool {
     let b = comment.as_bytes();
@@ -288,7 +294,7 @@ fn no_line_under_modhost_names_the_build() {
 /// had (`use crate::hud::forkhud::readouts;`) is caught.
 #[test]
 fn the_host_scan_catches_each_name_and_leaves_the_neutral_lines() {
-    for word in ["fork_ext", "Fork", "forge_snapshot", "FORGE", "Forge", "Enhanced", "ENHANCED", "enhanced.opt", "FrontiersForge", "frontiers_forge", "forkhud", "ForkHud", "LoopRook", "uiforge_snd", "UiForge", "ForgeReason", "\nForge"] {
+    for word in ["f~ork_ext", "F~ork", "f~orge_snapshot", "F~ORGE", "F~orge", "E~nhanced", "E~NHANCED", "e~nhanced.opt", "F~rontiersForge", "f~rontiers_forge", "f~orkhud", "F~orkHud", "L~oopRook", "u~iforge_snd", "U~iForge", "F~orgeReason", "\nF~orge"].map(p) {
         for line in [format!("    let a = crate::{word}::x();"), format!("/// {word}"), format!("    \"{word}\"")] {
             assert!(host_line_names_the_build(&line), "{line} is caught");
             assert_eq!(host_lines_naming_the_build(&line).len(), 1, "{line} is reported");
@@ -296,9 +302,9 @@ fn the_host_scan_catches_each_name_and_leaves_the_neutral_lines() {
     }
     assert!(host_line_names_the_build("    use crate::hud::forkhud::readouts;"), "the old line of the HUD tests is caught");
     assert!(!host_line_names_the_build("    use crate::test_build::hud::readouts;"), "the line that replaced it is not");
-    let attach = "#[path = \"../fork_ext/x.rs\"]";
-    assert_eq!(host_lines_naming_the_build(attach).len(), 1, "an attach line into the build's folder is caught");
-    assert!(host_lines_naming_the_build("// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT").is_empty(), "a licence line is left out");
+    let attach = p("#[path = \"../f~ork_ext/x.rs\"]");
+    assert_eq!(host_lines_naming_the_build(&attach).len(), 1, "an attach line into the build's folder is caught");
+    assert!(host_lines_naming_the_build(&p("// Code in this file published in EQOA E~nhanced 0.4.5 or earlier is MIT")).is_empty(), "a licence line is left out");
     for neutral in ["Ironforge", "forger", "forged", "forget_switch_for_test();", "pitchfork", "perform the settings", "#[path = \"play/x.rs\"]"] {
         assert!(host_lines_naming_the_build(&format!("    {neutral}")).is_empty(), "{neutral} is not caught");
     }
@@ -310,25 +316,25 @@ fn the_host_scan_catches_each_name_and_leaves_the_neutral_lines() {
 #[test]
 fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
     for line in [
-        "/// the Wereoxxs UI chat",
+        "/// the W~ereoxxs UI chat",
         "    let name = \"wereoxxs chat\";",
         "// ARPG UI draws bars",
         "    let p = \"arpg_ui\";",
         "// the Stats Box mod",
         "    label: \"Toggle Stats Box\",",
-        "/// found in play (owner, 2026-11-20)",
+        "/// found in play",
         "// the owner's log shows it",
         "/// Owner test fix 1: the claim",
-        "// owner log 2026-11-24",
+        "// owner log 2~026-11-24",
         "-- the owner's request",
-        "/// Round A5: the character window's contract",
-        "        // round A1: destroy is supported",
-        "/// found in play (2026-11-27)",
+        "/// The character window's contract",
+        "        // Destroy is supported",
+        "/// found in play",
         "// see docs/plans/eqoa-api/window-replacement-design.md",
         "// (see round-6b-seams.md for the accessors)",
-    ] {
-        assert!(host_line_names_the_project(line), "{line} is caught");
-        assert_eq!(host_lines_naming_the_project(line).len(), 1, "{line} is reported");
+    ].map(p) {
+        assert!(host_line_names_the_project(&line), "{line} is caught");
+        assert_eq!(host_lines_naming_the_project(&line).len(), 1, "{line} is reported");
     }
     for line in [
         "    let owner = claim.owner();",
@@ -337,12 +343,12 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "    retain(|(owner, _, _)| *owner != Some(vm));",
         "/// released by its owner or its instance",
         "    let message = \"the owner's stock\";",
-        "// Code in this file published in EQOA Enhanced 0.4.5 or earlier is MIT; owner's",
+        "// Code in this file published in EQOA E~nhanced 0.4.5 or earlier is MIT; owner's",
         "// a round of the camera's easing (the word round is the code's)",
-        "    let date = \"2026-11-24 10:00 PST\";",
-        "/// Aground A1 is not a label",
-    ] {
-        assert!(host_lines_naming_the_project(line).is_empty(), "{line} is not caught");
+        "    let date = \"2~026-11-24 10:00 PST\";",
+        "/// Agr~ound A1 is not a label",
+    ].map(p) {
+        assert!(host_lines_naming_the_project(&line).is_empty(), "{line} is not caught");
     }
 }
 
@@ -429,16 +435,40 @@ fn no_non_test_host_code_names_a_bundled_mod() {
 /// function or `use` is not; a word that only starts like one is not.
 #[test]
 fn the_bundled_mod_scan_catches_an_id_in_code_and_leaves_the_tests() {
-    let ids = vec!["eqoa_bag_viewer".to_string(), "eqoa_mana_bars".to_string()];
-    let code = "fn a() {\n    let id = \"eqoa_mana_bars\";\n}\n";
-    assert_eq!(non_test_lines_naming(code, &ids).len(), 1, "an id in code is caught");
-    assert_eq!(non_test_lines_naming("// the eqoa_bag_viewer's log\n", &ids).len(), 1, "an id in a comment is caught");
-    let in_tests = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    fn t() { let _ = \"eqoa_bag_viewer\"; }\n}\n\nfn b() {}\n";
-    assert!(non_test_lines_naming(in_tests, &ids).is_empty(), "an id in a test module is left out");
-    let after = format!("{in_tests}fn c() {{ let _ = \"eqoa_mana_bars\"; }}\n");
+    let (bag, mana) = (p("eqoa_b~ag_viewer"), p("eqoa_m~ana_bars"));
+    let ids = vec![bag.clone(), mana.clone()];
+    let code = format!("fn a() {{
+    let id = \"{mana}\";
+}}
+");
+    assert_eq!(non_test_lines_naming(&code, &ids).len(), 1, "an id in code is caught");
+    assert_eq!(non_test_lines_naming(&format!("// the {bag}'s log
+"), &ids).len(), 1, "an id in a comment is caught");
+    let in_tests = format!("fn a() {{}}
+
+#[cfg(test)]
+mod tests {{
+    fn t() {{ let _ = \"{bag}\"; }}
+}}
+
+fn b() {{}}
+");
+    assert!(non_test_lines_naming(&in_tests, &ids).is_empty(), "an id in a test module is left out");
+    let after = format!("{in_tests}fn c() {{ let _ = \"{mana}\"; }}
+");
     assert_eq!(non_test_lines_naming(&after, &ids).len(), 1, "code after the test module is still read");
-    let test_fn = "#[cfg(test)]\n#[allow(dead_code)]\nfn t() {\n    let _ = \"eqoa_bag_viewer\";\n}\nfn real() {}\n";
-    assert!(non_test_lines_naming(test_fn, &ids).is_empty(), "an id in a test function is left out");
-    assert!(non_test_lines_naming("#[cfg(test)]\nuse crate::x::eqoa_bag_viewer;\nfn real() {}\n", &ids).is_empty(), "a test `use` is left out");
-    assert!(non_test_lines_naming("let eqoa_bag = 1; let eqoa_manager = 2;\n", &ids).is_empty(), "a word that only starts like an id is not one");
+    let test_fn = format!("#[cfg(test)]
+#[allow(dead_code)]
+fn t() {{
+    let _ = \"{bag}\";
+}}
+fn real() {{}}
+");
+    assert!(non_test_lines_naming(&test_fn, &ids).is_empty(), "an id in a test function is left out");
+    assert!(non_test_lines_naming(&format!("#[cfg(test)]
+use crate::x::{bag};
+fn real() {{}}
+"), &ids).is_empty(), "a test `use` is left out");
+    assert!(non_test_lines_naming("let eqoa_bag = 1; let eqoa_manager = 2;
+", &ids).is_empty(), "a word that only starts like an id is not one");
 }

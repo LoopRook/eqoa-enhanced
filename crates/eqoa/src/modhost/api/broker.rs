@@ -153,7 +153,7 @@ pub(crate) enum ActionKind {
     ActivateRow { win: WinTarget, row: usize },
     DialogAnswer { win: WinTarget, option: usize },
     /// `grants`: whether the mod holds `eqoa.actions.chat` and `eqoa.actions.command`, taken when queued, so
-    /// dispatch can judge the line the chat editor will send then (H1's rule, fix round 3 item 3).
+    /// dispatch can judge the line the chat editor will send then.
     InputText { win: WinTarget, text: String, submit: bool, grants: LineGrants },
     MenuCommand { win: WinTarget, command: String },
     /// `keep_target`: ask by the corpse's id and leave the player's target alone (`loot_by_id`).
@@ -525,7 +525,7 @@ struct VmBroker {
     pending_batch_events: VecDeque<(bool, BatchResultRecord)>,
     /// A stopped batch whose step was already on the wire: its terminal result waits for that step's
     /// server reply (request id, record), so the count it reports includes a late success (M2).
-    /// Every one still waiting (fix round 3 item 4b): a later stop never drops an earlier one's result.
+    /// Every one still waiting: a later stop never drops an earlier one's result.
     stopped_awaiting: Vec<(u64, BatchResultRecord)>,
     tokens: u32,
     last_refill_tick: u64,
@@ -1034,8 +1034,8 @@ impl BrokerState {
     }
 
     /// `Some(true)`: cancelled (it was never sent). `Some(false)`: already sent to the server, which cannot be
-    /// undone: nothing is cancelled, the request keeps waiting and its real result is delivered (round 7H,
-    /// as a stopped batch's sent step is). `None`: not pending.
+    /// undone: nothing is cancelled, the request keeps waiting and its real result is delivered
+    /// (as a stopped batch's sent step is). `None`: not pending.
     fn cancel(&mut self, req: RequestId) -> std::result::Result<Option<bool>, (&'static str, String)> {
         let now_tick = self.tick;
         let Some(vm_state) = self.vms.get_mut(&req.vm) else {
@@ -3905,7 +3905,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             name,
             "not_yet",
             Some(6),
-            "continuous controls come after the upstream PR (mod API plan, round 8)",
+            "continuous controls come after the upstream PR (a later API)",
         )?;
     }
     bind(
@@ -5690,7 +5690,7 @@ mod tests {
                 .load(format!("return assert(eqoa.capabilities.get('{sym}')).status"))
                 .eval()
                 .unwrap();
-            // a batch never fills detail: each step reports in its own action.result (round 7C fix M1)
+            // a batch never fills detail: each step reports in its own action.result
             let expected = if *field == "detail" { "unsupported" } else { "supported" };
             assert_eq!(status, expected, "{sym} must be {expected}");
         }
@@ -5804,7 +5804,7 @@ mod tests {
         crate::modhost::controls::reset_in_memory();
     }
 
-    /// Fix round 3 item 4b: two batches of one mod stopped while each had a step on the wire both report,
+    /// Two batches of one mod stopped while each had a step on the wire both report,
     /// each once, when their replies land; the second stop does not lose the first's result.
     #[test]
     fn round7c_every_stopped_batch_reports_its_late_reply() {

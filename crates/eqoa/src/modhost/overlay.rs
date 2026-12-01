@@ -1073,7 +1073,7 @@ pub(crate) fn asks_first_label(caps: &[String]) -> Option<String> {
     (!steps.is_empty()).then(|| format!("Asks you first: {}", steps.join(", ")))
 }
 
-/// What `eqoa.actions.input_text` grants, said plainly in Mods & Addons (fix round 4 item 3).
+/// What `eqoa.actions.input_text` grants, said plainly in Mods & Addons.
 pub(crate) const TEXT_BOXES_LABEL: &str = "Text boxes: can type into and submit the game's open text boxes";
 
 fn declares_dialog_actions(caps: &[String]) -> bool {

@@ -1,4 +1,4 @@
-//! Round 6 Part A native Lua bindings (`eqoa.quests.*`, `eqoa.mastery.*`, and later camera/windows).
+//! Native Lua bindings (`eqoa.quests.*`, `eqoa.mastery.*`, and later camera/windows).
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::{bind, describe, diagnose, error, record, require_capability, session};
 use crate::modhost::api::core::{CORE, View};

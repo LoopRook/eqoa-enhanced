@@ -1126,7 +1126,7 @@ pub(crate) fn activate_hidden_for_test(vm: u64, kind: TakeoverKind, target_id: u
         && try_accept_open(kind, Some(target_id), Some(target_id), None)
 }
 
-/// A clock seam: the live hidden session last used `idle` ago (round 7H pins the idle timeout through it).
+/// A clock seam: the live hidden session last used `idle` ago.
 #[cfg(test)]
 pub(crate) fn age_hidden_session_for_test(kind: TakeoverKind, idle: Duration) {
     with_state_mut(|s| {

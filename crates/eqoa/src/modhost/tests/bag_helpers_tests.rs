@@ -194,7 +194,7 @@ fn line1_sell_junk_sells_everything_marked_gear_included_except_what_is_worn_and
     assert_eq!(
         string(&lua, "B.result.text"),
         "Sold 5 junk items for 67 tunar; Kept 1 junk item: you are wearing it",
-        "fix round 2: the result line says the tunar total and the kept worn item"
+        "the result line says the tunar total and the kept worn item"
     );
     assert!(boolean(&lua, "B.result.ok == true"));
     assert!(boolean(&lua, "RELEASED[#RELEASED] == 'merchant'"), "the hidden session ends with the batch");
@@ -208,7 +208,7 @@ fn line1_sell_junk_sells_everything_marked_gear_included_except_what_is_worn_and
     run(&bad, JUNK_PACK);
     run(&bad, "B.start_sell_junk(); open_merchant({})");
     assert_eq!(int(&bad, "#steps_of(1)"), 6, "negative control: the worn ring would be sold");
-    // negative control (fix round 2): with the result line left as bags.lua set it, the player reads "Sold 5 of 5" only
+    // negative control: with the result line left as bags.lua set it, the player reads "Sold 5 of 5" only
     let bad = mutated(&[("B.result = {text = table.concat(parts, \"; \"), ok = ok}", "local _unused = 0")]);
     run(&bad, JUNK_PACK);
     run(&bad, "B.start_sell_junk(); open_merchant({}); batch_ends(5)");

@@ -543,7 +543,7 @@ fn a1_pass_waits_for_plain_play_and_is_refused_over_a_game_window() {
     assert_eq!(p.mode, 11);
 }
 
-// ---- fix round 1 (review findings 3, 4 and 5) ----
+// ---- (review findings 3, 4 and 5) ----
 
 #[test]
 fn a1_fix1_leaving_the_world_ends_every_mod_window_the_question_and_the_controller() {
@@ -1038,7 +1038,7 @@ fn a1_h1_a_quiet_sell_many_has_the_guards_of_an_asked_one() {
     host.execute("assert(closed[1].answer == 'not_asked' and closed[1].detail.skipped[1] == 'Bone Chip')").unwrap();
 }
 
-/// Round 2 of the stuck-input report: a game flag that is not a window (the target-info key still counted as held)
+/// A game flag that is not a window (the target-info key still counted as held)
 /// keeps play from being plain, mods lose their controller and their keys, and the refusal says which flag.
 #[test]
 fn a_flag_that_is_not_a_window_keeps_play_from_plain_and_the_refusal_names_it() {

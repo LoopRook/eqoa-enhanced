@@ -340,7 +340,7 @@ fn a12_project_entity_projects_the_point_the_game_puts_its_plate_at() {
     h.execute("local r,e = eqoa.camera.project_entity(7); assert(r==nil and e.code=='not_found')").unwrap();
 }
 
-// ---- fix round: finite results, quest marks and merc tags, guard negative control ----------------------------------
+// ---- finite results, quest marks and merc tags, guard negative control ----------------------------------
 
 #[test]
 fn a12_project_never_returns_a_value_that_is_not_a_number() {

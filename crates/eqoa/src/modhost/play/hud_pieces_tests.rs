@@ -1579,7 +1579,7 @@ fn a4_target_frame_demo_mod_off_by_default_and_replaces_target_when_enabled() {
 }
 
 // =========================================================================
-// 6. Fix round 1 regressions: H1 widescreen/tall Ui::end safety & M2 bar layouts
+// 6. Regressions: H1 widescreen/tall Ui::end safety & M2 bar layouts
 // =========================================================================
 
 #[test]

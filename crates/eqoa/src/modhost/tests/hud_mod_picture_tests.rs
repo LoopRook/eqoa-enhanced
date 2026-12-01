@@ -1,4 +1,4 @@
-//! Round 3 Picture tests and per-frame cost benchmark for the four HUD extra mods.
+//! Picture tests and per-frame cost benchmark for the four HUD extra mods.
 //!
 //! Each mod (`eqoa_stats_box`, `eqoa_target_of_target`, `eqoa_mana_bars`,
 //! `eqoa_hud_numbers`) is rendered through the native HUD layer into a real
@@ -545,7 +545,7 @@ fn target_plate_fade_and_name_clipping_match_native_drawing() {
     }
 }
 
-/// The capture's two group power gauges (the native Mana Bars of round 3). Since sync 
+/// The capture's two group power gauges. Since sync 
 /// upstream draws the group's power bars itself and the mod no longer does: they are cleared from
 /// the reference, so the blank-background check proves the mod draws nothing there.
 const MANA_GROUP_BANDS: [([f32; 4], &str, &str); 2] =
@@ -964,7 +964,7 @@ fn round_3_all_four_mods_per_frame_performance_benchmark() {
     let per_frame_millis = per_frame_micros / 1000.0;
 
     println!(
-        "Round 3 per-frame cost for all 4 bundled mods: {:.3} ms/frame ({:.1} µs/frame) across {} iterations",
+        "Per-frame cost for all 4 bundled mods: {:.3} ms/frame ({:.1} µs/frame) across {} iterations",
         per_frame_millis, per_frame_micros, iterations
     );
 
@@ -1064,7 +1064,7 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
         .unwrap();
     // Search's native editor still receives its own F2/F4-style controls; a key
     // another VM has bound must not trigger that VM's ordinary bound action. The two
-    // VMs have different keys (a key two mods share does one thing, round 7), and
+    // VMs have different keys, and
     // the probe is really bound (its row has the key; it fires with no editor up).
     tot.execute("other_hits=0;assert(eqoa.input.bind({id='editor_probe',default_key='y'},function() other_hits=other_hits+1 end));assert(eqoa.binds.get('editor_probe')=='y')").unwrap();
     let y = Key::Character("y".into());

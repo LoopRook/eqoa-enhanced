@@ -729,7 +729,7 @@ fn a11_a_held_fishing_window_keeps_the_meter_and_sends_the_games_cast() {
     assert!(!session_ok(&host, "fishing"));
 }
 
-// ---- fix round 2 ---------------------------------------------------------------------------------------------------------
+// ---- ---------------------------------------------------------------------------------------------------------
 
 fn merc_open_held(p: &mut Play, kind_mode: i32, host: &Host) {
     if kind_mode == crate::play::mercplay::ITEMS_MODE {
@@ -968,7 +968,7 @@ fn a11_r2_small_things() {
     assert!(sent(&mut p).is_empty());
 }
 
-// ---- fix round 3 ---------------------------------------------------------------------------------------------------------
+// ---- ---------------------------------------------------------------------------------------------------------
 
 /// HIGH 1: `Drop for Play` (`modplay::dropped`) must clear both A10 and A11 state on native (a bad merge had moved
 /// `mail_auction::dropped()` out of `dropped()` into a wasm stub). Negative control: without `mail_auction::dropped()` in

@@ -420,18 +420,22 @@ mod tests {
     use super::*;
     use crate::modhost::build_slots::{NEUTRAL, Scoped};
 
-    /// A host given no slots has no option rows for any mod; this build's slots give its five, with the ids and
-    /// defaults the options page reads.
+    /// A host's rows of the options page are what its slots list: none by default, the build's otherwise, in the
+    /// order and with the ids and defaults given.
     #[test]
-    fn a_host_with_no_slots_has_no_mod_rows_and_this_builds_has_its_five() {
+    fn a_host_has_the_option_rows_its_slots_list_and_none_by_default() {
+        use crate::modhost::build_slots::Slots;
         {
             let _empty = Scoped::new(NEUTRAL);
             assert!(default_toggles().is_empty(), "no slot, no rows");
-            assert_eq!(bundled_info("eqoa_mana_bars", "mana_bars"), None);
+            assert_eq!(bundled_info("demo_mod", "shown"), None);
         }
+        let _listed = Scoped::new(Slots {
+            toggles: &[("demo_mod", "shown", "Shown", 2001, true), ("demo_mod", "loud", "Loud", 2002, false)],
+            ..NEUTRAL
+        });
         let rows = default_toggles();
-        assert_eq!(rows.iter().map(|r| r.item_id).collect::<Vec<_>>(), [2001, 2002, 2003, 2004, 2005], "control: this build's rows");
-        assert_eq!(bundled_info("eqoa_mana_bars", "mana_bars"), Some((2002, "Mana Bars", true)));
-        assert_eq!(bundled_info("eqoa_target_of_target", "target_of_target"), Some((2001, "Target of Target", false)));
+        assert_eq!(rows.iter().map(|r| (r.item_id, r.current_value)).collect::<Vec<_>>(), [(2001, true), (2002, false)]);
+        assert_eq!(bundled_info("demo_mod", "loud"), Some((2002, "Loud", false)));
     }
 }

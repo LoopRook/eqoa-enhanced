@@ -273,9 +273,9 @@ fn install_event_fields(lua: &mlua::Lua) {
         }
     }
     // The press as the game names it, the modifiers held written before the key
-    // ("ctrl+u"): what a key binding is matched by (round 7).
+    // ("ctrl+u"): what a key binding is matched by.
     crate::modhost::api::describe(lua, "eqoa.events.input.key.data.combo", "supported", Some(7), "");
-    // Which modifiers were held at a press or a wheel step (added with the Bag Viewer's multi-select, round 8)
+    // Which modifiers were held at a press or a wheel step
     for event in ["pointer.pressed", "pointer.wheel"] {
         for field in ["ctrl", "shift", "alt"] {
             crate::modhost::api::describe(lua, &format!("eqoa.events.{event}.data.{field}"), "supported", Some(8), "");

@@ -548,7 +548,7 @@ fn a6_a_link_in_a_chat_line_opens_the_games_item_card() {
     assert_eq!(a, b, "as a click on the link asks it");
 }
 
-// ---- fix round ----
+// ---- review fixes ----
 
 #[test]
 fn a6_a_pad_press_opens_the_games_line_with_its_soft_keyboard_and_never_a_mod_line() {

@@ -475,7 +475,7 @@ fn a9_trade_mod_takes_its_windows_again_after_zoning() {
     assert!(window_takeover::is_taken(TakeoverKind::TradeAsk), "and on world.entered");
 }
 
-// ---- real input on the Trade window (the fix round after the mods review) ----
+// ---- real input on the Trade window ----
 
 fn window_ptr(name_part: &str) -> Option<*mut sys::ImGuiWindow> {
     unsafe {

@@ -1,4 +1,4 @@
-//! Round 7H: the last corrections before the `eqoa/1` freeze (the D2 spec pass's list), the parts that need
+//! The last corrections before the `eqoa/1` freeze (the D2 spec pass's list), the parts that need
 //! no `Play`: descriptors that were missing, a record without its fields, the names a failure reports, the
 //! sequence numbers of a core-side loss, and the low items. The `Play`-driven items are in
 //! `modhost/play/api_corrections_play_tests.rs`.
@@ -199,7 +199,7 @@ fn round7h_low_no_argument_functions_refuse_an_argument() {
     .unwrap();
 }
 
-/// Fix round 1, item 5: the hidden session's idle timeout the spec quotes, 15 seconds (scope `own`), pinned
+/// The hidden session's idle timeout the spec quotes, 15 seconds (scope `own`), pinned
 /// through a clock seam: still open after 14.9 s without use, ended at 15 s.
 #[test]
 fn round7h_fix5_hidden_session_idle_timeout_is_15_seconds() {

@@ -825,7 +825,7 @@ fn a10_dead_or_out_of_the_world_nothing_is_sent() {
     assert!(crate::modhost::api::mail_auction::current_mail().is_none() && crate::modhost::api::mail_auction::current_auction().is_none());
 }
 
-// ---- the fix round (review of ) ----
+// ---- review fixes ----
 
 fn live_rig() -> (Play, Host) {
     // the play fixture sets the feature word itself, so the live word is set after it is made
@@ -1435,7 +1435,7 @@ mod mods {
         }
     }
 
-    // ---- the fix round: the real mods, real clicks and keys, the real game state behind them ----
+    // ---- review fixes: the real mods, real clicks and keys, the real game state behind them ----
 
     /// The window pixels of a thing the Bag Viewer drew, read from its own tables.
     fn bv_point(r: &Rig, expr: &str) -> (f64, f64) {
@@ -1798,7 +1798,7 @@ mod mods {
         assert!(confirm::is_open(), "the same item asks now");
     }
 
-    // ---- the recheck fix round (N1, N3, N4, N5) ----
+    // ---- the recheck ----
 
     fn taken_bank(r: &Rig) -> String {
         state_of(r, "return tostring(eqoa.windows.taken('bank'))")

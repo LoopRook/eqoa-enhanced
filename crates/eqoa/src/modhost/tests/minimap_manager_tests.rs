@@ -1065,19 +1065,19 @@ fn round4c_frame_time_with_all_map_mods_in_a_busy_world_body() {
     // the disc's own HUD art when `$EQOA_ISO` is set (the frame, the font): the real minimap chrome
     let real_art = crate::map::extension::use_real_ui(true);
     eprintln!("R4C art: {}", if real_art { "the disc's UI.CSF and SUPPORT atlas" } else { "stand-in (no disc)" });
-    // the round 3 HUD mods still bundled (the stats window mod was the fourth until it left the bundle on )
+    // the first HUD mods still bundled (the stats window mod was the fourth until it left the bundle)
     const ROUND3: [&str; 3] = ["eqoa_target_of_target", "eqoa_mana_bars", "eqoa_hud_numbers"];
     const ROUND4: [&str; 3] = ["eqoa_creature_journal", "eqoa_map_search", "eqoa_round_minimap"];
     let mut results = Vec::new();
     let configs: [(&str, Vec<&str>); 8] = [
         ("stock square minimap, no mods (native baseline)", vec![]),
-        ("round 3 mods (3)", ROUND3.to_vec()),
+        ("first mods (3)", ROUND3.to_vec()),
         ("creature journal", vec!["eqoa_creature_journal"]),
         ("journal + map search", vec!["eqoa_creature_journal", "eqoa_map_search"]),
         ("round minimap, pointer away", vec!["eqoa_round_minimap"]),
         ("round minimap, pointer on circle", vec!["eqoa_round_minimap"]),
-        ("round 4 mods (3)", ROUND4.to_vec()),
-        ("round 3 (4) + round 4 (3)", ROUND3.iter().chain(ROUND4.iter()).copied().collect()),
+        ("second mods (3)", ROUND4.to_vec()),
+        ("first (4) + second (3)", ROUND3.iter().chain(ROUND4.iter()).copied().collect()),
     ];
     for (label, packages) in configs {
         let on = packages.contains(&"eqoa_round_minimap");

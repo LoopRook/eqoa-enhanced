@@ -233,7 +233,7 @@ fn a5_character_masteries_tab_holds_a_session_and_buys_and_refunds() {
 }
 
 /// The skill list arrives between two frames with no `mastery.changed` (a fast server): the tab, which showed "waiting",
-/// shows it. Negative control: before the list, no skill row exists; the fix round's old code cached the empty answer and
+/// shows it. Negative control: before the list, no skill row exists; the old code cached the empty answer and
 /// kept waiting for ever (the rows never appeared).
 #[test]
 fn a5_character_masteries_tab_picks_up_a_list_that_arrives_between_frames() {

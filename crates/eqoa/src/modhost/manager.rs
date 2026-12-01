@@ -1050,7 +1050,7 @@ impl Manager {
         let (allowed, update) = match self.disclosures.get(&addon.id) {
             Some(old) if old.allows(&new) => return requested,
             // A bundled package exactly as a release of this client shipped it carries that release's own
-            // grants: re-adopted silently, the player's choice kept (fix round 3 item 5).
+            // grants: re-adopted silently, the player's choice kept.
             Some(_)
                 if crate::modhost::build_slots::is_shipped(
                     &addon.id,
@@ -1061,7 +1061,7 @@ impl Manager {
             {
                 (true, Some(new))
             }
-            // The player's off stays off: its new labels show, with nothing to accept (fix round 3 item 4a).
+            // The player's off stays off: its new labels show, with nothing to accept.
             _ if !requested => return false,
             Some(old) => {
                 let mut blocked = old.clone();
@@ -2544,7 +2544,7 @@ mod tests {
         }));
     }
 
-    /// Fix round 3 item 4a: a mod the player turned off that widens its grants just shows its new labels and
+    /// A mod the player turned off that widens its grants just shows its new labels and
     /// stays off: no "permissions changed" line and no blocked record, so enabling it later is one click.
     #[test]
     fn round7c_disabled_mod_widening_its_grants_gets_no_permissions_line() {
@@ -2601,7 +2601,7 @@ mod tests {
         })
     }
 
-    /// Fix round 3 item 5: a bundled package whose files are the shipped ones re-adopts the wider grants a new
+    /// A bundled package whose files are the shipped ones re-adopts the wider grants a new
     /// release gives it, silently, and stays as the player had it; the same package with an edited file, or a
     /// third-party package borrowing a bundled id, is asked again like any other.
     #[test]
@@ -2694,7 +2694,7 @@ mod tests {
         fs::write(folder.join("evil.lua"), "-- not shipped\n").unwrap();
     }
 
-    /// Fix round 4 item 1: the exemption holds only for the exact shipped package, at the bundled install
+    /// The exemption holds only for the exact shipped package, at the bundled install
     /// location, with exactly the shipped files, and with discovery's manifest and entry among them.
     #[test]
     fn round7c_bundled_exemption_only_for_the_exact_shipped_package() {
@@ -2725,7 +2725,7 @@ mod tests {
         );
     }
 
-    /// Fix round 4 item 2: an older build that toggles one package (Q) leaves every other package's record
+    /// An older build that toggles one package (Q) leaves every other package's record
     /// standing, so another package (P) that widens its grants in an update is still asked again.
     #[test]
     fn round7c_older_build_toggle_keeps_other_packages_records() {
@@ -3081,7 +3081,7 @@ mod tests {
         crate::modhost::api::broker::reset_all_for_test();
     }
 
-    /// Round 7 Part C fix M4: the eight events the manager's own work emits, each driven through its production
+    /// The eight events the manager's own work emits, each driven through its production
     /// caller: enabling (a mod's first frame), a frame, the settings page, a texture made from memory that
     /// succeeds and one that fails, a write to a declared shared file, a declared command sent between mods,
     /// and disabling.
@@ -3173,7 +3173,7 @@ mod tests {
                 assert(seen['shared.changed'].data.path == 'data/journal.json', seen['shared.changed'].data.path)
                 assert(seen['resource.ready'].data.kind == 'texture')
                 assert(seen['resource.failed'].data.kind == 'texture')
-                -- round 7H: the function that made the texture, a name the registry has
+                -- The function that made the texture, a name the registry has
                 assert(seen['resource.failed'].data.error.capability == 'eqoa.textures.rgba', seen['resource.failed'].data.error.capability)
                 event_fields(seen, manager_events)
             "#,

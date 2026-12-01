@@ -106,7 +106,7 @@ pub(in crate::modhost) struct Disclosure {
     replaces: Vec<String>,
     permissions: Vec<String>,
     pub(in crate::modhost) blocked: bool,
-    /// The package's enabled-flag key in `state.json`, so staleness is judged per package (fix round 4
+    /// The package's enabled-flag key in `state.json`, so staleness is judged per package (fix
     /// item 2); none in records an earlier build of this branch wrote.
     key: Option<String>,
 }
@@ -507,7 +507,7 @@ impl Storage {
             .join("state.json"))
     }
 
-    /// The disclosures beside `state.json` (build round 7c, fix round 3): `state.json` keeps exactly the two
+    /// The disclosures beside `state.json`: `state.json` keeps exactly the two
     /// keys 0.6.0 and earlier write and accept, so a player can go back to an older build and keep every
     /// enable; the authority each enable was given under lives in this build-owned file.
     fn disclosures_path(&self) -> Result<PathBuf, String> {
@@ -904,7 +904,7 @@ mod tests {
         fs::write(state, serde_json::to_vec(&json!({"schemaVersion": 1, "enabled": enabled})).unwrap()).unwrap();
     }
 
-    /// Fix round 3 item 1: a downgrade reads what this build wrote, and this build reads what 0.6.0 wrote.
+    /// A downgrade reads what this build wrote, and this build reads what 0.6.0 wrote.
     #[test]
     fn round7c_state_json_stays_compatible_with_0_6_0_both_ways() {
         let s = Scratch::new();

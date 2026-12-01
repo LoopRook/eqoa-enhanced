@@ -1,4 +1,4 @@
-//! Round 7H: the last corrections before the `eqoa/1` freeze, driven from a `Play` through the action broker
+//! The last corrections before the `eqoa/1` freeze, driven from a `Play` through the action broker
 //! as a mod's key press would (items 1, 2, 5, 6 and 7 of the D2 list).
 use super::*;
 use crate::modhost::api::broker as action_broker;
@@ -194,7 +194,7 @@ fn round7h_assign_ability_memorizes_a_learned_ability_and_refuses_one_on_a_slot_
 }
 
 /// Item 7: the game asks Yes/No before dropping a quest (`questlog.rs`, word 574) and before buying or
-/// refunding a Class Mastery skill (`classmastery.rs`, words 1663/1664 and 1665/1666). Round 7H made these
+/// refunding a Class Mastery skill (`classmastery.rs`, words 1663/1664 and 1665/1666). The last corrections before the freeze made these
 /// `not_yet` for native mods until the player's own answer could be asked for; since rounds A1 and A5 each asks the
 /// player first (the client's own question, `confirm.rs`), so they are supported and send nothing on their own.
 /// The game never asks before Unmemorize All (`spellbook.rs`, the menu's 0x0809_0000), so `unmemorize_all` stays
@@ -231,7 +231,7 @@ fn round7h_7_steps_the_game_confirms_never_send_on_their_own() {
     done(&host);
 }
 
-// ---- Fix round 1 ----
+// ---- more corrections ----
 
 const BOX: &str = "local w = eqoa.windows.find('confirm'); ";
 

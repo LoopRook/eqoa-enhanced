@@ -513,7 +513,7 @@ pub fn capture_key(
     mod_row_capture(capture, note, row, &key_name, cues)
 }
 
-// ---- keys in common between mods and the game (round 7) --------------------------------
+// ---- keys in common between mods and the game --------------------------------
 //
 // One press does one thing. THE RULE, decided here and nowhere else:
 //   * A key is a NAME: the modifiers held written before the key (`binds::combo_name`, then
@@ -1976,19 +1976,19 @@ mod.eqoa_map_search.clear=f4
         reset_in_memory();
     }
 
-    /// A host given no slots knows no mod's key: the build's older key names are not migrated and its saved F4 is
-    /// not taken back (only the manager's F10 is the host's own). The control: the same input with this build's slots.
+    /// A host moves only the older key names and takes back only the keys its slots list, and the manager's own F10: with
+    /// no slots nothing is migrated and nothing but the manager's is taken back; with a build's list, its pairs move.
     #[test]
-    fn a_host_with_no_slots_migrates_no_older_key_and_takes_back_only_the_managers() {
-        use crate::modhost::build_slots::{NEUTRAL, Scoped};
-        let legacy = b"key.map_search=f8
-key.stats_box=j
+    fn a_host_moves_the_older_keys_and_takes_back_the_keys_its_slots_list_and_no_others() {
+        use crate::modhost::build_slots::{NEUTRAL, Scoped, Slots};
+        let legacy = b"key.demo_open=f8
+key.demo_stop=f9
 key.jump=space
 ";
         let migrate = || {
             let mut writes = Vec::new();
             migrate_key_text(legacy, b"", |name, bytes| {
-                writes.push((name.to_string(), bytes.to_vec()));
+                writes.push((name.to_string(), String::from_utf8_lossy(bytes).into_owned()));
                 Ok(())
             })
             .unwrap();
@@ -1998,10 +1998,20 @@ key.jump=space
             let _empty = Scoped::new(NEUTRAL);
             assert!(migrate().is_empty(), "no slot, no migration: nothing is written");
             assert_eq!(key_taken_by_the_game(MANAGER_ADDON, MANAGER_ID), Some("f10"), "the manager's is the host's");
-            assert_eq!(key_taken_by_the_game("any_mod", "clear"), None);
+            assert_eq!(key_taken_by_the_game("demo_mod", "clear"), None);
         }
-        crate::modhost::build_slots::use_test_build();
-        assert!(!migrate().is_empty(), "control: this build's slots migrate its older keys");
-        assert!(key_taken_by_the_game("eqoa_map_search", "clear").is_some(), "control: and list a key the game took");
+        let _listed = Scoped::new(Slots {
+            legacy_keys: &[("key.demo_open=", "mod.demo_mod.open="), ("key.demo_stop=", "mod.demo_mod.clear=")],
+            keys_taken: &[("demo_mod", "clear", "f4")],
+            ..NEUTRAL
+        });
+        let writes = migrate();
+        assert_eq!(writes.len(), 2, "the destination and the cleaned older file");
+        assert!(writes[0].1.contains("mod.demo_mod.open=f8
+") && writes[0].1.contains("mod.demo_mod.clear=f9
+"), "{writes:?}");
+        assert!(writes[1].1.contains("key.jump=space") && !writes[1].1.contains("key.demo_open"), "{writes:?}");
+        assert_eq!(key_taken_by_the_game("demo_mod", "clear"), Some("f4"), "the build's list is read");
+        assert_eq!(key_taken_by_the_game("demo_mod", "open"), None, "and only what it lists");
     }
 }

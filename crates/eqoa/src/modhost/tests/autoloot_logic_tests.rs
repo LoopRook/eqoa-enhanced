@@ -382,7 +382,7 @@ fn creatures_you_hit_are_followed_every_tenth_of_a_second_and_the_idle_poll_stay
     assert_eq!(int(&lua, "B.poll_count"), base + 1);
 }
 
-// ---- Auto-loot fix round 1 ------------------------------------------------------------------------------
+// ---- ------------------------------------------------------------------------------
 
 #[test]
 fn autoloot_fix1_attempts_that_never_opened_the_corpse_do_not_use_up_the_retries() {
@@ -531,7 +531,7 @@ fn autoloot_a_corpse_the_player_closed_is_left_alone_even_with_full_bags() {
     assert_eq!(int(&lua, "#OPENS"), 1);
 }
 
-// ---- Auto-loot fix round 2 ------------------------------------------------------------------------------
+// ---- ------------------------------------------------------------------------------
 
 /// The pack is already full when Take all runs: the server cannot move anything, and the client's answer to the take is
 /// "did not change the corpse" (`ok = nil`), a refusal (`ok = false`) or the take refused at once.

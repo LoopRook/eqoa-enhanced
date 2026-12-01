@@ -1,4 +1,4 @@
-//! Round 7 Part D2: the author documentation against the running client.
+//! The author documentation against the running client.
 //!
 //! * Every fenced `lua` block in `docs/modding/GETTING-STARTED.md`, and the template mod, runs in a
 //!   real `eqoa/1` host (the production install path, a world published from a `Play`, an ImGui
@@ -547,7 +547,7 @@ fn docs_readers_find_names_and_blocks() {
     assert_eq!(section("# A\nx\n## ImGui is here\nBegin\n### sub\nEnd\n## Next\nno\n", "ImGui"), "Begin\n### sub\nEnd\n");
 }
 
-// ---- limits (review round 1) --------------------------------------------------------------------
+// ---- limits --------------------------------------------------------------------
 
 fn source(relative: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(relative);

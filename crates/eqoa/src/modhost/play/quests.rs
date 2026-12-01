@@ -1,4 +1,4 @@
-//! Round 6 Part A native state capture: quests and class mastery (plus camera and windows in subsequent steps).
+//! Native state capture: quests and class mastery (plus camera and windows in subsequent steps).
 use super::Play;
 use crate::modhost::api::core::{CORE, Core, MasteryFlags, View, changed_fields};
 use crate::modhost::api::window_kinds;
@@ -984,7 +984,7 @@ fn node_json(play: &Play) -> Option<Json> {
     })
 }
 
-/// Populates Round 6 Part A fields into `view` during initial / full `native_view` build.
+/// Populates the quest and mastery fields into `view` during initial / full `native_view` build.
 pub(super) fn populate_view(
     play: &Play,
     walker: Option<&crate::walker::Walker>,
@@ -1065,7 +1065,7 @@ pub(super) fn capture_quests(play: &Play) {
     });
 }
 
-/// Incremental per-frame refresh for Round 6 Part A state (zero allocations when unchanged).
+/// Incremental per-frame refresh for the quest and mastery state (zero allocations when unchanged).
 pub(super) fn refresh(play: &Play, walker: Option<&crate::walker::Walker>) {
     // 1. Quests (also catches direct mutations to play.quests outside 0x007C/0x007D)
     let qh = quests_hash(play);
