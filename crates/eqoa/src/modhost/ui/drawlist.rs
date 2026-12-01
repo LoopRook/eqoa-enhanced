@@ -82,7 +82,7 @@ pub(super) fn install(lua: &mlua::Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>
         for pair in index.pairs::<String, mlua::Value>() {
             let (name, value) = pair?;
             if value.is_function() {
-                crate::modhost::api::describe(lua, &format!("ImDrawList.{name}"), "supported", "");
+                crate::modhost::api::describe(lua, &format!("ImDrawList.{name}"));
             }
         }
     }

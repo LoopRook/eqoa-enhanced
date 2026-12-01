@@ -851,9 +851,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             "id name race_id race_name class_id class_name level world_id position",
         ),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

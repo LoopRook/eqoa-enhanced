@@ -274,33 +274,6 @@ fn reference_host(body: impl FnOnce(&Host)) {
     body(&host);
 }
 
-#[test]
-fn no_planned_row_names_a_closed_round_or_part() {
-    crate::modhost::big_stack(|| {
-        reference_host(|host| {
-            host.execute(
-                r#"
-                local caps = eqoa.capabilities
-                assert(caps.get('ImGui.BeginTooltip').status ~= 'unknown', 'bridge refusals are listed')
-                local stale = {}
-                for _, row in ipairs(caps.list('')) do
-                    if row.status == 'not_yet' then
-                        local r = row.reason or ''
-                        local closed = false
-                        for n = 1, 7 do closed = closed or r:find('round ' .. n, 1, true) ~= nil end
-                        if closed or r:find('Part %u') or not (r:find('plan', 1, true) or r:find('upstream PR', 1, true)) then
-                            stale[#stale + 1] = row.path .. ': ' .. r
-                        end
-                    end
-                end
-                assert(#stale == 0, #stale .. ' stale planned rows:\n' .. table.concat(stale, '\n'))
-                "#,
-            )
-            .unwrap();
-        });
-    });
-}
-
 const INSPECT_REFUSALS: &str = r#"
                 local function member(path)
                     -- eqoa's modules are reached through its own lookup; ImGui and the rest are plain tables
@@ -319,9 +292,9 @@ const INSPECT_REFUSALS: &str = r#"
                 -- nil plus an Error whose code is the declared code and whose message is the described reason.
                 function inspect_refusals(invoke)
                 local issues, checked, names = {}, 0, {}
-                for _, row in ipairs(eqoa.capabilities.list('')) do
-                    local fn = (row.status == 'not_yet' or row.status == 'unsupported')
-                        and not row.path:find(':', 1, true) and member(row.path)
+                for _, path in ipairs(declared_refusal_paths()) do
+                    local row = {path = path}
+                    local fn = not path:find(':', 1, true) and member(path)
                     if type(fn) == 'function' then
                         checked = checked + 1
                         names[#names + 1] = row.path
@@ -333,15 +306,13 @@ const INSPECT_REFUSALS: &str = r#"
                             bad('raised ' .. tostring(value))
                         elseif not code then
                             bad('has no declared refusal')
-                        elseif (row.status == 'not_yet') ~= (code == 'not_yet') then
-                            bad('declared code ' .. code .. ' but status ' .. row.status)
                         elseif shape == 'native' then
                             if n ~= 2 or value ~= nil or type(second) ~= 'table' then
                                 bad(n .. ' values, ' .. type(value) .. ', ' .. type(second) .. '; want nil and an Error')
                             elseif second.code ~= code then
                                 bad('code ' .. tostring(second.code) .. ' but declared ' .. code)
-                            elseif second.message ~= row.reason then
-                                bad('message ' .. tostring(second.message) .. ' but reason ' .. tostring(row.reason))
+                            elseif type(second.message) ~= 'string' or second.message == '' then
+                                bad('no message')
                             end
                         else
                             bad('unknown shape ' .. tostring(shape))
@@ -354,22 +325,7 @@ const INSPECT_REFUSALS: &str = r#"
 
 /// Every callable that refuses on the reference host, by name: a refusal added, removed or turned into a real
 /// binding changes this list on purpose.
-const EXPECTED_REFUSING_CALLABLES: &str = "ImGui.BeginItemTooltip ImGui.BeginTooltip ImGui.EndTooltip \
-ImGui.GetForegroundDrawList ImGui.GetMousePos ImGui.GetMousePosOnOpeningCurrentPopup \
-ImGui.GetMouseWheel ImGui.IsMouseClicked ImGui.IsMouseDoubleClicked ImGui.IsMousePosValid \
-ImGui.PopItemWidth ImGui.PopStyleVar ImGui.PushItemWidth ImGui.PushStyleVar \
-ImGui.ResetMouseDragDelta ImGui.SetMouseCursor ImGui.SetMousePos ImGui.SetNextWindowFocus ImGui.SetWindowFocus \
-eqoa.actions.buttons eqoa.actions.look eqoa.actions.move eqoa.fonts.default eqoa.fonts.game \
-eqoa.fonts.load eqoa.fonts.release eqoa.hud.hidden_by eqoa.hud.hide eqoa.hud.show eqoa.icons.class \
-eqoa.icons.disposition eqoa.icons.info eqoa.icons.resource eqoa.icons.ui eqoa.imgui.BeginItemTooltip \
-eqoa.imgui.BeginTooltip eqoa.imgui.EndTooltip eqoa.imgui.GetForegroundDrawList \
-eqoa.imgui.GetMousePos eqoa.imgui.GetMousePosOnOpeningCurrentPopup eqoa.imgui.GetMouseWheel \
-eqoa.imgui.IsMouseClicked eqoa.imgui.IsMouseDoubleClicked eqoa.imgui.IsMousePosValid \
-eqoa.imgui.PopItemWidth eqoa.imgui.PopStyleVar eqoa.imgui.PushItemWidth \
-eqoa.imgui.PushStyleVar eqoa.imgui.ResetMouseDragDelta eqoa.imgui.SetMouseCursor eqoa.imgui.SetMousePos \
-eqoa.imgui.SetNextWindowFocus eqoa.imgui.SetWindowFocus eqoa.map.images eqoa.map.load_image \
-eqoa.sound.is_playing eqoa.sound.load eqoa.sound.play eqoa.sound.release eqoa.sound.set_volume eqoa.sound.stop \
-eqoa.textures.load eqoa.textures.release eqoa.textures.rgba";
+const EXPECTED_REFUSING_CALLABLES: &str = "eqoa.fonts.default eqoa.fonts.load eqoa.fonts.release \neqoa.hud.hidden_by eqoa.hud.hide eqoa.hud.show eqoa.icons.class eqoa.icons.disposition eqoa.icons.info \neqoa.icons.resource eqoa.icons.ui eqoa.sound.is_playing eqoa.sound.load eqoa.sound.play eqoa.sound.release \neqoa.sound.set_volume eqoa.sound.stop eqoa.textures.load eqoa.textures.release eqoa.textures.rgba";
 
 fn install_refusal_inspector(host: &Host) {
     let declared = host
@@ -380,6 +336,11 @@ fn install_refusal_inspector(host: &Host) {
         })
         .unwrap();
     host.lua.globals().set("declared_refusal", declared).unwrap();
+    let all = host
+        .lua
+        .create_function(|lua, ()| lua.create_sequence_from(crate::modhost::api::declared_refusal_paths()))
+        .unwrap();
+    host.lua.globals().set("declared_refusal_paths", all).unwrap();
     host.execute(INSPECT_REFUSALS).unwrap();
 }
 
@@ -401,7 +362,7 @@ fn every_refusing_member_reports_its_status_through_its_call() {
             let paths: String = host.lua.globals().get("refusing_paths").unwrap();
             eprintln!("refusing members checked through their call: {checked}");
             let expected: Vec<&str> = EXPECTED_REFUSING_CALLABLES.split_whitespace().collect();
-            assert_eq!(expected.len(), 64, "the pinned list holds every refusing callable");
+            assert_eq!(expected.len(), 20, "the pinned list holds every refusing callable");
             assert_eq!(paths.split_whitespace().collect::<Vec<_>>(), expected, "refusing callables by name");
             assert_eq!(checked as usize, expected.len(), "refusing callables by count");
         });
@@ -416,11 +377,11 @@ fn refusal_checker_detects_wrong_codes_and_missing_values() {
             host.execute(
                 r#"
                 local issues = inspect_refusals(function(path, fn)
-                    if path == 'eqoa.actions.move' then
+                    if path == 'eqoa.sound.play' then
                         local _, second = fn()
                         return true, nil, {code='permission_denied', message=second.message}
                     end
-                    if path == 'eqoa.map.images' then return true, nil end
+                    if path == 'eqoa.textures.load' then return true, nil end
                     return pcall(fn)
                 end)
                 assert(#issues == 2, 'expected two malformed returns to be caught; found ' .. #issues)

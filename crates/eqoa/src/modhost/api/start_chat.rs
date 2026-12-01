@@ -340,9 +340,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.windows.LinkOffer", "seq name list key"),
         ("eqoa.chat.ChatLink", "start len name id"),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

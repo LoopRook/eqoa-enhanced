@@ -622,9 +622,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             "id skill_id parent_key name title category cost text known owned level_required points_spent_required minimum_stats",
         ),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

@@ -443,10 +443,9 @@ fn native_capabilities_are_probeable_and_stubs_diagnose_even_when_caught() {
         assert(eqoa.api == 'eqoa/1')
         assert(eqoa.capabilities.has('eqoa.capabilities.get'))
         assert(eqoa.capabilities.get('eqoa.camera.get').status == 'supported')
-        assert(eqoa.capabilities.get('eqoa.actions.move').status == 'not_yet')
+        assert(eqoa.capabilities.get('eqoa.actions.move').status == 'unknown')
         assert(eqoa.capabilities.get('eqoa.no_such_symbol').status == 'unknown')
-        local v,e = eqoa.actions.move()
-        assert(v == nil and e.code == 'not_yet')
+        assert(eqoa.actions.move == nil) -- not a name of the API: nil, with a diagnostic naming it
         local ok = pcall(function() return eqoa.player.misspelled end)
         assert(ok)
     "#,
@@ -1790,41 +1789,34 @@ fn only_payload_free_events_can_have_a_nil_record() {
 }
 
 #[test]
-fn refusing_members_report_the_same_capability_as_their_call() {
+fn a_capability_is_supported_or_unknown_and_has_only_path_status_children() {
     let host = Host::new().unwrap();
     host.execute(
         r#"
         local caps = eqoa.capabilities
-        local result, err = eqoa.actions.move()
-        local d = caps.get('eqoa.actions.move')
-        assert(result == nil and d.status == err.code and d.reason == err.message)
-        assert(d.reason:find('upstream PR', 1, true), d.reason)
-        assert(caps.get('eqoa.actions').status == 'partial')
         assert(caps.get('eqoa.capabilities').status == 'supported')
-        -- a Capability has exactly these fields: no `round` (the work-round number was removed; `revision` says what it did)
-        local fields = {}
-        for _, path in ipairs({'eqoa.inventory.get', 'eqoa.windows.takeover', 'eqoa.entities.Entity.npc_flags', 'eqoa.files.list', 'eqoa.actions.move', 'eqoa.actions', 'no.such.name'}) do
+        -- a Capability has exactly these fields: no `round`, no `revision` (that is `eqoa.revision`), no `reason`
+        for _, path in ipairs({'eqoa.inventory.get', 'eqoa.windows.takeover', 'eqoa.entities.Entity.npc_flags', 'eqoa.files.list', 'eqoa.actions', 'no.such.name'}) do
             local keys = {}
             for key in pairs(caps.get(path)) do keys[#keys + 1] = key end
             table.sort(keys)
-            fields[#fields + 1] = table.concat(keys, ' ')
-            assert(caps.get(path).round == nil, path)
+            assert(table.concat(keys, ' ') == 'children path status', path .. ': ' .. table.concat(keys, ' '))
         end
-        for _, joined in ipairs(fields) do
-            assert(joined == 'children path revision status' or joined == 'children path reason revision status', joined)
-        end
-        for _, row in ipairs(caps.list('eqoa.files')) do assert(row.round == nil and row.revision ~= nil, row.path) end
+        assert(caps.get('eqoa.actions').status == 'supported')
+        assert(caps.get('no.such.name').status == 'unknown' and not caps.has('no.such.name'))
+        assert(type(eqoa.revision) == 'number')
+        for _, row in ipairs(caps.list('')) do assert(row.status == 'supported', row.path) end
         assert(caps.get('eqoa.chat.ChatMessage.sender').status == 'supported')
         assert(caps.get('eqoa.events.chat.message.data.sender').status == 'supported')
-        assert(caps.get('eqoa.chat.ChatMessage.channel_code').status == 'unsupported')
-        assert(caps.get('eqoa.chat.ChatMessage.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.events.chat.message.data.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.hotbar.HotbarSlot.command').status == 'unsupported')
-        for _, row in ipairs(caps.list('')) do
-            if row.status == 'not_yet' then
-                assert(row.reason and (row.reason:find('plan', 1, true)
-                    or row.reason:find('upstream PR', 1, true)), row.path)
-            end
+        -- names that were once listed only to say they are absent are gone: unknown, not "unsupported"
+        for _, path in ipairs({
+            'eqoa.chat.ChatMessage.channel_code', 'eqoa.chat.ChatMessage.outgoing', 'eqoa.events.chat.message.data.outgoing',
+            'eqoa.hotbar.HotbarSlot.command', 'eqoa.hotbar.HotbarSlot.icon', 'eqoa.icons.SurfaceInfo.source_format',
+            'eqoa.Error.retry_after', 'eqoa.actions.BatchResult.detail', 'eqoa.events.batch.result.data.detail',
+            'eqoa.actions.move', 'eqoa.actions.look', 'eqoa.actions.buttons', 'eqoa.map.images', 'eqoa.map.load_image',
+            'eqoa.fonts.game', 'eqoa.textures.formats.jpeg', 'eqoa.textures.formats.png', 'ffi',
+        }) do
+            assert(caps.get(path).status == 'unknown', path)
         end
         "#,
     )

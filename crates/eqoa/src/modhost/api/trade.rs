@@ -263,9 +263,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.blacksmith.State", "revision coin items repair_pending total held"),
         ("eqoa.blacksmith.Item", "slot id inventory_key name quantity condition cost can_repair worn"),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

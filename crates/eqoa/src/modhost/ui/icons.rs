@@ -1123,14 +1123,8 @@ pub fn attach_icon_cache(
     // SafeLibrary and IconProvider retain decoded RGBA pixels, not the original
     // disc surface encoding. Do not claim that encoding is available.
     for path in ["eqoa.icons.SurfaceInfo", "eqoa.icons.SurfaceInfo.width", "eqoa.icons.SurfaceInfo.height"] {
-        crate::modhost::api::describe(lua, path, "supported", "");
+        crate::modhost::api::describe(lua, path);
     }
-    crate::modhost::api::describe(
-        lua,
-        "eqoa.icons.SurfaceInfo.source_format",
-        "unsupported",
-        "icon provider retains decoded RGBA pixels without original source format",
-    );
     let cache = Rc::new(RefCell::new(IconCache::new(textures.clone())));
     ACTIVE_CACHES.with(|caches| caches.borrow_mut().push(Rc::downgrade(&cache)));
 
@@ -1272,7 +1266,7 @@ fn install_native(
             };
             let info = with_active_provider(|p| {
                 p.decode_icon(hash as u32).map(
-                    |i| serde_json::json!({"width":i.width,"height":i.height,"source_format":null}),
+                    |i| serde_json::json!({"width":i.width,"height":i.height}),
                 )
             });
             match info {
@@ -1385,8 +1379,6 @@ fn install_native(
     crate::modhost::api::describe(
         lua,
         "eqoa.icons.IconOptions.trim_color",
-        "supported",
-        "",
     );
     Ok(())
 }
@@ -1478,15 +1470,13 @@ mod icon_texture_tests {
         assert!(crate::modhost::api::drain(&host.lua).is_empty());
     }
     #[test]
-    fn icon_source_format_describes_decoder_limit() {
+    fn icon_info_carries_no_source_format() {
         let host = crate::modhost::vm::host::Host::new().unwrap();
         let Some(_gpu) = install_test_gpu_for_host(&host) else {
             eprintln!("SKIP source format: no GPU adapter");
             return;
         };
-        assert_eq!(
-            crate::modhost::api::status(&host.lua, "eqoa.icons.SurfaceInfo.source_format"),
-            Some("unsupported")
-        );
+        assert_eq!(crate::modhost::api::status(&host.lua, "eqoa.icons.SurfaceInfo.source_format"), None);
+        assert_eq!(crate::modhost::api::status(&host.lua, "eqoa.icons.SurfaceInfo.width"), Some("supported"));
     }
 }

@@ -48,7 +48,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         })?,
     )?;
     // The round it came with (3), as the host's own table gave it before the name moved here.
-    describe(lua, CAPABILITY, "supported", "");
+    describe(lua, CAPABILITY);
     Ok(())
 }
 

@@ -1224,18 +1224,21 @@ mod api_refusal_tests {
     "#
     );
     check!(
-        game_font_refuses,
+        game_font_is_not_a_name,
         r#"
-        local v,e = eqoa.fonts.game(); assert(v == nil and e.code == 'unsupported')
+        assert(eqoa.fonts.game == nil and eqoa.capabilities.get('eqoa.fonts.game').status == 'unknown')
     "#
     );
     check!(
         map_refusals,
         r#"
-        for _,n in ipairs({'images','load_image','set_waypoint','clear_waypoint'}) do
+        for _,n in ipairs({'set_waypoint','clear_waypoint'}) do
             local v,e = eqoa.map[n](); assert(v == nil)
-            assert(e.code == ((n == 'images' or n == 'load_image') and 'unsupported' or 'not_in_world'))
+            assert(e.code == 'not_in_world')
             assert(e.message ~= 'implementation pending')
+        end
+        for _,n in ipairs({'images','load_image'}) do
+            assert(eqoa.map[n] == nil and eqoa.capabilities.get('eqoa.map.' .. n).status == 'unknown', n)
         end
     "#
     );

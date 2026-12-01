@@ -43,13 +43,6 @@ use mlua::{Function, Lua, MultiValue, Result, Table, Value};
 use serde_json::{Value as Json, json};
 use std::{cell::RefCell, collections::{BTreeMap, BTreeSet}, rc::Rc, time::Instant};
 
-#[derive(Clone)]
-struct Descriptor {
-    status: &'static str,
-    module: bool,
-    reason: String,
-}
-
 #[derive(Default)]
 struct Diagnostic {
     count: u64,
@@ -61,7 +54,10 @@ struct Diagnostic {
 }
 
 pub(crate) struct Session {
-    descriptors: BTreeMap<String, Descriptor>,
+    /// The names this host answers `supported` for; any other name is `unknown`.
+    descriptors: BTreeSet<String>,
+    /// The names that are only a manifest's capability (`describe_manifest`): a mod asks for them in `mod.json`, there is nothing to call.
+    manifest: BTreeSet<String>,
     diagnostics: BTreeMap<(String, String), Diagnostic>,
     pending: Vec<String>,
     start: Instant,
@@ -95,7 +91,8 @@ impl Session {
     fn new() -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Self {
-            descriptors: BTreeMap::new(),
+            descriptors: BTreeSet::new(),
+            manifest: BTreeSet::new(),
             diagnostics: BTreeMap::new(),
             pending: Vec::new(),
             start: Instant::now(),
@@ -115,57 +112,30 @@ impl Session {
             noting: false,
         }
     }
-    fn describe(&mut self, path: &str, status: &'static str, reason: &str) {
+    fn describe(&mut self, path: &str) {
         if self.noting {
             self.build_names.insert(path.into());
         }
-        self.descriptors.insert(
-            path.into(),
-            Descriptor {
-                status,
-                module: false,
-                reason: reason.into(),
-            },
-        );
-    }
-    fn describe_module(&mut self, path: &str, reason: &str) {
-        self.describe(path, "unsupported", reason);
-        self.descriptors.get_mut(path).unwrap().module = true;
+        self.descriptors.insert(path.into());
     }
 
     fn children<'a>(&'a self, prefix: &'a str) -> impl Iterator<Item = &'a str> {
         self.descriptors
             .range(prefix.to_owned()..)
-            .take_while(move |(path, _)| path.starts_with(prefix))
-            .filter_map(move |(path, _)| {
+            .take_while(move |path| path.starts_with(prefix))
+            .filter_map(move |path| {
                 (!path[prefix.len()..].contains('.')).then_some(path.as_str())
             })
     }
 
     fn status(&self, path: &str) -> Option<&'static str> {
-        let descriptor = self.descriptors.get(path)?;
-        if !descriptor.module {
-            return Some(descriptor.status);
-        }
-        let prefix = format!("{path}.");
-        let mut statuses = self
-            .children(&prefix)
-            .filter_map(|child| self.status(child));
-        let first = statuses.next().unwrap_or(descriptor.status);
-        Some(if statuses.all(|status| status == first) {
-            first
-        } else {
-            "partial"
-        })
+        self.descriptors.contains(path).then_some("supported")
     }
 
     fn capability(&self, path: &str) -> Json {
-        let d = self.descriptors.get(path);
         let status = self.status(path).unwrap_or("unknown");
         let prefix = format!("{path}.");
         json!({"path":path,"status":status,
-            "revision":u8::from(matches!(status,"supported"|"partial")),
-            "reason":d.filter(|d| !d.reason.is_empty()).map(|d| &d.reason),
             "children":self.children(&prefix).collect::<Vec<_>>()})
     }
     fn diagnostic(&mut self, symbol: &str, code: &str, reason: &str) {
@@ -224,15 +194,22 @@ pub(crate) fn diagnose(lua: &Lua, symbol: &str, code: &str, reason: &str) {
         s.borrow_mut().diagnostic(symbol, code, reason);
     }
 }
-pub(crate) fn describe(
-    lua: &Lua,
-    path: &str,
-    status: &'static str,
-    reason: &str,
-) {
-    session(lua)
-        .borrow_mut()
-        .describe(path, status, reason);
+/// Records that this host has the manifest capability `path`: a name a mod lists in `mod.json`, with nothing to call.
+pub(crate) fn describe_manifest(lua: &Lua, path: &str) {
+    let session = session(lua);
+    let mut session = session.borrow_mut();
+    session.describe(path);
+    session.manifest.insert(path.into());
+}
+
+/// The manifest capabilities this host has.
+pub(crate) fn manifest_names(lua: &Lua) -> BTreeSet<String> {
+    session(lua).borrow().manifest.clone()
+}
+
+/// Records that this host has the name `path`.
+pub(crate) fn describe(lua: &Lua, path: &str) {
+    session(lua).borrow_mut().describe(path);
 }
 pub(in crate::modhost) fn bind_compat(
     lua: &Lua,
@@ -242,14 +219,8 @@ pub(in crate::modhost) fn bind_compat(
 ) -> Result<()> {
     let (_, name) = path.rsplit_once('.').expect("qualified member path");
     table.raw_set(name, function)?;
-    describe(lua, path, "supported", "");
+    describe(lua, path);
     Ok(())
-}
-
-pub(crate) fn describe_module(lua: &Lua, path: &str, reason: &str) {
-    session(lua)
-        .borrow_mut()
-        .describe_module(path, reason);
 }
 
 pub(crate) fn init_session(lua: &Lua) {
@@ -281,14 +252,23 @@ thread_local! {
         RefCell::new(std::collections::HashMap::new());
 }
 
+/// Every path a refusal was declared for on this thread, sorted.
+#[cfg(test)]
+pub(crate) fn declared_refusal_paths() -> Vec<String> {
+    let mut paths: Vec<String> = DECLARED_REFUSALS.with(|d| d.borrow().keys().cloned().collect());
+    paths.sort();
+    paths
+}
+
 /// The code and return shape `path`'s refusal was declared with on this thread.
 #[cfg(test)]
 pub(crate) fn declared_refusal(path: &str) -> Option<(&'static str, &'static str)> {
     DECLARED_REFUSALS.with(|d| d.borrow().get(path).map(|(code, shape)| (*code, shape.name())))
 }
 
-/// Installs a refusal and its capability from the same declaration. A service
-/// installer can later replace the member and mark that real binding supported.
+/// Installs a callable refusal for a name this host cannot serve (a platform without the backend, or before its
+/// service binds): the name is not a capability, so `eqoa.capabilities` answers `unknown` for it. A service
+/// installer can later replace the member and describe the real binding.
 pub(crate) fn refuse_member(
     lua: &Lua,
     table: &Table,
@@ -304,16 +284,9 @@ pub(crate) fn refuse_member(
         name,
         lua.create_function(move |lua, _: MultiValue| error(lua, &symbol, code, reason))?,
     )?;
-    let status = if code == "not_yet" {
-        "not_yet"
-    } else {
-        "unsupported"
-    };
-    describe(lua, path, status, reason);
     #[cfg(test)]
     DECLARED_REFUSALS.with(|d| d.borrow_mut().insert(path.to_owned(), (code, shape)));
     if module == "ImGui" {
-        describe(lua, &format!("eqoa.imgui.{name}"), status, reason);
         #[cfg(test)]
         DECLARED_REFUSALS.with(|d| d.borrow_mut().insert(format!("eqoa.imgui.{name}"), (code, shape)));
     }
@@ -677,23 +650,13 @@ pub(in crate::modhost) fn guard_parts(
                 lua.create_function(move |lua, (_table, key): (Table, String)| {
                     let symbol = format!("{prefix}.{key}");
                     let s = session(lua);
-                    let descriptor = s.borrow().descriptors.get(&symbol).cloned();
-                    if descriptor
-                        .as_ref()
-                        .is_some_and(|d| matches!(d.status, "not_yet" | "unsupported"))
-                        || (descriptor.is_none()
-                            && !known.as_ref().is_some_and(|keys| keys.contains(&key)))
-                    {
-                        let code = descriptor.as_ref().map_or("unknown_symbol", |d| d.status);
+                    let described = s.borrow().descriptors.contains(&symbol);
+                    if !described && !known.as_ref().is_some_and(|keys| keys.contains(&key)) {
                         diagnose(
                             lua,
                             &symbol,
-                            code,
-                            descriptor
-                                .as_ref()
-                                .map_or("unknown field; consult eqoa.capabilities", |d| {
-                                    d.reason.as_str()
-                                }),
+                            "unknown_symbol",
+                            "unknown field; consult eqoa.capabilities",
                         );
                     }
                     Ok(Value::Nil)
@@ -861,7 +824,7 @@ where
 
 fn register_descriptor(lua: &Lua, module: &str, name: &str) {
     let path = format!("eqoa.{module}.{name}");
-    describe(lua, &path, "supported", "");
+    describe(lua, &path);
 }
 
 /// The names of this host's API that are planned native entry points: module, names.
@@ -1021,7 +984,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                 let table = lua.create_table()?;
                 modules.set(module, table.clone())?;
                 root.set(module, guard(lua, table.clone(), &module_path, None)?)?;
-                describe_module(lua, &module_path, "");
+                describe(lua, &module_path);
                 table
             }
         };
@@ -1037,20 +1000,8 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         }
     }
     lua.set_named_registry_value("eqoa_modules", modules)?;
-    describe(lua, "eqoa.api", "supported", "");
-    describe(lua, "eqoa.revision", "supported", "");
-    describe(
-        lua,
-        "ffi",
-        "unsupported",
-        "raw memory and FFI are excluded",
-    );
-    describe(
-        lua,
-        "eqoa.textures.formats.jpeg",
-        "unsupported",
-        "the client decodes PNG only; convert JPEG to PNG or pass RGBA pixels (a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table)",
-    );
+    describe(lua, "eqoa.api");
+    describe(lua, "eqoa.revision");
     bind(
         lua,
         "capabilities",
@@ -1078,7 +1029,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             let s = s.borrow();
             let prefix = prefix.unwrap_or_default();
             let t = lua.create_table()?;
-            for p in s.descriptors.keys().filter(|p| {
+            for p in s.descriptors.iter().filter(|p| {
                 prefix.is_empty()
                     || p.as_str() == prefix
                     || p.strip_prefix(&prefix)
@@ -1092,13 +1043,6 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             }
             Ok(t)
         })?,
-    )?;
-    refuse_native(
-        lua,
-        "fonts",
-        "game",
-        "unsupported",
-        "game bitmap font cannot be represented by the existing ImGui font service",
     )?;
     bind(lua,"client","get",lua.create_function(|lua,()| record(lua,"eqoa.client.Client",&json!({"in_world":false,"phase":"pregame","generation":0,"tick":0,"frame":0,"time":0})))?)?;
     refuse_native(
@@ -1172,29 +1116,25 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         describe(
             lua,
             &format!("eqoa.abilities.scope.{name}"),
-            "supported",
-            "",
         );
     }
     modules
         .get::<Table>("abilities")?
         .set("scope", guard(lua, scope, "eqoa.abilities.scope", None)?)?;
     // the table itself, as `eqoa.items.slots` is
-    describe(lua, "eqoa.abilities.scope", "supported", "");
+    describe(lua, "eqoa.abilities.scope");
     let status = lua.create_table()?;
     for (name, id) in [("nameplate_hidden", 1), ("poisoned", 4), ("diseased", 8)] {
         status.set(name, id)?;
         describe(
             lua,
             &format!("eqoa.entities.status.{name}"),
-            "supported",
-            "",
         );
     }
     modules
         .get::<Table>("entities")?
         .set("status", guard(lua, status, "eqoa.entities.status", None)?)?;
-    describe(lua, "eqoa.entities.status", "supported", "");
+    describe(lua, "eqoa.entities.status");
     crate::modhost::vm::file_io::install_native(host)?;
     crate::modhost::vm::async_json::install(host)?;
     crate::modhost::vm::json_save::install(host)?;
@@ -1359,7 +1299,7 @@ pub(in crate::modhost) fn nested_type(path: &str, key: &str) -> Option<&'static 
 }
 fn install_fields(lua: &Lua) {
     for (path, fields) in [
-        ("eqoa.Error", "code message capability retry_after"),
+        ("eqoa.Error", "code message capability"),
         (
             "eqoa.map.Marker",
             "kind name x z level_min level_max label step",
@@ -1441,7 +1381,7 @@ fn install_fields(lua: &Lua) {
         ),
         (
             "eqoa.hotbar.HotbarSlot",
-            "index kind ability item weapon_set command icon ui_icon",
+            "index kind ability item weapon_set ui_icon",
         ),
         (
             "eqoa.cooldowns.Cooldown",
@@ -1450,7 +1390,7 @@ fn install_fields(lua: &Lua) {
         ("eqoa.effects.Effect", "index icon name"),
         (
             "eqoa.chat.ChatMessage",
-            "seq time text color channel channel_code sender outgoing kind links",
+            "seq time text color channel sender kind links",
         ),
         (
             "eqoa.combat.CombatHit",
@@ -1488,37 +1428,13 @@ fn install_fields(lua: &Lua) {
         ("eqoa.hud.SinglePanelLayout", "panel"),
         ("eqoa.options.Toggle", "id label default value item_id"),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            if let Some(reason) = unprojected_field(path, field) {
-                describe(lua, &format!("{path}.{field}"), "unsupported", reason);
-                continue;
-            }
             describe(
                 lua,
                 &format!("{path}.{field}"),
-                "supported",
-                "",
             );
         }
-    }
-}
-
-pub(in crate::modhost) fn unprojected_field(path: &str, field: &str) -> Option<&'static str> {
-    match (path, field) {
-        ("eqoa.Error", "retry_after") => {
-            Some("no refusal in this client knows how long to wait: rate_limited and quota carry no wait")
-        }
-        (
-            "eqoa.actions.BatchResult" | "eqoa.events.batch.progress.data" | "eqoa.events.batch.result.data",
-            "detail",
-        ) => Some("a batch reports what each step did in that step's action.result"),
-        ("eqoa.chat.ChatMessage" | "eqoa.events.chat.message.data", "channel_code" | "outgoing") => {
-            Some("the chat observer retains only text, color, the channel name and the speaker")
-        }
-        ("eqoa.hotbar.HotbarSlot", "command") => Some("native hotbar rows do not expose command text"),
-        ("eqoa.hotbar.HotbarSlot", "icon") => Some("use ui_icon or the referenced ability or item icon"),
-        _ => None,
     }
 }
 

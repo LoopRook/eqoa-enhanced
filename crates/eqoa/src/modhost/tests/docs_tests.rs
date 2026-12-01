@@ -464,7 +464,7 @@ fn docs_spec_names_everything_the_surface_file_calls_supported() {
     let mut missing = Vec::new();
     let (mut functions, mut events, mut fields, mut imgui_names) = (0, 0, 0, 0);
     for (path, status) in &surface {
-        if status != "supported" && status != "partial" {
+        if status != "supported" {
             continue;
         }
         let Some(rest) = path.strip_prefix("eqoa.") else {

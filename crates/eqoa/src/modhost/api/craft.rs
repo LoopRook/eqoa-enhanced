@@ -144,9 +144,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.craft.Question", "text recipe"),
         ("eqoa.craft.Notice", "text seq"),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

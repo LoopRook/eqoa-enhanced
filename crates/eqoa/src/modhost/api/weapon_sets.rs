@@ -111,9 +111,9 @@ pub fn install(host: &Host) -> Result<()> {
         ("eqoa.weapon_sets.WeaponSets", "selected sets"),
         ("eqoa.weapon_sets.WeaponSet", "index name ui_icon badge empty"),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
     let state = host.snapshot.clone();

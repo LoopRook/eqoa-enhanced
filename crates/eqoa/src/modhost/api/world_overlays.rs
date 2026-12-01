@@ -94,9 +94,9 @@ fn vec3(v: &Value) -> Option<[f64; 3]> {
 
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
-    describe(lua, "eqoa.camera.Projection", "supported", "");
+    describe(lua, "eqoa.camera.Projection");
     for field in ["x", "y", "depth", "on_screen", "behind"] {
-        describe(lua, &format!("eqoa.camera.Projection.{field}"), "supported", "");
+        describe(lua, &format!("eqoa.camera.Projection.{field}"));
     }
     bind(
         lua,

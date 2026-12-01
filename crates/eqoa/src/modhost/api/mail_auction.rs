@@ -314,9 +314,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.auction.Bid", "lot price count escrow"),
         ("eqoa.auction.Sellable", "slot id name quantity value"),
     ] {
-        describe(lua, path, "supported", "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

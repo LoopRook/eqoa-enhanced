@@ -1,4 +1,4 @@
-use crate::modhost::api::{RefusalShape, bind, describe, describe_module, error, refuse_member};
+use crate::modhost::api::{bind, describe, error};
 use crate::modhost::ui::textures::{Handle, Textures};
 use mlua::{AnyUserData, Function, Lua, Result, Table, UserData, Value};
 use std::{cell::RefCell, rc::Rc};
@@ -21,12 +21,12 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
         let (name, v) = pair?;
         if v.is_function() {
             for prefix in ["eqoa.imgui", "ImGui"] {
-                describe(lua, &format!("{prefix}.{name}"), "supported", "");
+                describe(lua, &format!("{prefix}.{name}"));
             }
         }
     }
     for module in ["eqoa.imgui", "ImGui"] {
-        describe_module(lua, module, "bounded native bridge");
+        describe(lua, module);
     }
     // The enum globals mods pass to `ImGui.Begin` and `ImGui.SetNext...`: each name a table holds is a supported member
     // (read from the tables the bridge installed, so the contract names what exists). Values are ImGui's own numbers.
@@ -35,45 +35,9 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
             for pair in values.pairs::<String, Value>() {
                 let (name, v) = pair?;
                 if matches!(v, Value::Integer(_) | Value::Number(_)) {
-                    describe(lua, &format!("{enum_name}.{name}"), "supported", "");
+                    describe(lua, &format!("{enum_name}.{name}"));
                 }
             }
-        }
-    }
-    // Not in the bounded ImGui bridge of `eqoa/1`, and not scheduled: each answers `unsupported` with what
-    // to use instead.
-    const MOUSE: &str = "the ImGui bridge has only IsMouseDown, IsMouseReleased, IsMouseDragging and GetMouseDragDelta for the mouse; for the pointer's position use eqoa.input.pointer(), and the pointer.pressed and pointer.wheel events";
-    const NOT_BRIDGED: &str = "not part of the ImGui bridge in eqoa/1";
-    for (name, reason) in [
-        ("BeginTooltip", NOT_BRIDGED),
-        ("EndTooltip", NOT_BRIDGED),
-        ("BeginItemTooltip", NOT_BRIDGED),
-        ("GetMousePos", MOUSE),
-        ("GetMousePosOnOpeningCurrentPopup", MOUSE),
-        ("GetMouseWheel", MOUSE),
-        ("ResetMouseDragDelta", MOUSE),
-        ("IsMouseClicked", MOUSE),
-        ("IsMouseDoubleClicked", MOUSE),
-        ("IsMousePosValid", MOUSE),
-        ("SetMousePos", MOUSE),
-        ("SetMouseCursor", MOUSE),
-        ("PushStyleVar", NOT_BRIDGED),
-        ("PopStyleVar", NOT_BRIDGED),
-        ("PushItemWidth", NOT_BRIDGED),
-        ("PopItemWidth", NOT_BRIDGED),
-        ("SetNextWindowFocus", NOT_BRIDGED),
-        ("SetWindowFocus", NOT_BRIDGED),
-        ("GetForegroundDrawList", NOT_BRIDGED),
-    ] {
-        if imgui.raw_get::<Value>(name)?.is_nil() {
-            refuse_member(
-                lua,
-                imgui,
-                &format!("ImGui.{name}"),
-                "unsupported",
-                reason,
-                RefusalShape::Native,
-            )?;
         }
     }
     let mt = lua.create_table()?;
@@ -219,8 +183,6 @@ pub(crate) fn textures(lua: &Lua, bank: &Rc<RefCell<Textures>>) -> Result<()> {
         })?,
     )?;
     // Capability flags, not Lua values: a mod probes them with `eqoa.capabilities.has`.
-    describe(lua, "eqoa.textures.formats.png", "supported", "PNG files load: a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table");
-    describe(lua, "eqoa.textures.formats.rgba", "supported", "raw RGBA pixels load: a capability flag, probed with eqoa.capabilities.has; there is no eqoa.textures.formats table");
     Ok(())
 }
 fn texture_info(lua: &Lua, ud: AnyUserData) -> Result<Table> {
