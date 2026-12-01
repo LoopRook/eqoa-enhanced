@@ -1374,7 +1374,7 @@ mod tests {
                 assert(eqoa.input.claim_pointer{x=1,y=1,width=10,height=10})
                 assert(eqoa.map.set_guide{world_id=0,entity_id=2002})
                 eqoa.events.on('disabling',function()
-                    assert(eqoa.files.save_json_async('journal.json',{stage=42,payload=string.rep('x',14*1024*1024-128)}))
+                    assert(eqoa.files.save_json('journal.json',{stage=42,payload=string.rep('x',14*1024*1024-128)}))
                 end)
                 SERVICES.register_callback(SERVICES.callback_type.Load,function(t)
                     if t and t.option then option=t.option end

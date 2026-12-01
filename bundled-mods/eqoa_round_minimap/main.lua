@@ -328,6 +328,6 @@ eqoa.events.on("pointer.wheel", function(e)
     local d = e.data
     if not (shown and d.inside_window and d.steps) then return end
     local g = geometry(eqoa.hud.layout().minimap)
-    if inside_circle(g, d.x, d.y) then eqoa.input.minimap_wheel(d.steps) end
+    if inside_circle(g, d.x, d.y) then eqoa.map.zoom_minimap(d.steps) end
 end)
 eqoa.events.on("render", draw)

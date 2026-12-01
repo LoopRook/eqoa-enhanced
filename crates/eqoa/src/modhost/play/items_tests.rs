@@ -2119,11 +2119,11 @@ fn transactions_route_through_native_consumers_and_camera_hook() {
     );
     key_tick(
         &mut p,
-        "next_fn = function() return eqoa.actions.camera({ mode = 3, heading = 1.25, pitch = 9.0, distance = 999.0 }) end",
+        "next_fn = function() return eqoa.actions.set_camera({ mode = 3, heading = 1.25, pitch = 9.0, distance = 999.0 }) end",
     );
     super::super::apply_camera(&mut p, &mut walker);
     native_events::dispatch(&host).unwrap();
-    host.execute("assert(results[#results].ok == true and results[#results].kind == 'camera')").unwrap();
+    host.execute("assert(results[#results].ok == true and results[#results].kind == 'set_camera')").unwrap();
     assert_eq!(walker.cam.camera_mode, 3);
     assert!((walker.cam.cur.orbit.y.0 - walker.cam.walk.max_pitch.0).abs() < 1e-4);
     assert!((walker.cam.cur.dist.0 - walker.cam.max_orbit_distance.0).abs() < 1e-4);

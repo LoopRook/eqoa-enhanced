@@ -147,7 +147,7 @@ fn the_start_key_opens_the_mods_menu_and_the_games_never_shows() {
     assert_eq!(entries[0]["entries"][0]["text"], "Quest Journal");
     assert_eq!(entries[0]["entries"][0]["command"], "0xb0a0000:0");
     assert!(entries[0].get("command").is_none(), "a sub-menu has no command");
-    assert_eq!(entries[1]["native"], true, "Items is the game's own page");
+    assert_eq!(entries[1]["game"], true, "Items is the game's own page");
     assert_eq!(entries[2]["command"], "0xa010000:0");
     // the mod reads it as the session's data
     h.execute("s = eqoa.windows.session('start_menu'); assert(s.data.entries[1].entries[1].text == 'Quest Journal'); assert(s.opened_from == 'key' and s.origin == 'player')").unwrap();
@@ -628,17 +628,17 @@ fn a_holder_whose_handler_fails_gives_the_keys_back_to_the_game_at_once() {
     }
 }
 
-/// `eqoa.chat.get_channel` named group and shout the wrong way round (the game's `/g` is
+/// `eqoa.chat.channel` named group and shout the wrong way round (the game's `/g` is
 /// channel 2, `/s` channel 3). It reports the channel the line really goes to, as the new session data and
 /// `set_channel` always did. Negative control: the old table answered "shout" for 2 and "group" for 3.
 #[test]
-fn get_channel_names_the_channel_the_line_goes_to() {
+fn channel_names_the_channel_the_line_goes_to() {
     let mut p = ready();
-    let host = Host::with_test_capabilities(&["eqoa.chat.get_channel"]).unwrap();
+    let host = Host::with_test_capabilities(&["eqoa.chat.channel"]).unwrap();
     for (code, name) in [(0u8, "say"), (2, "group"), (3, "shout"), (4, "guild"), (7, "other")] {
         p.channel = code;
         host.snapshot.set(p.host_snapshot(None));
-        host.execute(&format!("local c = eqoa.chat.get_channel(); assert(c == '{name}', 'channel {code}: ' .. tostring(c))")).unwrap();
+        host.execute(&format!("local c = eqoa.chat.channel(); assert(c == '{name}', 'channel {code}: ' .. tostring(c))")).unwrap();
     }
     // the path that follows the player each frame (`api_updates`) uses the same table, not a copy of the old one
     for file in ["capture.rs", "updates.rs"] {

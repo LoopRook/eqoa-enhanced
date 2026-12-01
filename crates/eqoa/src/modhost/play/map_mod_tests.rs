@@ -1406,7 +1406,7 @@ fn fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
         winit::keyboard::Key::Named(winit::keyboard::NamedKey::Escape),
     );
     h.execute("shared_seen=0;eqoa.events.on('shared.changed',function(e) if e.data.mod=='eqoa_creature_journal' then shared_seen=shared_seen+1 end end)").unwrap();
-    j.execute("assert(eqoa.files.save_json_async('journal.json',{['Lazy bat']={['1']={world=0,level=15,pos={100,0,200}},['2']={world=0,level=15,pos={500,0,600}}}}))").unwrap();
+    j.execute("assert(eqoa.files.save_json('journal.json',{['Lazy bat']={['1']={world=0,level=15,pos={100,0,200}},['2']={world=0,level=15,pos={500,0,600}}}}))").unwrap();
     for _ in 0..250 {
         step(&j, 4.);
         step(&h, 4.);

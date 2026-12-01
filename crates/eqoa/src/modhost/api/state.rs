@@ -431,9 +431,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     bind(
         lua,
         "chat",
-        "get_channel",
+        "channel",
         lua.create_function(|lua, ()| {
-            read(lua, "eqoa.chat.get_channel", "", |v| json!(v.channel))
+            read(lua, "eqoa.chat.channel", "", |v| json!(v.channel))
         })?,
     )?;
     bind(

@@ -761,7 +761,7 @@ const ID_NUMBERS: &[(&str, &[&str])] = &[
             "eqoa.combat.CombatHit.defender_id", "eqoa.events.combat.hit.data.attacker_id",
             "eqoa.events.combat.hit.data.defender_id", "eqoa.events.guide.lost.data.entity_id",
             "eqoa.items.LootSource.entity_id", "eqoa.items.MerchantState.entity_id", "eqoa.items.MasterLootMember.id",
-            "eqoa.group.Invite.id", "eqoa.group.Member.id", "eqoa.group.RaidMember.id", "eqoa.group.RaidRole.id",
+            "eqoa.group.Invite.id", "eqoa.group.Member.id", "eqoa.group.RaidRole.id",
             "eqoa.raid.RaidMember.id", "eqoa.raid.RaidState.assist_id", "eqoa.raid.RaidState.helper_id",
             "eqoa.raid.RaidState.leader_id", "eqoa.trade.Partner.id", "eqoa.events.trade.request.data.id",
             "eqoa.duel.State.opponent_id", "eqoa.duel.Invite.id", "eqoa.guild.GuildMember.id",
@@ -796,7 +796,7 @@ const ID_NUMBERS: &[(&str, &[&str])] = &[
         "the key of an entry of a server's or the client's list (a mail, a mercenary's record, a roll, a ready check, a link, a question)",
         &[
             "eqoa.mail.Entry.id", "eqoa.mail.Message.id", "eqoa.merc.Record.id", "eqoa.raid.LootRollItem.id",
-            "eqoa.raid.ReadyCheckData.id", "eqoa.chat.ChatLink.id", "eqoa.windows.Confirm.id",
+            "eqoa.raid.ReadyCheck.id", "eqoa.chat.ChatLink.id", "eqoa.windows.Confirm.id",
             "eqoa.windows.SessionData.id",
         ],
     ),

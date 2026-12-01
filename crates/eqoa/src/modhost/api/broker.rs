@@ -207,8 +207,8 @@ impl ActionKind {
             Self::Follow { .. } => "follow",
             Self::Stop => "stop",
             Self::OpenWindow { .. } => "open_window",
-            Self::WeaponSet { .. } => "weapon_set",
-            Self::PrepareWeaponSet { .. } => "prepare_weapon_set",
+            Self::WeaponSet { .. } => "use_weapon_set",
+            Self::PrepareWeaponSet { .. } => "save_weapon_set",
             Self::AssignAbility { .. } => "assign_ability",
             Self::UnmemorizeAbility { .. } => "unmemorize_ability",
             Self::UnmemorizeAll => "unmemorize_all",
@@ -223,7 +223,7 @@ impl ActionKind {
             Self::Sell { .. } => "sell",
             Self::BankMove { .. } => "bank_move",
             Self::BankMoney { .. } => "bank_money",
-            Self::Camera { .. } => "camera",
+            Self::Camera { .. } => "set_camera",
             Self::DropQuest { .. } => "drop_quest",
             Self::MasteryShare { .. } => "mastery_share",
             Self::MasteryBrowse { .. } => "mastery_browse",
@@ -3780,7 +3780,7 @@ fn parse_batch_step(raw: Value) -> std::result::Result<ActionKind, (&'static str
             step_field(&t, "ability", Some(1)),
             false,
         )?)),
-        "weapon_set" => Ok(ActionKind::WeaponSet {
+        "use_weapon_set" => Ok(ActionKind::WeaponSet {
             set: parse_weapon_set(step_field(&t, "set", Some(1)))?,
         }),
         other => Err((
@@ -4189,9 +4189,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     bind(
         lua,
         "actions",
-        "camera",
+        "set_camera",
         lua.create_function(|lua, opts: Option<Value>| {
-            enqueue_lua_with(lua, "eqoa.actions.camera", || {
+            enqueue_lua_with(lua, "eqoa.actions.set_camera", || {
                 let Some(Value::Table(t)) = opts else {
                     return Err((
                         "invalid_argument",
@@ -4785,9 +4785,9 @@ fn install_non_item_actions(lua: &Lua) -> Result<()> {
     bind(
         lua,
         "actions",
-        "weapon_set",
+        "use_weapon_set",
         lua.create_function(|lua, set: Value| {
-            enqueue_lua_with(lua, "eqoa.actions.weapon_set", || {
+            enqueue_lua_with(lua, "eqoa.actions.use_weapon_set", || {
                 Ok(ActionKind::WeaponSet {
                     set: parse_weapon_set(set)?,
                 })
@@ -4798,9 +4798,9 @@ fn install_non_item_actions(lua: &Lua) -> Result<()> {
     bind(
         lua,
         "actions",
-        "prepare_weapon_set",
+        "save_weapon_set",
         lua.create_function(|lua, (set, name): (i64, String)| {
-            enqueue_lua_with(lua, "eqoa.actions.prepare_weapon_set", || {
+            enqueue_lua_with(lua, "eqoa.actions.save_weapon_set", || {
                 if !(1..=crate::gear::SETS as i64).contains(&set) {
                     return Err(("invalid_argument", "weapon set slot must be 1..=4".into()));
                 }
@@ -5577,10 +5577,10 @@ mod tests {
             "eqoa.actions.autorun",
             "eqoa.actions.follow",
             "eqoa.actions.stop",
-            "eqoa.actions.camera",
+            "eqoa.actions.set_camera",
             "eqoa.actions.open_window",
-            "eqoa.actions.weapon_set",
-            "eqoa.actions.prepare_weapon_set",
+            "eqoa.actions.use_weapon_set",
+            "eqoa.actions.save_weapon_set",
             "eqoa.actions.assign_ability",
             "eqoa.actions.unmemorize_ability",
             "eqoa.actions.unmemorize_all",

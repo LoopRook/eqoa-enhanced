@@ -1,6 +1,6 @@
 //! The game's weapon sets for a mod: `eqoa.weapon_sets.get()` (spec section 4, "Weapon sets"). It reads native menu 3 of
 //! the HUD (the five slots of `gear`: four saved sets and bare hands), not an inferred equipped/active weapon set.
-//! Switching is the broker's `eqoa.actions.weapon_set` (section 8), which sends what the game's own switch sends.
+//! Switching is the broker's `eqoa.actions.use_weapon_set` (section 8), which sends what the game's own switch sends.
 use crate::modhost::api::{bind, describe, error, record};
 use crate::modhost::vm::host::Host;
 use mlua::{MultiValue, Result, Value};

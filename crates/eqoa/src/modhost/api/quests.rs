@@ -307,7 +307,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     bind(
         lua,
         "windows",
-        "get_window",
+        "window",
         lua.create_function(|lua, r: Value| {
             let found = CORE.with(|c| {
                 let c = c.borrow();
@@ -317,7 +317,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             let Some(w) = found else {
                 return error(
                     lua,
-                    "eqoa.windows.get_window",
+                    "eqoa.windows.window",
                     "stale_handle",
                     "window handle is stale or invalid",
                 );
@@ -597,7 +597,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.camera.Camera", "position heading pitch distance mode"),
         (
             "eqoa.windows.Windows",
-            "mode native_mode busy start_menu_open any_window_open active windows",
+            "mode game_mode busy start_menu_open any_window_open active windows",
         ),
         (
             "eqoa.windows.Window",

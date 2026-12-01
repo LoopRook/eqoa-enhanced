@@ -85,7 +85,7 @@ fn entries_of(play: &Play, menu: usize, seen: &mut Vec<usize>) -> Vec<Value> {
                 row["command"] = json!(format!("{:#x}:{}", e.msg, e.id));
                 // the item page is the game's own: running it hands the Start key back to the game's menu
                 if e.msg == MSG_ITEMS {
-                    row["native"] = json!(true);
+                    row["game"] = json!(true);
                 }
             } else if let Some(sub) = e.sub
                 && !seen.contains(&sub)

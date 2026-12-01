@@ -752,7 +752,7 @@ fn nameplates_are_not_drawn_over_a_full_screen_game_page() {
         let list: Vec<Json> = kinds.iter().map(|k| json!({"kind": k, "visible": true, "focused": true})).collect();
         CORE.with(|c| {
             c.borrow_mut().view.windows_state = json!({
-                "mode": mode, "native_mode": native, "busy": mode != "normal", "start_menu_open": start_menu,
+                "mode": mode, "game_mode": native, "busy": mode != "normal", "start_menu_open": start_menu,
                 "any_window_open": !list.is_empty(), "windows": list,
             })
         });

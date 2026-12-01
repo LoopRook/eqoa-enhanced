@@ -2013,7 +2013,7 @@ function M.check_window_shown()
     local id = M.auto_take or (M.pending_open and M.pending_open.auto)
     if not id or id == M.auto_player_open then return end -- a corpse the player opened is theirs to see
     local w = eqoa.windows and eqoa.windows.get and eqoa.windows.get()
-    if w and w.native_mode == 1 then
+    if w and w.game_mode == 1 then
         M.alog(id, "shown", "the game's loot window was SHOWN during Auto-loot (it should stay hidden); the mod took over too late or not at all")
     end
 end

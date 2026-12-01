@@ -9,7 +9,7 @@ use std::{
 pub(crate) fn none_windows_json() -> Json {
     json!({
         "mode": "none",
-        "native_mode": 0,
+        "game_mode": 0,
         "busy": false,
         "start_menu_open": false,
         "any_window_open": false,

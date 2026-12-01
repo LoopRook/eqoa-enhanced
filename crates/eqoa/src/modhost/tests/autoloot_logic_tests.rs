@@ -26,7 +26,7 @@ eqoa = {
   inventory = {get = function() return INV end},
   loot = {get = function() return LOOT end},
   windows = {
-    get = function() return {native_mode = NATIVE_MODE} end,
+    get = function() return {game_mode = NATIVE_MODE} end,
     release = function(k) RELEASED[#RELEASED + 1] = k; TAKEN = false end,
     takeover = function() TAKEN = true return true end,
     taken = function() return TAKEN end,

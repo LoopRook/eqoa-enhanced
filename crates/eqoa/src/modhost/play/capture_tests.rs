@@ -79,8 +79,8 @@ fn play_records_match_declared_fields() {
             fields('player.Vital', p.hp)
             fields('player.Vital', p.power)
             fields('player.Attributes', p.attributes)
-            fields('player.SevenStats', p.attributes.base)
-            fields('player.SevenStats', p.attributes.total)
+            fields('player.BaseStats', p.attributes.base)
+            fields('player.BaseStats', p.attributes.total)
             fields('player.Resists', p.resists)
             local stats = eqoa.player.stats()
             -- figures: only once the server has sent the Stat Window's figures
@@ -101,7 +101,7 @@ fn play_records_match_declared_fields() {
             fields('group.Group', g)
             -- entity: only a member in view; power: only after the server sent that member's power
             fields('group.Member', g.members[1], 'entity power')
-            fields('group.RaidMember', g.raid[1])
+            fields('raid.RaidMember', g.raid[1])
             fields('group.Invite', g.invites[1])
             local ability = eqoa.abilities.list()[1]
             -- spellbook_slot: only an ability placed in the spellbook
@@ -131,7 +131,7 @@ fn play_records_match_declared_fields() {
             fields('quests.Quest', eqoa.quests.list()[1])
             -- active: only while a window is focused
             fields('windows.Windows', eqoa.windows.get(), 'active')
-            fields('combat.Counters', eqoa.combat.get_counters())
+            fields('combat.Counters', eqoa.combat.counters())
             fields('hud.Frame', eqoa.hud.frame())
             local layout = eqoa.hud.layout()
             -- the other pieces: each only while the game draws it
@@ -2242,7 +2242,7 @@ fn non_item_chat_command_windows_weapon_sets_and_spellbook() {
     host.execute(
         r#"
         -- Verify capabilities & non-yet reasons
-        local cam = eqoa.capabilities.get("eqoa.actions.camera")
+        local cam = eqoa.capabilities.get("eqoa.actions.set_camera")
         assert(cam and cam.status == "supported")
         local drop_q = eqoa.capabilities.get("eqoa.actions.drop_quest")
         assert(drop_q and drop_q.status == "supported") -- it asks the player first
@@ -2294,10 +2294,10 @@ fn non_item_chat_command_windows_weapon_sets_and_spellbook() {
     assert_eq!(p.mode, 5);
     p.mode = 0;
 
-    // weapon_set(1) selects set 0; prepare_weapon_set without equipped weapon refuses
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.weapon_set(1) end");
+    // use_weapon_set(1) selects set 0; save_weapon_set without equipped weapon refuses
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.use_weapon_set(1) end");
     assert_eq!(p.hud_menus.menus[3].sel, 0);
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.prepare_weapon_set(1, 'Main') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.save_weapon_set(1, 'Main') end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
 
     // assign_ability, unmemorize_ability, unmemorize_all, arrange_ability -> server replies
@@ -3574,7 +3574,7 @@ fn ui_fixture_projects_native_state_and_invalidates_cached_values() {
     assert!(!p.host_snapshot(None).in_game);
 }
 
-/// The weapon-set action (`eqoa.actions.weapon_set`, spec section 8) sends what the game's own switch sends, through the
+/// The weapon-set action (`eqoa.actions.use_weapon_set`, spec section 8) sends what the game's own switch sends, through the
 /// broker, and refuses as the spec says. (This was `eqoa.WeaponSets.Use` before the reshape; the same assertions.)
 /// Negative controls: a set the server has not filled, a window up, a server without weapon sets and a number outside
 /// 1..5 each send nothing.
@@ -3621,7 +3621,7 @@ fn weapon_set_action_sends_what_the_games_own_switch_sends() {
     };
 
     // set 2 (the game's slot 1): the bytes and the menu's selection are the native switch's
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(2) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(2) end");
     assert_eq!(addon.session.record, native.session.record);
     assert_eq!(addon.session.record.as_ref().unwrap()[0].1, [0x22, 0, 1]);
     assert_eq!(addon.hud_menus.menus[3].sel, 1);
@@ -3632,27 +3632,27 @@ fn weapon_set_action_sends_what_the_games_own_switch_sends() {
     let sends = addon.session.record.as_ref().unwrap().len();
     // numbers outside 1..5 are refused before anything is sent
     for n in ["0", "6", "-1"] {
-        run_lua(&mut addon, &format!("next_fn = function() return eqoa.actions.weapon_set({n}) end"));
+        run_lua(&mut addon, &format!("next_fn = function() return eqoa.actions.use_weapon_set({n}) end"));
         host.execute("assert(last_req == nil and (last_err.code == 'invalid_argument' or last_err.code == 'out_of_range'), last_err and last_err.code)").unwrap();
     }
     // a set the server has not filled: not_ready, nothing sent
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(3) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(3) end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
     // a game window up: not_ready
     addon.mode = 34;
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(2) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(2) end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
     addon.mode = 38;
     // bare hands, by number and by name
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(5) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(5) end");
     host.execute("assert(results[#results].ok == true)").unwrap();
     assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 1);
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set('bare_hands') end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set('bare_hands') end");
     host.execute("assert(results[#results].ok == true)").unwrap();
     assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 2);
     // a server without weapon sets: unsupported
     addon.gear.on = false;
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(5) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(5) end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'unsupported')").unwrap();
     assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 2, "nothing sent");
     CORE.with(|c| c.borrow_mut().view.in_world = false);

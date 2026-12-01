@@ -452,7 +452,7 @@ pub(crate) fn install(host: &Host, once_mode: bool) -> Result<()> {
     bind(
         lua,
         "combat",
-        "get_counters",
+        "counters",
         lua.create_function(|lua, ()| {
             let b = bus(lua);
             let b = b.borrow();
@@ -1200,7 +1200,7 @@ pub(crate) fn json_saved(lua: &mlua::Lua, request: u64, failure: Option<&str>) -
     data.set("kind", "json_saved")?;
     data.set("request", request)?;
     if let Some(message) = failure {
-        data.set("error",record(lua,"eqoa.Error",&json!({"code":"failed","message":message.chars().take(2048).collect::<String>(),"capability":"eqoa.files.save_json_async"}))?)?;
+        data.set("error",record(lua,"eqoa.Error",&json!({"code":"failed","message":message.chars().take(2048).collect::<String>(),"capability":"eqoa.files.save_json"}))?)?;
     }
     let mut event = local(
         if failure.is_some() {

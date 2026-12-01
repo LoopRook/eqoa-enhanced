@@ -182,14 +182,14 @@ fn low_input_bind_twice_runs_one_callback_per_press() {
     crate::modhost::controls::reset_in_memory();
 }
 
-/// Low item: the functions that take no arguments include `chat.get_channel` and `combat.get_counters` (the
+/// Low item: the functions that take no arguments include `chat.channel` and `combat.counters` (the
 /// list named `chat.channel` and `combat.counters`, which do not exist, so those two ignored arguments).
 #[test]
 fn low_no_argument_functions_refuse_an_argument() {
     let host = Host::new().unwrap();
     host.execute(
         r#"
-        for _, name in ipairs({'chat.get_channel', 'combat.get_counters', 'group.get'}) do
+        for _, name in ipairs({'chat.channel', 'combat.counters', 'group.get'}) do
             local m, f = name:match('^(.-)%.(.*)$')
             local v, err = eqoa[m][f](1)
             assert(v == nil and err and err.code == 'invalid_argument', name .. ' took an argument: ' .. tostring(err and err.code))
