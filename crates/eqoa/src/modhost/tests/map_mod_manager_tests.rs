@@ -13,7 +13,7 @@ fn r4_render(gpu: &mut Gpu, map: &crate::map::Map) -> wgpu::Texture {
 }
 fn r4_render_at(gpu: &mut Gpu, map: &crate::map::Map, size: (u32, u32)) -> wgpu::Texture {
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("round4 native map + addons"),
+        label: Some("native map + addons"),
         size: wgpu::Extent3d {
             width: size.0,
             height: size.1,
@@ -130,10 +130,10 @@ fn r4_pixels(gpu: &Gpu, target: &wgpu::Texture) -> Vec<u8> {
     bytes
 }
 #[test]
-fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost() {
-    big_stack(round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body)
+fn manager_map_mods_large_journal_gpu_captures_and_frame_cost() {
+    big_stack(manager_map_mods_large_journal_gpu_captures_and_frame_cost_body)
 }
-fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
+fn manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     use crate::modhost::ui::hud_layout;
     use crate::modhost::ui::input;
     use crate::modhost::api::core as native_core;
@@ -201,7 +201,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     let mut snapshot = play.host_snapshot(None);
     snapshot.capture_pending = false;
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
-    let scene = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, (1024, 768), true);
+    let scene = crate::map::Map::api_fixture(&gpu.device, &gpu.queue, (1024, 768), true);
     // Real worker + sliced materialization, bounded by a wall-clock deadline.
     let load_started = Instant::now();
     let deadline = load_started + Duration::from_secs(60);
@@ -387,7 +387,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
         play.map.mini.up = mini;
         snapshot = play.host_snapshot(None);
         snapshot.capture_pending = false;
-        let map = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, (1024, 768), mini);
+        let map = crate::map::Map::api_fixture(&gpu.device, &gpu.queue, (1024, 768), mini);
         let mut target = None;
         for _ in 0..3 {
             manager.flush_pending_fonts(&mut gpu.context);
@@ -600,7 +600,7 @@ fn map_search_full_map_hud_scale_body() {
         play.map.mini.up = minimap;
         let mut snapshot = play.host_snapshot(None);
         snapshot.capture_pending = false;
-        let map = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, win, minimap);
+        let map = crate::map::Map::api_fixture(&gpu.device, &gpu.queue, win, minimap);
         // the mod's VM exists after the manager's first frame; then the panel is opened and a few frames are drawn
         for i in 0..5 {
             manager.flush_pending_fonts(&mut gpu.context);

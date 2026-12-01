@@ -108,7 +108,7 @@ fn quests(p: &mut Play, titles: &[&str]) {
 }
 
 #[test]
-fn round6d_drop_quest_sends_native_remove_and_refuses_stale_or_ungestured() {
+fn drop_quest_sends_native_remove_and_refuses_stale_or_ungestured() {
     let (mut p, host) = rig_confirm_gated();
     quests(&mut p, &["Bat Eyes", "The Militia"]);
     let sent = p.session.sends_lost;
@@ -145,7 +145,7 @@ fn round6d_drop_quest_sends_native_remove_and_refuses_stale_or_ungestured() {
 }
 
 #[test]
-fn round6d_mastery_actions_use_native_requests_and_gates() {
+fn mastery_actions_use_native_requests_and_gates() {
     let (mut p, host) = rig_confirm_gated();
     p.cm.m.x08 = 50;
     p.cm.skills = vec![crate::classmastery::Skill { id: 100, x00: 1, known: 1, ..Default::default() }];
@@ -218,7 +218,7 @@ fn response(p: &mut Play) {
 const RESP: &str = "local w = eqoa.windows.find('response_dialog'); ";
 
 #[test]
-fn round6d_window_rows_walk_native_keys_and_refuse_stale_or_bad_rows() {
+fn window_rows_walk_native_keys_and_refuse_stale_or_bad_rows() {
     let (mut p, host) = rig();
     response(&mut p);
     gesture(&mut p, &host, &format!("{RESP} return eqoa.actions.select_row(w.ref, 3)"));
@@ -277,7 +277,7 @@ fn round6d_window_rows_walk_native_keys_and_refuse_stale_or_bad_rows() {
 }
 
 #[test]
-fn round6d_review_d_windows_with_unreadable_sub_state_or_pending_locks_refuse() {
+fn review_d_windows_with_unreadable_sub_state_or_pending_locks_refuse() {
     // F1/F6: the journal's boxed prompt (and the bank page, merchant picker, spellbook popup,
     // mastery focus) are private state: row, dialog and close actions are refused, never guessed
     let (mut p, host) = rig();
@@ -306,7 +306,7 @@ fn round6d_review_d_windows_with_unreadable_sub_state_or_pending_locks_refuse() 
 }
 
 #[test]
-fn round6d_review_d_trainer_select_is_exact_or_refused() {
+fn review_d_trainer_select_is_exact_or_refused() {
     let (mut p, host) = rig();
     let vui = crate::ui::Vui::new(Default::default(), Default::default(), vec![]);
     let mut null_r = crate::pointer::testing::NullRaster;
@@ -339,7 +339,7 @@ fn round6d_review_d_trainer_select_is_exact_or_refused() {
 }
 
 #[test]
-fn round6d_review_d_mastery_buy_refund_use_the_live_skill_list() {
+fn review_d_mastery_buy_refund_use_the_live_skill_list() {
     let (mut p, host) = rig_confirm_gated();
     p.cm.m.x08 = 50;
     p.cm.skills = vec![crate::classmastery::Skill { id: 100, x00: 1, known: 1, on: true, ..Default::default() }];
@@ -358,7 +358,7 @@ fn round6d_review_d_mastery_buy_refund_use_the_live_skill_list() {
 }
 
 #[test]
-fn round6d_review_d_edit_box_replaced_and_quest_stamp_changed_are_stale() {
+fn review_d_edit_box_replaced_and_quest_stamp_changed_are_stale() {
     let (mut p, host) = rig_confirm_gated();
     p.open_edit(0x0B0F_0000, 128, -1, false);
     gesture_then(
@@ -380,7 +380,7 @@ fn round6d_review_d_edit_box_replaced_and_quest_stamp_changed_are_stale() {
 }
 
 #[test]
-fn round6d_review_d_text_dialog_done_and_report_confirm_refused_at_queue_time() {
+fn review_d_text_dialog_done_and_report_confirm_refused_at_queue_time() {
     let (mut p, host) = rig();
     p.mode = 9;
     p.priv_chat.set_text(&crate::ui::wide("Hail!"));
@@ -400,7 +400,7 @@ fn round6d_review_d_text_dialog_done_and_report_confirm_refused_at_queue_time() 
 }
 
 #[test]
-fn round6d_dialog_answer_walks_the_confirm_and_the_report_guard_holds() {
+fn dialog_answer_walks_the_confirm_and_the_report_guard_holds() {
     let (mut p, host) = rig();
     p.mode = 14;
     // a group invitation: the prompt a mod may accept
@@ -436,7 +436,7 @@ fn round6d_dialog_answer_walks_the_confirm_and_the_report_guard_holds() {
 }
 
 #[test]
-fn round6d_input_text_types_through_the_editor_and_guards_reports_and_passwords() {
+fn input_text_types_through_the_editor_and_guards_reports_and_passwords() {
     let (mut p, host) = rig();
     p.open_edit(0x0B0F_0000, 128, -1, false);
     gesture(&mut p, &host, "local w = eqoa.windows.find('input'); return eqoa.actions.input_text(w.ref, 'hello there')");
@@ -477,7 +477,7 @@ fn round6d_input_text_types_through_the_editor_and_guards_reports_and_passwords(
 }
 
 #[test]
-fn round6d_capabilities_are_supported_for_what_is_wired() {
+fn capabilities_are_supported_for_what_is_wired() {
     let (_p, host) = rig();
     host.execute(
         r#"
@@ -499,7 +499,7 @@ fn round6d_capabilities_are_supported_for_what_is_wired() {
 }
 
 #[test]
-fn round7c_typed_chat_checks_the_grant_for_the_final_line() {
+fn typed_chat_checks_the_grant_for_the_final_line() {
     let (mut p, chat) = rig_with_capabilities(&["eqoa.actions.chat"]);
     gesture(&mut p, &chat, "return eqoa.actions.chat('/sit')");
     expect_code(&chat, "permission_denied");
@@ -516,7 +516,7 @@ fn round7c_typed_chat_checks_the_grant_for_the_final_line() {
 }
 
 #[test]
-fn round7c_batch_chat_checks_the_grant_for_the_final_line() {
+fn batch_chat_checks_the_grant_for_the_final_line() {
     let p = ready();
     let host = Host::with_test_capabilities(&["eqoa.actions.chat", "eqoa.actions.batch"]).unwrap();
     host.execute(
@@ -532,7 +532,7 @@ fn round7c_batch_chat_checks_the_grant_for_the_final_line() {
 }
 
 #[test]
-fn round7c_native_chat_editor_checks_the_submitted_lines_grant() {
+fn native_chat_editor_checks_the_submitted_lines_grant() {
     let (mut p, host) = rig_with_capabilities(&["eqoa.actions.input_text", "eqoa.actions.chat"]);
     p.open_edit(0x0B0F_0000, 128, -1, false);
     let sent = p.session.sends_lost;
@@ -547,7 +547,7 @@ fn round7c_native_chat_editor_checks_the_submitted_lines_grant() {
 }
 
 #[test]
-fn round7c_typed_chat_rejects_the_native_utf16_cutoff() {
+fn typed_chat_rejects_the_native_utf16_cutoff() {
     let (mut p, host) = rig();
     let sent = p.session.sends_lost;
     for line in ["a".repeat(128), "😀".repeat(64)] {
@@ -563,7 +563,7 @@ fn round7c_typed_chat_rejects_the_native_utf16_cutoff() {
 }
 
 #[test]
-fn round7c_typed_chat_refuses_explicit_channels() {
+fn typed_chat_refuses_explicit_channels() {
     let (mut p, host) = rig();
     let sent = p.session.sends_lost;
     gesture(&mut p, &host, "return eqoa.actions.chat('hello', 'guild')");
@@ -580,7 +580,7 @@ const TYPE_HELLO: &str = "local w = eqoa.windows.find('input'); return eqoa.acti
 /// The Who list's Tell opens the chat editor, and submitting it sends `/t <name> <text>`:
 /// a slash command whatever the typed text is, so it needs `eqoa.actions.command`.
 #[test]
-fn round7c_who_list_tell_editor_needs_the_command_grant() {
+fn who_list_tell_editor_needs_the_command_grant() {
     let (mut p, host) = rig_with_capabilities(&["eqoa.actions.input_text", "eqoa.actions.chat"]);
     p.open_edit(0xB0F0000, 128, -1, false);
     p.who_tell = Some("Bob".into());
@@ -603,7 +603,7 @@ fn round7c_who_list_tell_editor_needs_the_command_grant() {
 /// The line is judged when it is dispatched, from what the game will send then: a chat
 /// editor that became the Who list's Tell after the request was queued refuses a chat-only mod.
 #[test]
-fn round7c_input_text_judges_the_line_at_dispatch() {
+fn input_text_judges_the_line_at_dispatch() {
     let (mut p, host) = rig_with_capabilities(&["eqoa.actions.input_text", "eqoa.actions.chat"]);
     p.open_edit(0xB0F0000, 128, -1, false);
     let sent = p.session.sends_lost;
@@ -615,7 +615,7 @@ fn round7c_input_text_judges_the_line_at_dispatch() {
 /// A slash line typed into the chat editor without submitting is still a command the
 /// player is one key from sending: it needs the command grant like a submitted one.
 #[test]
-fn round7c_prefilled_slash_line_needs_the_command_grant() {
+fn prefilled_slash_line_needs_the_command_grant() {
     let (mut p, host) = rig_with_capabilities(&["eqoa.actions.input_text", "eqoa.actions.chat"]);
     p.open_edit(0x0B0F_0000, 128, -1, false);
     gesture(&mut p, &host, "local w = eqoa.windows.find('input'); return eqoa.actions.input_text(w.ref, '/sit', false)");
@@ -627,7 +627,7 @@ fn round7c_prefilled_slash_line_needs_the_command_grant() {
 }
 
 /// Types `text` into the open edit box with `purpose` and submits it, for a mod holding `caps`.
-fn round7c_submit_into(purpose: u32, caps: &[&str], text: &str) -> (Play, Host, u32) {
+fn submit_into(purpose: u32, caps: &[&str], text: &str) -> (Play, Host, u32) {
     let (mut p, host) = rig_with_capabilities(caps);
     p.open_edit(purpose, 64, -1, false);
     let sent = p.session.sends_lost;
@@ -642,9 +642,9 @@ const WITH_COMMAND: &[&str] = &["eqoa.actions.input_text", "eqoa.actions.command
 
 /// A box that names a player (buddy add, guild invite, ignore) takes `input_text` alone.
 #[test]
-fn round7c_name_boxes_need_only_input_text() {
+fn name_boxes_need_only_input_text() {
     for purpose in [0x0B04_0000u32, 0x0B05_1000, 0x0B05_3001] {
-        let (p, host, _) = round7c_submit_into(purpose, TEXT_ONLY, "Bob");
+        let (p, host, _) = submit_into(purpose, TEXT_ONLY, "Bob");
         assert!(last_ok(&host), "{purpose:#x}");
         assert_eq!(p.mode, 0, "{purpose:#x} was submitted");
     }
@@ -653,12 +653,12 @@ fn round7c_name_boxes_need_only_input_text() {
 /// A box whose submit sends chat to a channel (Guild Say, the guild's message of the day)
 /// also needs `eqoa.actions.chat`.
 #[test]
-fn round7c_channel_boxes_need_the_chat_grant() {
+fn channel_boxes_need_the_chat_grant() {
     for purpose in [0x0B05_1006u32, 0x0B05_100B] {
-        let (p, host, sent) = round7c_submit_into(purpose, TEXT_ONLY, "hello guild");
+        let (p, host, sent) = submit_into(purpose, TEXT_ONLY, "hello guild");
         expect_code(&host, "permission_denied");
         assert_eq!(p.session.sends_lost, sent, "{purpose:#x} sent nothing");
-        let (p, host, sent) = round7c_submit_into(purpose, WITH_CHAT, "hello guild");
+        let (p, host, sent) = submit_into(purpose, WITH_CHAT, "hello guild");
         assert!(last_ok(&host), "{purpose:#x}");
         assert!(p.session.sends_lost > sent, "{purpose:#x} sent with the chat grant");
     }
@@ -667,11 +667,11 @@ fn round7c_channel_boxes_need_the_chat_grant() {
 /// A box whose submit runs a command (a GM command edit, the alarm) also needs
 /// `eqoa.actions.command`.
 #[test]
-fn round7c_command_boxes_need_the_command_grant() {
+fn command_boxes_need_the_command_grant() {
     for purpose in [0xA100_0005u32, 0x0B0E_000A] {
-        let (_, host, _) = round7c_submit_into(purpose, WITH_CHAT, "10");
+        let (_, host, _) = submit_into(purpose, WITH_CHAT, "10");
         expect_code(&host, "permission_denied");
-        let (_, host, _) = round7c_submit_into(purpose, WITH_COMMAND, "10");
+        let (_, host, _) = submit_into(purpose, WITH_COMMAND, "10");
         assert!(last_ok(&host), "{purpose:#x}");
     }
 }
@@ -679,14 +679,14 @@ fn round7c_command_boxes_need_the_command_grant() {
 /// A box not in the table is refused `unsupported`, and the report and community
 /// suggestion boxes are refused whatever the grants.
 #[test]
-fn round7c_unlisted_and_refused_boxes() {
+fn unlisted_and_refused_boxes() {
     let all = &["eqoa.actions.input_text", "eqoa.actions.chat", "eqoa.actions.command"];
-    let (p, host, sent) = round7c_submit_into(0x0B0D_0042, all, "anything");
+    let (p, host, sent) = submit_into(0x0B0D_0042, all, "anything");
     expect_code(&host, "unsupported");
     assert_eq!(p.session.sends_lost, sent);
-    let (_, host, _) = round7c_submit_into(0x0B0B_1002, all, "Bob");
+    let (_, host, _) = submit_into(0x0B0B_1002, all, "Bob");
     expect_code(&host, "permission_denied");
-    let (p, host, _) = round7c_submit_into(crate::map::community::NOTE_PURPOSE, all, "a note");
+    let (p, host, _) = submit_into(crate::map::community::NOTE_PURPOSE, all, "a note");
     expect_code(&host, "unsupported");
     assert!(p.map.community.draft.is_none());
 }

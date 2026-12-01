@@ -9,12 +9,12 @@ use render::wgpu;
 use std::{cell::RefCell, rc::Rc};
 
 #[test]
-fn round4_owned_texture_circle_masks_corners_but_square_keeps_them() {
+fn owned_texture_circle_masks_corners_but_square_keeps_them() {
     let instance = wgpu::Instance::default();
     let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
         Ok(a) => a,
         Err(e) => {
-            eprintln!("SKIP round4 circle GPU: {e}");
+            eprintln!("SKIP circle GPU: {e}");
             return;
         }
     };
@@ -40,7 +40,7 @@ fn round4_owned_texture_circle_masks_corners_but_square_keeps_them() {
     host.lua.set_app_data(textures.clone());
     let handle = textures
         .borrow_mut()
-        .upload_rgba8(&textures, "round4 mask fixture", 2, 2, &[255; 16])
+        .upload_rgba8(&textures, "mask fixture", 2, 2, &[255; 16])
         .unwrap();
     let info = host.lua.create_table().unwrap();
     info.set("texture", host.lua.create_userdata(handle).unwrap())
@@ -53,7 +53,7 @@ fn round4_owned_texture_circle_masks_corners_but_square_keeps_them() {
     crate::modhost::ui::hud_layout::set_window_size(640, 480);
     let (width, height) = (640, 480);
     let target = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("round4 circle mask shot"),
+        label: Some("circle mask shot"),
         size: wgpu::Extent3d {
             width,
             height,
@@ -78,7 +78,7 @@ fn round4_owned_texture_circle_masks_corners_but_square_keeps_them() {
             let mut renderer = renderer.borrow_mut();
             let frame = context.render(renderer.renderer_consumer().unwrap());
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("round4 circle shot"),
+                label: Some("circle shot"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &target.create_view(&Default::default()),
                     resolve_target: None,
@@ -144,7 +144,7 @@ fn round4_owned_texture_circle_masks_corners_but_square_keeps_them() {
         "physical circle top interior must render"
     );
     let out = std::env::temp_dir().join(format!(
-        "eqoa-round4-circle-mask-{}.png",
+        "eqoa-circle-mask-{}.png",
         std::process::id()
     ));
     std::fs::create_dir_all(out.parent().unwrap()).unwrap();
@@ -155,6 +155,6 @@ fn round4_owned_texture_circle_masks_corners_but_square_keeps_them() {
         .unwrap()
         .write_image_data(&pixels)
         .unwrap();
-    eprintln!("ROUND4_MASK_SHOT {}", out.display());
+    eprintln!("HOST_MASK_SHOT {}", out.display());
     crate::modhost::ui::hud_layout::set_window_size(old_size.0, old_size.1);
 }

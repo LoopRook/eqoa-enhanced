@@ -228,9 +228,30 @@ fn host_line_names_the_project(line: &str) -> bool {
     if ["wereoxxs", "arpg", "avoids' modern", "avoid's modern", "stats box"].iter().any(|n| low.contains(n)) {
         return true;
     }
+    if has_round_label(&low) {
+        return true;
+    }
     let comment = comment_of(&low);
     ["(owner", "owner's", "owner test", "owner log", "owner report", "owner decision", "owner audit", "owner request"].iter().any(|p| comment.contains(p))
         || comment_names_the_projects_history(comment)
+}
+
+/// Whether `low` (lowercase) carries a work round's label in any shape: `round a5`, `round 7h`, `round7c`, `round-4`, `fix round 4`,
+/// `round7a_` in a name. The word alone (`a round of easing`, `rounded`, `ground`) and the folder `docs/round3-captures` are not.
+fn has_round_label(low: &str) -> bool {
+    let low = low.replace("docs/round3-captures", "");
+    let b = low.as_bytes();
+    low.match_indices("round").any(|(i, _)| {
+        let after = &b[i + 5..];
+        let mut k = 0;
+        while after.get(k).is_some_and(|c| matches!(c, b' ' | b'-' | b'_')) {
+            k += 1;
+        }
+        if after.get(k).is_some_and(u8::is_ascii_lowercase) && after.get(k + 1).is_some_and(u8::is_ascii_digit) {
+            k += 1;
+        }
+        (i == 0 || !b[i - 1].is_ascii_alphabetic()) && after.get(k).is_some_and(u8::is_ascii_digit)
+    })
 }
 
 /// What a comment may not carry of how the project got here: a work round's label (`round a5`), a date of a decision or a
@@ -238,7 +259,7 @@ fn host_line_names_the_project(line: &str) -> bool {
 /// code does and why; a date or a label is for the log.
 fn comment_names_the_projects_history(comment: &str) -> bool {
     let b = comment.as_bytes();
-    let round = comment.match_indices("round a").any(|(i, _)| (i == 0 || !b[i - 1].is_ascii_alphabetic()) && b.get(i + 7).is_some_and(u8::is_ascii_digit));
+    let round = has_round_label(comment) || comment.contains("fix round") || comment.contains("build round");
     let date = b.windows(10).any(|w| {
         w[..2] == *b"20" && w[2].is_ascii_digit() && w[3].is_ascii_digit() && w[4] == b'-' && w[5].is_ascii_digit() && w[6].is_ascii_digit() && w[7] == b'-' && w[8].is_ascii_digit() && w[9].is_ascii_digit()
     });
@@ -328,6 +349,13 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "// owner log 2~026-11-24",
         "-- the owner's request",
         "/// R~ound A5: the character window's contract",
+        "// r~ound 7H of the build",
+        "// the fix r~ound 4 change",
+        "// a b~uild round 7c label",
+        "// r~ound7c: what it does",
+        "    eprintln!(\"SKIP r~ound7c single-item sell: no GPU adapter\");",
+        "    fn r~ound7a_files_list_overlay_and_bounds() {",
+        "    let _reset = R~ound7wResetFeatures;",
         "        // r~ound A1: destroy is supported",
         "/// found in play (2~026-11-27)",
         "// see docs/plans/eqoa-api/window-replacement-design.md",
@@ -347,6 +375,9 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "// a round of the camera's easing (the word round is the code's)",
         "    let date = \"2~026-11-24 10:00 PST\";",
         "/// Agr~ound A1 is not a label",
+        "// a round of the camera's easing",
+        "// the background draw list; rounded corners",
+        "// the ground 7 tiles away",
     ].map(p) {
         assert!(host_lines_naming_the_project(&line).is_empty(), "{line} is not caught");
     }

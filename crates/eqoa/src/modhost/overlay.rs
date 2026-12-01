@@ -1340,7 +1340,7 @@ mod tests {
     /// flush the mod's changed option to the profile before the GPU objects go,
     /// and the replacement runtime must read that option back on its new device.
     #[test]
-    fn round4_device_recovery_flushes_json_and_releases_views_claims_guides_and_options() {
+    fn device_recovery_flushes_json_and_releases_views_claims_guides_and_options() {
         let instance = wgpu::Instance::default();
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(a) => a,
@@ -1713,7 +1713,7 @@ mod tests {
     }
 
     #[test]
-    fn round7e_mgr2_a_manager_combo_is_consumed_on_press_repeat_and_release_with_no_mod() {
+    fn mgr2_a_manager_combo_is_consumed_on_press_repeat_and_release_with_no_mod() {
         crate::settings::testing::reset(false);
         crate::modhost::controls::reset_in_memory();
         crate::modhost::controls::register_manager_row();
@@ -2608,7 +2608,7 @@ mod tests {
     }
 
     #[test]
-    fn round7c_manager_labels_come_from_manifest_declarations() {
+    fn manager_labels_come_from_manifest_declarations() {
         assert_eq!(replacement_labels(&[], true), [None, None, None]);
         assert_eq!(
             replacement_labels(&["bank".into(), "spellbook".into(), "loot".into(), "bank".into()], true),
@@ -2677,7 +2677,7 @@ mod tests {
     }
 
     #[test]
-    fn round65_addons_ui_labels_autonomous_action_capabilities() {
+    fn addons_ui_labels_autonomous_action_capabilities() {
         assert_eq!(
             autonomous_action_label(&["eqoa.inventory.get".into(), "eqoa.actions.*".into()]).as_deref(),
             Some("Actions: can act on its own (all actions)")

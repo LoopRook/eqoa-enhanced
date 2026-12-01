@@ -324,10 +324,10 @@ fn bv_png(pixels: &[u8], size: (u32, u32), name: &str) {
 }
 
 #[test]
-fn round5b_off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_opens_and_closes_it() {
-    big_stack(round5b_off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_opens_and_closes_it_body)
+fn off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_opens_and_closes_it() {
+    big_stack(off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_opens_and_closes_it_body)
 }
-fn round5b_off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_opens_and_closes_it_body() {
+fn off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_opens_and_closes_it_body() {
     use winit::keyboard::{Key, NamedKey};
     let Some(mut bv) = Bv::new() else { return };
     // off: the package is there, nothing runs, no Controls row yet
@@ -374,10 +374,10 @@ fn round5b_off_by_default_loads_clean_has_an_unbound_controls_row_and_its_key_op
 }
 
 #[test]
-fn round5b_the_grid_shows_the_pack_as_the_dump_gave_it_and_follows_its_changes() {
-    big_stack(round5b_the_grid_shows_the_pack_as_the_dump_gave_it_and_follows_its_changes_body)
+fn the_grid_shows_the_pack_as_the_dump_gave_it_and_follows_its_changes() {
+    big_stack(the_grid_shows_the_pack_as_the_dump_gave_it_and_follows_its_changes_body)
 }
-fn round5b_the_grid_shows_the_pack_as_the_dump_gave_it_and_follows_its_changes_body() {
+fn the_grid_shows_the_pack_as_the_dump_gave_it_and_follows_its_changes_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     bv.open();
@@ -414,10 +414,10 @@ fn round5b_the_grid_shows_the_pack_as_the_dump_gave_it_and_follows_its_changes_b
 }
 
 #[test]
-fn round5b_equipment_follows_the_games_own_tab_and_the_bank_reads_away_from_a_banker() {
-    big_stack(round5b_equipment_follows_the_games_own_tab_and_the_bank_reads_away_from_a_banker_body)
+fn equipment_follows_the_games_own_tab_and_the_bank_reads_away_from_a_banker() {
+    big_stack(equipment_follows_the_games_own_tab_and_the_bank_reads_away_from_a_banker_body)
 }
-fn round5b_equipment_follows_the_games_own_tab_and_the_bank_reads_away_from_a_banker_body() {
+fn equipment_follows_the_games_own_tab_and_the_bank_reads_away_from_a_banker_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     bv.open();
@@ -448,10 +448,10 @@ fn round5b_equipment_follows_the_games_own_tab_and_the_bank_reads_away_from_a_ba
 }
 
 #[test]
-fn round5b_the_card_has_the_items_fields_and_the_red_line_only_when_the_character_cannot_use_it() {
-    big_stack(round5b_the_card_has_the_items_fields_and_the_red_line_only_when_the_character_cannot_use_it_body)
+fn the_card_has_the_items_fields_and_the_red_line_only_when_the_character_cannot_use_it() {
+    big_stack(the_card_has_the_items_fields_and_the_red_line_only_when_the_character_cannot_use_it_body)
 }
-fn round5b_the_card_has_the_items_fields_and_the_red_line_only_when_the_character_cannot_use_it_body() {
+fn the_card_has_the_items_fields_and_the_red_line_only_when_the_character_cannot_use_it_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     bv.open();
@@ -630,10 +630,10 @@ fn a_bag_viewer_marks_body() {
 }
 
 #[test]
-fn round5b_the_loot_log_is_fed_by_pickups_newest_first_and_keeps_fifty() {
-    big_stack(round5b_the_loot_log_is_fed_by_pickups_newest_first_and_keeps_fifty_body)
+fn the_loot_log_is_fed_by_pickups_newest_first_and_keeps_fifty() {
+    big_stack(the_loot_log_is_fed_by_pickups_newest_first_and_keeps_fifty_body)
 }
-fn round5b_the_loot_log_is_fed_by_pickups_newest_first_and_keeps_fifty_body() {
+fn the_loot_log_is_fed_by_pickups_newest_first_and_keeps_fifty_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     // the window stays closed: the log is the one thing that listens
@@ -701,10 +701,10 @@ fn round5b_the_loot_log_is_fed_by_pickups_newest_first_and_keeps_fifty_body() {
 }
 
 #[test]
-fn round5b_a_closed_window_does_no_work_and_an_open_one_rebuilds_only_on_change() {
-    big_stack(round5b_a_closed_window_does_no_work_and_an_open_one_rebuilds_only_on_change_body)
+fn a_closed_window_does_no_work_and_an_open_one_rebuilds_only_on_change() {
+    big_stack(a_closed_window_does_no_work_and_an_open_one_rebuilds_only_on_change_body)
 }
-fn round5b_a_closed_window_does_no_work_and_an_open_one_rebuilds_only_on_change_body() {
+fn a_closed_window_does_no_work_and_an_open_one_rebuilds_only_on_change_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     bv.bind_k();
@@ -730,10 +730,10 @@ fn round5b_a_closed_window_does_no_work_and_an_open_one_rebuilds_only_on_change_
 }
 
 #[test]
-fn round5b_the_window_follows_the_ui_scale_and_stays_on_screen() {
-    big_stack(round5b_the_window_follows_the_ui_scale_and_stays_on_screen_body)
+fn the_window_follows_the_ui_scale_and_stays_on_screen() {
+    big_stack(the_window_follows_the_ui_scale_and_stays_on_screen_body)
 }
-fn round5b_the_window_follows_the_ui_scale_and_stays_on_screen_body() {
+fn the_window_follows_the_ui_scale_and_stays_on_screen_body() {
     let mut sizes = Vec::new();
     for win in [(640, 480), (1024, 768), (1600, 900), (320, 240)] {
         let Some(mut bv) = Bv::sized(win) else { return };
@@ -753,10 +753,10 @@ fn round5b_the_window_follows_the_ui_scale_and_stays_on_screen_body() {
 }
 
 #[test]
-fn round5b_picture_the_window_is_drawn_where_it_says_and_closed_it_is_not() {
-    big_stack(round5b_picture_the_window_is_drawn_where_it_says_and_closed_it_is_not_body)
+fn picture_the_window_is_drawn_where_it_says_and_closed_it_is_not() {
+    big_stack(picture_the_window_is_drawn_where_it_says_and_closed_it_is_not_body)
 }
-fn round5b_picture_the_window_is_drawn_where_it_says_and_closed_it_is_not_body() {
+fn picture_the_window_is_drawn_where_it_says_and_closed_it_is_not_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     let closed = bv.frames(3);
@@ -817,10 +817,10 @@ fn round5b_picture_the_window_is_drawn_where_it_says_and_closed_it_is_not_body()
 }
 
 #[test]
-fn round5b_every_stack_has_the_tabs_the_games_item_page_gives_it_and_each_tab_lists_exactly_those() {
-    big_stack(round5b_every_stack_has_the_tabs_the_games_item_page_gives_it_and_each_tab_lists_exactly_those_body)
+fn every_stack_has_the_tabs_the_games_item_page_gives_it_and_each_tab_lists_exactly_those() {
+    big_stack(every_stack_has_the_tabs_the_games_item_page_gives_it_and_each_tab_lists_exactly_those_body)
 }
-fn round5b_every_stack_has_the_tabs_the_games_item_page_gives_it_and_each_tab_lists_exactly_those_body() {
+fn every_stack_has_the_tabs_the_games_item_page_gives_it_and_each_tab_lists_exactly_those_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     bv.open();
@@ -892,10 +892,10 @@ fn bv_disc_icons(count: usize) -> Option<Vec<u32>> {
 }
 
 #[test]
-fn round5b_captures_for_the_owner_draw_the_discs_own_item_art_and_the_corpse_in_the_log() {
-    big_stack(round5b_captures_for_the_owner_draw_the_discs_own_item_art_and_the_corpse_in_the_log_body)
+fn captures_for_the_owner_draw_the_discs_own_item_art_and_the_corpse_in_the_log() {
+    big_stack(captures_for_the_owner_draw_the_discs_own_item_art_and_the_corpse_in_the_log_body)
 }
-fn round5b_captures_for_the_owner_draw_the_discs_own_item_art_and_the_corpse_in_the_log_body() {
+fn captures_for_the_owner_draw_the_discs_own_item_art_and_the_corpse_in_the_log_body() {
     let Some(mut bv) = Bv::new() else { return };
     // the real art: no stand-in provider, the live cache the disc fills
     crate::modhost::ui::icons::set_custom_icon_provider(None);
@@ -1019,10 +1019,10 @@ impl Bv {
 }
 
 #[test]
-fn round6b_bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclicked_actions() {
-    big_stack(round6b_bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclicked_actions_body)
+fn bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclicked_actions() {
+    big_stack(bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclicked_actions_body)
 }
-fn round6b_bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclicked_actions_body() {
+fn bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclicked_actions_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
@@ -1119,10 +1119,10 @@ fn round6b_bag_viewer_bags_menu_actions_greyed_reasons_no_destroy_and_no_unclick
 }
 
 #[test]
-fn round6b_bag_viewer_merchant_bank_and_corpse_menus_and_captures() {
-    big_stack(round6b_bag_viewer_merchant_bank_and_corpse_menus_and_captures_body)
+fn bag_viewer_merchant_bank_and_corpse_menus_and_captures() {
+    big_stack(bag_viewer_merchant_bank_and_corpse_menus_and_captures_body)
 }
-fn round6b_bag_viewer_merchant_bank_and_corpse_menus_and_captures_body() {
+fn bag_viewer_merchant_bank_and_corpse_menus_and_captures_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
@@ -1236,10 +1236,10 @@ fn round6b_bag_viewer_merchant_bank_and_corpse_menus_and_captures_body() {
 }
 
 #[test]
-fn round6c_bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_no_unclicked_actions() {
-    big_stack(round6c_bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_no_unclicked_actions_body)
+fn bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_no_unclicked_actions() {
+    big_stack(bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_no_unclicked_actions_body)
 }
-fn round6c_bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_no_unclicked_actions_body() {
+fn bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_no_unclicked_actions_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
@@ -1317,11 +1317,11 @@ fn round6c_bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_
 }
 
 #[test]
-fn round6c_bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot() {
+fn bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot() {
     //
-    big_stack(round6c_bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot_body)
+    big_stack(bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot_body)
 }
-fn round6c_bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot_body() {
+fn bag_viewer_merchant_sell_junk_batch_stop_close_zone_and_corpse_loot_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
@@ -1484,10 +1484,10 @@ fn bv_test_surface_container(surfaces: &[(i32, [u8; 4])]) -> esf::Container {
 }
 
 #[test]
-fn round6_item4_lazy_icons_load_without_native_windows_and_zero_per_frame_requests() {
-    big_stack(round6_item4_lazy_icons_load_without_native_windows_and_zero_per_frame_requests_body)
+fn item4_lazy_icons_load_without_native_windows_and_zero_per_frame_requests() {
+    big_stack(item4_lazy_icons_load_without_native_windows_and_zero_per_frame_requests_body)
 }
-fn round6_item4_lazy_icons_load_without_native_windows_and_zero_per_frame_requests_body() {
+fn item4_lazy_icons_load_without_native_windows_and_zero_per_frame_requests_body() {
     let Some(mut bv) = Bv::new() else { return };
     crate::modhost::ui::icons::set_custom_icon_provider(None);
     crate::modhost::ui::icons::reset_test_counters();
@@ -1588,10 +1588,10 @@ fn round6_item4_lazy_icons_load_without_native_windows_and_zero_per_frame_reques
 }
 
 #[test]
-fn round6_l2_failed_icon_retries_after_items_change_and_not_per_frame() {
-    big_stack(round6_l2_failed_icon_retries_after_items_change_and_not_per_frame_body)
+fn l2_failed_icon_retries_after_items_change_and_not_per_frame() {
+    big_stack(l2_failed_icon_retries_after_items_change_and_not_per_frame_body)
 }
-fn round6_l2_failed_icon_retries_after_items_change_and_not_per_frame_body() {
+fn l2_failed_icon_retries_after_items_change_and_not_per_frame_body() {
     let Some(mut bv) = Bv::new() else { return };
     crate::modhost::ui::icons::set_custom_icon_provider(None);
     crate::modhost::ui::icons::reset_test_counters();
@@ -1643,10 +1643,10 @@ fn round6_l2_failed_icon_retries_after_items_change_and_not_per_frame_body() {
 }
 
 #[test]
-fn round6_item1_stale_corpse_grid_and_loot_batch_and_log() {
-    big_stack(round6_item1_stale_corpse_grid_and_loot_batch_and_log_body)
+fn item1_stale_corpse_grid_and_loot_batch_and_log() {
+    big_stack(item1_stale_corpse_grid_and_loot_batch_and_log_body)
 }
-fn round6_item1_stale_corpse_grid_and_loot_batch_and_log_body() {
+fn item1_stale_corpse_grid_and_loot_batch_and_log_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_target_corpse(5001, "a decaying skeleton");
     bv.play.bags_corpse(&bv_corpse());
@@ -1732,10 +1732,10 @@ fn round6_item1_stale_corpse_grid_and_loot_batch_and_log_body() {
 }
 
 #[test]
-fn round6_item5_window_fits_hud_and_scrolls_100_slot_pack() {
-    big_stack(round6_item5_window_fits_hud_and_scrolls_100_slot_pack_body)
+fn item5_window_fits_hud_and_scrolls_100_slot_pack() {
+    big_stack(item5_window_fits_hud_and_scrolls_100_slot_pack_body)
 }
-fn round6_item5_window_fits_hud_and_scrolls_100_slot_pack_body() {
+fn item5_window_fits_hud_and_scrolls_100_slot_pack_body() {
     use winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
     let Some(mut bv) = Bv::new() else { return };
     crate::inventory::with_caps([100, 40], || {
@@ -1834,10 +1834,10 @@ fn round6_item5_window_fits_hud_and_scrolls_100_slot_pack_body() {
 }
 
 #[test]
-fn round6_item6_take_all_button_on_corpse_tab() {
-    big_stack(round6_item6_take_all_button_on_corpse_tab_body)
+fn item6_take_all_button_on_corpse_tab() {
+    big_stack(item6_take_all_button_on_corpse_tab_body)
 }
-fn round6_item6_take_all_button_on_corpse_tab_body() {
+fn item6_take_all_button_on_corpse_tab_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.play.session.conn = Some(usize::MAX);
     bv.play.bags_target_corpse(5001, "a decaying skeleton");
@@ -1896,10 +1896,10 @@ fn round6_item6_take_all_button_on_corpse_tab_body() {
 }
 
 #[test]
-fn round6_m1_loot_all_ignores_unrelated_inv_add_before_close() {
-    big_stack(round6_m1_loot_all_ignores_unrelated_inv_add_before_close_body)
+fn m1_loot_all_ignores_unrelated_inv_add_before_close() {
+    big_stack(m1_loot_all_ignores_unrelated_inv_add_before_close_body)
 }
-fn round6_m1_loot_all_ignores_unrelated_inv_add_before_close_body() {
+fn m1_loot_all_ignores_unrelated_inv_add_before_close_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
     bv.play.bags_target_corpse(5011, "a skeleton");
@@ -1951,10 +1951,10 @@ fn round6_m1_loot_all_ignores_unrelated_inv_add_before_close_body() {
 }
 
 #[test]
-fn round6_m2_loot_open_without_close_diffs_with_inv_add() {
-    big_stack(round6_m2_loot_open_without_close_diffs_with_inv_add_body)
+fn m2_loot_open_without_close_diffs_with_inv_add() {
+    big_stack(m2_loot_open_without_close_diffs_with_inv_add_body)
 }
-fn round6_m2_loot_open_without_close_diffs_with_inv_add_body() {
+fn m2_loot_open_without_close_diffs_with_inv_add_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
     // Corpse 5013 open: native take + InvAdd, NO 0x0016 LootClose ever arrives before smaller same-corpse 0x0018.
@@ -1987,10 +1987,10 @@ fn round6_m2_loot_open_without_close_diffs_with_inv_add_body() {
 }
 
 #[test]
-fn round6_m4_reopen_stops_immediately_on_map_or_camera_open() {
-    big_stack(round6_m4_reopen_stops_immediately_on_map_or_camera_open_body)
+fn m4_reopen_stops_immediately_on_map_or_camera_open() {
+    big_stack(m4_reopen_stops_immediately_on_map_or_camera_open_body)
 }
-fn round6_m4_reopen_stops_immediately_on_map_or_camera_open_body() {
+fn m4_reopen_stops_immediately_on_map_or_camera_open_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
     bv.enable();
@@ -2071,10 +2071,10 @@ fn round6_m4_reopen_stops_immediately_on_map_or_camera_open_body() {
 }
 
 #[test]
-fn round6_l1_loot_batch_keeps_corpse_tab_across_close_and_summary() {
-    big_stack(round6_l1_loot_batch_keeps_corpse_tab_across_close_and_summary_body)
+fn l1_loot_batch_keeps_corpse_tab_across_close_and_summary() {
+    big_stack(l1_loot_batch_keeps_corpse_tab_across_close_and_summary_body)
 }
-fn round6_l1_loot_batch_keeps_corpse_tab_across_close_and_summary_body() {
+fn l1_loot_batch_keeps_corpse_tab_across_close_and_summary_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
     bv.play.bags_target_corpse(5021, "a skeleton");
@@ -2134,8 +2134,8 @@ fn round6_l1_loot_batch_keeps_corpse_tab_across_close_and_summary_body() {
 }
 
 #[test]
-fn session_recording_replays_round6_close_and_smaller_reopen() {
-    big_stack(session_recording_replays_round6_close_and_smaller_reopen_body)
+fn session_recording_replays_close_and_smaller_reopen() {
+    big_stack(session_recording_replays_close_and_smaller_reopen_body)
 }
 /// One item as the loot window's messages carry it (`net::dump::read_net_item`): quantity, hit points, charges, equip
 /// slot and quick slot as signed varints, the slot or key as a u32, then the item's 23 signed fields, its name and
@@ -2185,7 +2185,7 @@ fn loot_session_recording() -> Vec<u8> {
     out
 }
 
-fn session_recording_replays_round6_close_and_smaller_reopen_body() {
+fn session_recording_replays_close_and_smaller_reopen_body() {
     let fixture = loot_session_recording();
     let rows = crate::test_build::session_replay::rows(&fixture).unwrap();
     assert_eq!(rows.len(), 5);
@@ -2227,10 +2227,10 @@ fn session_recording_replays_round6_close_and_smaller_reopen_body() {
 }
 
 #[test]
-fn round6_sandstorm_loot_log_and_batch_reopen_with_negative_controls() {
-    big_stack(round6_sandstorm_loot_log_and_batch_reopen_with_negative_controls_body)
+fn sandstorm_loot_log_and_batch_reopen_with_negative_controls() {
+    big_stack(sandstorm_loot_log_and_batch_reopen_with_negative_controls_body)
 }
-fn round6_sandstorm_loot_log_and_batch_reopen_with_negative_controls_body() {
+fn sandstorm_loot_log_and_batch_reopen_with_negative_controls_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
     let corpse_initial = serde_json::json!([
@@ -2523,10 +2523,10 @@ fn round6_sandstorm_loot_log_and_batch_reopen_with_negative_controls_body() {
 }
 
 #[test]
-fn round6_sandstorm_duplicate_item_id_stacks_and_partial_take() {
-    big_stack(round6_sandstorm_duplicate_item_id_stacks_and_partial_take_body)
+fn sandstorm_duplicate_item_id_stacks_and_partial_take() {
+    big_stack(sandstorm_duplicate_item_id_stacks_and_partial_take_body)
 }
-fn round6_sandstorm_duplicate_item_id_stacks_and_partial_take_body() {
+fn sandstorm_duplicate_item_id_stacks_and_partial_take_body() {
     let Some(mut bv) = Bv::new() else { return };
     bv.play.bags_connect();
     bv.play.bags_target_corpse(5031, "a decaying skeleton");
@@ -2638,10 +2638,10 @@ fn round6_sandstorm_duplicate_item_id_stacks_and_partial_take_body() {
 }
 
 #[test]
-fn round65_bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refusal() {
-    big_stack(round65_bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refusal_body)
+fn bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refusal() {
+    big_stack(bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refusal_body)
 }
-fn round65_bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refusal_body() {
+fn bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refusal_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -2802,10 +2802,10 @@ fn round65_bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refus
 }
 
 #[test]
-fn round65_bag_viewer_auto_loot_option_takes_all_but_junk_on_killed_target() {
-    big_stack(round65_bag_viewer_auto_loot_option_takes_all_but_junk_on_killed_target_body)
+fn bag_viewer_auto_loot_option_takes_all_but_junk_on_killed_target() {
+    big_stack(bag_viewer_auto_loot_option_takes_all_but_junk_on_killed_target_body)
 }
-fn round65_bag_viewer_auto_loot_option_takes_all_but_junk_on_killed_target_body() {
+fn bag_viewer_auto_loot_option_takes_all_but_junk_on_killed_target_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -2912,10 +2912,10 @@ fn owner1125b_auto_loot_switched_on_after_the_kill_body() {
 
 /// L6: Auto-loot's "my kill" signal is that you hit the creature, not that it was merely targeted.
 #[test]
-fn round65_fix_bag_viewer_auto_loot_only_corpses_of_creatures_you_hit() {
-    big_stack(round65_fix_bag_viewer_auto_loot_only_corpses_of_creatures_you_hit_body)
+fn fix_bag_viewer_auto_loot_only_corpses_of_creatures_you_hit() {
+    big_stack(fix_bag_viewer_auto_loot_only_corpses_of_creatures_you_hit_body)
 }
-fn round65_fix_bag_viewer_auto_loot_only_corpses_of_creatures_you_hit_body() {
+fn fix_bag_viewer_auto_loot_only_corpses_of_creatures_you_hit_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -2976,10 +2976,10 @@ fn round65_fix_bag_viewer_auto_loot_only_corpses_of_creatures_you_hit_body() {
 /// server needs the old way) nothing is retargeted and a fight does not hold it back: `autoloot_*` in
 /// `autoloot_logic_tests.rs`.
 #[test]
-fn round65_fix_bag_viewer_auto_loot_waits_while_in_combat() {
-    big_stack(round65_fix_bag_viewer_auto_loot_waits_while_in_combat_body)
+fn fix_bag_viewer_auto_loot_waits_while_in_combat() {
+    big_stack(fix_bag_viewer_auto_loot_waits_while_in_combat_body)
 }
-fn round65_fix_bag_viewer_auto_loot_waits_while_in_combat_body() {
+fn fix_bag_viewer_auto_loot_waits_while_in_combat_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -3051,10 +3051,10 @@ fn round65_fix_bag_viewer_auto_loot_waits_while_in_combat_body() {
 /// L5: the Loot tab keeps the hidden corpse session alive while it shows it; the idle timeout is for sessions
 /// nobody uses.
 #[test]
-fn round65_fix_bag_viewer_loot_tab_keeps_hidden_session_alive() {
-    big_stack(round65_fix_bag_viewer_loot_tab_keeps_hidden_session_alive_body)
+fn fix_bag_viewer_loot_tab_keeps_hidden_session_alive() {
+    big_stack(fix_bag_viewer_loot_tab_keeps_hidden_session_alive_body)
 }
-fn round65_fix_bag_viewer_loot_tab_keeps_hidden_session_alive_body() {
+fn fix_bag_viewer_loot_tab_keeps_hidden_session_alive_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -3089,10 +3089,10 @@ fn round65_fix_bag_viewer_loot_tab_keeps_hidden_session_alive_body() {
 
 /// L7: the manifest declares exactly the actions the Lua calls.
 #[test]
-fn round65_fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses() {
-    big_stack(round65_fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses_body)
+fn fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses() {
+    big_stack(fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses_body)
 }
-fn round65_fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses_body() {
+fn fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses_body() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods/eqoa_bag_viewer");
     let mut used = std::collections::BTreeSet::new();
     for file in ["main.lua", "modules/bags.lua", "modules/helpers.lua", "modules/multi.lua", "modules/repair.lua"] {
@@ -3125,18 +3125,18 @@ fn round65_fix_bag_viewer_manifest_declares_exactly_the_actions_it_uses_body() {
 /// items, without the game's window and without taking anything; stale loot-request bookkeeping (a request the
 /// server never answered) must not turn the mod's open into a native window.
 #[test]
-fn round65_fix2_open_corpse_shows_items_hidden_even_with_stale_loot_requests() {
-    big_stack(round65_fix2_open_corpse_shows_items_hidden_even_with_stale_loot_requests_body)
+fn fix2_open_corpse_shows_items_hidden_even_with_stale_loot_requests() {
+    big_stack(fix2_open_corpse_shows_items_hidden_even_with_stale_loot_requests_body)
 }
-fn round65_fix2_open_corpse_shows_items_hidden_even_with_stale_loot_requests_body() {
+fn fix2_open_corpse_shows_items_hidden_even_with_stale_loot_requests_body() {
     r65fix2_open_corpse(true);
 }
 
 #[test]
-fn round65_fix2_open_button_only_displays_never_takes() {
-    big_stack(round65_fix2_open_button_only_displays_never_takes_body)
+fn fix2_open_button_only_displays_never_takes() {
+    big_stack(fix2_open_button_only_displays_never_takes_body)
 }
-fn round65_fix2_open_button_only_displays_never_takes_body() {
+fn fix2_open_button_only_displays_never_takes_body() {
     r65fix2_open_corpse(false);
 }
 
@@ -3216,10 +3216,10 @@ fn r65fix2_open_corpse(stale: bool) {
 /// A merchant that never answers the talk must end the step visibly after the server timeout,
 /// not stay on "Opening merchant...".
 #[test]
-fn round65_fix2_unanswered_merchant_talk_fails_visibly() {
-    big_stack(round65_fix2_unanswered_merchant_talk_fails_visibly_body)
+fn fix2_unanswered_merchant_talk_fails_visibly() {
+    big_stack(fix2_unanswered_merchant_talk_fails_visibly_body)
 }
-fn round65_fix2_unanswered_merchant_talk_fails_visibly_body() {
+fn fix2_unanswered_merchant_talk_fails_visibly_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -3268,10 +3268,10 @@ fn round65_fix2_unanswered_merchant_talk_fails_visibly_body() {
 /// A banker who does not answer (out of the server's reach) is told in the result line, for the
 /// open and for a bank action.
 #[test]
-fn round65_fix2_unanswered_bank_requests_fail_visibly() {
-    big_stack(round65_fix2_unanswered_bank_requests_fail_visibly_body)
+fn fix2_unanswered_bank_requests_fail_visibly() {
+    big_stack(fix2_unanswered_bank_requests_fail_visibly_body)
 }
-fn round65_fix2_unanswered_bank_requests_fail_visibly_body() {
+fn fix2_unanswered_bank_requests_fail_visibly_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -3465,10 +3465,10 @@ fn bv_busy_scene() -> Option<Bv> {
 /// a merchant in a 700-creature zone, must ask for the list at most about twice a second, and cost less per frame
 /// than one list call does (counted so in any build; in a release build it must also be under 6 ms a frame, closed under 0.2).
 #[test]
-fn round65_fix4_item1_bags_window_costs_under_a_millisecond_a_frame() {
-    big_stack(round65_fix4_item1_bags_window_costs_under_a_millisecond_a_frame_body)
+fn fix4_item1_bags_window_costs_under_a_millisecond_a_frame() {
+    big_stack(fix4_item1_bags_window_costs_under_a_millisecond_a_frame_body)
 }
-fn round65_fix4_item1_bags_window_costs_under_a_millisecond_a_frame_body() {
+fn fix4_item1_bags_window_costs_under_a_millisecond_a_frame_body() {
     let Some(mut bv) = bv_busy_scene() else { return };
     bv.frames(4);
     let list_ms = bv_list_ms(&bv);
@@ -3506,10 +3506,10 @@ fn round65_fix4_item1_bags_window_costs_under_a_millisecond_a_frame_body() {
 /// Auto-loot's fight check runs on every creature update while a looted corpse waits; it must share one look at the
 /// zone, not scan 700 creatures per call.
 #[test]
-fn round65_fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone() {
-    big_stack(round65_fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone_body)
+fn fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone() {
+    big_stack(fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone_body)
 }
-fn round65_fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone_body() {
+fn fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone_body() {
     let Some(mut bv) = bv_busy_scene() else { return };
     bv.frames(4);
     bv_auto(&bv, "non_junk");
@@ -3638,43 +3638,43 @@ fn r65fix4_hidden_batch(auto_loot: bool, relist: bool) {
 }
 
 #[test]
-fn round65_fix4_item2_take_all_but_junk_relists_stay_hidden() {
-    big_stack(round65_fix4_item2_take_all_but_junk_relists_stay_hidden_body)
+fn fix4_item2_take_all_but_junk_relists_stay_hidden() {
+    big_stack(fix4_item2_take_all_but_junk_relists_stay_hidden_body)
 }
-fn round65_fix4_item2_take_all_but_junk_relists_stay_hidden_body() {
+fn fix4_item2_take_all_but_junk_relists_stay_hidden_body() {
     r65fix4_hidden_batch(false, true);
 }
 
 #[test]
-fn round65_fix4_item2_take_all_but_junk_reopens_asked_by_the_broker_stay_hidden() {
-    big_stack(round65_fix4_item2_take_all_but_junk_reopens_asked_by_the_broker_stay_hidden_body)
+fn fix4_item2_take_all_but_junk_reopens_asked_by_the_broker_stay_hidden() {
+    big_stack(fix4_item2_take_all_but_junk_reopens_asked_by_the_broker_stay_hidden_body)
 }
-fn round65_fix4_item2_take_all_but_junk_reopens_asked_by_the_broker_stay_hidden_body() {
+fn fix4_item2_take_all_but_junk_reopens_asked_by_the_broker_stay_hidden_body() {
     r65fix4_hidden_batch(false, false);
 }
 
 #[test]
-fn round65_fix4_item2_auto_loot_relists_stay_hidden() {
-    big_stack(round65_fix4_item2_auto_loot_relists_stay_hidden_body)
+fn fix4_item2_auto_loot_relists_stay_hidden() {
+    big_stack(fix4_item2_auto_loot_relists_stay_hidden_body)
 }
-fn round65_fix4_item2_auto_loot_relists_stay_hidden_body() {
+fn fix4_item2_auto_loot_relists_stay_hidden_body() {
     r65fix4_hidden_batch(true, true);
 }
 
 #[test]
-fn round65_fix4_item2_auto_loot_reopens_asked_by_the_broker_stay_hidden() {
-    big_stack(round65_fix4_item2_auto_loot_reopens_asked_by_the_broker_stay_hidden_body)
+fn fix4_item2_auto_loot_reopens_asked_by_the_broker_stay_hidden() {
+    big_stack(fix4_item2_auto_loot_reopens_asked_by_the_broker_stay_hidden_body)
 }
-fn round65_fix4_item2_auto_loot_reopens_asked_by_the_broker_stay_hidden_body() {
+fn fix4_item2_auto_loot_reopens_asked_by_the_broker_stay_hidden_body() {
     r65fix4_hidden_batch(true, false);
 }
 
 /// A corpse the player clicks themselves while a hidden session is up is still theirs: the game's window shows.
 #[test]
-fn round65_fix4_item2_a_players_own_click_on_the_corpse_still_shows_the_game_window() {
-    big_stack(round65_fix4_item2_a_players_own_click_on_the_corpse_still_shows_the_game_window_body)
+fn fix4_item2_a_players_own_click_on_the_corpse_still_shows_the_game_window() {
+    big_stack(fix4_item2_a_players_own_click_on_the_corpse_still_shows_the_game_window_body)
 }
-fn round65_fix4_item2_a_players_own_click_on_the_corpse_still_shows_the_game_window_body() {
+fn fix4_item2_a_players_own_click_on_the_corpse_still_shows_the_game_window_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
@@ -3762,10 +3762,10 @@ fn r65fix4_auto_list(bv: &mut Bv) {
 
 /// Off: a kill is left alone.
 #[test]
-fn round65_fix4_item3_auto_loot_off_leaves_the_corpse_alone() {
-    big_stack(round65_fix4_item3_auto_loot_off_leaves_the_corpse_alone_body)
+fn fix4_item3_auto_loot_off_leaves_the_corpse_alone() {
+    big_stack(fix4_item3_auto_loot_off_leaves_the_corpse_alone_body)
 }
-fn round65_fix4_item3_auto_loot_off_leaves_the_corpse_alone_body() {
+fn fix4_item3_auto_loot_off_leaves_the_corpse_alone_body() {
     let Some(mut bv) = r65fix4_auto_kill("off") else { return };
     let sends = bv.play.bags_sends_lost();
     bv.play.bags_broker_tick();
@@ -3778,10 +3778,10 @@ fn round65_fix4_item3_auto_loot_off_leaves_the_corpse_alone_body() {
 
 /// Everything: the corpse's junk goes too (one Take all).
 #[test]
-fn round65_fix4_item3_auto_loot_everything_takes_the_junk_too() {
-    big_stack(round65_fix4_item3_auto_loot_everything_takes_the_junk_too_body)
+fn fix4_item3_auto_loot_everything_takes_the_junk_too() {
+    big_stack(fix4_item3_auto_loot_everything_takes_the_junk_too_body)
 }
-fn round65_fix4_item3_auto_loot_everything_takes_the_junk_too_body() {
+fn fix4_item3_auto_loot_everything_takes_the_junk_too_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix4_auto_list(&mut bv);
     let sends = bv.play.bags_sends_lost();
@@ -3798,10 +3798,10 @@ fn round65_fix4_item3_auto_loot_everything_takes_the_junk_too_body() {
 
 /// Everything but junk: the marked junk stays on the corpse.
 #[test]
-fn round65_fix4_item3_auto_loot_everything_but_junk_leaves_the_junk() {
-    big_stack(round65_fix4_item3_auto_loot_everything_but_junk_leaves_the_junk_body)
+fn fix4_item3_auto_loot_everything_but_junk_leaves_the_junk() {
+    big_stack(fix4_item3_auto_loot_everything_but_junk_leaves_the_junk_body)
 }
-fn round65_fix4_item3_auto_loot_everything_but_junk_leaves_the_junk_body() {
+fn fix4_item3_auto_loot_everything_but_junk_leaves_the_junk_body() {
     let Some(mut bv) = r65fix4_auto_kill("non_junk") else { return };
     r65fix4_auto_list(&mut bv);
     bv.play.bags_broker_tick(); // takes Sapphire only
@@ -3817,10 +3817,10 @@ fn round65_fix4_item3_auto_loot_everything_but_junk_leaves_the_junk_body() {
 /// The choice is three buttons with a one-line explanation under them, kept with the junk marks, and it replaces
 /// the old on/off option (the Options page no longer lists one).
 #[test]
-fn round65_fix4_item3_auto_loot_choice_buttons_explanation_and_saved() {
-    big_stack(round65_fix4_item3_auto_loot_choice_buttons_explanation_and_saved_body)
+fn fix4_item3_auto_loot_choice_buttons_explanation_and_saved() {
+    big_stack(fix4_item3_auto_loot_choice_buttons_explanation_and_saved_body)
 }
-fn round65_fix4_item3_auto_loot_choice_buttons_explanation_and_saved_body() {
+fn fix4_item3_auto_loot_choice_buttons_explanation_and_saved_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
@@ -3856,10 +3856,10 @@ fn round65_fix4_item3_auto_loot_choice_buttons_explanation_and_saved_body() {
 
 /// Item 4: the buttons say what they do: Look only shows, Take takes.
 #[test]
-fn round65_fix4_item4_look_and_take_labels() {
-    big_stack(round65_fix4_item4_look_and_take_labels_body)
+fn fix4_item4_look_and_take_labels() {
+    big_stack(fix4_item4_look_and_take_labels_body)
 }
-fn round65_fix4_item4_look_and_take_labels_body() {
+fn fix4_item4_look_and_take_labels_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -3885,10 +3885,10 @@ fn round65_fix4_item4_look_and_take_labels_body() {
 /// Item 5: no "Also sell grey items": no checkbox, no setting; only the marks make junk; an old file's `grey=` line
 /// is ignored and not written back.
 #[test]
-fn round65_fix4_item5_no_grey_items_option() {
-    big_stack(round65_fix4_item5_no_grey_items_option_body)
+fn fix4_item5_no_grey_items_option() {
+    big_stack(fix4_item5_no_grey_items_option_body)
 }
-fn round65_fix4_item5_no_grey_items_option_body() {
+fn fix4_item5_no_grey_items_option_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
@@ -3918,10 +3918,10 @@ fn bv_look_again(bv: &mut Bv) {
 /// grey out and say why. The reach is learned: an answer at a distance makes that distance fine, silence makes it
 /// (and farther) too far; until known, a conservative default decides. The player's own windows are never blocked.
 #[test]
-fn round65_fix4_item6_out_of_range_buttons_grey_out_and_the_reach_is_learned() {
-    big_stack(round65_fix4_item6_out_of_range_buttons_grey_out_and_the_reach_is_learned_body)
+fn fix4_item6_out_of_range_buttons_grey_out_and_the_reach_is_learned() {
+    big_stack(fix4_item6_out_of_range_buttons_grey_out_and_the_reach_is_learned_body)
 }
-fn round65_fix4_item6_out_of_range_buttons_grey_out_and_the_reach_is_learned_body() {
+fn fix4_item6_out_of_range_buttons_grey_out_and_the_reach_is_learned_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -4028,10 +4028,10 @@ fn round65_fix4_item6_out_of_range_buttons_grey_out_and_the_reach_is_learned_bod
 /// Item 6, bank side: far from the banker the rows are greyed with the reason; a bank the player opened by hand is a
 /// real answer (the reach is learned from it), and an open bank is never blocked.
 #[test]
-fn round65_fix4_item6_bank_rows_follow_the_reach_and_native_opens_teach_it() {
-    big_stack(round65_fix4_item6_bank_rows_follow_the_reach_and_native_opens_teach_it_body)
+fn fix4_item6_bank_rows_follow_the_reach_and_native_opens_teach_it() {
+    big_stack(fix4_item6_bank_rows_follow_the_reach_and_native_opens_teach_it_body)
 }
-fn round65_fix4_item6_bank_rows_follow_the_reach_and_native_opens_teach_it_body() {
+fn fix4_item6_bank_rows_follow_the_reach_and_native_opens_teach_it_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -4150,18 +4150,18 @@ fn r65fix4_last_take_relist(single: bool) {
 }
 
 #[test]
-fn round65_fix4_h1_list_after_the_last_batch_take_stays_hidden() {
-    big_stack(round65_fix4_h1_list_after_the_last_batch_take_stays_hidden_body)
+fn fix4_h1_list_after_the_last_batch_take_stays_hidden() {
+    big_stack(fix4_h1_list_after_the_last_batch_take_stays_hidden_body)
 }
-fn round65_fix4_h1_list_after_the_last_batch_take_stays_hidden_body() {
+fn fix4_h1_list_after_the_last_batch_take_stays_hidden_body() {
     r65fix4_last_take_relist(false);
 }
 
 #[test]
-fn round65_fix4_h1_list_after_a_single_menu_take_stays_hidden() {
-    big_stack(round65_fix4_h1_list_after_a_single_menu_take_stays_hidden_body)
+fn fix4_h1_list_after_a_single_menu_take_stays_hidden() {
+    big_stack(fix4_h1_list_after_a_single_menu_take_stays_hidden_body)
 }
-fn round65_fix4_h1_list_after_a_single_menu_take_stays_hidden_body() {
+fn fix4_h1_list_after_a_single_menu_take_stays_hidden_body() {
     r65fix4_last_take_relist(true);
 }
 
@@ -4170,10 +4170,10 @@ fn round65_fix4_h1_list_after_a_single_menu_take_stays_hidden_body() {
 /// The choice is kept per character (the junk file keeps one line for each); a login as another character reads that
 /// character's choice; a reload of the mod keeps both. The junk marks stay shared: they are per item type, in the same file.
 #[test]
-fn round65_fix4_m2_auto_loot_choice_is_per_character() {
-    big_stack(round65_fix4_m2_auto_loot_choice_is_per_character_body)
+fn fix4_m2_auto_loot_choice_is_per_character() {
+    big_stack(fix4_m2_auto_loot_choice_is_per_character_body)
 }
-fn round65_fix4_m2_auto_loot_choice_is_per_character_body() {
+fn fix4_m2_auto_loot_choice_is_per_character_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
@@ -4229,10 +4229,10 @@ fn round65_fix4_m2_auto_loot_choice_is_per_character_body() {
 /// Silence is weaker evidence than an answer: one miss greys nothing, two misses grey the nearer distance, a miss closer
 /// than the farthest answer drops the old answers and greys at once, and an answer always clears the doubt.
 #[test]
-fn round65_fix4_m3_note_range_needs_two_misses_and_an_answer_clears() {
-    big_stack(round65_fix4_m3_note_range_needs_two_misses_and_an_answer_clears_body)
+fn fix4_m3_note_range_needs_two_misses_and_an_answer_clears() {
+    big_stack(fix4_m3_note_range_needs_two_misses_and_an_answer_clears_body)
 }
-fn round65_fix4_m3_note_range_needs_two_misses_and_an_answer_clears_body() {
+fn fix4_m3_note_range_needs_two_misses_and_an_answer_clears_body() {
     crate::modhost::api::broker::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
     bv.enable();
@@ -4248,10 +4248,10 @@ fn round65_fix4_m3_note_range_needs_two_misses_and_an_answer_clears_body() {
 /// A greyed button still allows one try: the first click says why and asks to click again, the second goes out; an
 /// answer to it clears the grey.
 #[test]
-fn round65_fix4_m3_a_greyed_button_still_allows_one_try() {
-    big_stack(round65_fix4_m3_a_greyed_button_still_allows_one_try_body)
+fn fix4_m3_a_greyed_button_still_allows_one_try() {
+    big_stack(fix4_m3_a_greyed_button_still_allows_one_try_body)
 }
-fn round65_fix4_m3_a_greyed_button_still_allows_one_try_body() {
+fn fix4_m3_a_greyed_button_still_allows_one_try_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -4298,10 +4298,10 @@ fn round65_fix4_m3_a_greyed_button_still_allows_one_try_body() {
 /// stops targeting you every frame (each flip makes the fight check stale): the zone is looked at no more than once
 /// every quarter second, and the mod's per-frame cost stays small.
 #[test]
-fn round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_second() {
-    big_stack(round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_second_body)
+fn fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_second() {
+    big_stack(fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_second_body)
 }
-fn round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_second_body() {
+fn fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_second_body() {
     let Some(mut bv) = bv_busy_scene() else { return };
     bv.play.bags_self_id(77);
     bv.frames(4);
@@ -4353,10 +4353,10 @@ fn round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_sec
 // ---- a merchant or banker across the city shows nothing, not a "too far" line ----------
 
 #[test]
-fn round65_fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row() {
-    big_stack(round65_fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row_body)
+fn fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row() {
+    big_stack(fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row_body)
 }
-fn round65_fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row_body() {
+fn fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else { return };
@@ -4410,10 +4410,10 @@ fn r65fix5_asked(log: &[String], id: u32) -> bool {
 /// opens and closes in the game's own window, Take all on a later corpse; then every kill after it must still be
 /// auto-looted.
 #[test]
-fn round65_fix5_auto_loot_keeps_going_after_the_owners_sequence() {
-    big_stack(round65_fix5_auto_loot_keeps_going_after_the_owners_sequence_body)
+fn fix5_auto_loot_keeps_going_after_the_owners_sequence() {
+    big_stack(fix5_auto_loot_keeps_going_after_the_owners_sequence_body)
 }
-fn round65_fix5_auto_loot_keeps_going_after_the_owners_sequence_body() {
+fn fix5_auto_loot_keeps_going_after_the_owners_sequence_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     // B's retry is not part of this sequence: only coming closer to it would ask again; the reach is
     // the 15 units of that round
@@ -4498,10 +4498,10 @@ fn round65_fix5_auto_loot_keeps_going_after_the_owners_sequence_body() {
 /// merchant or banker spoken to, or a creature at the far end of the zone that once chased the player. None of them
 /// is a fight: Auto-loot goes on.
 #[test]
-fn round65_fix5_a_friendly_or_distant_npc_targeting_you_is_not_a_fight() {
-    big_stack(round65_fix5_a_friendly_or_distant_npc_targeting_you_is_not_a_fight_body)
+fn fix5_a_friendly_or_distant_npc_targeting_you_is_not_a_fight() {
+    big_stack(fix5_a_friendly_or_distant_npc_targeting_you_is_not_a_fight_body)
 }
-fn round65_fix5_a_friendly_or_distant_npc_targeting_you_is_not_a_fight_body() {
+fn fix5_a_friendly_or_distant_npc_targeting_you_is_not_a_fight_body() {
     for who in ["mercenary", "merchant", "far creature"] {
         let Some(mut bv) = r65fix4_auto_kill("all") else { return };
         // the first kill's corpse is taken
@@ -4564,10 +4564,10 @@ fn r65fix5_first_taken(bv: &mut Bv) {
 /// Item 3: a corpse the server does not answer is asked again when the player comes closer (not while they stand
 /// still), at most three times in all, and each step is in the log.
 #[test]
-fn round65_fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_times() {
-    big_stack(round65_fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_times_body)
+fn fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_times() {
+    big_stack(fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_times_body)
 }
-fn round65_fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_times_body() {
+fn fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_times_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
     // The 15-unit reach of the earlier version
@@ -4619,10 +4619,10 @@ fn round65_fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_tim
 /// Item 3 with the live server's own answer: "Out of range." in chat ends the open at once (no 10 s wait), the result
 /// line says so, and the corpse is asked again from closer.
 #[test]
-fn round65_fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried() {
-    big_stack(round65_fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried_body)
+fn fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried() {
+    big_stack(fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried_body)
 }
-fn round65_fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried_body() {
+fn fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
     // The 15-unit reach of the earlier version
@@ -4661,10 +4661,10 @@ fn round65_fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried_body() {
 /// outside mode 0; after the 11-18 upstream sync that includes the mercenary windows and the dye picker, modes 61-63).
 /// The mod's open ends as refused at once, nothing waits, nothing loops, and Auto-loot asks again later.
 #[test]
-fn round65_fix5_item4_a_list_the_game_turns_away_ends_the_open() {
-    big_stack(round65_fix5_item4_a_list_the_game_turns_away_ends_the_open_body)
+fn fix5_item4_a_list_the_game_turns_away_ends_the_open() {
+    big_stack(fix5_item4_a_list_the_game_turns_away_ends_the_open_body)
 }
-fn round65_fix5_item4_a_list_the_game_turns_away_ends_the_open_body() {
+fn fix5_item4_a_list_the_game_turns_away_ends_the_open_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
     bv.eval::<bool>("(function() require('bags').AUTO_RETRY_SECS = 1e9 require('bags').AUTO_NOTREADY_SECS = 1e9 return true end)()");
@@ -4707,10 +4707,10 @@ fn round65_fix5_item4_a_list_the_game_turns_away_ends_the_open_body() {
 /// Item 2: every Auto-loot decision is a line in the game's log (eqoa.log), through eqoa.log.write, with the corpse id
 /// and the reason; none of them is an Addon Manager diagnostic.
 #[test]
-fn round65_fix5_item2_auto_loot_decisions_are_in_the_game_log() {
-    big_stack(round65_fix5_item2_auto_loot_decisions_are_in_the_game_log_body)
+fn fix5_item2_auto_loot_decisions_are_in_the_game_log() {
+    big_stack(fix5_item2_auto_loot_decisions_are_in_the_game_log_body)
 }
-fn round65_fix5_item2_auto_loot_decisions_are_in_the_game_log_body() {
+fn fix5_item2_auto_loot_decisions_are_in_the_game_log_body() {
     let _ = super::take_mod_log_for_test();
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
@@ -4768,10 +4768,10 @@ fn round65_fix5_item2_auto_loot_decisions_are_in_the_game_log_body() {
 /// (mode 1), and Auto-loot then burned its three tries on "cannot open corpse right now". The corpse it wants is open:
 /// it takes from that session (no open of its own), and says so.
 #[test]
-fn round65_fix6_item1_auto_loot_takes_from_the_corpse_the_player_opened() {
-    big_stack(round65_fix6_item1_auto_loot_takes_from_the_corpse_the_player_opened_body)
+fn fix6_item1_auto_loot_takes_from_the_corpse_the_player_opened() {
+    big_stack(fix6_item1_auto_loot_takes_from_the_corpse_the_player_opened_body)
 }
-fn round65_fix6_item1_auto_loot_takes_from_the_corpse_the_player_opened_body() {
+fn fix6_item1_auto_loot_takes_from_the_corpse_the_player_opened_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
     let _ = crate::modhost::api::window_takeover::take_log_for_test();
@@ -4815,10 +4815,10 @@ fn round65_fix6_item1_auto_loot_takes_from_the_corpse_the_player_opened_body() {
 /// Item 1, the other case: another corpse is open in the game's window. Auto-loot's corpse waits (no try burned) and is
 /// opened once that window closes.
 #[test]
-fn round65_fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail() {
-    big_stack(round65_fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail_body)
+fn fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail() {
+    big_stack(fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail_body)
 }
-fn round65_fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail_body() {
+fn fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
     let _ = crate::modhost::api::window_takeover::take_log_for_test();
@@ -4850,10 +4850,10 @@ fn round65_fix6_item1_another_open_corpse_makes_auto_loot_wait_not_fail_body() {
 /// 13 and 15; Auto-loot (reach 15) gave up after three refusals. The reach now starts at 9.5 (just under the server's 10) and is learned from the
 /// answers: a kill 12 units off waits ("walk closer"), and opens once the player is within reach.
 #[test]
-fn round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer() {
-    big_stack(round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body)
+fn fix6_item_a_loot_reach_starts_short_and_says_walk_closer() {
+    big_stack(fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body)
 }
-fn round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body() {
+fn fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
     let _ = crate::modhost::api::window_takeover::take_log_for_test();
@@ -4878,10 +4878,10 @@ fn round65_fix6_item_a_loot_reach_starts_short_and_says_walk_closer_body() {
 /// Item A with the live order (11, 12, 13, 15 refused in a row): four refusals in a row never give up; the corpse
 /// opens when the player comes within the learned reach.
 #[test]
-fn round65_fix6_item_a_four_refusals_in_a_row_still_loot_when_closer() {
-    big_stack(round65_fix6_item_a_four_refusals_in_a_row_still_loot_when_closer_body)
+fn fix6_item_a_four_refusals_in_a_row_still_loot_when_closer() {
+    big_stack(fix6_item_a_four_refusals_in_a_row_still_loot_when_closer_body)
 }
-fn round65_fix6_item_a_four_refusals_in_a_row_still_loot_when_closer_body() {
+fn fix6_item_a_four_refusals_in_a_row_still_loot_when_closer_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
     bv.eval::<bool>("(function() local b = require('bags') b.AUTO_RETRY_SECS = 1e9 b.LOOT_DEFAULT_REACH = 16 return true end)()");
@@ -4919,10 +4919,10 @@ fn round65_fix6_item_a_four_refusals_in_a_row_still_loot_when_closer_body() {
 /// closed, 700 creatures with 35 updates a frame, the player walking and hits landing every frame: at most 3 event
 /// deliveries and one `player.get` a frame, and (release build) under 0.5 ms a frame.
 #[test]
-fn round65_fix6_item2_auto_loot_on_in_a_crowd_is_cheap() {
-    big_stack(round65_fix6_item2_auto_loot_on_in_a_crowd_is_cheap_body)
+fn fix6_item2_auto_loot_on_in_a_crowd_is_cheap() {
+    big_stack(fix6_item2_auto_loot_on_in_a_crowd_is_cheap_body)
 }
-fn round65_fix6_item2_auto_loot_on_in_a_crowd_is_cheap_body() {
+fn fix6_item2_auto_loot_on_in_a_crowd_is_cheap_body() {
     let Some(mut bv) = bv_busy_scene() else { return };
     bv.play.bags_self_id(77);
     bv.frames(4);
@@ -4967,14 +4967,14 @@ fn round65_fix6_item2_auto_loot_on_in_a_crowd_is_cheap_body() {
 /// never shows, nor when the server answers the sale with the merchant's list again. With the game's merchant
 /// window open it sells through it as before; with no merchant near, both entries are greyed with the reason.
 #[test]
-fn round7c_bag_viewer_sells_single_items_near_a_merchant() {
-    big_stack(round7c_bag_viewer_sells_single_items_near_a_merchant_body)
+fn bag_viewer_sells_single_items_near_a_merchant() {
+    big_stack(bag_viewer_sells_single_items_near_a_merchant_body)
 }
-fn round7c_bag_viewer_sells_single_items_near_a_merchant_body() {
+fn bag_viewer_sells_single_items_near_a_merchant_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else {
-        eprintln!("SKIP round7c single-item sell: no GPU adapter");
+        eprintln!("SKIP single-item sell: no GPU adapter");
         return;
     };
     bv.play.bags_connect();
@@ -5080,14 +5080,14 @@ fn round7c_bag_viewer_sells_single_items_near_a_merchant_body() {
 /// Recheck LOW 1: a second Sell 1 clicked before the merchant answers the first's talk is refused with the
 /// busy reason (as a second corpse open is), and the first item is the one sold.
 #[test]
-fn round7c_bag_viewer_second_sell_before_the_merchant_answers_is_refused() {
-    big_stack(round7c_bag_viewer_second_sell_before_the_merchant_answers_is_refused_body)
+fn bag_viewer_second_sell_before_the_merchant_answers_is_refused() {
+    big_stack(bag_viewer_second_sell_before_the_merchant_answers_is_refused_body)
 }
-fn round7c_bag_viewer_second_sell_before_the_merchant_answers_is_refused_body() {
+fn bag_viewer_second_sell_before_the_merchant_answers_is_refused_body() {
     crate::modhost::api::broker::reset_all_for_test();
     crate::modhost::api::window_takeover::reset_all_for_test();
     let Some(mut bv) = Bv::new() else {
-        eprintln!("SKIP round7c second sell before the answer: no GPU adapter");
+        eprintln!("SKIP second sell before the answer: no GPU adapter");
         return;
     };
     bv.play.bags_connect();

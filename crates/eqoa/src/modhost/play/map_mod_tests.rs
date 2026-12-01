@@ -90,7 +90,7 @@ fn creature(id: u32, name: &str, level: u8, pos: [f32; 3]) -> net::entity::Entit
     }
 }
 #[test]
-fn round4b_journal_records_play_entities_with_native_filters_and_dedupe() {
+fn journal_records_play_entities_with_native_filters_and_dedupe() {
     let mut p = Play::ui_fixture();
     p.session.self_id = Some(5000);
     p.pet_id = 91;
@@ -174,7 +174,7 @@ fn round4b_journal_records_play_entities_with_native_filters_and_dedupe() {
     assert_eq!(fs::read_to_string(path).unwrap(), text);
 }
 #[test]
-fn round4b_journal_reloads_large_file_imports_host_and_exports_current_snapshot() {
+fn journal_reloads_large_file_imports_host_and_exports_current_snapshot() {
     let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(
         90000,
@@ -268,7 +268,7 @@ fn round4b_journal_reloads_large_file_imports_host_and_exports_current_snapshot(
     native_events::clear(&host);
 }
 #[test]
-fn round4b_journal_saves_after_quiet_and_preserves_invalid_existing_json() {
+fn journal_saves_after_quiet_and_preserves_invalid_existing_json() {
     let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(700, "Quiet Bat", 3, [4., 5., 6.]))];
     p.host_snapshot(None);
@@ -319,7 +319,7 @@ fn round4b_journal_saves_after_quiet_and_preserves_invalid_existing_json() {
     );
 }
 #[test]
-fn round4b_journal_max_interval_flushes_during_continuous_discoveries() {
+fn journal_max_interval_flushes_during_continuous_discoveries() {
     let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(3000, "Continuous Bat", 8, [100., 2., 200.]))];
     p.host_snapshot(None);
@@ -368,7 +368,7 @@ fn round4b_journal_max_interval_flushes_during_continuous_discoveries() {
     native_events::clear(&host);
 }
 #[test]
-fn round4b_text_editor_receives_keys_and_releases_held_gameplay() {
+fn text_editor_receives_keys_and_releases_held_gameplay() {
     use crate::modhost::ui::input as addon_input;
     use winit::keyboard::{Key, NamedKey};
     addon_input::reset_input_state();
@@ -475,7 +475,7 @@ fn settle(host: &Host) {
     }
 }
 #[test]
-fn round4b_search_selects_live_with_dots_follows_and_falls_back_to_known() {
+fn search_selects_live_with_dots_follows_and_falls_back_to_known() {
     use crate::modhost::api::guides;
     use crate::modhost::ui::input;
     use winit::keyboard::{Key, NamedKey};
@@ -578,7 +578,7 @@ fn round4b_search_selects_live_with_dots_follows_and_falls_back_to_known() {
     input::reset_input_state();
 }
 #[test]
-fn round4b_search_group_departure_places_and_unicode_editor_limit() {
+fn search_group_departure_places_and_unicode_editor_limit() {
     use crate::modhost::api::guides;
     use crate::modhost::ui::input;
     use winit::keyboard::{Key, NamedKey};
@@ -648,7 +648,7 @@ fn round4b_search_group_departure_places_and_unicode_editor_limit() {
 }
 
 #[test]
-fn round4b_journal_protects_existing_json_array_root() {
+fn journal_protects_existing_json_array_root() {
     let mut p = Play::ui_fixture();
     p.entities.slots = vec![Some(creature(700, "Array Bat", 3, [4., 5., 6.]))];
     p.host_snapshot(None);
@@ -675,7 +675,7 @@ fn round4b_journal_protects_existing_json_array_root() {
     );
 }
 #[test]
-fn round4b_search_lists_inactive_group_member_as_unavailable() {
+fn search_lists_inactive_group_member_as_unavailable() {
     use crate::modhost::api::guides;
     use crate::modhost::ui::input;
     use winit::keyboard::{Key, NamedKey};
@@ -735,7 +735,7 @@ fn round4b_search_lists_inactive_group_member_as_unavailable() {
 }
 
 #[test]
-fn round4b_search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
+fn search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
     use crate::modhost::api::actions;
     use crate::modhost::ui::input;
     use winit::keyboard::{Key, NamedKey};
@@ -775,7 +775,7 @@ fn round4b_search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
 }
 
 #[test]
-fn round4b_journal_caps_total_and_import_and_export_truncated_view() {
+fn journal_caps_total_and_import_and_export_truncated_view() {
     use crate::modhost::ui::toggles as options;
     for (initial, n, limit) in [(true, 80001, 80000), (false, 50001, 50000)] {
         let mut p = Play::ui_fixture();
@@ -926,7 +926,7 @@ fn owner1126_map_search_creature_results_come_within_a_few_frames_and_the_index_
 }
 
 #[test]
-fn round4b_fix_moving_world_finishes_search_and_enter() {
+fn fix_moving_world_finishes_search_and_enter() {
     use crate::modhost::api::guides;
     use crate::modhost::ui::input;
     use winit::keyboard::{Key, NamedKey};
@@ -965,7 +965,7 @@ fn round4b_fix_moving_world_finishes_search_and_enter() {
 }
 
 #[test]
-fn round4b_fix_journal_reports_early_export_refusal() {
+fn fix_journal_reports_early_export_refusal() {
     let mut p = Play::ui_fixture();
     p.host_snapshot(None);
     let (scratch, h, path) = journal();
@@ -1002,7 +1002,7 @@ fn round4b_fix_journal_reports_early_export_refusal() {
 }
 
 #[test]
-fn round4b_fix_journal_records_actor_position_and_protocol_fallback() {
+fn fix_journal_records_actor_position_and_protocol_fallback() {
     let mut p = Play::ui_fixture();
     let mut a = creature(6000, "Actor bat", 15, [10., 0., 20.]);
     a.actor_pos = [110., 5., 120.];
@@ -1036,7 +1036,7 @@ fn round4b_fix_journal_records_actor_position_and_protocol_fallback() {
 }
 
 #[test]
-fn round4b_fix_save_deadline_restarts_after_snapshot() {
+fn fix_save_deadline_restarts_after_snapshot() {
     let mut p = Play::ui_fixture();
     p.entities.slots.clear();
     p.host_snapshot(None);
@@ -1098,7 +1098,7 @@ fn round4b_fix_save_deadline_restarts_after_snapshot() {
 }
 
 #[test]
-fn round4b_fix_known_guide_upgrades_and_waypoint_tracks_changes() {
+fn fix_known_guide_upgrades_and_waypoint_tracks_changes() {
     use crate::modhost::api::guides;
     use crate::modhost::ui::input;
     use crate::modhost::api::core as native_core;
@@ -1188,7 +1188,7 @@ fn round4b_fix_known_guide_upgrades_and_waypoint_tracks_changes() {
 }
 
 #[test]
-fn round4b_fix_closed_search_defers_observation_and_shared_reload() {
+fn fix_closed_search_defers_observation_and_shared_reload() {
     use crate::modhost::ui::input;
     input::reset_input_state();
     crate::settings::testing::reset(false);
@@ -1204,7 +1204,7 @@ fn round4b_fix_closed_search_defers_observation_and_shared_reload() {
 }
 
 #[test]
-fn round4b_fix_busy_world_max_journal_cost_and_incremental_queries() {
+fn fix_busy_world_max_journal_cost_and_incremental_queries() {
     use crate::modhost::ui::input;
     use std::time::{Duration, Instant};
     input::reset_input_state();
@@ -1355,7 +1355,7 @@ fn round4b_fix_busy_world_max_journal_cost_and_incremental_queries() {
 }
 
 #[test]
-fn round4b_fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
+fn fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
     use crate::modhost::ui::input;
     input::reset_input_state();
     crate::settings::testing::reset(false);
@@ -1440,7 +1440,7 @@ fn round4b_fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
 }
 
 #[test]
-fn round4b_fix_wheel_is_local_and_steps_whole_rows() {
+fn fix_wheel_is_local_and_steps_whole_rows() {
     use crate::modhost::ui::input;
     input::reset_input_state();
     crate::settings::testing::reset(false);

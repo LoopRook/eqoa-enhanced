@@ -2517,7 +2517,7 @@ mod tests {
 
 
     #[test]
-    fn round7c_legacy_enable_adopts_once_then_refuses_new_grants_on_restart() {
+    fn legacy_enable_adopts_once_then_refuses_new_grants_on_restart() {
         let Some(mut gpu) = Gpu::new() else { return };
         let scripts = Scratch::new();
         let config = Scratch::new();
@@ -2548,9 +2548,9 @@ mod tests {
     /// A mod the player turned off that widens its grants just shows its new labels and
     /// stays off: no "permissions changed" line and no blocked record, so enabling it later is one click.
     #[test]
-    fn round7c_disabled_mod_widening_its_grants_gets_no_permissions_line() {
+    fn disabled_mod_widening_its_grants_gets_no_permissions_line() {
         let Some(mut gpu) = Gpu::new() else {
-            eprintln!("SKIP round7c disabled-mod grants: no GPU adapter");
+            eprintln!("SKIP disabled-mod grants: no GPU adapter");
             return;
         };
         let scripts = Scratch::new();
@@ -2585,7 +2585,7 @@ mod tests {
 
     /// Stores, for every package found in `mods`, an enable of `enabled` bound to a narrower disclosure than its
     /// manifest's (what an earlier release with fewer grants would have recorded).
-    fn round7c_bind_older_release(config: &Path, mods: &Path, enabled: &[(&str, bool)]) {
+    fn bind_older_release(config: &Path, mods: &Path, enabled: &[(&str, bool)]) {
         let storage = Storage::new(Some(config.to_path_buf()));
         for addon in crate::modhost::vm::discovery::discover(mods).addons {
             let Some((_, on)) = enabled.iter().find(|(id, _)| *id == addon.id) else { continue };
@@ -2596,7 +2596,7 @@ mod tests {
         }
     }
 
-    fn round7c_permissions_line(manager: &Manager, id: &str) -> bool {
+    fn permissions_line(manager: &Manager, id: &str) -> bool {
         manager.diagnostics().iter().any(|d| {
             d.id.as_deref() == Some(id) && d.message.contains("its permissions changed; enable it again to accept")
         })
@@ -2619,21 +2619,21 @@ mod tests {
     /// One bundled-exemption case: the bundled set installed in a fresh mods folder (`install`), `setup`
     /// changes it, an earlier release's narrower enable is bound for `id`, and a manager starts on it.
     /// Returns whether `id` came back enabled and whether it got the permissions line.
-    fn round7c_bundle_case(gpu: &Gpu, id: &str, install: bool, setup: impl FnOnce(&Path)) -> (bool, bool) {
+    fn bundle_case(gpu: &Gpu, id: &str, install: bool, setup: impl FnOnce(&Path)) -> (bool, bool) {
         let config = Scratch::new();
         let mods = Scratch::new();
         if install {
             crate::test_build::bundled::install_bundled_mods(&mods.0, Some(&config.0)).unwrap();
         }
         setup(&mods.0);
-        round7c_bind_older_release(&config.0, &mods.0, &[(id, true)]);
+        bind_older_release(&config.0, &mods.0, &[(id, true)]);
         let manager = gpu.manager(&mods.0, Some(config.0.clone()));
         let entry = manager.entries().into_iter().find(|e| e.metadata.id == id).expect("package found");
-        (entry.enabled_intent, round7c_permissions_line(&manager, id))
+        (entry.enabled_intent, permissions_line(&manager, id))
     }
 
     /// A manifest that takes over a bundled package's id with its own entry and wide grants.
-    fn round7c_hijack(folder: &Path, id: &str) {
+    fn hijack(folder: &Path, id: &str) {
         fs::write(
             folder.join("manifest.json"),
             serde_json::to_vec(&serde_json::json!({
@@ -2650,9 +2650,9 @@ mod tests {
     /// An older build that toggles one package (Q) leaves every other package's record
     /// standing, so another package (P) that widens its grants in an update is still asked again.
     #[test]
-    fn round7c_older_build_toggle_keeps_other_packages_records() {
+    fn older_build_toggle_keeps_other_packages_records() {
         let Some(mut gpu) = Gpu::new() else {
-            eprintln!("SKIP round7c per-package staleness: no GPU adapter");
+            eprintln!("SKIP per-package staleness: no GPU adapter");
             return;
         };
         let scripts = Scratch::new();
@@ -2682,13 +2682,13 @@ mod tests {
         gpu.frame(&mut manager);
         let entry = |id: &str| manager.entries().into_iter().find(|e| e.metadata.id == id).unwrap();
         assert!(!entry("p_mod").enabled_intent, "P's wider grants are not adopted silently");
-        assert!(round7c_permissions_line(&manager, "p_mod"), "{:?}", manager.diagnostics());
+        assert!(permissions_line(&manager, "p_mod"), "{:?}", manager.diagnostics());
         assert!(!entry("q_mod").enabled_intent, "Q is as the older build left it");
-        assert!(!round7c_permissions_line(&manager, "q_mod"), "{:?}", manager.diagnostics());
+        assert!(!permissions_line(&manager, "q_mod"), "{:?}", manager.diagnostics());
     }
 
     #[test]
-    fn round7c_bundled_packages_keep_their_enabled_disclosures() {
+    fn bundled_packages_keep_their_enabled_disclosures() {
         let Some(gpu) = Gpu::new() else { return };
         let config = Scratch::new();
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods");
@@ -2774,10 +2774,10 @@ mod tests {
     }
 
     #[test]
-    fn round6b_frame_mode_and_host_widget_click_grants_one_gesture_via_manager() {
-        big_stack(round6b_frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body)
+    fn frame_mode_and_host_widget_click_grants_one_gesture_via_manager() {
+        big_stack(frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body)
     }
-    fn round6b_frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body() {
+    fn frame_mode_and_host_widget_click_grants_one_gesture_via_manager_body() {
         crate::modhost::api::broker::reset_all_for_test();
         crate::modhost::api::core::CORE.with(|c| {
             let mut core = crate::modhost::api::core::Core::default();
@@ -2914,9 +2914,9 @@ mod tests {
     /// succeeds and one that fails, a write to a declared shared file, a declared command sent between mods,
     /// and disabling.
     #[test]
-    fn round7c_manager_events_come_from_their_production_callers() {
+    fn manager_events_come_from_their_production_callers() {
         let Some(mut gpu) = Gpu::new() else {
-            eprintln!("SKIP round7c_manager_events_come_from_their_production_callers: no GPU adapter");
+            eprintln!("SKIP manager_events_come_from_their_production_callers: no GPU adapter");
             return;
         };
         let scripts = Scratch::new();

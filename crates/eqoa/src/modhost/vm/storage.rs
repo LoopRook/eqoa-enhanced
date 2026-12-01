@@ -906,7 +906,7 @@ mod tests {
 
     /// A downgrade reads what this build wrote, and this build reads what 0.6.0 wrote.
     #[test]
-    fn round7c_state_json_stays_compatible_with_0_6_0_both_ways() {
+    fn state_json_stays_compatible_with_0_6_0_both_ways() {
         let s = Scratch::new();
         let addon = s.addon();
         let key = s.key();

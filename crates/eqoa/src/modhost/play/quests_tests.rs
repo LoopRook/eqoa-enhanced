@@ -91,7 +91,7 @@ fn quest_packet(index: u32, title: &str) -> Vec<u8> {
 }
 
 #[test]
-fn round6a_quests_dump_add_remove_stale_and_zoning() {
+fn quests_dump_add_remove_stale_and_zoning() {
     let mut p = ready();
     let mut w = Play::ui_walker();
     let h = Host::new().unwrap();
@@ -213,7 +213,7 @@ fn round6a_quests_dump_add_remove_stale_and_zoning() {
 }
 
 #[test]
-fn round6a_mastery_uninitialized_dump_and_reply_subops() {
+fn mastery_uninitialized_dump_and_reply_subops() {
     let mut p = ready();
     let mut w = Play::ui_walker();
     let h = host_host("mastery");
@@ -447,7 +447,7 @@ fn round6a_mastery_uninitialized_dump_and_reply_subops() {
 }
 
 #[test]
-fn round6a_camera_third_and_first_person_and_tick_coalescing() {
+fn camera_third_and_first_person_and_tick_coalescing() {
     let p = ready();
     crate::modhost::api::core::fixture_demand(false);
     crate::modhost::api::core::manager_demand(true);
@@ -527,7 +527,7 @@ fn round6a_camera_third_and_first_person_and_tick_coalescing() {
 }
 
 #[test]
-fn round6a_windows_modes_dialogs_hints_and_outside_world() {
+fn windows_modes_dialogs_hints_and_outside_world() {
     // Outside world: mode == "none", native_mode == 0, busy == false
     let mut p = super::super::tests::play();
     p.session.self_id = None;
@@ -707,7 +707,7 @@ impl IconProvider for TestUiProvider {
 }
 
 #[test]
-fn round6a_host_icons_merchant_hint_hotbar_items_and_zero_addon() {
+fn host_icons_merchant_hint_hotbar_items_and_zero_addon() {
     let mut p = ready();
     let w = Play::ui_walker();
     let mut lines = vec![String::new(); 250];
@@ -822,7 +822,7 @@ fn round6a_host_icons_merchant_hint_hotbar_items_and_zero_addon() {
 }
 
 #[test]
-fn round6a_seam_dialogs_privchat_response_pages_and_confirm_yes_no() {
+fn seam_dialogs_privchat_response_pages_and_confirm_yes_no() {
     let mut p = ready();
     let w = Play::ui_walker();
     let h = host_host("seam_dialogs");
@@ -933,7 +933,7 @@ fn round6a_seam_dialogs_privchat_response_pages_and_confirm_yes_no() {
 }
 
 #[test]
-fn round6a_seam_loot_bank_questlog_and_start_menu_rows() {
+fn seam_loot_bank_questlog_and_start_menu_rows() {
     let mut p = ready();
     let w = Play::ui_walker();
     let h = host_host("seam_windows");
@@ -1093,7 +1093,7 @@ fn round6a_seam_loot_bank_questlog_and_start_menu_rows() {
 }
 
 #[test]
-fn round6a_seam_trainer_mastery_and_spellbook_rows() {
+fn seam_trainer_mastery_and_spellbook_rows() {
     let mut p = ready();
     let w = Play::ui_walker();
     let h = host_host("seam_skills");
@@ -1246,7 +1246,7 @@ fn round6a_seam_trainer_mastery_and_spellbook_rows() {
 }
 
 #[test]
-fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
+fn fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
     let mut p = ready();
     let w = Play::ui_walker();
     let mut mut_w = Play::ui_walker();
@@ -1336,7 +1336,7 @@ fn round6a_fix_m5_merchant_and_bank_item_mutation_fires_windows_changed() {
 }
 
 #[test]
-fn round6a_fix_m6_quests_full_log_stamp_change_fires_and_stales() {
+fn fix_m6_quests_full_log_stamp_change_fires_and_stales() {
     let mut p = ready();
     let mut w = Play::ui_walker();
     let h = Host::new().unwrap();

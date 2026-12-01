@@ -727,7 +727,7 @@ fn a3_every_frame_event_reaches_lua_with_its_declared_fields_and_every_record_ma
         seen = {}
         for _, name in ipairs(frame_events) do
             assert(eqoa.capabilities.has('eqoa.events.' .. name), name)
-            assert(eqoa.events.on(name, function(e) seen[name] = e; round7c_note(name, e) end))
+            assert(eqoa.events.on(name, function(e) seen[name] = e; note(name, e) end))
         end
         "#,
     )

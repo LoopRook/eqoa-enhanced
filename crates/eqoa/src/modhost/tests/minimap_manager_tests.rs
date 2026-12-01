@@ -71,7 +71,7 @@ impl Rm {
             play.entities.slots.push(Some(rm_creature(5000 + i as u32, &format!("Busy Creature {i}"), at, 0, 1 + (i % 50) as u8)));
         }
         let manager = gpu.manager(&root.0, Some(config.0.clone()));
-        let scene = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, win, true);
+        let scene = crate::map::Map::api_fixture(&gpu.device, &gpu.queue, win, true);
         Some(Rm { gpu, _root: root, _config: config, manager, play, walker, me, scene, draws: 0, win, scale, stand_in: RM_GREEN, target: None, zoning: false, hud: None })
     }
     /// Adds the viewer's HUD pass to every frame: the HUD layer drawn through a `Ui` to the GPU (the disc's
@@ -116,7 +116,7 @@ impl Rm {
         let at = [at.x.0, at.y.0, at.z.0];
         if self.play.map.mini.up {
             let view = self.mini_view();
-            self.scene.round4_mini_frame(&self.gpu.device, &self.gpu.queue, self.win, at, &view, self.stand_in);
+            self.scene.api_mini_frame(&self.gpu.device, &self.gpu.queue, self.win, at, &view, self.stand_in);
         } else {
             self.scene.mini_off();
         }
@@ -533,7 +533,7 @@ fn round_minimap_rim_arrow_only_where_the_circle_crops_the_square_mark_body() {
     };
     assert!(arrows(&rm).is_empty(), "no waypoint: no arrow");
     // a waypoint far off to the south-east: the square picture puts its mark in a corner, which the circle crops
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
+    rm.play.map.api_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
     rm.frames(3);
     let a = arrows(&rm);
     assert_eq!(a.len(), 1, "one rim arrow for the diagonal waypoint: {a:?}");
@@ -542,11 +542,11 @@ fn round_minimap_rim_arrow_only_where_the_circle_crops_the_square_mark_body() {
     assert!((dx.hypot(dy) - ring).abs() < 1.0, "arrow sits just outside the ring: {} vs {ring}", dx.hypot(dy));
     assert!(dx > 0.0 && dy > 0.0 && (dx / dy - 1.0).abs() < 0.3, "south-east of the centre: {dx} {dy}");
     // control: straight east the square's own rim mark stays inside the circle, so the mod adds none
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2]]));
+    rm.play.map.api_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2]]));
     rm.frames(3);
     assert!(arrows(&rm).is_empty(), "an axis-aligned waypoint keeps the native rim mark only: {:?}", arrows(&rm));
     // control: a waypoint inside the circle is no rim mark
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 20.0, rm.me[2] + 20.0]));
+    rm.play.map.api_waypoint(world, Some([rm.me[0] + 20.0, rm.me[2] + 20.0]));
     rm.frames(3);
     assert!(arrows(&rm).is_empty());
     rm.manager.shutdown();
@@ -1012,8 +1012,8 @@ fn round_minimap_rim_arrows_keep_the_waypoint_colours_body() {
     let Some(mut rm) = Rm::new(false) else { return };
     let world = rm.play.player.world as i32;
     rm.frames(4);
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
-    rm.play.map.round4_group_waypoint(world, [rm.me[0] - 3000.0, rm.me[2] + 3000.0]);
+    rm.play.map.api_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
+    rm.play.map.api_group_waypoint(world, [rm.me[0] - 3000.0, rm.me[2] + 3000.0]);
     let t = rm.frames(3);
     let pixels = rm_pixels(&rm.gpu, &t);
     let arrows: Vec<(String, f64, f64)> = rm
@@ -1057,27 +1057,27 @@ fn rm_claims(rm: &Rm, at: [f32; 2]) -> bool {
 /// completion. Debug builds only prove the workload ran (`R4C_SAMPLES` sets the frames timed per
 /// configuration, 300 by default); the recorded numbers come from `--release`.
 #[test]
-fn round4c_frame_time_with_all_map_mods_in_a_busy_world() {
-    big_stack(round4c_frame_time_with_all_map_mods_in_a_busy_world_body)
+fn frame_time_with_all_map_mods_in_a_busy_world() {
+    big_stack(frame_time_with_all_map_mods_in_a_busy_world_body)
 }
-fn round4c_frame_time_with_all_map_mods_in_a_busy_world_body() {
+fn frame_time_with_all_map_mods_in_a_busy_world_body() {
     use std::time::Instant;
     // the disc's own HUD art when `$EQOA_ISO` is set (the frame, the font): the real minimap chrome
     let real_art = crate::map::extension::use_real_ui(true);
     eprintln!("R4C art: {}", if real_art { "the disc's UI.CSF and SUPPORT atlas" } else { "stand-in (no disc)" });
     // the first HUD mods still bundled (the stats window mod was the fourth until it left the bundle)
-    const ROUND3: [&str; 3] = ["eqoa_target_of_target", "eqoa_mana_bars", "eqoa_hud_numbers"];
-    const ROUND4: [&str; 3] = ["eqoa_creature_journal", "eqoa_map_search", "eqoa_round_minimap"];
+    const FIRST_MODS: [&str; 3] = ["eqoa_target_of_target", "eqoa_mana_bars", "eqoa_hud_numbers"];
+    const SECOND_MODS: [&str; 3] = ["eqoa_creature_journal", "eqoa_map_search", "eqoa_round_minimap"];
     let mut results = Vec::new();
     let configs: [(&str, Vec<&str>); 8] = [
         ("stock square minimap, no mods (native baseline)", vec![]),
-        ("first mods (3)", ROUND3.to_vec()),
+        ("first mods (3)", FIRST_MODS.to_vec()),
         ("creature journal", vec!["eqoa_creature_journal"]),
         ("journal + map search", vec!["eqoa_creature_journal", "eqoa_map_search"]),
         ("round minimap, pointer away", vec!["eqoa_round_minimap"]),
         ("round minimap, pointer on circle", vec!["eqoa_round_minimap"]),
-        ("second mods (3)", ROUND4.to_vec()),
-        ("first (4) + second (3)", ROUND3.iter().chain(ROUND4.iter()).copied().collect()),
+        ("second mods (3)", SECOND_MODS.to_vec()),
+        ("first (4) + second (3)", FIRST_MODS.iter().chain(SECOND_MODS.iter()).copied().collect()),
     ];
     for (label, packages) in configs {
         let on = packages.contains(&"eqoa_round_minimap");
