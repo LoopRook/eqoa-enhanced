@@ -84,7 +84,7 @@ fn weapon_set_snapshot() -> Snapshot {
 // ---- H1 ----------------------------------------------------------------------------------------
 
 #[test]
-fn takeover_answers_unsupported_for_a_game_window_it_cannot_take_yet() {
+fn round7c_takeover_answers_unsupported_for_a_game_window_it_cannot_take_yet() {
     crate::modhost::api::window_takeover::reset_all_for_test();
     let host = Host::with_test_capabilities(&["eqoa.windows.takeover"]).unwrap();
     host.execute(
@@ -108,7 +108,7 @@ fn takeover_answers_unsupported_for_a_game_window_it_cannot_take_yet() {
 }
 
 #[test]
-fn takeover_checks_view_scope_before_build_support() {
+fn round7c_takeover_checks_view_scope_before_build_support() {
     crate::modhost::api::window_takeover::reset_all_for_test();
     let host = Host::with_test_capabilities(&["eqoa.windows.takeover"]).unwrap();
     host.execute(
@@ -131,7 +131,7 @@ fn takeover_checks_view_scope_before_build_support() {
 }
 
 #[test]
-fn window_design_manifest_loads_and_discloses_hud_target() {
+fn round7c_window_design_manifest_loads_and_discloses_hud_target() {
     let temp = TempDir::new("design-replaces");
     package(
         &temp.0,
@@ -149,7 +149,7 @@ fn window_design_manifest_loads_and_discloses_hud_target() {
 }
 
 #[test]
-fn replacement_disclosure_requires_the_takeover_grant() {
+fn round7c_replacement_disclosure_requires_the_takeover_grant() {
     let temp = TempDir::new("missing-takeover-grant");
     package(&temp.0, "ungated_bank", json!({"replaces": ["bank"]}));
     let found = discover(&temp.0);
@@ -160,7 +160,7 @@ fn replacement_disclosure_requires_the_takeover_grant() {
 }
 
 #[test]
-fn replaces_accepts_game_windows_and_reports_any_other_name() {
+fn round7c_replaces_accepts_game_windows_and_reports_any_other_name() {
     let temp = TempDir::new("replaces");
     package(
         &temp.0,
@@ -205,7 +205,7 @@ fn replaces_accepts_game_windows_and_reports_any_other_name() {
 // ---- H2 ----------------------------------------------------------------------------------------
 
 #[test]
-fn the_weapon_set_action_passes_the_weapon_set_gate() {
+fn round7c_the_weapon_set_action_passes_the_weapon_set_gate() {
     let temp = TempDir::new("weapon_gate");
     package(&temp.0, "no_list", json!({}));
     let no_list = one(&temp.0);
@@ -240,7 +240,7 @@ fn the_weapon_set_action_passes_the_weapon_set_gate() {
 // ---- M3 ----------------------------------------------------------------------------------------
 
 #[test]
-fn dialog_label_follows_every_action_that_can_answer_a_dialog() {
+fn round7c_dialog_label_follows_every_action_that_can_answer_a_dialog() {
     let temp = TempDir::new("dialog_label");
     for (caps, labelled) in [
         (json!(["eqoa.actions.activate_row"]), true),
@@ -275,7 +275,7 @@ fn reference_host(body: impl FnOnce(&Host)) {
 }
 
 #[test]
-fn no_planned_row_names_a_closed_round_or_part() {
+fn round7c_no_planned_row_names_a_closed_round_or_part() {
     crate::modhost::big_stack(|| {
         reference_host(|host| {
             host.execute(
@@ -325,7 +325,7 @@ const INSPECT_REFUSALS: &str = r#"
                     if type(fn) == 'function' then
                         checked = checked + 1
                         names[#names + 1] = row.path
-                        local code, shape = declared_refusal(row.path)
+                        local code, shape = round7c_declared_refusal(row.path)
                         local r = pack(invoke(row.path, fn))
                         local n, value, second, third = r.n - 1, r[2], r[3], r[4]
                         local function bad(what) issues[#issues + 1] = row.path .. ': ' .. what end
@@ -379,12 +379,12 @@ fn install_refusal_inspector(host: &Host) {
             Ok((declared.map(|d| d.0), declared.map(|d| d.1)))
         })
         .unwrap();
-    host.lua.globals().set("declared_refusal", declared).unwrap();
+    host.lua.globals().set("round7c_declared_refusal", declared).unwrap();
     host.execute(INSPECT_REFUSALS).unwrap();
 }
 
 #[test]
-fn every_refusing_member_reports_its_status_through_its_call() {
+fn round7c_every_refusing_member_reports_its_status_through_its_call() {
     crate::modhost::big_stack(|| {
         reference_host(|host| {
             install_refusal_inspector(host);
@@ -392,13 +392,13 @@ fn every_refusing_member_reports_its_status_through_its_call() {
                 r#"
                 local issues, checked, names = inspect_refusals(function(_, fn) return pcall(fn) end)
                 table.sort(names)
-                refusing_paths = table.concat(names, ' ')
+                round7c_refusing_paths = table.concat(names, ' ')
                 assert(#issues == 0, #issues .. ' refusal shape issues:\n' .. table.concat(issues, '\n'))
-                checked = checked
+                round7c_checked = checked
                 "#,
             ).unwrap();
-            let checked: u32 = host.lua.globals().get("checked").unwrap();
-            let paths: String = host.lua.globals().get("refusing_paths").unwrap();
+            let checked: u32 = host.lua.globals().get("round7c_checked").unwrap();
+            let paths: String = host.lua.globals().get("round7c_refusing_paths").unwrap();
             eprintln!("refusing members checked through their call: {checked}");
             let expected: Vec<&str> = EXPECTED_REFUSING_CALLABLES.split_whitespace().collect();
             assert_eq!(expected.len(), 64, "the pinned list holds every refusing callable");
@@ -409,7 +409,7 @@ fn every_refusing_member_reports_its_status_through_its_call() {
 }
 
 #[test]
-fn refusal_checker_detects_wrong_codes_and_missing_values() {
+fn round7c_refusal_checker_detects_wrong_codes_and_missing_values() {
     crate::modhost::big_stack(|| {
         reference_host(|host| {
             install_refusal_inspector(host);
@@ -432,7 +432,7 @@ fn refusal_checker_detects_wrong_codes_and_missing_values() {
 
 /// `eqoa.actions.input_text` is disclosed as what it is, on its own line.
 #[test]
-fn text_boxes_label_says_what_input_text_grants() {
+fn round7c_text_boxes_label_says_what_input_text_grants() {
     let temp = TempDir::new("text-boxes");
     package(&temp.0, "typist", json!({"capabilities": ["eqoa.actions.input_text", "eqoa.actions.chat"]}));
     assert_eq!(

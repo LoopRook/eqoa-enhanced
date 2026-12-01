@@ -71,7 +71,7 @@ pub(crate) const A9_EVENTS: &[&str] = &[
     "blacksmith.changed",
 ];
 
-/// Events the host's own services emit, driven in `host_service_events_reach_lua_from_their_producers`.
+/// Events the host's own services emit, driven in `round7c_host_service_events_reach_lua_from_their_producers`.
 const SERVICE_EVENTS: &[&str] = &[
     "timer",
     "pointer.pressed",
@@ -83,7 +83,7 @@ const SERVICE_EVENTS: &[&str] = &[
 ];
 
 /// Events the mod manager's lifecycle, frames, settings page, resource loads and mod exchange emit, driven
-/// through the manager in `manager::tests::manager_events_come_from_their_production_callers`.
+/// through the manager in `manager::tests::round7c_manager_events_come_from_their_production_callers`.
 pub(crate) const MANAGER_EVENTS: &[&str] = &[
     "enabled",
     "disabling",
@@ -126,7 +126,7 @@ function field_issues(name, record, optional, extra, present, payload_free)
         if status == 'supported' then local _ = record[key] end
     end
     local keys, listed = {}, {}
-    for _, key in ipairs(record_keys(record)) do keys[#keys + 1] = key; listed[key] = true end
+    for _, key in ipairs(round7c_record_keys(record)) do keys[#keys + 1] = key; listed[key] = true end
     for _, key in ipairs(extra or {}) do
         if not listed[key] then keys[#keys + 1] = key; listed[key] = true end
     end
@@ -175,14 +175,14 @@ EVENT_OPTIONAL = {
     -- handle: only a font that fell back to the default; request: only a file or JSON request
     ['resource.failed'] = 'handle request',
 }
--- The declared fields any delivery of each event filled (`note` records them as they arrive).
-present = {}
-function note(name, event)
+-- The declared fields any delivery of each event filled (`round7c_note` records them as they arrive).
+round7c_present = {}
+function round7c_note(name, event)
     local path = 'eqoa.events.' .. name .. '.data'
     local described = eqoa.capabilities.get(path)
     if not described or event.data == nil then return end
-    local present = present[name] or {}
-    present[name] = present
+    local present = round7c_present[name] or {}
+    round7c_present[name] = present
     for _, field in ipairs(described.children) do
         local key = field:sub(#path + 2)
         if eqoa.capabilities.get(field).status == 'supported' and event.data[key] ~= nil then
@@ -199,7 +199,7 @@ function event_fields(seen, names)
             issues[#issues + 1] = name .. ' was not seen'
         else
             local issues_here = field_issues('events.' .. name .. '.data', event.data, EVENT_OPTIONAL[name],
-                event_keys(name), present[name], true)
+                round7c_event_keys(name), round7c_present[name], true)
             for _, issue in ipairs(issues_here) do
                 issues[#issues + 1] = issue
             end
@@ -220,7 +220,7 @@ pub(crate) fn install_field_check_lua(lua: &mlua::Lua) -> mlua::Result<()> {
     use mlua::{Table, Value};
 
     lua.globals().set(
-        "record_keys",
+        "round7c_record_keys",
         lua.create_function(|lua, record: Table| {
             let backing = record
                 .metatable()
@@ -234,7 +234,7 @@ pub(crate) fn install_field_check_lua(lua: &mlua::Lua) -> mlua::Result<()> {
         })?,
     )?;
     lua.globals().set(
-        "event_keys",
+        "round7c_event_keys",
         lua.create_function(|lua, name: String| {
             lua.create_sequence_from(crate::modhost::api::events::data_keys_for_test(&name))
         })?,
@@ -243,7 +243,7 @@ pub(crate) fn install_field_check_lua(lua: &mlua::Lua) -> mlua::Result<()> {
 }
 
 #[test]
-fn supported_event_inventory_has_fixture_coverage() {
+fn round7c_supported_event_inventory_has_fixture_coverage() {
     use std::collections::BTreeSet;
 
     let host = Host::new().unwrap();
@@ -273,7 +273,7 @@ fn supported_event_inventory_has_fixture_coverage() {
 
 
 #[test]
-fn all_scope_refuses_an_undeclared_window_without_claiming_it() {
+fn round7c_all_scope_refuses_an_undeclared_window_without_claiming_it() {
     let host = Host::with_test_capabilities(&["eqoa.windows.takeover"]).unwrap();
     host.execute(
         r#"
@@ -288,7 +288,7 @@ fn all_scope_refuses_an_undeclared_window_without_claiming_it() {
 }
 
 #[test]
-fn native_switch_releases_every_holder_and_prevents_reclaims() {
+fn round7c_native_switch_releases_every_holder_and_prevents_reclaims() {
     use crate::modhost::api::window_takeover::{
         TakeoverKind, is_taken, reset_all_for_test, set_use_game_windows, try_accept_open,
     };
@@ -350,7 +350,7 @@ fn native_switch_releases_every_holder_and_prevents_reclaims() {
 }
 
 #[test]
-fn host_service_events_reach_lua_from_their_producers() {
+fn round7c_host_service_events_reach_lua_from_their_producers() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::core as native_core;
     use crate::modhost::api::events as native_events;
@@ -373,7 +373,7 @@ fn host_service_events_reach_lua_from_their_producers() {
         seen = {}
         for _, name in ipairs(service_events) do
             assert(eqoa.capabilities.has('eqoa.events.' .. name), name)
-            assert(eqoa.events.on(name, function(e) seen[name] = e; note(name, e) end))
+            assert(eqoa.events.on(name, function(e) seen[name] = e; round7c_note(name, e) end))
         end
         assert(eqoa.events.after(0, function(e) seen.timer = e end))
         assert(eqoa.events.on('chat.message', function() end))
@@ -1300,8 +1300,8 @@ fn option_test_host(id: &str) -> Host {
     .unwrap()
 }
 
-#[path = "key_tests.rs"]
-mod key_tests;
+#[path = "round7e_key_tests.rs"]
+mod round7e_key_tests;
 
 /// A plain mod option (Mana Bars, on by default): a save that
 /// fails leaves Lua's value and the menu row unchanged and says so; the same calls work once storage is writable.
@@ -1777,7 +1777,7 @@ fn change_event_before_and_after_are_built_only_when_read() {
 }
 
 #[test]
-fn only_payload_free_events_can_have_a_nil_record() {
+fn round7c_only_payload_free_events_can_have_a_nil_record() {
     let host = Host::new().unwrap();
     install_field_check(&host).unwrap();
     host.execute(
@@ -1791,7 +1791,7 @@ fn only_payload_free_events_can_have_a_nil_record() {
 }
 
 #[test]
-fn refusing_members_report_the_same_capability_as_their_call() {
+fn round7c_refusing_members_report_the_same_capability_as_their_call() {
     let host = Host::new().unwrap();
     host.execute(
         r#"

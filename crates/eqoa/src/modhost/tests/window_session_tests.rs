@@ -418,7 +418,7 @@ fn a1_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match
         seen = {}
         for _, name in ipairs(a1_events) do
             assert(eqoa.capabilities.has('eqoa.events.' .. name), name)
-            assert(eqoa.events.on(name, function(e) seen[name] = e; note(name, e) end))
+            assert(eqoa.events.on(name, function(e) seen[name] = e; round7c_note(name, e) end))
         end
         s = assert(eqoa.windows.open_session('inventory', {opened_from = 'key'}))
         fields('windows.Session', s)

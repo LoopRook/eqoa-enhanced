@@ -236,7 +236,7 @@ fn host_line_names_the_project(line: &str) -> bool {
         || comment_names_the_projects_history(comment)
 }
 
-/// Whether `low` (lowercase) carries a work round's label in any shape: `round a5`, `round 7h`, `round7c`, `round-4`, `fix round 4`,
+/// Whether `low` (lowercase) carries a work round's label in any shape: `round a5`, `round 7h`, `round7c`, `round-4`, `fix round 4` (not `round7c_x`, a name in code),
 /// `round7a_` in a name. The word alone (`a round of easing`, `rounded`, `ground`) and the folder `docs/round3-captures` are not.
 fn has_round_label(low: &str) -> bool {
     let low = low.replace("docs/round3-captures", "");
@@ -244,13 +244,21 @@ fn has_round_label(low: &str) -> bool {
     low.match_indices("round").any(|(i, _)| {
         let after = &b[i + 5..];
         let mut k = 0;
-        while after.get(k).is_some_and(|c| matches!(c, b' ' | b'-' | b'_')) {
+        while after.get(k).is_some_and(|c| matches!(c, b' ' | b'-')) {
             k += 1;
         }
         if after.get(k).is_some_and(u8::is_ascii_lowercase) && after.get(k + 1).is_some_and(u8::is_ascii_digit) {
             k += 1;
         }
-        (i == 0 || !b[i - 1].is_ascii_alphabetic()) && after.get(k).is_some_and(u8::is_ascii_digit)
+        if !(after.get(k).is_some_and(u8::is_ascii_digit) && (i == 0 || !b[i - 1].is_ascii_alphabetic())) {
+            return false;
+        }
+        // a name in code (`round7c_x`: a test's name, which a comment may quote) is not a label
+        let mut end = k;
+        while after.get(end).is_some_and(|c| c.is_ascii_alphanumeric()) {
+            end += 1;
+        }
+        k > 0 || after.get(end) != Some(&b'_')
     })
 }
 
@@ -354,8 +362,7 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "// a b~uild round 7c label",
         "// r~ound7c: what it does",
         "    eprintln!(\"SKIP r~ound7c single-item sell: no GPU adapter\");",
-        "    fn r~ound7a_files_list_overlay_and_bounds() {",
-        "    let _reset = R~ound7wResetFeatures;",
+        "    eprintln!(\"SKIP r~ound7a texture service: no GPU adapter\");",
         "        // r~ound A1: destroy is supported",
         "/// found in play (2~026-11-27)",
         "// see docs/plans/eqoa-api/window-replacement-design.md",
@@ -378,6 +385,7 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "// a round of the camera's easing",
         "// the background draw list; rounded corners",
         "// the ground 7 tiles away",
+        "    fn round7a_files_list_overlay_and_bounds() { // a test's own name is the code's",
     ].map(p) {
         assert!(host_lines_naming_the_project(&line).is_empty(), "{line} is not caught");
     }

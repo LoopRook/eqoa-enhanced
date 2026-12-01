@@ -1,5 +1,5 @@
     #[test]
-    fn first_start_copies_legacy_journal_without_overwrite() {
+    fn round4b_first_start_copies_legacy_journal_without_overwrite() {
         // the migration is the build's (`build_slots::migrate_config`), whatever ran before on this process
         crate::modhost::build_slots::use_test_build();
         let mods = Scratch::new();
@@ -28,7 +28,7 @@
         assert_eq!(fs::read_to_string(&original).unwrap(), text);
     }
     #[test]
-    fn fix_existing_profile_enables_packaged_map_mods_and_keeps_manual_off() {
+    fn round4b_fix_existing_profile_enables_packaged_map_mods_and_keeps_manual_off() {
         use crate::modhost::profiles::{Document, Store};
         let instance = wgpu::Instance::default();
         let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();

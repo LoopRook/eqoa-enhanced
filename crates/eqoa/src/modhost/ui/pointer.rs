@@ -355,7 +355,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
-    fn map_text_capture_owns_keys_and_releases_but_unclaimed_keys_pass() {
+    fn round4_map_text_capture_owns_keys_and_releases_but_unclaimed_keys_pass() {
         let mut p = crate::play::Play::ui_fixture();
         p.map.open = true;
         let h = Host::new().unwrap();
@@ -406,7 +406,7 @@ mod tests {
         }
     }
     #[test]
-    fn wide_pointer_layout_and_observed_press_share_coordinates() {
+    fn round4_wide_pointer_layout_and_observed_press_share_coordinates() {
         use winit::event::{
             DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
         };
@@ -481,7 +481,7 @@ mod tests {
         crate::modhost::ui::hud_layout::set_window_size(640, 448);
     }
     #[test]
-    fn pointer_claim_routes_window_coordinates_and_expires() {
+    fn round4_pointer_claim_routes_window_coordinates_and_expires() {
         CORE.with(|c| {
             *c.borrow_mut() = crate::modhost::api::core::Core::default();
             c.borrow_mut().view.in_world = true;

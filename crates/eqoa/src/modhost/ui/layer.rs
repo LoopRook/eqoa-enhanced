@@ -188,7 +188,7 @@ fn compose_map_addon_hud(
 #[cfg(test)]
 mod tests {
     #[test]
-    fn map_overlay_consumes_real_mod_commands_and_restores_native_ui() {
+    fn round4_map_overlay_consumes_real_mod_commands_and_restores_native_ui() {
         use crate::modhost::vm::host::Host;
         use crate::modhost::ui::hud_layer;
         use render::wgpu;

@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     #[ignore = "historical unsandboxed baseline; live save and catalogue benchmarks cover current paths"]
-    fn measure_lua_journal_save_14_mib() {
+    fn round4_measure_lua_journal_save_14_mib() {
         let lua = mlua::Lua::new();
         let root =
             std::env::temp_dir().join(format!("eqoa-journal-measure-{}", std::process::id()));

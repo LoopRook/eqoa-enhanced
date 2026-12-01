@@ -79,7 +79,7 @@ fn other_player(p: &mut Play, id: u32) {
 
 /// Item 1 (did not reproduce): `Windows.active` is the window that has the keyboard, the last one listed.
 #[test]
-fn case_1_windows_active_is_the_focused_window() {
+fn round7h_1_windows_active_is_the_focused_window() {
     let (mut p, host) = rig();
     p.mode = 22; // the quest journal
     quests::refresh(&p, None);
@@ -101,7 +101,7 @@ fn case_1_windows_active_is_the_focused_window() {
 /// Item 2: `follow(nil)` only stops a follow. With nothing followed it completes and starts nothing, even
 /// with a followable target selected.
 #[test]
-fn case_2_follow_nil_only_stops_following() {
+fn round7h_2_follow_nil_only_stops_following() {
     let (mut p, host) = rig();
     other_player(&mut p, 700);
     p.target = 700;
@@ -123,7 +123,7 @@ fn case_2_follow_nil_only_stops_following() {
 /// Item 5: the game has no hostile or friendly cycling (upstream `Play::cycle_target` takes only "group or
 /// not"), so those filters are refused `unsupported` instead of cycling as if no filter were given.
 #[test]
-fn case_5_cycle_target_refuses_filters_the_game_does_not_have() {
+fn round7h_5_cycle_target_refuses_filters_the_game_does_not_have() {
     let (mut p, host) = rig();
     for filter in ["hostile", "friendly"] {
         gesture(&mut p, &host, &format!("return eqoa.actions.cycle_target('{filter}')"));
@@ -142,7 +142,7 @@ fn case_5_cycle_target_refuses_filters_the_game_does_not_have() {
 /// Item 6: `ok` is nil until the outcome is known: a request sent and awaiting the server is `dispatched`
 /// with no `ok`, in its event and in `status`; the server's answer makes it `completed` with `ok = true`.
 #[test]
-fn case_6_a_dispatched_result_has_no_ok_until_the_outcome_is_known() {
+fn round7h_6_a_dispatched_result_has_no_ok_until_the_outcome_is_known() {
     let (mut p, host) = rig();
     p.abilities.insert(
         601,
@@ -173,7 +173,7 @@ fn case_6_a_dispatched_result_has_no_ok_until_the_outcome_is_known() {
 /// already on a slot and one not learned (`p14` 0), and sends the rest. (Before, it refused every ability not
 /// memorized, so a real Memorize never went out.)
 #[test]
-fn assign_ability_memorizes_a_learned_ability_and_refuses_one_on_a_slot_or_not_learned() {
+fn round7h_assign_ability_memorizes_a_learned_ability_and_refuses_one_on_a_slot_or_not_learned() {
     let (mut p, host) = rig();
     let ab = |id: i64, index: i64, valid: i64, slot: i64, p14: i64| {
         net::dump::Ability { id, display_index: index, valid, slot, p14, name: format!("Spell {id}"), ..Default::default() }
@@ -200,7 +200,7 @@ fn assign_ability_memorizes_a_learned_ability_and_refuses_one_on_a_slot_or_not_l
 /// The game never asks before Unmemorize All (`spellbook.rs`, the menu's 0x0809_0000), so `unmemorize_all` stays
 /// supported.
 #[test]
-fn case_7_steps_the_game_confirms_never_send_on_their_own() {
+fn round7h_7_steps_the_game_confirms_never_send_on_their_own() {
     let (mut p, host) = rig();
     p.quests.titles = ["Bat Eyes", "The Militia"].iter().map(|t| crate::ui::wide(t)).collect();
     p.quests.stamp = 7;
@@ -249,7 +249,7 @@ fn in_guild_as_leader(p: &mut Play) {
 /// accepted by a mod: `dialog_answer` Yes is refused `not_yet`, the box stays up, nothing is sent. Declining
 /// works. A group invitation can be accepted; an NPC response dialog still answers.
 #[test]
-fn fix1_a_mod_cannot_accept_a_guarded_game_prompt() {
+fn round7h_fix1_a_mod_cannot_accept_a_guarded_game_prompt() {
     let routes: [(&str, fn(&mut Play), i32); 4] = [
         ("quit", |p| p.start_actions(vec![(0x0A01_0000, 0)]), 0x0A01_0000),
         ("pet_dismiss", |p| {
@@ -327,7 +327,7 @@ fn fix1_a_mod_cannot_accept_a_guarded_game_prompt() {
 /// Fix 2: a request already sent to the server cannot be cancelled: `cancel` returns false, the request
 /// keeps waiting, and the server's answer is delivered as its result.
 #[test]
-fn fix2_cancel_cannot_unsend_a_request_and_its_result_still_arrives() {
+fn round7h_fix2_cancel_cannot_unsend_a_request_and_its_result_still_arrives() {
     let (mut p, host) = rig();
     p.abilities.insert(
         601,

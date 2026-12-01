@@ -1348,7 +1348,7 @@ mod tests {
 
 
     #[test]
-    fn gate_native_search_bind_rows_are_removed() {
+    fn round4b_gate_native_search_bind_rows_are_removed() {
         crate::modhost::build_slots::use_test_build();
         assert!(row_named("map_search").is_none());
         assert!(row_named("map_stop").is_none());
@@ -1439,7 +1439,7 @@ mod tests {
     }
 
     #[test]
-    fn fix2_a_cancel_whose_write_fails_leaves_memory_and_file_agreeing() {
+    fn round7e_fix2_a_cancel_whose_write_fails_leaves_memory_and_file_agreeing() {
         crate::settings::testing::reset(false);
         reset_in_memory();
         register("alpha", "act", "b", "Alpha");

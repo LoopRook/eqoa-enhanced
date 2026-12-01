@@ -5064,7 +5064,7 @@ mod tests {
     }
 
     #[test]
-    fn broker_allows_autonomous_actions_with_capability_and_refuses_without() {
+    fn round65_broker_allows_autonomous_actions_with_capability_and_refuses_without() {
         reset_all_for_test();
         crate::modhost::controls::reset_in_memory();
         CORE.with(|c| {
@@ -5150,7 +5150,7 @@ mod tests {
     }
 
     #[test]
-    fn undeclared_capabilities_refuses_actions_and_takeover_with_not_declared() {
+    fn round65_undeclared_capabilities_refuses_actions_and_takeover_with_not_declared() {
         reset_all_for_test();
         crate::modhost::api::window_takeover::reset_all_for_test();
         crate::modhost::controls::reset_in_memory();
@@ -5275,7 +5275,7 @@ mod tests {
     }
 
     #[test]
-    fn multiple_listeners_can_dispatch_actions_autonomously() {
+    fn round65_multiple_listeners_can_dispatch_actions_autonomously() {
         use crate::modhost::api::events as native_events;
         reset_all_for_test();
         crate::modhost::controls::reset_in_memory();
@@ -5336,7 +5336,7 @@ mod tests {
     }
 
     #[test]
-    fn broker_rate_limits_fairness_retention_cancel_and_reset() {
+    fn round6b_broker_rate_limits_fairness_retention_cancel_and_reset() {
         reset_all_for_test();
         CORE.with(|c| c.borrow_mut().view.in_world = true);
         let snap = NativeSnapshot {
@@ -5476,7 +5476,7 @@ mod tests {
     }
 
     #[test]
-    fn broker_server_timeout_and_subsystem_locks() {
+    fn round6b_broker_server_timeout_and_subsystem_locks() {
         reset_all_for_test();
         CORE.with(|c| c.borrow_mut().view.in_world = true);
         let snap = NativeSnapshot {
@@ -5535,7 +5535,7 @@ mod tests {
     }
 
     #[test]
-    fn broker_synthetic_report_guard_rejects_routes() {
+    fn round6b_broker_synthetic_report_guard_rejects_routes() {
         for forbidden in [
             "/bug",
             "  /bug stuck here",
@@ -5574,7 +5574,7 @@ mod tests {
     }
 
     #[test]
-    fn capabilities_and_descriptors_cover_actions_result_and_events() {
+    fn round6b_capabilities_and_descriptors_cover_actions_result_and_events() {
         reset_all_for_test();
         let host = Host::new().unwrap();
         let supported = [
@@ -5655,7 +5655,7 @@ mod tests {
     }
 
     #[test]
-    fn batch_gesture_single_batch_refuses_second_serial_execution_and_capabilities() {
+    fn round6c_batch_gesture_single_batch_refuses_second_serial_execution_and_capabilities() {
         reset_all_for_test();
         crate::modhost::controls::reset_in_memory();
         CORE.with(|c| {
@@ -5807,7 +5807,7 @@ mod tests {
     /// Two batches of one mod stopped while each had a step on the wire both report,
     /// each once, when their replies land; the second stop does not lose the first's result.
     #[test]
-    fn every_stopped_batch_reports_its_late_reply() {
+    fn round7c_every_stopped_batch_reports_its_late_reply() {
         reset_all_for_test();
         crate::modhost::controls::reset_in_memory();
         CORE.with(|c| {
@@ -5862,7 +5862,7 @@ mod tests {
     }
 
     #[test]
-    fn batch_stops_on_refusal_window_close_stop_call_and_zoning_without_replay() {
+    fn round6c_batch_stops_on_refusal_window_close_stop_call_and_zoning_without_replay() {
         reset_all_for_test();
         crate::modhost::controls::reset_in_memory();
         CORE.with(|c| {

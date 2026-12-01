@@ -1192,7 +1192,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod file_tests {
+mod round7a_tests {
     use crate::modhost::vm::discovery::discover;
     use crate::modhost::vm::host::Host;
     use crate::modhost::api as native;
@@ -1218,19 +1218,19 @@ mod file_tests {
         };
     }
     check!(
-        hidden_by_refuses_without_lease,
+        round7a_hidden_by_refuses_without_lease,
         r#"
         local v,e = eqoa.hud.hidden_by('health'); assert(v == nil and e.code == 'unavailable')
     "#
     );
     check!(
-        game_font_refuses,
+        round7a_game_font_refuses,
         r#"
         local v,e = eqoa.fonts.game(); assert(v == nil and e.code == 'unsupported')
     "#
     );
     check!(
-        map_refusals,
+        round7a_map_refusals,
         r#"
         for _,n in ipairs({'images','load_image','set_waypoint','clear_waypoint'}) do
             local v,e = eqoa.map[n](); assert(v == nil)
@@ -1240,14 +1240,14 @@ mod file_tests {
     "#
     );
     check!(
-        merchant_hint_supported,
+        round7a_merchant_hint_supported,
         r#"
         assert(eqoa.capabilities.get('eqoa.items.MerchantState.button_hint').status == 'supported')
     "#
     );
 
     check!(
-        bit_descriptors_registered,
+        round7a_bit_descriptors_registered,
         r#"
         for _,n in ipairs({'tobit','bnot','band','bor','bxor','lshift','rshift','arshift'}) do
             assert(eqoa.capabilities.get('bit.'..n).status=='supported')
@@ -1255,7 +1255,7 @@ mod file_tests {
     "#
     );
     #[test]
-    fn stale_arity_name_removed() {
+    fn round7a_stale_arity_name_removed() {
         let host = addon_host("arity");
         host.lua
             .load("assert(eqoa.capabilities.get('eqoa.client.time').status=='unknown')")
@@ -1264,7 +1264,7 @@ mod file_tests {
         assert!(!include_str!("../api/mod.rs").contains("| \"eqoa.client.time\""));
     }
     #[test]
-    fn item_header_matches_implemented_hint() {
+    fn round7a_item_header_matches_implemented_hint() {
         let host = addon_host("header");
         host.lua
             .load("assert(type(eqoa.windows.format_hint)=='function')")
@@ -1272,7 +1272,7 @@ mod file_tests {
             .unwrap();
     }
     #[test]
-    fn bit_unknown_diagnoses() {
+    fn round7a_bit_unknown_diagnoses() {
         let host = addon_host("bit_unknown");
         native::drain(&host.lua);
         host.lua
@@ -1289,10 +1289,10 @@ mod file_tests {
 }
 
 #[cfg(test)]
-mod more_tests {
+mod round7a_more_tests {
     use super::super::*;
     #[test]
-    fn files_list_overlay_and_bounds() {
+    fn round7a_files_list_overlay_and_bounds() {
         let root = std::env::temp_dir().join(format!(
             "eqoa_scratch_files_{}_{:?}",
             std::process::id(),

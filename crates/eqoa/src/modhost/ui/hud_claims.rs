@@ -669,10 +669,10 @@ mod tests {
 }
 
 #[cfg(test)]
-mod claim_tests {
+mod round4_tests {
     use super::*;
     #[test]
-    fn minimap_claim_uses_play_health_and_releases_without_hiding_compass() {
+    fn round4_minimap_claim_uses_play_health_and_releases_without_hiding_compass() {
         let mut p = crate::play::Play::ui_fixture();
         p.map.mini.up = true;
         p.map.mini.frame_px = [474.0, 50.0, 586.0, 162.0];
@@ -706,7 +706,7 @@ mod claim_tests {
 
 #[cfg(test)]
 #[test]
-fn minimap_layout_tracks_upstream_drag_and_reset() {
+fn round4_minimap_layout_tracks_upstream_drag_and_reset() {
     use crate::hudlayout::{self, Beyond, Piece};
     hudlayout::reset();
     let before = crate::modhost::ui::hud_layout::hud_layout_json((640, 448));

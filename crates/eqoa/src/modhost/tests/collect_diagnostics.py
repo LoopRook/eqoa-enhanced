@@ -11,7 +11,7 @@ from pathlib import Path
 TEST = "every_bundled_mod_runs_a_play_session_with_zero_manager_diagnostics"
 
 
-def collect(log, packages):
+def round7a_collect(log, packages):
     lines = Path(log).read_text(encoding="utf-8").splitlines()
     starts = [i for i, line in enumerate(lines) if line.startswith("test ") and TEST in line]
     if len(starts) != 1:
@@ -34,8 +34,8 @@ def main():
     packages = sorted(p.name for p in (root / "bundled-mods").iterdir() if p.is_dir() and p.name != "resources")
     if len(packages) != 12:
         raise ValueError("bundled package set changed; review the Rust gate and collector")
-    before = collect(args.before, packages)
-    after = collect(args.after, packages)
+    before = round7a_collect(args.before, packages)
+    after = round7a_collect(args.after, packages)
     print(json.dumps({"test": TEST, "before": before, "after": after}, indent=2))
 
 

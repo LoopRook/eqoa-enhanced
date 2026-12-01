@@ -135,7 +135,7 @@ pub(in crate::modhost) fn is_dialog(kind: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn window_kinds_name_only_real_windows() {
+    fn round7c_window_kinds_name_only_real_windows() {
         for kind in ["loot", "merchant", "bank", "inventory", "spellbook", "quest_log", "map"] {
             assert!(super::is_window(kind), "{kind}");
         }

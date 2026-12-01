@@ -936,7 +936,7 @@ mod tests {
     }
 
     #[test]
-    fn manifest_declares_full_takeover_for_the_named_window_only() {
+    fn round7c_manifest_declares_full_takeover_for_the_named_window_only() {
         let temp = TempDir::new("r7c_replaces");
         let pkg = temp.path().join("replacement");
         fs::create_dir(&pkg).unwrap();
@@ -975,7 +975,7 @@ mod tests {
     }
 
     #[test]
-    fn manifest_rejects_invalid_shares_commands_and_permissions() {
+    fn round4b_manifest_rejects_invalid_shares_commands_and_permissions() {
         let temp = TempDir::new("r4b_manifest");
         let pkg = temp.path().join("journal");
         fs::create_dir_all(&pkg).unwrap();

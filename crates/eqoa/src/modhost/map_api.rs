@@ -263,7 +263,7 @@ pub(crate) fn use_real_ui(on: bool) -> bool {
 
 #[cfg(test)]
 impl Map {
-    pub(crate) fn api_add_calibrated_world(&mut self, index: i32) {
+    pub(crate) fn round7c_add_calibrated_world(&mut self, index: i32) {
         let mut world = crate::map::testing::up(self.size).world.expect("calibrated fixture");
         world.index = index;
         self.home = Some(world);
@@ -271,7 +271,7 @@ impl Map {
 
     /// Disc-free native chrome/round-minimap scene used behind addon captures.
     /// No terrain art is fabricated; tiles remain absent without a disc.
-    pub(crate) fn api_fixture(
+    pub(crate) fn round4_fixture(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         size: (u32, u32),
@@ -316,15 +316,15 @@ impl Map {
         map
     }
 
-    pub(crate) fn api_waypoint(&mut self,world:i32,at:Option<[f32;2]>){self.set_waypoint(world,at);}
+    pub(crate) fn round4_waypoint(&mut self,world:i32,at:Option<[f32;2]>){self.set_waypoint(world,at);}
 
     /// The pins read from the settings, as the map's first frame in a world does.
-    pub(crate) fn api_read_waypoints(&mut self){self.api_load_waypoints();}
+    pub(crate) fn round7c_read_waypoints(&mut self){self.api_load_waypoints();}
 
     /// A minimap frame as `Play::map_frame` makes it each frame (a moved or toggled minimap
     /// is laid out again), centred on `at` with `view`'s dots and marks, over a terrain
     /// stand-in of `color` (a picture without a disc).
-    pub(crate) fn api_mini_frame(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,size:(u32,u32),at:[f32;3],view:&mini::MiniView,color:[f32;4]){
+    pub(crate) fn round4_mini_frame(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,size:(u32,u32),at:[f32;3],view:&mini::MiniView,color:[f32;4]){
         let real=real_ui();let blank=esf::Library::new();let vui_blank=crate::pointer::testing::vui();
         let (lib,vui)=real.as_ref().map_or((&blank,&vui_blank),|r|(&r.lib,&r.vui));
         let cx=Context{lib,device,queue,format:wgpu::TextureFormat::Rgba8Unorm,size,dt:0.,player:Some((at,0.)),world:0,origin:[0.;2],group:Vec::new(),in_group:false,target:None,sticks:[0.;4],keyboard:true,words:None,vui:Some(vui),quest_marks:None};
@@ -339,7 +339,7 @@ impl Map {
         l.map.quads.push(render::map::MapQuad::rect(white,r,[0.0,0.0,1.0,1.0],color));
     }
 
-    pub(crate) fn api_group_waypoint(&mut self,world:i32,at:[f32;2]){
+    pub(crate) fn round4_group_waypoint(&mut self,world:i32,at:[f32;2]){
         self.set_group_waypoint(group_waypoint::GroupMark{world,at,from:"Mate".into()});
     }
 }
