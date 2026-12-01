@@ -1,4 +1,4 @@
-//! Round 5: the items API from Play-shaped state. Items are encoded as the server sends them and read
+//! The items API from Play-shaped state. Items are encoded as the server sends them and read
 //! back with the client's own readers; the lists are changed by the same native functions the session
 //! pump calls; the corpse, merchant and bank open from their real opcodes.
 use super::*;
@@ -1298,7 +1298,7 @@ fn round5b_the_merchant_windows_mode_option_and_row_are_the_containers_state_and
 }
 
 
-// ---- Round 5 Part B: the bag viewer's fixtures. The manager's tests (`crate::modhost::manager`) cannot name this
+// ---- the bag viewer's fixtures. The manager's tests (`crate::modhost::manager`) cannot name this
 // module, so they drive the same native paths through these methods and plain JSON.
 impl Spec {
     fn from_json(v: &serde_json::Value) -> Spec {
@@ -2550,7 +2550,7 @@ fn round6c_loot_partial_decrease_and_noop_loot_all_yield_unknown_and_stop_batch(
     crate::modhost::controls::reset_in_memory();
 }
 
-// Round 6 fix 3: the player's own native output while a broker request is in flight makes the
+// The player's own native output while a broker request is in flight makes the
 // result `unknown` whatever the frame order (`begin_iteration` runs between the draw and the reply).
 fn r6f3_host() -> Host {
     let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();
@@ -3544,7 +3544,7 @@ fn round65_window_takeover_scopes_own_and_all() {
     action_broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 review fixes (M1-M3, L4) -------------------------------------------------------
+// ---- review fixes (M1-M3, L4) -------------------------------------------------------
 
 fn r65fix_creature(id: u32, name: &str, p18: u8, flags: u16, at: [f32; 3]) -> Option<net::entity::Entity> {
     Some(net::entity::Entity {
@@ -4057,7 +4057,7 @@ fn round65_fix2_merchant_uses_native_flags_and_exact_request() {
     action_broker::reset_all_for_test();
 }
 
-/// Round 7 Part C fix L1: the "Use the game's windows" switch holds after a restart, and turning it on stops a
+/// The "Use the game's windows" switch holds after a restart, and turning it on stops a
 /// running batch whose window claim it released, exactly as the Stop button does.
 #[test]
 fn round7c_game_windows_switch_is_saved_and_stops_a_claimed_batch() {
@@ -4111,7 +4111,7 @@ fn round7c_game_windows_switch_is_saved_and_stops_a_claimed_batch() {
     assert!(p.npcw.shop.pending, "the batch's first sale went out");
     let sent = p.session.sends_lost;
     window_takeover::set_use_game_windows(true);
-    // Fix round 2 M2: the sale already on the wire still counts once its reply arrives.
+    // The sale already on the wire still counts once its reply arrives.
     p.bags_sell_confirm(0, 1);
     for _ in 0..3 {
         p.bags_broker_tick();
@@ -4254,7 +4254,7 @@ fn round7c_switch_discards_a_staged_unsent_step() {
     window_takeover::reset_all_for_test();
 }
 
-/// Round 7 Part C fix round 2 L2: the switch goes through the settings store the client reads at start. The
+/// The switch goes through the settings store the client reads at start. The
 /// the host's settings file already holds the defaults-migration marker and an unrelated line; turning the switch on
 /// and off keeps both, and after every cache is dropped (a restart: the store alone survives) the client's own
 /// start-up read (which runs the defaults migration) leaves the text alone and the switch reads back.
@@ -4939,7 +4939,7 @@ fn autoloot_loot_changed_says_who_closed_the_window() {
     bid_reset();
 }
 
-// ---- Auto-loot fix round 1: review findings on the by-id open -------------------------------------------
+// ---- review findings on the by-id open -------------------------------------------
 
 /// HIGH 1: a zone change forgets a by-id request still waiting for its answer (the player's own open in the new zone
 /// must not confirm the method), and a disconnect (another server may answer differently) forgets the chosen method.

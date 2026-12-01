@@ -30,7 +30,7 @@ fn mod_with(id: &str, replaces: &[&str]) -> Host {
 
 fn names(id: &str) -> String {
     match id {
-        "eqoa_dialogs" => "EQOA Dialog Window".into(),
+        "dialog_holder" => "Dialog Holder Window".into(),
         "turnin" => "Quest Turn-in Helper".into(),
         "third" => "Third Mod".into(),
         other => other.into(),
@@ -45,13 +45,13 @@ fn ask(host: &Host) -> (bool, Option<String>, Option<String>) {
 
 /// The two mods: the first holds the Dialog window, the second is refused.
 fn two_mods() -> (Host, Host) {
-    let holder = mod_with("eqoa_dialogs", &["text_dialog"]);
+    let holder = mod_with("dialog_holder", &["text_dialog"]);
     let rival = mod_with("turnin", &["text_dialog"]);
     assert!(ask(&holder).0);
     let (ok, code, msg) = ask(&rival);
     assert!(!ok && code.as_deref() == Some("busy"));
     // the result a mod gets is what it always was, byte for byte
-    assert_eq!(msg.as_deref(), Some("text_dialog window is already taken over by 'eqoa_dialogs'"));
+    assert_eq!(msg.as_deref(), Some("text_dialog window is already taken over by 'dialog_holder'"));
     (holder, rival)
 }
 
@@ -63,14 +63,14 @@ fn the_box_says_who_has_the_window_and_whose_is_not_shown() {
     assert!(wc::is_open());
     assert_eq!(
         wc::box_lines(&names),
-        ["Dialog window: EQOA Dialog Window is using it, so Quest Turn-in Helper's is not shown."]
+        ["Dialog window: Dialog Holder Window is using it, so Quest Turn-in Helper's is not shown."]
     );
 }
 
 #[test]
 fn a_mod_that_holds_a_window_or_asks_for_a_free_one_brings_no_box() {
     fresh();
-    let holder = mod_with("eqoa_dialogs", &["text_dialog", "map"]);
+    let holder = mod_with("dialog_holder", &["text_dialog", "map"]);
     assert!(ask(&holder).0);
     assert!(ask(&holder).0, "asking again while holding is no conflict");
     assert!(holder.lua.load("return eqoa.windows.takeover('map', {scope = 'all'})").eval::<bool>().unwrap());
@@ -114,8 +114,8 @@ fn it_comes_once_however_often_the_loser_asks_and_again_after_a_change() {
 fn the_loser_has_a_yellow_line_and_nobody_else_does() {
     fresh();
     let (_holder, _rival) = two_mods();
-    assert_eq!(wc::unmet_lines("turnin", &names), ["Did not get the Dialog window: EQOA Dialog Window is using it."]);
-    assert!(wc::unmet_lines("eqoa_dialogs", &names).is_empty(), "the holder has none");
+    assert_eq!(wc::unmet_lines("turnin", &names), ["Did not get the Dialog window: Dialog Holder Window is using it."]);
+    assert!(wc::unmet_lines("dialog_holder", &names).is_empty(), "the holder has none");
     assert!(wc::unmet_lines("third", &names).is_empty(), "an unrelated mod has none");
 }
 
@@ -136,7 +136,7 @@ fn turning_the_holder_off_clears_the_message_and_the_other_mod_takes_the_window(
     fresh();
     let (holder, rival) = two_mods();
     // the manager asks before it turns the holder off who is waiting for the window
-    assert_eq!(wc::losers_of("eqoa_dialogs").iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["turnin"]);
+    assert_eq!(wc::losers_of("dialog_holder").iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["turnin"]);
     assert!(wc::losers_of("turnin").is_empty(), "the loser keeps nobody from a window");
     // the production disable path of a mod (`manager::disable`)
     native_events::clear(&holder);
@@ -154,7 +154,7 @@ fn turning_the_loser_off_clears_it_too() {
     let (holder, rival) = two_mods();
     native_events::clear(&rival);
     assert!(!wc::is_open() && wc::unmet_lines("turnin", &names).is_empty());
-    assert_eq!(window_takeover::holder_of(TakeoverKind::TextDialog).as_deref(), Some("eqoa_dialogs"), "the holder keeps it");
+    assert_eq!(window_takeover::holder_of(TakeoverKind::TextDialog).as_deref(), Some("dialog_holder"), "the holder keeps it");
     drop(holder);
 }
 
@@ -169,7 +169,7 @@ fn a_holder_that_lets_go_by_itself_takes_the_message_with_it() {
 #[test]
 fn several_conflicts_are_one_box_with_a_line_each() {
     fresh();
-    let holder = mod_with("eqoa_dialogs", &["text_dialog", "map"]);
+    let holder = mod_with("dialog_holder", &["text_dialog", "map"]);
     let rival = mod_with("turnin", &["text_dialog", "map"]);
     for kind in ["text_dialog", "map"] {
         assert!(holder.lua.load(format!("return eqoa.windows.takeover('{kind}', {{scope = 'all'}})")).eval::<bool>().unwrap());

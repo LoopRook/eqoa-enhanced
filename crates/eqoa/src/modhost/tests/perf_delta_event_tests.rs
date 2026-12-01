@@ -1,4 +1,4 @@
-//! Performance round 2 (entity deltas): what a handler gets from a delivered event is what an eagerly
+//! Entity deltas: what a handler gets from a delivered event is what an eagerly
 //! materialised event gives, for every event shape.
 use crate::modhost::vm::host::Host;
 use crate::modhost::api as native;

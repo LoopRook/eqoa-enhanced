@@ -500,7 +500,7 @@ fn speed_hand_ins_a_left_talk_does_not_leak_into_the_next_one() {
     assert_eq!(answers_sent(), 1, "a fresh hail a few seconds later is sped through: {:?}", r.host.drain_logs());
 }
 
-/// Review round 2: Escape on a text dialog only presses its Done, so the same speaker's next queued text must not start the
+/// Escape on a text dialog only presses its Done, so the same speaker's next queued text must not start the
 /// speed-through again straight after the player pressed Escape to stop it. Control: without the Escape it is answered.
 #[test]
 fn speed_hand_ins_stays_stopped_after_escape_for_the_speakers_next_texts() {

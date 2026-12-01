@@ -5,8 +5,8 @@
 //! The negative control of each test is the code before the fix: A8 to A11 answered "the window is not open" with
 //! `not_ready`, a game window in the way with `busy`, a missing server feature with `not_ready` (auction) or
 //! `unavailable` (group search), and the ninth window with `busy`; and they took an item id as a Lua number. Each
-//! assertion below names the code the table now fixes, and fails on the old one. The 0.7.0 rows quoted (round 2's
-//! `abilities.find`, round 6's `command`, round 2's subscriptions) were already so and are the fixed points.
+//! assertion below names the code the table now fixes, and fails on the old one. The 0.7.0 rows quoted (the
+//! abilities lookup, the `command` action, the subscriptions) were already so and are the fixed points.
 use super::*;
 use crate::modhost::api::broker::{DispatchOutcome};
 use crate::modhost::api::confirm;
@@ -118,7 +118,7 @@ fn codes_a_game_window_in_the_way_is_not_ready() {
 }
 
 /// Row "a bad argument": `invalid_argument`. Here the integration review's P1: an item or ability id is the `Id` string
-/// the reads give, so a Lua number is a wrong type in every round, as it is for round 2's `abilities.find` (0.7.0).
+/// the reads give, so a Lua number is a wrong type in every round, as it is for the abilities lookup (0.7.0).
 #[test]
 fn codes_bad_argument_a_number_for_an_id_is_invalid_argument() {
     fresh();
@@ -156,7 +156,7 @@ fn codes_bad_argument_a_number_for_an_id_is_invalid_argument() {
     assert_eq!(crate::modhost::api::broker::queued_kinds_for_test().len(), 9);
 }
 
-/// Row "the client never lets a mod do this": `permission_denied`, in round 6 (0.7.0) and the window API (a report route),
+/// Row "the client never lets a mod do this": `permission_denied`, in 0.7.0 and the window API (a report route),
 /// and for a capability the mod lacks (A6's rule 4).
 #[test]
 fn codes_policy_refusal_is_permission_denied() {
@@ -177,7 +177,7 @@ fn codes_policy_refusal_is_permission_denied() {
     assert_eq!(crate::modhost::api::broker::queued_kinds_for_test().len(), 1);
 }
 
-/// Row "a mod holds as many as it may": `quota`, for the windows as for round 2's subscriptions (0.7.0).
+/// Row "a mod holds as many as it may": `quota`, for the windows as for the subscriptions (0.7.0).
 #[test]
 fn codes_too_many_windows_is_quota() {
     fresh();

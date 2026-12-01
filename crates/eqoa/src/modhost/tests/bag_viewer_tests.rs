@@ -1,4 +1,4 @@
-// Real Manager + GPU evidence for the bundled eqoa_bag_viewer mod (included in manager tests, round 5 Part B).
+// Real Manager + GPU evidence for the bundled eqoa_bag_viewer mod.
 // The game state is protocol-shaped: the zone-in dump's pack and bank, and the loot window, the bank's and the
 // pack's changes arrive through the client's own opcode and event handlers (`Play::bags_*`, items_tests.rs).
 // Set EQOA_R5B_TEST_SOURCE to a copy of the package folder to run that instead of the embedded bytes (negative
@@ -1278,7 +1278,7 @@ fn round6c_bag_viewer_junk_marks_and_auto_loot_choice_persist_across_reload_and_
     assert!(men);
     bv.click((mx, my));
     bv.frames(2);
-    // Fix round 1: Odd Thing is equipment, so the first click asks "Mark Odd Thing as junk?" and marks nothing; Yes marks it
+    // Odd Thing is equipment, so the first click asks "Mark Odd Thing as junk?" and marks nothing; Yes marks it
     assert!(!bv.eval::<bool>("require('bags').junk_ids['900008'] == true"), "the question comes first");
     let (yx, yy, yen, _, _) = bv.menu_row("Mark as junk").expect("the question's Yes row");
     assert!(yen);
@@ -1551,7 +1551,7 @@ fn round6_item4_lazy_icons_load_without_native_windows_and_zero_per_frame_reques
     // Three windows of ten frames, a full collection after every frame; a leak grows every window, so at most one may
     // grow by more than 1 KB. Lua's string table grows by doubling and a collection shrinks it only when it is three
     // quarters empty, and the window's caches settle once: one window alone measured those one-time steps, not what a
-    // frame keeps (fix round 5: the old package plus 1,500 unused string constants grew 107 KB in one window; a control
+    // frame keeps (the old package plus 1,500 unused string constants grew 107 KB in one window; a control
     // keeping 1 KB a frame showed -52 KB then +11.7 KB, so neither one window nor the smaller of two catches it).
     bv.lua().gc_collect().unwrap();
     let mut window = || {
@@ -2192,7 +2192,7 @@ fn session_recording_replays_round6_close_and_smaller_reopen_body() {
     assert!(rows[1].sent);
     for confirmed in [true, false] {
         let Some(mut bv) = Bv::new() else {
-            eprintln!("SKIP round 6 recording replay: no GPU adapter");
+            eprintln!("SKIP recording replay: no GPU adapter");
             return;
         };
         bv.enable();
@@ -2747,7 +2747,7 @@ fn round65_bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refus
     assert!(en);
     bv.click((mx, my));
     bv.frames(2);
-    // Fix round 1: Odd Thing is equipment, so marking asks once ("Mark Odd Thing as junk?"); Yes marks it
+    // Odd Thing is equipment, so marking asks once ("Mark Odd Thing as junk?"); Yes marks it
     let (yx, yy, yen, _, _) = bv.menu_row("Mark as junk").expect("the question's Yes row");
     assert!(yen);
     bv.click((yx, yy));
@@ -2774,7 +2774,7 @@ fn round65_bag_viewer_standalone_loot_sell_bank_without_native_windows_and_refus
     bv.frames(2);
     bv.play.bags_broker_tick(); // the run sees the answer and ends
     bv.frames(2);
-    assert_eq!(bv.result_text(), Some(("Sold 1 junk item for 9 tunar".into(), Some(true)))); // fix round 2: the window says the tunar total
+    assert_eq!(bv.result_text(), Some(("Sold 1 junk item for 9 tunar".into(), Some(true)))); // The window says the tunar total
     assert!(bv.eval::<bool>("not eqoa.windows.taken('merchant')"), "Bag Viewer must release merchant takeover when batch ends");
 
     // 5. Deposit near Banker (native bank closed): click item -> Deposit -> talks & deposits silently (mode stays 0).
@@ -3026,7 +3026,7 @@ fn round65_fix_bag_viewer_auto_loot_waits_while_in_combat_body() {
     bv.frames(2);
 
     // auto-attack on a live creature is a fight; the game leaves it on after the creature dies, and then it is not
-    // (fix round 6, a log of the live game: corpses waited "in combat (auto-attack is on)" long after the kill)
+    // (a log of the live game: corpses waited "in combat (auto-attack is on)" long after the kill)
     bv.play.bags_spawn_npc(9203, "a rat", 0, 1, [2.0, 0.0, 0.0]);
     bv.play.bags_spawn_npc(9204, "a second rat", 0, 1, [3.0, 0.0, 0.0]);
     bv.play.bags_target_sync(9203);
@@ -3042,7 +3042,7 @@ fn round65_fix_bag_viewer_auto_loot_waits_while_in_combat_body() {
     bv.play.bags_entity_die(9204); // auto-attack still on, its target a corpse now
     bv_look_again(&mut bv);
     bv.play.bags_broker_tick();
-    assert!(bv.play.bags_sends_lost() > before2, "fix round 6 B: auto-attack left on after the kill is not a fight");
+    assert!(bv.play.bags_sends_lost() > before2, "auto-attack left on after the kill is not a fight");
     bv.clean();
     crate::modhost::api::window_takeover::reset_all_for_test();
     crate::modhost::api::broker::reset_all_for_test();
@@ -3331,7 +3331,7 @@ fn round65_fix2_unanswered_bank_requests_fail_visibly_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 4, item 1: the Bag Viewer's cost per frame -------------------------------------------------
+// ---- the Bag Viewer's cost per frame -------------------------------------------------
 
 /// Chooses Auto-loot in the window's own way (what its button does).
 fn bv_auto(bv: &Bv, mode: &str) {
@@ -3540,7 +3540,7 @@ fn round65_fix4_item1_waiting_auto_loot_shares_one_scan_of_the_zone_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 4, item 2: every open a mod causes stays hidden -------------------------------------------
+// ---- every open a mod causes stays hidden -------------------------------------------
 
 /// a log of the live game: after a hidden open_loot the game's own corpse window showed during auto-loot and batches
 /// ("takeover: loot window left to the game (no request of the holder is waiting for this window ...)"). The live
@@ -3708,7 +3708,7 @@ fn round65_fix4_item2_a_players_own_click_on_the_corpse_still_shows_the_game_win
     crate::modhost::loot_source::clear();
 }
 
-// ---- Round 6.5 fix round 4, items 3-6: Auto-loot choice, Look/Take labels, no grey items, out-of-range buttons ------
+// ---- Auto-loot choice, Look/Take labels, no grey items, out-of-range buttons ------
 
 /// The state after a by-id open the server did not answer: the client opens corpses the old way (it targets the corpse
 /// and gives the target back) and Bag Viewer knows it, so Auto-loot waits out a fight. The tests written before the by-id
@@ -4069,7 +4069,7 @@ fn round65_fix4_item6_bank_rows_follow_the_reach_and_native_opens_teach_it_body(
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 4, review H1: the server's list after the mod's LAST take stays hidden too ---------------------
+// ---- the server's list after the mod's LAST take stays hidden too ---------------------
 
 /// The corpse after the last take: the junk is still on it, so the server closes it (0x0016) and lists it again by
 /// itself (0x0018). The mod's session has just ended with that take; the list must still not reach the player as the
@@ -4165,7 +4165,7 @@ fn round65_fix4_h1_list_after_a_single_menu_take_stays_hidden_body() {
     r65fix4_last_take_relist(true);
 }
 
-// ---- Round 6.5 fix round 4, review M2: the Auto-loot choice is per character ----------------------------------------
+// ---- the Auto-loot choice is per character ----------------------------------------
 
 /// The choice is kept per character (the junk file keeps one line for each); a login as another character reads that
 /// character's choice; a reload of the mod keeps both. The junk marks stay shared: they are per item type, in the same file.
@@ -4224,7 +4224,7 @@ fn round65_fix4_m2_auto_loot_choice_is_per_character_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 4, review M3: one unanswered request does not grey a button for the session ----------------
+// ---- one unanswered request does not grey a button for the session ----------------
 
 /// Silence is weaker evidence than an answer: one miss greys nothing, two misses grey the nearer distance, a miss closer
 /// than the farthest answer drops the old answers and greys at once, and an answer always clears the doubt.
@@ -4292,7 +4292,7 @@ fn round65_fix4_m3_a_greyed_button_still_allows_one_try_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 4, review M4: rescans capped, Auto-loot ON in a crowded zone, the window's drawing ------------
+// ---- rescans capped, Auto-loot ON in a crowded zone, the window's drawing ------------
 
 /// Auto-loot ON in a crowded zone, window closed, a corpse of yours held back by a fight, and a hostile that starts and
 /// stops targeting you every frame (each flip makes the fight check stale): the zone is looked at no more than once
@@ -4311,7 +4311,7 @@ fn round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_sec
     bv.frames(2);
     // a corpse of yours waits for the fight to end
     assert!(bv.eval::<bool>("(function() require('bags').eligible_corpses = {[9001] = {id = 9001, position = {x = 3, y = 0, z = 0}}} return true end)()"));
-    // fix round 6: Auto-loot polls instead of hearing creature updates, so a flip no longer makes the look stale and a
+    // Auto-loot polls instead of hearing creature updates, so a flip no longer makes the look stale and a
     // moment without the hostile let it open the corpse (then nothing waits and nothing is looked at); the hostile now
     // stays on the player, updated every frame, and the corpse waits in combat throughout
     bv.play.bags_creature(9700, 0, 77);
@@ -4350,7 +4350,7 @@ fn round65_fix4_m4_auto_loot_on_in_a_crowded_zone_scans_at_most_four_times_a_sec
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 4, review L5: a merchant or banker across the city shows nothing, not a "too far" line ----------
+// ---- a merchant or banker across the city shows nothing, not a "too far" line ----------
 
 #[test]
 fn round65_fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row() {
@@ -4387,7 +4387,7 @@ fn round65_fix4_l5_a_merchant_or_banker_far_away_shows_no_button_and_no_row_body
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 5: Auto-loot stopped for good after a live test -------------------
+// ---- Auto-loot stopped for good after a live test -------------------
 
 /// A creature of yours killed at `pos`: you target it, hit it, it dies (its corpse is where it stood).
 fn r65fix5_kill(bv: &mut Bv, id: u32, pos: [f32; 3]) {
@@ -4415,8 +4415,8 @@ fn round65_fix5_auto_loot_keeps_going_after_the_owners_sequence() {
 }
 fn round65_fix5_auto_loot_keeps_going_after_the_owners_sequence_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
-    // B's retry (fix round 5) is not part of this sequence: only coming closer to it would ask again; the reach is
-    // the 15 units of that round (fix round 6 starts at 7 and learns it)
+    // B's retry is not part of this sequence: only coming closer to it would ask again; the reach is
+    // the 15 units of that round
     bv.eval::<bool>("(function() require('bags').AUTO_RETRY_SECS = 1e9 require('bags').LOOT_DEFAULT_REACH = 15 return true end)()");
     let _ = crate::modhost::api::window_takeover::take_log_for_test();
     // A: 9011's list has coin only
@@ -4570,7 +4570,7 @@ fn round65_fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_tim
 fn round65_fix5_item3_unanswered_corpse_is_retried_when_closer_at_most_three_times_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
-    // fix round 5's 15-unit reach (fix round 6 starts at 7 and learns it)
+    // The 15-unit reach of the earlier version
     bv.eval::<bool>("(function() require('bags').AUTO_RETRY_SECS = 1e9 require('bags').LOOT_DEFAULT_REACH = 15 return true end)()");
     let _ = crate::modhost::api::window_takeover::take_log_for_test();
     r65fix5_kill(&mut bv, 9020, [14.0, 0.0, 0.0]);
@@ -4625,7 +4625,7 @@ fn round65_fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried() {
 fn round65_fix5_item3_out_of_range_ends_the_open_at_once_and_is_retried_body() {
     let Some(mut bv) = r65fix4_auto_kill("all") else { return };
     r65fix5_first_taken(&mut bv);
-    // fix round 5's 15-unit reach (fix round 6 starts at 7 and learns it)
+    // The 15-unit reach of the earlier version
     bv.eval::<bool>("(function() require('bags').AUTO_RETRY_SECS = 1e9 require('bags').LOOT_DEFAULT_REACH = 15 return true end)()");
     let _ = crate::modhost::api::window_takeover::take_log_for_test();
     r65fix5_kill(&mut bv, 9020, [14.0, 0.0, 0.0]);
@@ -4761,7 +4761,7 @@ fn round65_fix5_item2_auto_loot_decisions_are_in_the_game_log_body() {
     crate::modhost::api::broker::reset_all_for_test();
 }
 
-// ---- Round 6.5 fix round 6: live tests of d221531e ---------------------------------------------
+// ---- live tests of d221531e ---------------------------------------------
 
 /// Item 1, from a log (r65-retest4 lines 828-862): the ant died while the player was fighting; the player's attack key on
 /// the dead target (the game's `attack_press` on a corpse, the only native 0x0015) opened it in the game's own window
@@ -5215,7 +5215,7 @@ fn autoloot_e2e_loots_a_kill_in_the_middle_of_a_fight_without_moving_the_target_
     }
 }
 
-// ---- Auto-loot fix round 2 ------------------------------------------------------------------------------
+// ---- ------------------------------------------------------------------------------
 
 /// A disconnect (another server may answer differently) makes Bag Viewer forget which way the client opened corpses;
 /// a zone change (the same server) does not.

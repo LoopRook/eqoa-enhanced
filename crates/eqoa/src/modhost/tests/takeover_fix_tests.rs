@@ -1,4 +1,4 @@
-//! Round 7 Part C, fix round 1: each review finding reproduced by a test before its fix.
+//! Each review finding reproduced by a test before its fix.
 use crate::modhost::vm::discovery::{DiscoveredAddon, discover};
 use crate::modhost::vm::host::{Host, Snapshot};
 use serde_json::json;
@@ -430,7 +430,7 @@ fn round7c_refusal_checker_detects_wrong_codes_and_missing_values() {
     });
 }
 
-/// Fix round 4 item 3: `eqoa.actions.input_text` is disclosed as what it is, on its own line.
+/// `eqoa.actions.input_text` is disclosed as what it is, on its own line.
 #[test]
 fn round7c_text_boxes_label_says_what_input_text_grants() {
     let temp = TempDir::new("text-boxes");

@@ -891,7 +891,7 @@ fn a9_the_labels_name_what_the_manifest_declares() {
     assert!(crate::modhost::overlay::autonomous_action_label(&caps(&["eqoa.actions.chat"])).is_some(), "the control: another action still is");
 }
 
-// ---- the fix round (review ) ----
+// ---- review fixes ----
 
 fn frame(p: &mut Play, host: &Host) {
     step(p, host);

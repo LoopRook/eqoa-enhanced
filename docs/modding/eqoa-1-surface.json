@@ -2486,7 +2486,7 @@
     {
       "children": [],
       "path": "eqoa.actions.buttons",
-      "reason": "continuous controls come after the upstream PR (mod API plan, round 8)",
+      "reason": "continuous controls come after the upstream PR (a later API)",
       "revision": 0,
       "round": 6,
       "status": "not_yet"
@@ -2918,7 +2918,7 @@
     {
       "children": [],
       "path": "eqoa.actions.look",
-      "reason": "continuous controls come after the upstream PR (mod API plan, round 8)",
+      "reason": "continuous controls come after the upstream PR (a later API)",
       "revision": 0,
       "round": 6,
       "status": "not_yet"
@@ -3110,7 +3110,7 @@
     {
       "children": [],
       "path": "eqoa.actions.move",
-      "reason": "continuous controls come after the upstream PR (mod API plan, round 8)",
+      "reason": "continuous controls come after the upstream PR (a later API)",
       "revision": 0,
       "round": 6,
       "status": "not_yet"

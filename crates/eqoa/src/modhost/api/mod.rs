@@ -1217,7 +1217,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     modules
         .get::<Table>("abilities")?
         .set("scope", guard(lua, scope, "eqoa.abilities.scope", None)?)?;
-    // the table itself, as `eqoa.items.slots` is (round 7H)
+    // the table itself, as `eqoa.items.slots` is
     describe(lua, "eqoa.abilities.scope", "supported", Some(2), "");
     let status = lua.create_table()?;
     for (name, id) in [("nameplate_hidden", 1), ("poisoned", 4), ("diseased", 8)] {
@@ -1410,7 +1410,7 @@ fn install_fields(lua: &Lua) {
         ("eqoa.map.Bounds", "x_min z_min x_max z_max"),
         ("eqoa.map.Waypoint", "world_id x z label owner"),
         ("eqoa.input.Pointer", "x y inside_window"),
-        // what `eqoa.options.button` returns (round 4; described in round 7H)
+        // what `eqoa.options.button` returns
         ("eqoa.options.Button", "id label item_id"),
         ("eqoa.Vec2", "x y"),
         ("eqoa.Vec3", "x y z"),

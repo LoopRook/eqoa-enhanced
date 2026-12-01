@@ -1,4 +1,4 @@
-//! Performance round 2 (entity deltas): the cheaper ways of doing a thing give exactly what the old way gave.
+//! Entity deltas: the cheaper ways of doing a thing give exactly what the old way gave.
 use crate::modhost::api::core::{changed_fields, json_len};
 use serde_json::{Value as Json, json};
 

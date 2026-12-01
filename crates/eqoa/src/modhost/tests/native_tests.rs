@@ -170,7 +170,7 @@ EVENT_OPTIONAL = {
     -- closed_by: only a change that reports a corpse window going
     ['loot.changed'] = 'closed_by',
     -- handle: a texture, font or sound (or a decoded JSON value); request: a file or JSON request; value: only
-    -- json; path: only import and export (round 7H: declared, and filled only there)
+    -- json; path: only import and export
     ['resource.ready'] = 'handle request value path',
     -- handle: only a font that fell back to the default; request: only a file or JSON request
     ['resource.failed'] = 'handle request',
@@ -1348,7 +1348,7 @@ fn option_and_bind_names_never_redirect_caller_identity() {
     crate::modhost::ui::toggles::set_storage_root(None);
     crate::modhost::ui::toggles::reset_in_memory();
     crate::modhost::controls::reset_in_memory();
-    // each has its own key: a default never takes a key another mod has (round 7)
+    // each has its own key: a default never takes a key another mod has
     for (id, key) in [("test", "b"), ("mod", "9"), ("third_party", "y")] {
         let host = option_test_host(id);
         host.execute(

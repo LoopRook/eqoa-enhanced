@@ -1,4 +1,4 @@
-//! Round 6 window and quest actions, driven from Play-shaped state through the broker.
+//! Window and quest actions, driven from Play-shaped state through the broker.
 use super::*;
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::vm::host::Host;
@@ -403,7 +403,7 @@ fn round6d_review_d_text_dialog_done_and_report_confirm_refused_at_queue_time() 
 fn round6d_dialog_answer_walks_the_confirm_and_the_report_guard_holds() {
     let (mut p, host) = rig();
     p.mode = 14;
-    // a group invitation: the prompt a mod may accept (round 7H fix 1 refuses the others)
+    // a group invitation: the prompt a mod may accept
     p.mbox.prompt(&crate::ui::wide("Join the group?"), 1, 0, 0x0702_0000, 0);
     gesture(&mut p, &host, "local w = eqoa.windows.find('confirm'); sel = w.dialog.selection; return eqoa.actions.dialog_answer(w.ref, 1)");
     assert!(last_ok(&host));
@@ -577,7 +577,7 @@ fn round7c_typed_chat_refuses_explicit_channels() {
 
 const TYPE_HELLO: &str = "local w = eqoa.windows.find('input'); return eqoa.actions.input_text(w.ref, 'hello', true)";
 
-/// Fix round 3 item 3: the Who list's Tell opens the chat editor, and submitting it sends `/t <name> <text>`:
+/// The Who list's Tell opens the chat editor, and submitting it sends `/t <name> <text>`:
 /// a slash command whatever the typed text is, so it needs `eqoa.actions.command`.
 #[test]
 fn round7c_who_list_tell_editor_needs_the_command_grant() {
@@ -600,7 +600,7 @@ fn round7c_who_list_tell_editor_needs_the_command_grant() {
     assert!(p.session.sends_lost > sent, "with the command grant the tell goes out");
 }
 
-/// Fix round 3 item 3: the line is judged when it is dispatched, from what the game will send then: a chat
+/// The line is judged when it is dispatched, from what the game will send then: a chat
 /// editor that became the Who list's Tell after the request was queued refuses a chat-only mod.
 #[test]
 fn round7c_input_text_judges_the_line_at_dispatch() {
@@ -612,7 +612,7 @@ fn round7c_input_text_judges_the_line_at_dispatch() {
     assert_eq!(p.session.sends_lost, sent, "no tell went out");
 }
 
-/// Fix round 3 item 3: a slash line typed into the chat editor without submitting is still a command the
+/// A slash line typed into the chat editor without submitting is still a command the
 /// player is one key from sending: it needs the command grant like a submitted one.
 #[test]
 fn round7c_prefilled_slash_line_needs_the_command_grant() {
@@ -640,7 +640,7 @@ const TEXT_ONLY: &[&str] = &["eqoa.actions.input_text"];
 const WITH_CHAT: &[&str] = &["eqoa.actions.input_text", "eqoa.actions.chat"];
 const WITH_COMMAND: &[&str] = &["eqoa.actions.input_text", "eqoa.actions.command"];
 
-/// Fix round 4 item 3: a box that names a player (buddy add, guild invite, ignore) takes `input_text` alone.
+/// A box that names a player (buddy add, guild invite, ignore) takes `input_text` alone.
 #[test]
 fn round7c_name_boxes_need_only_input_text() {
     for purpose in [0x0B04_0000u32, 0x0B05_1000, 0x0B05_3001] {
@@ -650,7 +650,7 @@ fn round7c_name_boxes_need_only_input_text() {
     }
 }
 
-/// Fix round 4 item 3: a box whose submit sends chat to a channel (Guild Say, the guild's message of the day)
+/// A box whose submit sends chat to a channel (Guild Say, the guild's message of the day)
 /// also needs `eqoa.actions.chat`.
 #[test]
 fn round7c_channel_boxes_need_the_chat_grant() {
@@ -664,7 +664,7 @@ fn round7c_channel_boxes_need_the_chat_grant() {
     }
 }
 
-/// Fix round 4 item 3: a box whose submit runs a command (a GM command edit, the alarm) also needs
+/// A box whose submit runs a command (a GM command edit, the alarm) also needs
 /// `eqoa.actions.command`.
 #[test]
 fn round7c_command_boxes_need_the_command_grant() {
@@ -676,7 +676,7 @@ fn round7c_command_boxes_need_the_command_grant() {
     }
 }
 
-/// Fix round 4 item 3: a box not in the table is refused `unsupported`, and the report and community
+/// A box not in the table is refused `unsupported`, and the report and community
 /// suggestion boxes are refused whatever the grants.
 #[test]
 fn round7c_unlisted_and_refused_boxes() {

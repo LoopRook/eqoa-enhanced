@@ -411,7 +411,7 @@ fn nameplates_cost_per_frame_with_fifty_entities() {
     assert!(host.drain_logs().unwrap().is_empty());
 }
 
-// ---- fix round ----------------------------------------------------------------------------------------------------
+// ---- review fixes ----------------------------------------------------------------------------------------------------
 
 fn hit(attacker: u32, defender: u32, amount: u32) {
     crate::modhost::api::core::emit(

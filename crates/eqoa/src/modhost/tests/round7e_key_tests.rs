@@ -364,7 +364,7 @@ fn round7e_typing_in_chat_suppresses_the_binding() {
     hits(&host, 1);
 }
 
-// ---- fix round 1 (review of aa4fe9ba) ---------------------------------------------------
+// ---- (review of aa4fe9ba) ---------------------------------------------------
 //
 // These go through `Runtime::scripted_key`, the same `route_key` -> `route_mod_key` path a
 // window key takes in `Runtime::event`, with the modifiers the window last said. The App's
@@ -788,7 +788,7 @@ fn round7e_h3_save_changes_keeps_a_swap() {
     assert_eq!(settings::binds().key(jump), Some("b"));
 }
 
-// ---- fix round 2 ------------------------------------------------------------------------
+// ---- ------------------------------------------------------------------------
 
 /// The game's own naming of a key (`App::key_name`, viewer.rs), written out branch by branch,
 /// and its key dispatch (`KeyEdge`). It takes what the App takes as arguments: the key,
@@ -1031,7 +1031,7 @@ fn round7e_fix2_l3_window_modifier_events_carry_super() {
     hits(&host, 1);
 }
 
-// ---- fix round 3: the press is exact, a table only fills in where no press exists -------------
+// ---- the press is exact, a table only fills in where no press exists -------------
 
 const CTRL_SHIFT: (bool, bool, bool) = (true, false, true);
 

@@ -213,7 +213,7 @@ fn a10_the_reads_return_the_declared_fields_and_change_revision_only_when_the_st
     h.execute("assert(eqoa.mail.get() == nil and eqoa.auction.get() == nil, 'no window, nothing to read')").unwrap();
     let mail = json!({
         "revision": 0, "offered": true, "status": "idle", "count": 1, "truncated": false, "new": false,
-        "entries": [{"id": 3, "from": "Ann", "subject": "Hi", "date": "2026-11-24 10:00 PST", "read": false, "carries": true}],
+        "entries": [{"id": 3, "from": "Ann", "subject": "Hi", "date": "1999-11-24 10:00 PST", "read": false, "carries": true}],
         "message": {"id": 3, "from": "Ann", "subject": "Hi", "date": "d", "text": "hello", "to": "", "tunar": 5, "items": ["Iron Ore"], "returned": false},
         "pack": [{"slot": 1, "id": "9", "name": "Iron Ore", "quantity": 5}],
         "carries_offer": true, "postage": 15, "max_items": 1, "tunar": 700, "names": ["Zed"], "delivered": false, "refusal": null,

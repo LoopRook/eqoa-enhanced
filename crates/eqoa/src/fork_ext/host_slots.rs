@@ -19,9 +19,53 @@ pub(crate) fn slots() {
         client_version: || include_str!("../../../../VERSION").trim().to_string(),
         extra_api: super::stats_box_action::install,
         honours: super::stats_box_action::honours,
+        toggles: BUNDLED_TOGGLES,
+        legacy_keys: LEGACY_KEYS,
+        keys_taken: KEYS_TAKEN,
+        scene_report,
         #[cfg(test)]
         update_notes: "FORK-UPDATE-NOTES.md",
     });
+}
+
+/// The bundled mods' rows of this build's options page: (mod, setting, label, row id, default). Row 2000 was the stats
+/// window mod's until it left the bundle (2026-11-27); it is not reused.
+pub(crate) const BUNDLED_TOGGLES: &[crate::modhost::build_slots::BundledToggle] = &[
+    ("eqoa_target_of_target", "target_of_target", "Target of Target", 2001, false),
+    ("eqoa_mana_bars", "mana_bars", "Mana Bars", 2002, true),
+    ("eqoa_hud_numbers", "hud_numbers", "HUD Numbers", 2003, true),
+    ("eqoa_hud_numbers", "target_hp_percent", "Target HP %", 2004, true),
+    ("eqoa_hud_numbers", "xp_details", "XP Details", 2005, true),
+];
+
+/// The keys the older client kept under `key.<name>=`, and the mods' own lines they became.
+const LEGACY_KEYS: &[(&str, &str)] = &[
+    ("key.stats_box=", "mod.eqoa_stats_box.toggle="),
+    ("key.map_search=", "mod.eqoa_map_search.open="),
+    ("key.map_stop=", "mod.eqoa_map_search.clear="),
+];
+
+/// Saved keys that were the default of a bundled binding until upstream's sync of 2026-11-25 gave the key to the game
+/// (F4 is the Stat Window): Map Search's "Clear map guide" has none now.
+const KEYS_TAKEN: &[(&str, &str, &str)] = &[("eqoa_map_search", "clear", "f4")];
+
+/// The bundled Bag Viewer's rendered loot log, for the local scene runner (`EQOA_SCENE_BAG_LOG=1`).
+fn scene_report(lua_of: &dyn Fn(&str) -> Option<mlua::Lua>) {
+    let Some(lua) = lua_of("eqoa_bag_viewer") else { return };
+    let log = (|| -> mlua::Result<mlua::Table> {
+        let require = lua.globals().get::<mlua::Function>("require")?;
+        require.call::<mlua::Table>("bags")?.raw_get("log")
+    })();
+    match log {
+        Ok(log) => {
+            for row in log.sequence_values::<mlua::Table>().take(50).flatten() {
+                if let Ok(text) = row.raw_get::<String>("text") {
+                    crate::say(&format!("scene: Bag Viewer loot log {text}"));
+                }
+            }
+        }
+        Err(error) => crate::say(&format!("scene: Bag Viewer loot log unavailable: {error}")),
+    }
 }
 
 /// A build's slots, in place of the neutral ones.
@@ -220,5 +264,20 @@ mod tests {
         assert_eq!(build_slots::client_version(), want);
         assert_eq!(crate::modhost::tools::metadata_for_test("2000-01-01", true)["client_version"], want);
         assert!(crate::modhost::tools::metadata_for_test("2000-01-01", false)["client_version"].is_null(), "control: a file names no build");
+    }
+
+    /// The build gives the host its five option rows, its three older key names and the key the game took from Map Search.
+    #[test]
+    fn this_builds_slots_list_its_rows_and_keys() {
+        super::slots();
+        let rows = build_slots::toggles();
+        assert_eq!(rows.iter().map(|r| r.3).collect::<Vec<_>>(), [2001, 2002, 2003, 2004, 2005]);
+        assert_eq!(rows[1], ("eqoa_mana_bars", "mana_bars", "Mana Bars", 2002, true));
+        assert_eq!(build_slots::legacy_keys().len(), 3);
+        assert!(build_slots::legacy_keys().contains(&("key.map_search=", "mod.eqoa_map_search.open=")));
+        assert_eq!(build_slots::keys_taken(), [("eqoa_map_search", "clear", "f4")]);
+        // control: the neutral slots list none of them
+        let _empty = Scoped::new(NEUTRAL);
+        assert!(build_slots::toggles().is_empty() && build_slots::legacy_keys().is_empty() && build_slots::keys_taken().is_empty());
     }
 }

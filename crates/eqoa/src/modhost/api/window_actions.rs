@@ -1,4 +1,4 @@
-//! Round 6 window and quest actions (`eqoa.actions.drop_quest`, `mastery_*`, `close_window`,
+//! Window and quest actions (`eqoa.actions.drop_quest`, `mastery_*`, `close_window`,
 //! `select_row`, `activate_row`, `dialog_answer`, `input_text`, `menu_command`): argument
 //! parsing, handle capture and the queue-time report guard. The native execution is in the
 //! private child adapter (`modhost/play.rs`).
@@ -461,7 +461,7 @@ pub(crate) enum EditBoxNeed {
 }
 
 /// Every edit box a mod may type into, by purpose: (purpose, what the game sends on submit, need). One table
-/// (fix round 4 item 3); a GM command edit (`admin::is_command`) is `Command`, and any other purpose is
+/// a GM command edit (`admin::is_command`) is `Command`, and any other purpose is
 /// refused `unsupported` (`edit_box_need`).
 pub(crate) const EDIT_BOXES: &[(u32, &str, EditBoxNeed)] = &[
     (0x0B0F_0000, "the chat line typed (a slash line is a command); from the Who list's Tell, `/t <name> <text>`", EditBoxNeed::Line),

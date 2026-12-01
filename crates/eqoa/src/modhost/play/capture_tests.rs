@@ -260,7 +260,7 @@ fn round7c_world_events_come_from_play_changes() {
         .unwrap();
     });
 }
-/// Round 7 Part C fix M5b: `eqoa.map.set_waypoint`/`clear_waypoint` move the player's own waypoint through the
+/// `eqoa.map.set_waypoint`/`clear_waypoint` move the player's own waypoint through the
 /// map's own waypoint path, read back through `eqoa.map.get().waypoint`.
 #[test]
 fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
@@ -1974,7 +1974,7 @@ fn round6b_assist_emits_dispatch_and_server_phases_via_play() {
     host.execute(
         r#"
         assert(#results == 1 and results[1].match_req)
-        assert(results[1].phase == "dispatch" and results[1].state == "dispatched" and results[1].ok == nil) -- round 7H: no ok before the outcome
+        assert(results[1].phase == "dispatch" and results[1].state == "dispatched" and results[1].ok == nil) -- No ok before the outcome
         local st = assert(eqoa.actions.status(req))
         assert(st.request_id == req and st.state == "dispatched")
     "#,
@@ -3287,7 +3287,7 @@ fn round7c_other_mods_identical_pin_survives_disable_in_the_same_step() {
     map_waypoint::reset_for_test();
 }
 
-/// Fix round 3 item 2: a mod disabled just before a logout, with no game step between, loses its pin; the
+/// A mod disabled just before a logout, with no game step between, loses its pin; the
 /// next character's fresh map (pins not read yet) does not bring it back.
 #[test]
 fn round7c_disabled_mods_pin_does_not_return_after_a_logout() {
@@ -3315,7 +3315,7 @@ fn round7c_disabled_mods_pin_does_not_return_after_a_logout() {
     map_waypoint::reset_for_test();
 }
 
-/// Fix round 3 item 2, the cross-character rule: the game keeps one pin file per window, shared by every
+/// The game keeps one pin file per window, shared by every
 /// character played in it, so a mod's pin and its ownership carry across a logout for the rest of the client
 /// session. A game step before the next character's pins are read changes nothing; disabling the mod then
 /// clears the pin it still owns.

@@ -1690,7 +1690,7 @@ pub(super) fn dispatch_broker_action(
     }
 }
 
-/// Round 6 window and quest actions, dispatched through the native key, edit, class-mastery and
+/// Window and quest actions, dispatched through the native key, edit, class-mastery and
 /// quest-journal paths. Windows are revalidated against the live window list (key, incarnation,
 /// row/dialog signature) and must hold the input focus; no packet is built here except the
 /// game's own `Quests::send_remove` and `Part::{select,browse,send02,send03}` requests.

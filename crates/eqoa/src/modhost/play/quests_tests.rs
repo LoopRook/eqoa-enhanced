@@ -1,4 +1,4 @@
-//! Round 6 Part A integration tests built from Play/protocol-shaped state.
+//! Quest and mastery integration tests built from Play/protocol-shaped state.
 use super::*;
 use crate::play::v3;
 use crate::modhost::vm::host::Host;

@@ -444,7 +444,7 @@ pub(crate) mod tests {
         });
     }
 
-    /// Round 7H fix 3: `eqoa.textures.formats.png` and `.rgba` are capability flags a mod probes with
+    /// `eqoa.textures.formats.png` and `.rgba` are capability flags a mod probes with
     /// `eqoa.capabilities.has`; there is no `eqoa.textures.formats` table, and the descriptor says so.
     #[test]
     fn round7h_fix3_texture_formats_are_described_as_capability_flags() {
@@ -610,13 +610,13 @@ pub(crate) mod tests {
     #[test]
     fn a_printed_file_names_no_build_and_a_terminal_print_does() {
         let table = |terminal| {
-            let doc = json!({"metadata":metadata("2000-01-01", terminal),"capabilities":[]});
+            let doc = json!({"metadata":metadata("1970-01-01", terminal),"capabilities":[]});
             markdown(&doc)
         };
         let file = table(false);
-        assert!(file.contains("- API: eqoa/1 (revision 1)") && file.contains("- Platform: ") && file.contains("- Date (UTC): 2000-01-01"), "{file}");
+        assert!(file.contains("- API: eqoa/1 (revision 1)") && file.contains("- Platform: ") && file.contains("- Date (UTC): 1970-01-01"), "{file}");
         assert!(!file.contains("Client:") && !file.contains("Commit:"), "a file names no build: {file}");
-        assert!(metadata("2000-01-01", false)["client_version"].is_null() && metadata("2000-01-01", false)["commit"].is_null());
+        assert!(metadata("1970-01-01", false)["client_version"].is_null() && metadata("1970-01-01", false)["commit"].is_null());
         let terminal = table(true);
         assert!(terminal.contains("- Client: ") && terminal.contains("- Commit: "), "control: a terminal's print names the client: {terminal}");
     }
