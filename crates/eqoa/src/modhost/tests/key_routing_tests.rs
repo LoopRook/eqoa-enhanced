@@ -24,7 +24,7 @@ fn reset() {
 fn bind(addon: &str, default: &str) -> Host {
     let host = option_test_host(addon);
     host.execute(&format!(
-        "hits = 0; assert(eqoa.input.bind({{id='act', label='{mod}', default_key='{default}'}}, \
+        "hits = 0; assert(eqoa.input.bind({{id='act', label='{addon}', default_key='{default}'}}, \
          function() hits = hits + 1 end))"
     ))
     .unwrap();

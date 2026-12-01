@@ -1,6 +1,5 @@
 //! Named, process-selected mod profiles. No account or credential input exists here.
 use crate::modhost::vm::discovery::DiscoveredAddon;
-use crate::modhost::vm::storage::Storage;
 use serde_json::{Value as Json, json};
 use std::{
     collections::BTreeMap,

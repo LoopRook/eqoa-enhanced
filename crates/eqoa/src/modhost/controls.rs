@@ -424,7 +424,7 @@ fn restore_session(mut write: impl FnMut(&str, &str, Option<&str>) -> Result<(),
         }
         match write(&addon, &id, stored.as_deref()) {
             Ok(()) => b.stored = stored,
-            Err(error) => errors.push(format!("{mod}.{id}: {error}")),
+            Err(error) => errors.push(format!("{addon}.{id}: {error}")),
         }
     }
     resolve(&game, &mut binds);
@@ -743,11 +743,11 @@ pub(crate) fn fires(addon: &str, id: &str, combo: &str) -> bool {
     if winner.is_none() && !never_mod_key(&combo) && owner_of(&game, &combo).is_some() {
         // said once per key and binding: a mod key the game has by that name
         static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
-        let line = format!("{mod}.{id} {combo}");
+        let line = format!("{addon}.{id} {combo}");
         let mut said = SAID.lock().unwrap();
         if binds.iter().any(|b| b.addon_id == addon && b.id == id && b.current_key == combo) && !said.contains(&line) {
             said.push(line);
-            crate::say(&format!("controls: mod {mod}.{id} on {combo} does nothing: the game has that key"));
+            crate::say(&format!("controls: mod {addon}.{id} on {combo} does nothing: the game has that key"));
         }
     }
     winner.is_some_and(|i| binds[i].addon_id == addon && binds[i].id == id)

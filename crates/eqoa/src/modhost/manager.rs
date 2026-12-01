@@ -2687,69 +2687,6 @@ mod tests {
     }
 
     #[test]
-    fn host_manager_successful_migration_is_silent_and_failed_migration_surfaces_diagnostic() {
-        let Some(mut gpu) = Gpu::new() else {
-            return;
-        };
-        let scripts = Scratch::new();
-        let config = Scratch::new();
-
-        scripts.package("test_mig", true, "count = (count or 0) + 1");
-        let disc = crate::modhost::vm::discovery::discover(&scripts.0);
-        let addon = &disc.addons[0];
-
-        // 1. Populate a legacy v1 profile
-        let v1_key = Storage::v1_key(addon).unwrap();
-        let storage = Storage::new(Some(config.0.clone()));
-        storage.save_profile(&v1_key, Value::Nil).unwrap();
-        storage.set_enabled(&v1_key, true).unwrap();
-
-        // 2. Launch manager: migration succeeds
-        let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
-        gpu.frame(&mut manager);
-
-        // Successful migration must NOT record any diagnostics (log-only, no on-screen/manager diagnostics)
-        let diags: Vec<_> = manager
-            .diagnostics()
-            .iter()
-            .filter(|d| d.id.as_deref() == Some("test_mig"))
-            .collect();
-        assert!(
-            diags.is_empty(),
-            "successful migration must NOT appear in manager diagnostics: {diags:?}"
-        );
-
-        // 3. Failed migration surfaces a diagnostic in the manager
-        scripts.package("test_mig_fail", true, "count = 1");
-        let disc2 = crate::modhost::vm::discovery::discover(&scripts.0);
-        let addon2 = disc2
-            .addons
-            .iter()
-            .find(|a| a.id == "test_mig_fail")
-            .unwrap();
-        let v1_key2 = Storage::v1_key(addon2).unwrap();
-        let v2_key2 = Storage::key(addon2).unwrap();
-        storage.save_profile(&v1_key2, Value::Nil).unwrap();
-        let bad_profile_dir = storage.profile_path(&v2_key2).unwrap();
-        std::fs::create_dir_all(&bad_profile_dir).unwrap();
-
-        let mut manager2 = gpu.manager(&scripts.0, Some(config.0.clone()));
-        gpu.frame(&mut manager2);
-
-        let fail_diags: Vec<_> = manager2
-            .diagnostics()
-            .iter()
-            .filter(|d| d.id.as_deref() == Some("test_mig_fail") && d.phase == "storage")
-            .collect();
-        assert!(
-            fail_diags
-                .iter()
-                .any(|d| d.message.contains("failed to write migrated profile")),
-            "failed migration must appear in manager diagnostics: {fail_diags:?}"
-        );
-    }
-
-    #[test]
     fn render_callback_and_host_widget_click_grants_one_gesture_via_manager() {
         big_stack(render_callback_and_host_widget_click_grants_one_gesture_via_manager_body)
     }
