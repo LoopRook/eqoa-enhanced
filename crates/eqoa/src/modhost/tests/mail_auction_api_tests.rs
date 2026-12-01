@@ -34,7 +34,7 @@ fn caps(c: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn a10_every_name_needs_its_own_declaration_and_a_mod_without_it_gets_nothing() {
+fn every_name_needs_its_own_declaration_and_a_mod_without_it_gets_nothing() {
     fresh();
     native_a10::publish_mail(json!({"revision": 0, "status": "idle", "entries": []}));
     native_a10::publish_auction(json!({"revision": 0, "pending": "none", "results": []}));
@@ -62,7 +62,7 @@ fn a10_every_name_needs_its_own_declaration_and_a_mod_without_it_gets_nothing() 
 }
 
 #[test]
-fn a10_arguments_are_checked_before_anything_is_queued() {
+fn arguments_are_checked_before_anything_is_queued() {
     fresh();
     let h = host(&["eqoa.actions.*"]);
     for (call, code) in [
@@ -125,7 +125,7 @@ fn a10_arguments_are_checked_before_anything_is_queued() {
 }
 
 #[test]
-fn a10_a_mod_may_open_the_three_windows_and_the_player_s_switch_closes_them() {
+fn a_mod_may_open_the_three_windows_and_the_player_s_switch_closes_them() {
     fresh();
     let h = host(&["eqoa.windows.session", "eqoa.events.on"]);
     h.execute(
@@ -151,7 +151,7 @@ fn a10_a_mod_may_open_the_three_windows_and_the_player_s_switch_closes_them() {
 }
 
 #[test]
-fn a10_mods_and_addons_says_what_a_mod_can_do_and_what_asks_first() {
+fn mods_and_addons_says_what_a_mod_can_do_and_what_asks_first() {
     // plain mail, a search and the mail's Take go without the question: they are named, plainly
     assert_eq!(
         native_a10::mail_label(&caps(&["eqoa.actions.mail_send", "eqoa.actions.auction_search", "eqoa.actions.mail_take"])).as_deref(),
@@ -179,7 +179,7 @@ fn a10_mods_and_addons_says_what_a_mod_can_do_and_what_asks_first() {
 }
 
 #[test]
-fn a10_the_questions_name_what_is_at_stake() {
+fn the_questions_name_what_is_at_stake() {
     let t = confirm::mail_delete_text("Bob", "Hi there", Some("100 tunar and 2 Iron Ore"));
     assert!(t.contains("\"Hi there\"") && t.contains("Bob") && t.contains("cannot be undone") && t.contains("100 tunar and 2 Iron Ore"), "{t}");
     assert!(!confirm::mail_delete_text("Bob", "Hi", None).contains("carries"));
@@ -207,7 +207,7 @@ fn a10_the_questions_name_what_is_at_stake() {
 }
 
 #[test]
-fn a10_the_reads_return_the_declared_fields_and_change_revision_only_when_the_state_does() {
+fn the_reads_return_the_declared_fields_and_change_revision_only_when_the_state_does() {
     fresh();
     let h = host(&["eqoa.mail.get", "eqoa.auction.get"]);
     h.execute("assert(eqoa.mail.get() == nil and eqoa.auction.get() == nil, 'no window, nothing to read')").unwrap();
@@ -270,7 +270,7 @@ fn a10_the_reads_return_the_declared_fields_and_change_revision_only_when_the_st
 }
 
 #[test]
-fn a10_no_mod_has_the_answer_to_a_question() {
+fn no_mod_has_the_answer_to_a_question() {
     fresh();
     let h = host(&["eqoa.actions.*", "eqoa.windows.session", "eqoa.events.on"]);
     h.execute(

@@ -115,7 +115,7 @@ fn cast_packet(caster: u32, target: u32, time_ms: u32, effect: u32) -> Event {
 // ---- buffs ------------------------------------------------------------------------------------------------------
 
 #[test]
-fn a3_buffs_read_time_left_whose_spell_and_removable_and_count_down_on_the_game_step() {
+fn buffs_read_time_left_whose_spell_and_removable_and_count_down_on_the_game_step() {
     let (mut p, h) = world();
     // control: no buff window from the server, nothing to read
     frame(&p, &h);
@@ -154,7 +154,7 @@ fn a3_buffs_read_time_left_whose_spell_and_removable_and_count_down_on_the_game_
 }
 
 #[test]
-fn a3_a_buff_reads_the_description_of_the_players_ability_with_its_name_and_nil_without_one() {
+fn a_buff_reads_the_description_of_the_players_ability_with_its_name_and_nil_without_one() {
     let (mut p, h) = world();
     p.abilities.insert(
         9304,
@@ -180,7 +180,7 @@ fn a3_a_buff_reads_the_description_of_the_players_ability_with_its_name_and_nil_
 }
 
 #[test]
-fn a3_a_melee_round_is_not_a_cast_but_a_spell_of_the_same_length_is() {
+fn a_melee_round_is_not_a_cast_but_a_spell_of_the_same_length_is() {
     let (mut p, h) = world();
     p.entities.slots[1] = player_entity(0x2001, "Mira");
     p.target = 0x2001;
@@ -213,7 +213,7 @@ fn a3_a_melee_round_is_not_a_cast_but_a_spell_of_the_same_length_is() {
 }
 
 #[test]
-fn a3_the_swing_effects_are_exactly_the_clients_swing_effects() {
+fn the_swing_effects_are_exactly_the_clients_swing_effects() {
     use super::frames::is_melee_swing;
     for name in ["Attack1", "Attack2", "Attack3", "Attack4", "Range1", "Range2", "Range3", "Range4"] {
         assert!(is_melee_swing(vi::hash::hash_resource_id(name)), "{name}");
@@ -222,7 +222,7 @@ fn a3_the_swing_effects_are_exactly_the_clients_swing_effects() {
 }
 
 #[test]
-fn a3_a_cast_of_the_target_is_written_to_the_log_with_its_packet_and_fields() {
+fn a_cast_of_the_target_is_written_to_the_log_with_its_packet_and_fields() {
     let c = native_a3::Cast {
         caster: 0x2001,
         target: 0x100,
@@ -241,7 +241,7 @@ fn a3_a_cast_of_the_target_is_written_to_the_log_with_its_packet_and_fields() {
 }
 
 #[test]
-fn a3_buffs_changed_fires_for_a_new_set_and_for_a_line_running_out_but_not_for_a_resent_set() {
+fn buffs_changed_fires_for_a_new_set_and_for_a_line_running_out_but_not_for_a_resent_set() {
     let (mut p, h) = world();
     h.execute(
         r#"
@@ -272,7 +272,7 @@ fn a3_buffs_changed_fires_for_a_new_set_and_for_a_line_running_out_but_not_for_a
 }
 
 #[test]
-fn a3_remove_effect_sends_the_removal_for_a_removable_buff_and_refuses_the_rest() {
+fn remove_effect_sends_the_removal_for_a_removable_buff_and_refuses_the_rest() {
     let (mut p, h) = world();
     buffs_on(
         &mut p,
@@ -311,7 +311,7 @@ fn a3_remove_effect_sends_the_removal_for_a_removable_buff_and_refuses_the_rest(
 }
 
 #[test]
-fn a3_a_set_that_came_earlier_is_counted_from_when_it_came_not_from_when_a_mod_first_looks() {
+fn a_set_that_came_earlier_is_counted_from_when_it_came_not_from_when_a_mod_first_looks() {
     let (mut p, h) = world();
     buffs_on(&mut p, vec![line(0, true, 1, 11, 60_000, "Ward"), line(0, true, 2, 12, 20_000, "Spent")]);
     // the set came 30 seconds ago, before any mod looked: the 20 s line is over, the 60 s one has 30 s left
@@ -333,7 +333,7 @@ fn a3_a_set_that_came_earlier_is_counted_from_when_it_came_not_from_when_a_mod_f
 }
 
 #[test]
-fn a3_after_zoning_buffs_and_pet_effects_are_unavailable_until_the_new_zones_set_arrives() {
+fn after_zoning_buffs_and_pet_effects_are_unavailable_until_the_new_zones_set_arrives() {
     let (mut p, h) = world();
     buffs_on(&mut p, vec![line(0, true, 1, 11, 60_000, "Ward")]);
     p.session.pet_effects_offer = true;
@@ -366,7 +366,7 @@ fn a3_after_zoning_buffs_and_pet_effects_are_unavailable_until_the_new_zones_set
 }
 
 #[test]
-fn a3_a_frame_where_nothing_changed_builds_and_allocates_nothing() {
+fn a_frame_where_nothing_changed_builds_and_allocates_nothing() {
     use crate::modhost::perf_alloc::measure;
     let (mut p, h) = world();
     p.entities.slots[1] = player_entity(0x2001, "Mira");
@@ -410,7 +410,7 @@ fn a3_a_frame_where_nothing_changed_builds_and_allocates_nothing() {
 // ---- pet effects ------------------------------------------------------------------------------------------------
 
 #[test]
-fn a3_pet_effects_read_time_left_and_are_unavailable_without_the_servers_offer() {
+fn pet_effects_read_time_left_and_are_unavailable_without_the_servers_offer() {
     let (mut p, h) = world();
     frame(&p, &h);
     h.execute("local e, err = eqoa.effects.pet(); assert(e == nil and err.code == 'unavailable')").unwrap();
@@ -431,7 +431,7 @@ fn a3_pet_effects_read_time_left_and_are_unavailable_without_the_servers_offer()
 // ---- casts ------------------------------------------------------------------------------------------------------
 
 #[test]
-fn a3_casts_start_count_down_on_the_game_step_and_end_by_time_replacement_or_the_caster_leaving() {
+fn casts_start_count_down_on_the_game_step_and_end_by_time_replacement_or_the_caster_leaving() {
     let (mut p, h) = world();
     p.entities.slots[1] = player_entity(0x2001, "Mira");
     p.entities.slots[2] = player_entity(0x2002, "Bob");
@@ -489,7 +489,7 @@ fn a3_casts_start_count_down_on_the_game_step_and_end_by_time_replacement_or_the
 }
 
 #[test]
-fn a3_a_cast_with_no_time_is_announced_and_not_tracked_and_a_death_ends_the_players_own_cast() {
+fn a_cast_with_no_time_is_announced_and_not_tracked_and_a_death_ends_the_players_own_cast() {
     let (mut p, h) = world();
     h.execute(
         r#"
@@ -514,7 +514,7 @@ fn a3_a_cast_with_no_time_is_announced_and_not_tracked_and_a_death_ends_the_play
 // ---- quest goals ------------------------------------------------------------------------------------------------
 
 #[test]
-fn a3_quest_goals_come_only_where_the_server_sends_them_and_match_the_journal() {
+fn quest_goals_come_only_where_the_server_sends_them_and_match_the_journal() {
     let (mut p, h) = world();
     p.quests.titles = vec![crate::ui::wide("Bat Eyes"), crate::ui::wide("The Militia")];
     p.quests.stamp = 3;
@@ -565,7 +565,7 @@ fn a3_quest_goals_come_only_where_the_server_sends_them_and_match_the_journal() 
 // ---- training, breath, target, raid -----------------------------------------------------------------------------
 
 #[test]
-fn a3_training_points_breath_and_the_targets_title_guild_and_consider_colour() {
+fn training_points_breath_and_the_targets_title_guild_and_consider_colour() {
     let (mut p, h) = world();
     p.dump.player.p40 = 4;
     p.dump.player.p44 = 90;
@@ -611,7 +611,7 @@ fn a3_training_points_breath_and_the_targets_title_guild_and_consider_colour() {
 }
 
 #[test]
-fn a3_breath_knows_the_body_is_under_water_when_the_walk_is_given() {
+fn breath_knows_the_body_is_under_water_when_the_walk_is_given() {
     let (mut p, h) = world();
     p.dump.player.p30 = 255;
     let w = Play::ui_walker();
@@ -621,7 +621,7 @@ fn a3_breath_knows_the_body_is_under_water_when_the_walk_is_given() {
 }
 
 #[test]
-fn a3_raid_roles_name_the_group_the_role_and_the_marks() {
+fn raid_roles_name_the_group_the_role_and_the_marks() {
     let (mut p, h) = world();
     let member = |id: u32, name: &str, class: u8, group: u8, merc: bool| RaidMember {
         id,
@@ -657,7 +657,7 @@ fn a3_raid_roles_name_the_group_the_role_and_the_marks() {
 }
 
 #[test]
-fn a3_reads_say_not_in_world_outside_the_world_and_nothing_of_an_earlier_world_survives_zoning() {
+fn reads_say_not_in_world_outside_the_world_and_nothing_of_an_earlier_world_survives_zoning() {
     let (mut p, h) = world();
     buffs_on(&mut p, vec![line(0, true, 1, 11, 60_000, "Ward")]);
     frame(&p, &h);
@@ -684,7 +684,7 @@ fn a3_reads_say_not_in_world_outside_the_world_and_nothing_of_an_earlier_world_s
 }
 
 #[test]
-fn a3_nothing_is_captured_or_sent_while_no_mod_is_enabled() {
+fn nothing_is_captured_or_sent_while_no_mod_is_enabled() {
     // control: with a mod wanting the state, the buffs and a cast are taken
     {
         let (mut p, h) = world();
@@ -714,7 +714,7 @@ fn a3_nothing_is_captured_or_sent_while_no_mod_is_enabled() {
 }
 
 #[test]
-fn a3_every_frame_event_reaches_lua_with_its_declared_fields_and_every_record_matches_its_declaration() {
+fn every_frame_event_reaches_lua_with_its_declared_fields_and_every_record_matches_its_declaration() {
     let (mut p, h) = world();
     install_field_check(&h).unwrap();
     p.entities.slots[1] = player_entity(0x2001, "Mira");
@@ -798,7 +798,7 @@ fn invitable(p: &mut Play) {
 }
 
 #[test]
-fn a3_group_invite_sends_the_invitation_for_a_player_target_and_refuses_the_rest() {
+fn group_invite_sends_the_invitation_for_a_player_target_and_refuses_the_rest() {
     let (mut p, h) = world();
     invitable(&mut p);
     act(&mut p, &h, "req, err = eqoa.actions.group_invite(); assert(err == nil, err and err.code)");
@@ -829,7 +829,7 @@ fn a3_group_invite_sends_the_invitation_for_a_player_target_and_refuses_the_rest
 }
 
 #[test]
-fn a3_pet_attack_and_back_off_send_the_pet_command_and_refuse_without_a_pet_or_a_target() {
+fn pet_attack_and_back_off_send_the_pet_command_and_refuse_without_a_pet_or_a_target() {
     let (mut p, h) = world();
     invitable(&mut p);
     // control: no pet
@@ -863,7 +863,7 @@ fn a3_pet_attack_and_back_off_send_the_pet_command_and_refuse_without_a_pet_or_a
 }
 
 #[test]
-fn a3_pet_attack_refuses_target_zero_and_remove_effect_re_checks_the_buff_window_when_it_runs() {
+fn pet_attack_refuses_target_zero_and_remove_effect_re_checks_the_buff_window_when_it_runs() {
     let (mut p, h) = world();
     p.pet_id = 0x3001;
     p.target = 0;
@@ -885,7 +885,7 @@ fn a3_pet_attack_refuses_target_zero_and_remove_effect_re_checks_the_buff_window
 }
 
 #[test]
-fn a3_emote_sends_the_games_emote_and_refuses_an_unknown_name() {
+fn emote_sends_the_games_emote_and_refuses_an_unknown_name() {
     let (mut p, h) = world();
     act(&mut p, &h, "req, err = eqoa.actions.emote('Wave'); assert(err == nil, err and err.code)");
     assert_eq!(sent_op(&p, 30).len(), 1, "the wave's opcode (30) went out");
@@ -911,7 +911,7 @@ fn a3_emote_sends_the_games_emote_and_refuses_an_unknown_name() {
 }
 
 #[test]
-fn a3_jump_asks_the_walk_where_the_server_offers_it_and_is_unsupported_elsewhere() {
+fn jump_asks_the_walk_where_the_server_offers_it_and_is_unsupported_elsewhere() {
     let (mut p, h) = world();
     // control: a server that never offered the jump
     act(&mut p, &h, "eqoa.actions.jump()");
@@ -932,7 +932,7 @@ fn a3_jump_asks_the_walk_where_the_server_offers_it_and_is_unsupported_elsewhere
 }
 
 #[test]
-fn a3_every_action_needs_its_own_capability_and_the_label_names_it() {
+fn every_action_needs_its_own_capability_and_the_label_names_it() {
     let (mut p, h) = world_with(&["eqoa.actions.emote"]);
     invitable(&mut p);
     p.pet_id = 0x3001;

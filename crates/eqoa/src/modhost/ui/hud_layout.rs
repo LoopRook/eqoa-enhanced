@@ -375,7 +375,8 @@ pub fn hud_element_visible(element: &str) -> bool {
         "damage_numbers" => !v.damage_numbers,
         "target_rings" => !v.target_rings,
         "stat_window" => !v.stat_window || crate::modhost::api::window_takeover::use_game_windows(),
-        "stats_box" | "plain_play" => state.right_hud_up,
+        "plain_play" => state.right_hud_up,
+        name if crate::modhost::build_slots::hud_right_side_names().contains(&name) => state.right_hud_up,
         "mana_bars" => true,
         "all" => {
             !v.health_bar

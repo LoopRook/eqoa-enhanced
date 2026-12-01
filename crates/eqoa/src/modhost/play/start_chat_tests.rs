@@ -120,7 +120,7 @@ fn item(name: &str, key: u32) -> net::dump::NetItem {
 }
 
 #[test]
-fn a6_the_start_key_opens_the_mods_menu_and_the_games_never_shows() {
+fn the_start_key_opens_the_mods_menu_and_the_games_never_shows() {
     let mut p = ready();
     with_menus(&mut p);
     // control: nobody holds the Start menu, so the game's own opens (the behaviour this round must not change)
@@ -163,12 +163,12 @@ fn a6_the_start_key_opens_the_mods_menu_and_the_games_never_shows() {
 }
 
 #[test]
-fn a6_the_pads_start_button_reaches_the_mods_menu_too() {
+fn the_pads_start_button_reaches_the_mods_menu_too() {
     // the pad's Start is the game's key 144, like the keyboard's: `set_key` is the one entry for both. Needs the disc
     // (a walk on Freeport's ground); a run without it says so
     let (x, z) = (25275.115f32, 15766.627f32);
     let Some(world) = crate::walker::tests::tunaria_round(x, z) else {
-        eprintln!("SKIP a6_the_pads_start_button_reaches_the_mods_menu_too: no disc");
+        eprintln!("SKIP the_pads_start_button_reaches_the_mods_menu_too: no disc");
         return;
     };
     let mut walker = crate::walker::Walker::new(world, x, z, 0.0);
@@ -190,7 +190,7 @@ fn a6_the_pads_start_button_reaches_the_mods_menu_too() {
 }
 
 #[test]
-fn a6_a_menu_command_does_what_the_games_entry_does() {
+fn a_menu_command_does_what_the_games_entry_does() {
     let (mut mine, mut native) = (ready(), ready());
     for p in [&mut mine, &mut native] {
         with_menus(p);
@@ -230,7 +230,7 @@ fn a6_a_menu_command_does_what_the_games_entry_does() {
 }
 
 #[test]
-fn a6_items_hands_the_start_key_back_to_the_games_menu() {
+fn items_hands_the_start_key_back_to_the_games_menu() {
     let mut p = ready();
     with_menus(&mut p);
     let h = host();
@@ -253,7 +253,7 @@ fn a6_items_hands_the_start_key_back_to_the_games_menu() {
 }
 
 #[test]
-fn a6_the_menu_stays_the_games_when_the_player_uses_the_games_windows_or_is_dead() {
+fn the_menu_stays_the_games_when_the_player_uses_the_games_windows_or_is_dead() {
     let mut p = ready();
     with_menus(&mut p);
     let h = host();
@@ -279,7 +279,7 @@ fn a6_the_menu_stays_the_games_when_the_player_uses_the_games_windows_or_is_dead
 }
 
 #[test]
-fn a6_a_menu_already_up_when_the_mod_claims_the_kind_stays_the_games() {
+fn a_menu_already_up_when_the_mod_claims_the_kind_stays_the_games() {
     let mut p = ready();
     with_menus(&mut p);
     p.open_start_menu(true);
@@ -294,7 +294,7 @@ fn a6_a_menu_already_up_when_the_mod_claims_the_kind_stays_the_games() {
 }
 
 #[test]
-fn a6_losing_the_claim_closes_the_mods_menu() {
+fn losing_the_claim_closes_the_mods_menu() {
     let mut p = ready();
     with_menus(&mut p);
     let h = host();
@@ -314,7 +314,7 @@ fn a6_losing_the_claim_closes_the_mods_menu() {
 /// The drift test the design asked for: the entries the mod is given are the ones the game's own opening lists,
 /// run into nothing (`run_start_menu`), for an expansion server with the TEST entry on.
 #[test]
-fn a6_the_entry_list_is_the_one_the_games_own_opening_makes() {
+fn the_entry_list_is_the_one_the_games_own_opening_makes() {
     let mut p = ready();
     with_menus(&mut p);
     p.session.expansion = 2;
@@ -345,7 +345,7 @@ fn a6_the_entry_list_is_the_one_the_games_own_opening_makes() {
 // ---- the chat line ----
 
 #[test]
-fn a6_the_enter_key_opens_the_mods_chat_line_and_only_for_chat() {
+fn the_enter_key_opens_the_mods_chat_line_and_only_for_chat() {
     let mut p = ready();
     // control: nobody holds it, so the game's own line opens
     p.chat_key("", true);
@@ -401,7 +401,7 @@ fn a6_the_enter_key_opens_the_mods_chat_line_and_only_for_chat() {
 }
 
 #[test]
-fn a6_a_chat_line_goes_as_the_games_own_line_does() {
+fn a_chat_line_goes_as_the_games_own_line_does() {
     let (mut mine, mut native) = (recording(), recording());
     let h = host();
     for p in [&mut mine, &mut native] {
@@ -476,7 +476,7 @@ fn a6_a_chat_line_goes_as_the_games_own_line_does() {
 }
 
 #[test]
-fn a6_set_channel_is_the_games_chat_mode() {
+fn set_channel_is_the_games_chat_mode() {
     let (mut mine, mut native) = (recording(), recording());
     let h = host();
     h.execute("req, err = eqoa.actions.set_channel('shout'); assert(req ~= nil, err and err.message)").unwrap();
@@ -493,7 +493,7 @@ fn a6_set_channel_is_the_games_chat_mode() {
 }
 
 #[test]
-fn a6_link_item_goes_to_the_mods_line_when_it_holds_the_chat_and_to_the_games_otherwise() {
+fn link_item_goes_to_the_mods_line_when_it_holds_the_chat_and_to_the_games_otherwise() {
     let mut p = ready();
     p.session.item_links_offer = true;
     p.agree_item_links();
@@ -523,7 +523,7 @@ fn a6_link_item_goes_to_the_mods_line_when_it_holds_the_chat_and_to_the_games_ot
 }
 
 #[test]
-fn a6_a_link_in_a_chat_line_opens_the_games_item_card() {
+fn a_link_in_a_chat_line_opens_the_games_item_card() {
     let (mut p, mut native) = (recording(), recording());
     let h = host();
     // the line's links come with the event before it
@@ -551,7 +551,7 @@ fn a6_a_link_in_a_chat_line_opens_the_games_item_card() {
 // ---- review fixes ----
 
 #[test]
-fn a6_a_pad_press_opens_the_games_line_with_its_soft_keyboard_and_never_a_mod_line() {
+fn a_pad_press_opens_the_games_line_with_its_soft_keyboard_and_never_a_mod_line() {
     let mut p = ready();
     let h = host();
     let vm = hold(&h, TakeoverKind::ChatEntry);
@@ -577,7 +577,7 @@ fn a6_a_pad_press_opens_the_games_line_with_its_soft_keyboard_and_never_a_mod_li
 }
 
 #[test]
-fn a6_a_chat_line_already_open_when_the_mod_claims_the_kind_stays_the_games() {
+fn a_chat_line_already_open_when_the_mod_claims_the_kind_stays_the_games() {
     let mut p = ready();
     let h = host();
     p.open_chat_line();
@@ -599,7 +599,7 @@ fn a6_a_chat_line_already_open_when_the_mod_claims_the_kind_stays_the_games() {
 }
 
 #[test]
-fn a6_a_holder_whose_handler_fails_gives_the_keys_back_to_the_game_at_once() {
+fn a_holder_whose_handler_fails_gives_the_keys_back_to_the_game_at_once() {
     for kind in [TakeoverKind::StartMenu, TakeoverKind::ChatEntry] {
         let mut p = ready();
         with_menus(&mut p);
@@ -632,7 +632,7 @@ fn a6_a_holder_whose_handler_fails_gives_the_keys_back_to_the_game_at_once() {
 /// channel 2, `/s` channel 3). It reports the channel the line really goes to, as the new session data and
 /// `set_channel` always did. Negative control: the old table answered "shout" for 2 and "group" for 3.
 #[test]
-fn a6_get_channel_names_the_channel_the_line_goes_to() {
+fn get_channel_names_the_channel_the_line_goes_to() {
     let mut p = ready();
     let host = Host::with_test_capabilities(&["eqoa.chat.get_channel"]).unwrap();
     for (code, name) in [(0u8, "say"), (2, "group"), (3, "shout"), (4, "guild"), (7, "other")] {
@@ -655,7 +655,7 @@ fn a6_get_channel_names_the_channel_the_line_goes_to() {
 /// character's autorun, follow and attack on every step; the game's own chat box does not. While the mod's chat line is
 /// open the run goes on. Negative control: any other text capture (a mod's own text box, no chat line) still stops them.
 #[test]
-fn a6_a_mods_chat_line_keeps_the_character_running() {
+fn a_mods_chat_line_keeps_the_character_running() {
     let mut p = ready();
     let h = host();
     let vm = hold(&h, TakeoverKind::ChatEntry);
@@ -930,7 +930,7 @@ fn ability_walk(edit: Edit, with_book: bool) -> Option<Rig> {
 }
 
 #[test]
-fn a6_ability_opens_the_games_page_and_the_player_gets_every_key_back() {
+fn ability_opens_the_games_page_and_the_player_gets_every_key_back() {
     let Some(mut r) = ability_walk(None, false) else { return };
     assert_eq!(r.p.mode, 5, "the game's Ability page (the spell book) is up");
     assert!(r.chat_line().is_none(), "the Enter that chose Ability did not also open the chat line");
@@ -949,7 +949,7 @@ fn a6_ability_opens_the_games_page_and_the_player_gets_every_key_back() {
 /// chat line; everything works after. (The negative control is the old Lua, which had no Ability route, in the run
 /// recorded in the report; and the test above, with the Spellbook off, is the game's page.)
 #[test]
-fn a6_ability_opens_the_spellbook_mod_when_it_is_on() {
+fn ability_opens_the_spellbook_mod_when_it_is_on() {
     let Some(mut r) = ability_walk(None, true) else { return };
     assert_eq!(r.p.mode, 0, "the game's Ability page did not open");
     assert!(r.menu_session().is_none(), "the menu closed");
@@ -961,7 +961,7 @@ fn a6_ability_opens_the_spellbook_mod_when_it_is_on() {
 /// The negative control: the Start Menu Lua without the claim on Enter. The same keys leave the Chat mod holding a chat
 /// line (its text box takes every key) under the game's page.
 #[test]
-fn a6_ability_without_the_enter_claim_leaves_a_chat_line_open_the_old_bug() {
+fn ability_without_the_enter_claim_leaves_a_chat_line_open_the_old_bug() {
     let strip = |s: String| s.replace("    state.enter = eqoa.input.claim(\"Enter\", true)\n", "");
     let Some(r) = ability_walk(Some(&strip), false) else { return };
     assert!(r.chat_line().is_some(), "the old Lua: Enter also opened the chat line and the Chat mod holds it");
@@ -972,7 +972,7 @@ fn a6_ability_without_the_enter_claim_leaves_a_chat_line_open_the_old_bug() {
 /// open the menu again and a hotkey window. The mods an entry may route to are off here, so each runs the game's own
 /// command (the routes are in `menu_routes_tests`).
 #[test]
-fn a6_every_entry_of_the_discs_menu_leaves_the_player_able_to_go_on() {
+fn every_entry_of_the_discs_menu_leaves_the_player_able_to_go_on() {
     let Some((img, words)) = disc_menu() else {
         eprintln!("SKIP a6 walk of every entry: no disc");
         return;
@@ -1081,7 +1081,7 @@ impl Rig {
 /// made a step later in mode 0; the pad focus the mod asks for on opening was refused because the client's idea of "plain
 /// play" was still the one from before.
 #[test]
-fn a6_the_pad_drives_the_mods_menu_and_keeps_the_character_still() {
+fn the_pad_drives_the_mods_menu_and_keeps_the_character_still() {
     use crate::input::bit;
     let Some((img, words)) = disc_menu() else {
         eprintln!("SKIP a6 pad: no disc");
@@ -1131,7 +1131,7 @@ impl Rig {
 /// world is left. Through the real keys: Escape and Enter still go to the mods after each kind of world change, and so
 /// does a mod's hotkey. The negative control is the old Lua on disk (run recorded in the report).
 #[test]
-fn a6_start_key_and_enter_still_go_to_the_mods_after_each_kind_of_world_change() {
+fn start_key_and_enter_still_go_to_the_mods_after_each_kind_of_world_change() {
     let Some((img, words)) = disc_menu() else {
         eprintln!("SKIP a6 world change: no disc");
         return;
@@ -1247,7 +1247,7 @@ const NPC_DIALOGS: [TakeoverKind; 5] = [
 ];
 
 #[test]
-fn a6_after_the_server_restarts_and_the_player_stays_every_mod_works_without_a_relogin() {
+fn after_the_server_restarts_and_the_player_stays_every_mod_works_without_a_relogin() {
     let Some(mut r) = restart_walk(None) else { return };
     assert_eq!(r.p.mode, 0);
     // the lifecycle reached the mods, in order: the world left, the state reset empty, the world entered, the state reset
@@ -1290,7 +1290,7 @@ fn a6_after_the_server_restarts_and_the_player_stays_every_mod_works_without_a_r
 /// The windows the mods had open when the server restarted end with it and open again on their own keys (a mod that kept
 /// "I am open" over the restart would close on the key instead), and the chat line that was up is gone.
 #[test]
-fn a6_windows_open_at_a_server_restart_are_gone_and_open_again_on_their_keys() {
+fn windows_open_at_a_server_restart_are_gone_and_open_again_on_their_keys() {
     let Some((img, words)) = disc_menu() else {
         eprintln!("SKIP a6 server restart windows: no disc");
         return;
@@ -1364,7 +1364,7 @@ impl Rig {
 /// The four things seen broken after "The server is updating. You stay in the world":
 /// dialogue, the game's own chat showing next to the Chat mod, the Start menu, and Enter. Each through the real path.
 #[test]
-fn a6_the_four_owner_symptoms_after_a_server_restart() {
+fn the_four_owner_symptoms_after_a_server_restart() {
     let Some((img, words)) = disc_menu() else {
         eprintln!("SKIP a6 server restart symptoms: no disc");
         return;
@@ -1404,7 +1404,7 @@ fn a6_the_four_owner_symptoms_after_a_server_restart() {
 /// are still the mod's after the restart: both events are delivered on the "world entry again" path. With both cut they are
 /// not: the restart does drop the claim, and the game's own window shows (the control).
 #[test]
-fn a6_dialogs_get_their_claim_back_from_each_of_the_two_events_and_not_without_them() {
+fn dialogs_get_their_claim_back_from_each_of_the_two_events_and_not_without_them() {
     let Some((img, words)) = disc_menu() else {
         eprintln!("SKIP a6 dialogs restart: no disc");
         return;
@@ -1439,7 +1439,7 @@ fn a6_dialogs_get_their_claim_back_from_each_of_the_two_events_and_not_without_t
 /// where the key would not open one (a window open, the HUD not up). Negative control: before the call there is no session,
 /// and with a window open there is none after it either.
 #[test]
-fn a6_open_chat_line_opens_the_line_with_the_text_and_sends_nothing() {
+fn open_chat_line_opens_the_line_with_the_text_and_sends_nothing() {
     let mut p = ready();
     // control: no holder, the game's own box opens holding the text
     let out = dispatch(&mut p, &A6Action::OpenChatLine { text: "/tell Ann ".into() });
@@ -1539,7 +1539,7 @@ fn after_the_switch_goes_on_and_off(context: &mut dear_imgui_rs::Context, chat: 
 }
 
 #[test]
-fn a6_the_chat_and_start_menu_mods_hold_again_after_the_games_windows_switch_goes_on_and_off() {
+fn the_chat_and_start_menu_mods_hold_again_after_the_games_windows_switch_goes_on_and_off() {
     // ImGui keeps one current context for the process: one test at a time makes one
     let _imgui = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let mut p = ready();
@@ -1564,7 +1564,7 @@ fn a6_the_chat_and_start_menu_mods_hold_again_after_the_games_windows_switch_goe
 /// The negative control: the same run with the poll taken out of the Chat mod and the Start Menu mod (the old Lua that
 /// claimed once at load): both stay the game's and Enter opens the game's box.
 #[test]
-fn a6_without_the_poll_the_switch_leaves_the_chat_line_and_the_start_key_the_games() {
+fn without_the_poll_the_switch_leaves_the_chat_line_and_the_start_key_the_games() {
     // ImGui keeps one current context for the process: one test at a time makes one
     let _imgui = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let mut p = ready();

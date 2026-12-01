@@ -38,6 +38,8 @@ pub(crate) struct Slots {
     pub keys_taken: &'static [(&'static str, &'static str, &'static str)],
     /// The build's report of its mods for the local scene runner, told how to find a shipped mod's Lua state by its id.
     pub scene_report: fn(&dyn Fn(&str) -> Option<mlua::Lua>),
+    /// Other names the build answers to for the HUD's right-hand side being up (`hud.visible`), besides the host's `plain_play`.
+    pub hud_right_side_names: &'static [&'static str],
     /// The file the build's player notes are kept in, beside `Cargo.toml`'s workspace.
     #[cfg(test)]
     pub update_notes: &'static str,
@@ -91,6 +93,7 @@ pub(crate) const NEUTRAL: Slots = Slots {
     legacy_keys: &[],
     keys_taken: &[],
     scene_report: no_scene_report,
+    hud_right_side_names: &[],
     #[cfg(test)]
     update_notes: "UPDATE-NOTES.md",
 };
@@ -188,6 +191,11 @@ pub(crate) fn keys_taken() -> &'static [(&'static str, &'static str, &'static st
 /// The build's report of its mods for the scene runner; `lua_of` finds a shipped mod's Lua state by its id.
 pub(crate) fn scene_report(lua_of: &dyn Fn(&str) -> Option<mlua::Lua>) {
     read(|s| s.scene_report)(lua_of)
+}
+
+/// The build's other names for the HUD's right-hand side (none by default).
+pub(crate) fn hud_right_side_names() -> &'static [&'static str] {
+    read(|s| s.hud_right_side_names)
 }
 
 pub(crate) fn client_version() -> String {

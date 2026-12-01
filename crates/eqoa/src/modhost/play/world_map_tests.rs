@@ -48,7 +48,7 @@ fn step(p: &mut Play, host: &Host) {
 }
 
 #[test]
-fn a13_with_no_mod_the_map_key_opens_the_games_map() {
+fn with_no_mod_the_map_key_opens_the_games_map() {
     let mut p = ready();
     let h = host();
     p.map.show();
@@ -65,7 +65,7 @@ fn a13_with_no_mod_the_map_key_opens_the_games_map() {
 }
 
 #[test]
-fn a13_the_map_key_opens_the_mods_map_and_the_key_again_closes_it() {
+fn the_map_key_opens_the_mods_map_and_the_key_again_closes_it() {
     let mut p = ready();
     let h = host();
     let vm = hold(&h);
@@ -88,7 +88,7 @@ fn a13_the_map_key_opens_the_mods_map_and_the_key_again_closes_it() {
 }
 
 #[test]
-fn a13_pass_gives_the_games_map_for_one_opening() {
+fn pass_gives_the_games_map_for_one_opening() {
     let mut p = ready();
     let h = host();
     let vm = hold(&h);
@@ -109,7 +109,7 @@ fn a13_pass_gives_the_games_map_for_one_opening() {
 }
 
 #[test]
-fn a13_pass_is_refused_while_a_game_window_is_up_and_a_map_open_before_the_claim_stays_the_games() {
+fn pass_is_refused_while_a_game_window_is_up_and_a_map_open_before_the_claim_stays_the_games() {
     let mut p = ready();
     let h = host();
     // a map already open when the claim was made stays the game's until it closes
@@ -133,7 +133,7 @@ fn a13_pass_is_refused_while_a_game_window_is_up_and_a_map_open_before_the_claim
 }
 
 #[test]
-fn a13_a_release_the_players_switch_or_a_disable_ends_the_mods_map() {
+fn a_release_the_players_switch_or_a_disable_ends_the_mods_map() {
     let mut p = ready();
     let h = host();
     let vm = hold(&h);
@@ -158,7 +158,7 @@ fn a13_a_release_the_players_switch_or_a_disable_ends_the_mods_map() {
 }
 
 #[test]
-fn a13_diverts_only_when_held_fresh_allowed_and_not_passed() {
+fn diverts_only_when_held_fresh_allowed_and_not_passed() {
     assert!(diverts(true, true, true, false));
     assert!(!diverts(false, true, true, false), "no holder");
     assert!(!diverts(true, false, true, false), "not a new opening");
@@ -167,7 +167,7 @@ fn a13_diverts_only_when_held_fresh_allowed_and_not_passed() {
 }
 
 #[test]
-fn a13_a_mods_map_open_reaches_the_holder_in_the_same_step_and_never_toggles_it() {
+fn a_mods_map_open_reaches_the_holder_in_the_same_step_and_never_toggles_it() {
     let mut p = ready();
     let h = host();
     // control: nobody holds the kind, so the game's map is the one to open
@@ -190,7 +190,7 @@ fn a13_a_mods_map_open_reaches_the_holder_in_the_same_step_and_never_toggles_it(
 }
 
 #[test]
-fn a13_disabling_the_holder_ends_its_map_through_the_real_disable_path() {
+fn disabling_the_holder_ends_its_map_through_the_real_disable_path() {
     let mut p = ready();
     let h = host();
     let vm = hold(&h);

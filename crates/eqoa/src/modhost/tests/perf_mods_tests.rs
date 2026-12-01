@@ -31,7 +31,7 @@ fn chat_with_long_lines(lines: usize) -> (Host, Bridge, Context) {
 /// The line being typed wraps at the window's inner width (words whole, a long word broken inside), grows
 /// upward by a row each, to four rows, then shows its last four so the caret at the end stays in view.
 #[test]
-fn owner1126_chat_the_line_being_typed_wraps_inside_the_window_and_grows_upward() {
+fn chat_the_line_being_typed_wraps_inside_the_window_and_grows_upward() {
     let (host, bridge, mut context) = chat_with_long_lines(3);
     frames(&host, &bridge, &mut context, 3);
     let vm = native_events::bus(&host.lua).borrow().vm;
@@ -225,7 +225,7 @@ fn inner_width(host: &Host) -> f64 {
 }
 
 #[test]
-fn owner1125b_chat_wraps_long_lines_at_the_window_width_on_word_boundaries() {
+fn chat_wraps_long_lines_at_the_window_width_on_word_boundaries() {
     let (host, bridge, mut context) = chat_with_long_lines(3);
     frames(&host, &bridge, &mut context, 3);
     let rows = drawn_rows(&host);
@@ -261,7 +261,7 @@ fn owner1125b_chat_wraps_long_lines_at_the_window_width_on_word_boundaries() {
 }
 
 #[test]
-fn owner1125b_chat_rewraps_on_resize_and_scrolls_by_rows_to_the_oldest_row() {
+fn chat_rewraps_on_resize_and_scrolls_by_rows_to_the_oldest_row() {
     let (host, bridge, mut context) = chat_with_long_lines(8);
     frames(&host, &bridge, &mut context, 3);
     let rows_of_newest = |host: &Host| -> i64 { host.lua.load("local l = chat_probe.state.lines; return #l[#l].wrows").eval().unwrap() };
@@ -291,7 +291,7 @@ fn owner1125b_chat_rewraps_on_resize_and_scrolls_by_rows_to_the_oldest_row() {
 }
 
 #[test]
-fn owner1125b_chat_wraps_only_the_messages_the_visible_rows_come_from() {
+fn chat_wraps_only_the_messages_the_visible_rows_come_from() {
     let (host, bridge, mut context) = chat_with_long_lines(60);
     frames(&host, &bridge, &mut context, 3);
     let wrapped: i64 = host
@@ -303,7 +303,7 @@ fn owner1125b_chat_wraps_only_the_messages_the_visible_rows_come_from() {
 }
 
 #[test]
-fn owner1125b_chat_link_split_across_rows_clicks_on_each_row() {
+fn chat_link_split_across_rows_clicks_on_each_row() {
     fresh();
     let mut context = context();
     // an item link's name (at most 64 characters) that does not fit a row of the narrowest window

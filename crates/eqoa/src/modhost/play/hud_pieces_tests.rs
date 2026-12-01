@@ -224,7 +224,7 @@ fn attach_hud_visibility(
 }
 
 #[test]
-fn a4_hud_hide_tokens_roundtrip_and_all_token() {
+fn hud_hide_tokens_roundtrip_and_all_token() {
     let mut p = crate::play::Play::ui_fixture();
     let walker = crate::play::Play::ui_walker();
     reset_a4_state();
@@ -399,7 +399,7 @@ fn a4_hud_hide_tokens_roundtrip_and_all_token() {
 }
 
 #[test]
-fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
+fn every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
     let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let Some(mut ui) = crate::ui::tests::layer() else {
         eprintln!("SKIP: no graphics adapter");
@@ -730,7 +730,7 @@ fn a4_every_hud_piece_drops_quads_bounds_and_clicks_when_hidden() {
 // =========================================================================
 
 #[test]
-fn a4_wheel_captures_stop_when_raid_list_or_dps_meter_hidden() {
+fn wheel_captures_stop_when_raid_list_or_dps_meter_hidden() {
     let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let Some(mut ui) = crate::ui::tests::layer() else {
         eprintln!("SKIP: no graphics adapter");
@@ -856,7 +856,7 @@ fn a4_wheel_captures_stop_when_raid_list_or_dps_meter_hidden() {
 // =========================================================================
 
 #[test]
-fn a4_raid_strips_takeover_suppression_timers_and_recovery() {
+fn raid_strips_takeover_suppression_timers_and_recovery() {
     let mut p = ready_play();
     let vui = test_vui_with_atlas();
 
@@ -1043,7 +1043,7 @@ fn a4_raid_strips_takeover_suppression_timers_and_recovery() {
 }
 
 #[test]
-fn a4_raid_reads_and_ready_roll_actions_match_native_wire_bytes() {
+fn raid_reads_and_ready_roll_actions_match_native_wire_bytes() {
     let mut p = ready_play();
     p.raid_state(RaidState {
         leader: 10,
@@ -1221,7 +1221,7 @@ fn a4_raid_reads_and_ready_roll_actions_match_native_wire_bytes() {
 // =========================================================================
 
 #[test]
-fn a4_master_loot_read_actions_and_refusals() {
+fn master_loot_read_actions_and_refusals() {
     let mut p = ready_play();
     let inv_item = sample_net_item(100, "Ration", 5);
     p.dump.inventory = ItemList {
@@ -1497,7 +1497,7 @@ fn a4_master_loot_read_actions_and_refusals() {
 // =========================================================================
 
 #[test]
-fn a4_target_frame_demo_mod_off_by_default_and_replaces_target_when_enabled() {
+fn target_frame_demo_mod_off_by_default_and_replaces_target_when_enabled() {
     crate::modhost::big_stack(|| {
         let bundled_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods");
         let found = discover(&bundled_root);
@@ -1583,7 +1583,7 @@ fn a4_target_frame_demo_mod_off_by_default_and_replaces_target_when_enabled() {
 // =========================================================================
 
 #[test]
-fn a4_hidden_pieces_preserve_ui_indices_on_widescreen_and_tall_windows() {
+fn hidden_pieces_preserve_ui_indices_on_widescreen_and_tall_windows() {
     let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let Some(mut ui) = crate::ui::tests::layer() else {
         eprintln!("SKIP: no graphics adapter");
@@ -1794,7 +1794,7 @@ fn a4_hidden_pieces_preserve_ui_indices_on_widescreen_and_tall_windows() {
 }
 
 #[test]
-fn a4_spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
+fn spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
     reset_a4_state();
     let vui = test_vui_with_atlas();
     let owner = InstanceToken::next().unwrap();

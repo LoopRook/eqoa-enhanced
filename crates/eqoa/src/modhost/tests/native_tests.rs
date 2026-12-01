@@ -36,7 +36,7 @@ pub(crate) const PLAY_EVENTS: &[&str] = &[
 /// Events (frame data), driven in `frames_tests::a3_every_frame_event_reaches_lua_with_its_declared_fields`.
 pub(crate) const FRAME_EVENTS: &[&str] = &["buffs.changed", "cast.started", "cast.ended", "quests.goals_changed"];
 
-/// Events, driven in `a11_play_tests::a11_the_reads_say_what_the_windows_hold`.
+/// Events, driven in `a11_play_tests::the_reads_say_what_the_windows_hold`.
 pub(crate) const A11_EVENTS: &[&str] = &["merc.changed", "dye.changed", "fishing.changed"];
 
 /// The player's key for a HUD piece a mod holds hidden, driven in `world_overlay_tests`'
@@ -47,11 +47,11 @@ pub(crate) const HUD_EVENTS: &[&str] = &["hud.piece_requested"];
 pub(crate) const CHANGE_EVENTS: &[&str] = &["craft.changed", "mail.changed", "auction.changed", "raid.changed", "factions.changed"];
 
 /// Events (window sessions, the pad focus, the question), driven in
-/// `window_session_tests::a1_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match`.
+/// `window_session_tests::every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match`.
 pub(crate) const A1_EVENTS: &[&str] = &["windows.session", "windows.key", "confirm.closed"];
 
 /// Events (friends, ignore, guild, who, group search), driven in
-/// `social_tests::a7_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match`.
+/// `social_tests::every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match_again`.
 pub(crate) const A7_EVENTS: &[&str] = &[
     "friends.changed",
     "ignored.changed",
@@ -71,7 +71,7 @@ pub(crate) const A9_EVENTS: &[&str] = &[
     "blacksmith.changed",
 ];
 
-/// Events the host's own services emit, driven in `round7c_host_service_events_reach_lua_from_their_producers`.
+/// Events the host's own services emit, driven in `host_service_events_reach_lua_from_their_producers`.
 const SERVICE_EVENTS: &[&str] = &[
     "timer",
     "pointer.pressed",
@@ -83,7 +83,7 @@ const SERVICE_EVENTS: &[&str] = &[
 ];
 
 /// Events the mod manager's lifecycle, frames, settings page, resource loads and mod exchange emit, driven
-/// through the manager in `manager::tests::round7c_manager_events_come_from_their_production_callers`.
+/// through the manager in `manager::tests::manager_events_come_from_their_production_callers`.
 pub(crate) const MANAGER_EVENTS: &[&str] = &[
     "enabled",
     "disabling",
@@ -243,7 +243,7 @@ pub(crate) fn install_field_check_lua(lua: &mlua::Lua) -> mlua::Result<()> {
 }
 
 #[test]
-fn round7c_supported_event_inventory_has_fixture_coverage() {
+fn supported_event_inventory_has_fixture_coverage() {
     use std::collections::BTreeSet;
 
     let host = Host::new().unwrap();
@@ -273,7 +273,7 @@ fn round7c_supported_event_inventory_has_fixture_coverage() {
 
 
 #[test]
-fn round7c_all_scope_refuses_an_undeclared_window_without_claiming_it() {
+fn all_scope_refuses_an_undeclared_window_without_claiming_it() {
     let host = Host::with_test_capabilities(&["eqoa.windows.takeover"]).unwrap();
     host.execute(
         r#"
@@ -288,7 +288,7 @@ fn round7c_all_scope_refuses_an_undeclared_window_without_claiming_it() {
 }
 
 #[test]
-fn round7c_native_switch_releases_every_holder_and_prevents_reclaims() {
+fn native_switch_releases_every_holder_and_prevents_reclaims() {
     use crate::modhost::api::window_takeover::{
         TakeoverKind, is_taken, reset_all_for_test, set_use_game_windows, try_accept_open,
     };
@@ -350,7 +350,7 @@ fn round7c_native_switch_releases_every_holder_and_prevents_reclaims() {
 }
 
 #[test]
-fn round7c_host_service_events_reach_lua_from_their_producers() {
+fn host_service_events_reach_lua_from_their_producers() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::core as native_core;
     use crate::modhost::api::events as native_events;
@@ -811,7 +811,7 @@ fn perf_review_m5_generation_drop_is_visible_when_discarded_without_flush() {
 }
 
 #[test]
-fn round_3_stage_a_player_stats_api() {
+fn player_stats_api() {
     use crate::modhost::api::core::{CORE, Core};
     use serde_json::json;
 
@@ -860,7 +860,7 @@ fn round_3_stage_a_player_stats_api() {
 }
 
 #[test]
-fn round_3_stage_a_actions_assist_and_summary_api() {
+fn actions_assist_and_summary_api() {
     use crate::modhost::api::core::{CORE, Core};
 
     crate::modhost::api::broker::reset_all_for_test();
@@ -970,7 +970,7 @@ fn round_3_stage_a_actions_assist_and_summary_api() {
 }
 
 #[test]
-fn round_3_stage_a_hud_frame_and_layout_and_visible() {
+fn hud_frame_and_layout_and_visible() {
     use crate::modhost::api::core::{CORE, Core};
 
     // Negative control: not in world -> visible is false
@@ -1013,7 +1013,7 @@ fn round_3_stage_a_hud_frame_and_layout_and_visible() {
 }
 
 #[test]
-fn round_3_stage_a_options_toggle_and_get() {
+fn options_toggle_and_get() {
     let h = option_test_host("my_custom_mod");
     install_field_check(&h).unwrap();
 
@@ -1107,7 +1107,7 @@ fn round_3_stage_a_options_toggle_and_get() {
 }
 
 #[test]
-fn round_3_stage_a_input_bind_and_fonts_game() {
+fn input_bind_and_fonts_game() {
     let h = Host::new().unwrap();
 
     // Negative control: invalid argument
@@ -1142,7 +1142,7 @@ fn round_3_stage_a_input_bind_and_fonts_game() {
 }
 
 #[test]
-fn round_3_stage_a_controls_page_rebind_and_negative_control() {
+fn controls_page_rebind_and_negative_control() {
     let entries_before = crate::bindpage::defaults();
     let _ = crate::modhost::controls::register("mod_test", "custom_key", "y", "Custom Action");
     let entries_after = crate::bindpage::defaults();
@@ -1175,7 +1175,7 @@ fn round_3_stage_a_controls_page_rebind_and_negative_control() {
 }
 
 #[test]
-fn round_3_stage_a_entity_and_group_power_fractions() {
+fn entity_and_group_power_fractions() {
     use crate::modhost::api::core::CORE;
     use serde_json::json;
 
@@ -1233,7 +1233,7 @@ fn round_3_stage_a_entity_and_group_power_fractions() {
 }
 
 #[test]
-fn round_3_hud_layer_draw_calls_and_queue() {
+fn hud_layer_draw_calls_and_queue() {
     use crate::modhost::ui::hud_layer;
     use crate::modhost::api::session;
     use crate::modhost::api::core::CORE;
@@ -1300,8 +1300,8 @@ fn option_test_host(id: &str) -> Host {
     .unwrap()
 }
 
-#[path = "round7e_key_tests.rs"]
-mod round7e_key_tests;
+#[path = "key_routing_tests.rs"]
+mod key_routing_tests;
 
 /// A plain mod option (Mana Bars, on by default): a save that
 /// fails leaves Lua's value and the menu row unchanged and says so; the same calls work once storage is writable.
@@ -1777,7 +1777,7 @@ fn change_event_before_and_after_are_built_only_when_read() {
 }
 
 #[test]
-fn round7c_only_payload_free_events_can_have_a_nil_record() {
+fn only_payload_free_events_can_have_a_nil_record() {
     let host = Host::new().unwrap();
     install_field_check(&host).unwrap();
     host.execute(
@@ -1791,7 +1791,7 @@ fn round7c_only_payload_free_events_can_have_a_nil_record() {
 }
 
 #[test]
-fn round7c_refusing_members_report_the_same_capability_as_their_call() {
+fn refusing_members_report_the_same_capability_as_their_call() {
     let host = Host::new().unwrap();
     host.execute(
         r#"

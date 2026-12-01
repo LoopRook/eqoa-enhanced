@@ -16,7 +16,7 @@ fn ready() -> Play {
 }
 
 #[test]
-fn round7c_play_records_match_declared_fields() {
+fn play_records_match_declared_fields() {
     crate::modhost::big_stack(|| {
         let mut p = Play::ui_fixture();
         let mut walker = Play::ui_walker();
@@ -160,7 +160,7 @@ fn round7c_play_records_match_declared_fields() {
 
 
 #[test]
-fn round7c_world_events_come_from_play_changes() {
+fn world_events_come_from_play_changes() {
     crate::modhost::big_stack(|| {
         use super::capture::updates::{Kind, capture};
         use crate::modhost::ui::input;
@@ -263,7 +263,7 @@ fn round7c_world_events_come_from_play_changes() {
 /// `eqoa.map.set_waypoint`/`clear_waypoint` move the player's own waypoint through the
 /// map's own waypoint path, read back through `eqoa.map.get().waypoint`.
 #[test]
-fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
+fn mod_moves_and_clears_the_players_own_waypoint() {
     crate::modhost::big_stack(|| {
         use crate::modhost::api::broker as action_broker;
         use crate::modhost::api::map_waypoint;
@@ -272,7 +272,7 @@ fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
         let mut p = Play::ui_fixture();
         let world = p.world_id();
         p.map = crate::map::testing::up((640, 448));
-        p.map.round4_waypoint(world, None);
+        p.map.waypoint_again(world, None);
         p.host_snapshot(None);
         let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
         let tick = |p: &mut Play, host: &Host| {
@@ -317,7 +317,7 @@ fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
         .unwrap();
         tick(&mut p, &host);
         // the player puts their own waypoint elsewhere: it is theirs, and the mod cannot clear it
-        p.map.round4_waypoint(world, Some([10000.0, 20000.0]));
+        p.map.waypoint_again(world, Some([10000.0, 20000.0]));
         tick(&mut p, &host);
         host.execute(
             r#"
@@ -354,7 +354,7 @@ fn round7c_mod_moves_and_clears_the_players_own_waypoint() {
         );
         crate::settings::set_client(before);
         refused.unwrap();
-        p.map.round4_waypoint(world, None);
+        p.map.waypoint_again(world, None);
         map_waypoint::reset_for_test();
         action_broker::reset_all_for_test();
     });
@@ -1594,7 +1594,7 @@ fn live_regression_signed_icon_hashes_keep_modern_slots_separate() {
 }
 
 #[test]
-fn round4b_gate_group_excludes_player_and_keeps_inactive_members_unpositioned() {
+fn gate_group_excludes_player_and_keeps_inactive_members_unpositioned() {
     let mut p = ready();
     p.session.self_id = Some(0x100);
     p.group.in_group = true;
@@ -1635,7 +1635,7 @@ fn mod_hud_visibility_tracks_live_menu_map_loading_and_hide_ui() {
     crate::hideui::show();
     p.mode = 0;
     begin_iteration(&mut p, false);
-    assert!(visible("target") && visible("stats_box"));
+    assert!(visible("target") && visible("plain_play"));
     p.mode = 13;
     begin_iteration(&mut p, false);
     assert!(
@@ -1646,14 +1646,14 @@ fn mod_hud_visibility_tracks_live_menu_map_loading_and_hide_ui() {
     p.map.open = true;
     begin_iteration(&mut p, false);
     assert!(
-        !visible("target") && !visible("stats_box"),
+        !visible("target") && !visible("plain_play"),
         "full map hides mod HUD"
     );
     p.map.open = false;
     begin_iteration(&mut p, false);
     assert!(visible("target"), "plain play control");
     crate::hideui::toggle();
-    assert!(!visible("target") && !visible("stats_box"));
+    assert!(!visible("target") && !visible("plain_play"));
     crate::hideui::show();
     p.hud = None;
     begin_iteration(&mut p, false);
@@ -1920,7 +1920,7 @@ fn addon_actions_use_live_camera_assist_and_summary_overlay_gates() {
 }
 
 #[test]
-fn round6b_assist_emits_dispatch_and_server_phases_via_play() {
+fn assist_emits_dispatch_and_server_phases_via_play() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::core::CORE;
     use crate::modhost::api::events as native_events;
@@ -2015,7 +2015,7 @@ fn round6b_assist_emits_dispatch_and_server_phases_via_play() {
 }
 
 #[test]
-fn round6b_non_item_target_cycle_interact_attack_cast_hotbar_move() {
+fn non_item_target_cycle_interact_attack_cast_hotbar_move() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::core::CORE;
     use crate::modhost::api::events as native_events;
@@ -2204,7 +2204,7 @@ fn round6b_non_item_target_cycle_interact_attack_cast_hotbar_move() {
 }
 
 #[test]
-fn round6b_non_item_chat_command_windows_weapon_sets_and_spellbook() {
+fn non_item_chat_command_windows_weapon_sets_and_spellbook() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::core::CORE;
     use crate::modhost::api::events as native_events;
@@ -2465,7 +2465,7 @@ fn map_markers_use_native_quest_cache_and_filter_other_worlds() {
 }
 
 #[test]
-fn round4_map_view_projects_native_player_scale_and_rejects_pregame() {
+fn map_view_projects_native_player_scale_and_rejects_pregame() {
     let mut p = Play::ui_fixture();
     p.map.mini.up = true;
     p.map.mini.scale = 6.0;
@@ -2484,7 +2484,7 @@ fn round4_map_view_projects_native_player_scale_and_rejects_pregame() {
 }
 
 #[test]
-fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
+fn live_map_refreshes_waypoints_markers_projection_and_window() {
     let mut p = Play::ui_fixture();
     p.map = crate::map::testing::up((640, 448));
     p.map.open = false;
@@ -2551,7 +2551,7 @@ fn round4_live_map_refreshes_waypoints_markers_projection_and_window() {
 }
 
 #[test]
-fn round4_guide_follows_live_entity_and_lost_is_owner_scoped() {
+fn guide_follows_live_entity_and_lost_is_owner_scoped() {
     let mut p = Play::ui_fixture();
     let h = Host::new().unwrap();
     let other = Host::new().unwrap();
@@ -2584,7 +2584,7 @@ fn round4_guide_follows_live_entity_and_lost_is_owner_scoped() {
 }
 
 #[test]
-fn round4_point_guide_rejects_bad_coordinates_and_ends_on_world_loss() {
+fn point_guide_rejects_bad_coordinates_and_ends_on_world_loss() {
     let mut p = Play::ui_fixture();
     let h = Host::new().unwrap();
     p.host_snapshot(None);
@@ -2597,7 +2597,7 @@ fn round4_point_guide_rejects_bad_coordinates_and_ends_on_world_loss() {
 }
 
 #[test]
-fn round4_addon_input_and_render_continue_over_map_but_not_chat_or_search() {
+fn addon_input_and_render_continue_over_map_but_not_chat_or_search() {
     let mut p = ready();
     p.map.open = true;
     assert!(
@@ -2624,7 +2624,7 @@ fn round4_addon_input_and_render_continue_over_map_but_not_chat_or_search() {
         .unwrap();
 }
 #[test]
-fn round4_entity_journal_flags_are_protocol_values_and_corpse_delta_is_not_hp() {
+fn entity_journal_flags_are_protocol_values_and_corpse_delta_is_not_hp() {
     let mut p = Play::ui_fixture();
     let e = p.entities.slots[1].as_mut().unwrap();
     e.kind = net::entity::TYPE_CREATURE;
@@ -2660,7 +2660,7 @@ fn round4_entity_journal_flags_are_protocol_values_and_corpse_delta_is_not_hp() 
 }
 
 #[test]
-fn round4_entity_dots_are_plain_columns_of_the_creatures_the_native_minimap_draws() {
+fn entity_dots_are_plain_columns_of_the_creatures_the_native_minimap_draws() {
     use crate::modhost::api::core::{CORE, Core};
     CORE.with(|c| *c.borrow_mut() = Core::default());
     let h = Host::new().unwrap();
@@ -2753,7 +2753,7 @@ fn round4_entity_dots_are_plain_columns_of_the_creatures_the_native_minimap_draw
 /// queued or built (the work counters stay at zero), whatever the scene. Under `R4P_PLAY_SAMPLES` (a
 /// small count by default; the timing batch raises it) each hook's mean cost is printed.
 #[test]
-fn round4_play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
+fn play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
     use crate::modhost::api::core::{CORE};
     let mut p = Play::ui_fixture();
     let walker = Play::ui_walker();
@@ -2855,15 +2855,15 @@ fn entity_updates_keep_the_list_right_through_removals_and_the_changed_keys_are_
     assert!(changed(&json!({"a": 1}), &json!({"a": 1})).is_empty());
 }
 
-struct Round7wResetFeatures;
+struct ResetFeatures;
 
-impl Drop for Round7wResetFeatures {
+impl Drop for ResetFeatures {
     fn drop(&mut self) {
         crate::live::set_features(crate::live::Features::default());
     }
 }
 
-fn round7w_open(
+fn open_again(
     p: &mut Play,
     kind: &str,
 ) -> crate::modhost::api::broker::DispatchOutcome {
@@ -2877,44 +2877,44 @@ fn round7w_open(
     )
 }
 
-fn round7w_assert_opens(p: &mut Play, kind: &str, mode: i32) {
+fn assert_opens(p: &mut Play, kind: &str, mode: i32) {
     use crate::modhost::api::broker::DispatchOutcome;
     p.mode = 0;
     assert!(
-        matches!(round7w_open(p, kind), DispatchOutcome::Completed { .. }),
+        matches!(open_again(p, kind), DispatchOutcome::Completed { .. }),
         "{kind}"
     );
     assert_eq!(p.mode, mode, "{kind}");
 }
 
 #[test]
-fn round7w_auction_and_browse_open_the_auction() {
-    let _reset = Round7wResetFeatures;
+fn auction_and_browse_open_the_auction() {
+    let _reset = ResetFeatures;
     let mut p = ready();
     p.dump.bank.p78cc = true;
-    round7w_assert_opens(&mut p, "auction", 39);
-    round7w_assert_opens(&mut p, "auction_browse", 39);
+    assert_opens(&mut p, "auction", 39);
+    assert_opens(&mut p, "auction_browse", 39);
 }
 
 #[test]
-fn round7w_auction_search_opens_the_search_form() {
-    let _reset = Round7wResetFeatures;
+fn auction_search_opens_the_search_form() {
+    let _reset = ResetFeatures;
     let mut p = ready();
     crate::live::set_features(crate::live::Features(Some(crate::live::Features::AUCTION)));
-    round7w_assert_opens(&mut p, "auction_search", 39);
+    assert_opens(&mut p, "auction_search", 39);
 }
 
 #[test]
-fn round7w_auction_requires_the_games_offer() {
+fn auction_requires_the_games_offer() {
     use crate::modhost::api::broker::DispatchOutcome;
-    let _reset = Round7wResetFeatures;
+    let _reset = ResetFeatures;
     let mut p = ready();
     for (bank, word) in [(false, None), (true, Some(0))] {
         p.dump.bank.p78cc = bank;
         crate::live::set_features(crate::live::Features(word));
         for kind in ["auction", "auction_browse", "auction_search"] {
             p.mode = 0;
-            let outcome = round7w_open(&mut p, kind);
+            let outcome = open_again(&mut p, kind);
             assert!(
                 matches!(outcome, DispatchOutcome::Refused { code: "not_ready", reason } if !reason.is_empty()),
                 "{kind} bank={bank} word={word:?}: expected not_ready"
@@ -2925,14 +2925,14 @@ fn round7w_auction_requires_the_games_offer() {
 }
 
 #[test]
-fn round7w_mail_opens_inbox_and_compose_opens_compose() {
+fn mail_opens_inbox_and_compose_opens_compose() {
     let mut p = ready();
-    round7w_assert_opens(&mut p, "mail", 24);
-    round7w_assert_opens(&mut p, "mail_compose", 23);
+    assert_opens(&mut p, "mail", 24);
+    assert_opens(&mut p, "mail_compose", 23);
 }
 
 #[test]
-fn round7w_tell_and_reply_open_their_own_forms() {
+fn tell_and_reply_open_their_own_forms() {
     let mut p = ready();
     begin_iteration(&mut p, false);
     let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();
@@ -2948,11 +2948,11 @@ fn round7w_tell_and_reply_open_their_own_forms() {
 }
 
 #[test]
-fn round7w_who_opens_and_sends_the_list_request() {
+fn who_opens_and_sends_the_list_request() {
     let mut p = ready();
     p.session.record = Some(Vec::new());
     let expected = crate::wholist::Who::default().open();
-    round7w_assert_opens(&mut p, "who", 35);
+    assert_opens(&mut p, "who", 35);
     assert_eq!(
         p.session.record.as_deref(),
         Some(&[(drdp::TYPE_GUARANTEED, expected)][..])
@@ -2961,30 +2961,30 @@ fn round7w_who_opens_and_sends_the_list_request() {
 }
 
 #[test]
-fn round7w_options_opens_from_manual_camera() {
+fn options_opens_from_manual_camera() {
     use crate::modhost::api::broker::DispatchOutcome;
     let mut p = ready();
     assert!(matches!(
-        round7w_open(&mut p, "options"),
+        open_again(&mut p, "options"),
         DispatchOutcome::Refused { code: "not_ready", .. }
     ));
     assert_eq!(p.mode, 0);
     p.bags_start_built();
     p.mode = 38;
     assert!(matches!(
-        round7w_open(&mut p, "options"),
+        open_again(&mut p, "options"),
         DispatchOutcome::Completed { .. }
     ));
     assert_eq!(p.mode, 34);
 }
 
 #[test]
-fn round7w_search_uses_the_offered_servers_who_fallback() {
+fn search_uses_the_offered_servers_who_fallback() {
     use crate::modhost::api::broker::DispatchOutcome;
     crate::s2::with_rules(crate::s2::Rules::retail(), || {
         let mut p = ready();
         assert!(matches!(
-            round7w_open(&mut p, "search"),
+            open_again(&mut p, "search"),
             DispatchOutcome::Refused { code: "unsupported", .. }
         ));
         assert_eq!(p.mode, 0);
@@ -2997,7 +2997,7 @@ fn round7w_search_uses_the_offered_servers_who_fallback() {
         let mut p = ready();
         p.dump.player.level = 60;
         p.session.record = Some(Vec::new());
-        round7w_assert_opens(&mut p, "search", 35);
+        assert_opens(&mut p, "search", 35);
         assert!(p.search_mode && p.who.pending);
         assert_eq!(
             p.session.record.as_deref(),
@@ -3012,7 +3012,7 @@ fn round7w_search_uses_the_offered_servers_who_fallback() {
 }
 
 #[test]
-fn round7w_open_window_remaining_kinds_match_action_table() {
+fn open_window_remaining_kinds_match_action_table() {
     use crate::modhost::api::broker::DispatchOutcome;
     let mut p = ready();
     p.bags_start_built();
@@ -3038,13 +3038,13 @@ fn round7w_open_window_remaining_kinds_match_action_table() {
         ("inventory", 13),
         ("bags", 13),
     ] {
-        round7w_assert_opens(&mut p, kind, mode);
+        assert_opens(&mut p, kind, mode);
     }
 
     p.mode = 0;
     p.map.open = false;
     assert!(matches!(
-        round7w_open(&mut p, "map"),
+        open_again(&mut p, "map"),
         DispatchOutcome::Completed { .. }
     ));
     assert!(p.map.open);
@@ -3052,7 +3052,7 @@ fn round7w_open_window_remaining_kinds_match_action_table() {
     p.mode = 0;
     p.craft_outs.clear();
     assert!(matches!(
-        round7w_open(&mut p, "recipes"),
+        open_again(&mut p, "recipes"),
         DispatchOutcome::Completed { .. }
     ));
     assert!(
@@ -3064,7 +3064,7 @@ fn round7w_open_window_remaining_kinds_match_action_table() {
     p.mode = 0;
     p.craft_outs.clear();
     assert!(matches!(
-        round7w_open(&mut p, "experiment"),
+        open_again(&mut p, "experiment"),
         DispatchOutcome::Completed { .. }
     ));
     assert!(
@@ -3075,7 +3075,7 @@ fn round7w_open_window_remaining_kinds_match_action_table() {
 }
 
 #[test]
-fn round7w_window_capture_names_mercenary_and_dye_modes() {
+fn window_capture_names_mercenary_and_dye_modes() {
     let mut p = ready();
     for (mode, name) in [
         (61, "mercenary_items"),
@@ -3089,7 +3089,7 @@ fn round7w_window_capture_names_mercenary_and_dye_modes() {
     }
 }
 
-fn round7w_prompt(p: &Play, expected: &str) {
+fn prompt_again(p: &Play, expected: &str) {
     assert_eq!(p.mode, 14);
     let view = capture::quests::windows_json(p);
     let dialog = &view["windows"][0]["dialog"];
@@ -3099,54 +3099,54 @@ fn round7w_prompt(p: &Play, expected: &str) {
 }
 
 #[test]
-fn round7w_capture_names_group_invite() {
+fn capture_names_group_invite() {
     let mut p = ready();
     p.show_invite("Alden");
-    round7w_prompt(&p, "group_invite");
+    prompt_again(&p, "group_invite");
 }
 
 #[test]
-fn round7w_capture_names_pet_dismiss() {
+fn capture_names_pet_dismiss() {
     let mut p = ready();
     p.pet_id = 1;
     p.do_action(0x050E_0000, 0);
-    round7w_prompt(&p, "pet_dismiss");
+    prompt_again(&p, "pet_dismiss");
 }
 
 #[test]
-fn round7w_capture_names_quit() {
+fn capture_names_quit() {
     let mut p = ready();
     p.start_actions(vec![(0x0A01_0000, 0)]);
-    round7w_prompt(&p, "quit");
+    prompt_again(&p, "quit");
 }
 
 #[test]
-fn round7w_capture_names_guild() {
+fn capture_names_guild() {
     let mut p = ready();
     p.guild.in_guild = true;
     p.guild_action(0x0B05_1008, 0);
-    round7w_prompt(&p, "guild");
+    prompt_again(&p, "guild");
 }
 
 #[test]
-fn round7w_capture_names_report() {
+fn capture_names_report() {
     let mut p = ready();
     p.edit.text = crate::ui::wide("Example report");
     p.edit_done(0x0B0B_1002);
-    round7w_prompt(&p, "report");
+    prompt_again(&p, "report");
 }
 
 #[test]
-fn round7w_capture_uses_other_for_ambiguous_summon_prompts() {
+fn capture_uses_other_for_ambiguous_summon_prompts() {
     let mut p = ready();
     p.summon_prompt("Alden", 0);
-    round7w_prompt(&p, "other");
+    prompt_again(&p, "other");
     p.summon_prompt("Alden", 1);
-    round7w_prompt(&p, "other");
+    prompt_again(&p, "other");
 }
 
 #[test]
-fn round7w_dialog_prompt_kind_capability_is_supported() {
+fn dialog_prompt_kind_capability_is_supported() {
     let host = Host::with_test_capabilities(&[]).unwrap();
     host.execute(
         r#"
@@ -3158,7 +3158,7 @@ fn round7w_dialog_prompt_kind_capability_is_supported() {
 }
 
 #[test]
-fn round7c_waypoint_writes_require_a_grant() {
+fn waypoint_writes_require_a_grant() {
     use crate::modhost::api::broker as action_broker;
     action_broker::reset_all_for_test();
     let mut p = ready();
@@ -3176,7 +3176,7 @@ fn round7c_waypoint_writes_require_a_grant() {
 }
 
 #[test]
-fn round7c_waypoint_checks_the_addressed_native_ground_at_dispatch() {
+fn waypoint_checks_the_addressed_native_ground_at_dispatch() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::map_waypoint;
     action_broker::reset_all_for_test();
@@ -3214,14 +3214,14 @@ fn round7c_waypoint_checks_the_addressed_native_ground_at_dispatch() {
 }
 
 #[test]
-fn round7c_disable_clears_every_world_the_mod_still_owns() {
+fn disable_clears_every_world_the_mod_still_owns() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::map_waypoint;
     action_broker::reset_all_for_test();
     map_waypoint::reset_for_test();
     let mut p = ready();
     p.map = crate::map::testing::up((640, 448));
-    p.map.round7c_add_calibrated_world(1);
+    p.map.add_calibrated_world(1);
     let host = Host::with_test_capabilities(&["eqoa.map.waypoint"]).unwrap();
     p.host_snapshot(None);
     for world in [0, 1] {
@@ -3237,7 +3237,7 @@ fn round7c_disable_clears_every_world_the_mod_still_owns() {
 }
 
 #[test]
-fn round7c_player_owns_a_pin_replaced_at_the_same_position() {
+fn player_owns_a_pin_replaced_at_the_same_position() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::map_waypoint;
     action_broker::reset_all_for_test();
@@ -3263,7 +3263,7 @@ fn round7c_player_owns_a_pin_replaced_at_the_same_position() {
 }
 
 #[test]
-fn round7c_other_mods_identical_pin_survives_disable_in_the_same_step() {
+fn other_mods_identical_pin_survives_disable_in_the_same_step() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::map_waypoint;
     action_broker::reset_all_for_test();
@@ -3290,7 +3290,7 @@ fn round7c_other_mods_identical_pin_survives_disable_in_the_same_step() {
 /// A mod disabled just before a logout, with no game step between, loses its pin; the
 /// next character's fresh map (pins not read yet) does not bring it back.
 #[test]
-fn round7c_disabled_mods_pin_does_not_return_after_a_logout() {
+fn disabled_mods_pin_does_not_return_after_a_logout() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::map_waypoint;
     action_broker::reset_all_for_test();
@@ -3309,7 +3309,7 @@ fn round7c_disabled_mods_pin_does_not_return_after_a_logout() {
     b.map = crate::map::testing::up((640, 448));
     b.host_snapshot(None);
     b.bags_broker_tick();
-    b.map.round7c_read_waypoints();
+    b.map.read_waypoints_again();
     b.bags_broker_tick();
     assert_eq!(b.map.waypoint(0), None, "the disabled mod's pin stays gone on the next character");
     map_waypoint::reset_for_test();
@@ -3320,7 +3320,7 @@ fn round7c_disabled_mods_pin_does_not_return_after_a_logout() {
 /// session. A game step before the next character's pins are read changes nothing; disabling the mod then
 /// clears the pin it still owns.
 #[test]
-fn round7c_mod_pin_ownership_carries_across_characters_until_compared() {
+fn mod_pin_ownership_carries_across_characters_until_compared() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::map_waypoint;
     action_broker::reset_all_for_test();
@@ -3337,7 +3337,7 @@ fn round7c_mod_pin_ownership_carries_across_characters_until_compared() {
     b.host_snapshot(None);
     b.bags_broker_tick();
     b.bags_broker_tick();
-    b.map.round7c_read_waypoints();
+    b.map.read_waypoints_again();
     b.bags_broker_tick();
     b.host_snapshot(None);
     host.execute(r#"
@@ -3449,8 +3449,8 @@ fn the_stat_window_can_be_rebuilt_from_the_api() {
 #[test]
 fn the_support_windows_open_when_a_mod_asks() {
     let mut p = ready();
-    round7w_assert_opens(&mut p, "support", 31);
-    round7w_assert_opens(&mut p, "support_inbox", 32);
+    assert_opens(&mut p, "support", 31);
+    assert_opens(&mut p, "support_inbox", 32);
 }
 
 #[test]

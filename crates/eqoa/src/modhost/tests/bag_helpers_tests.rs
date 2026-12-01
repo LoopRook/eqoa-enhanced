@@ -607,7 +607,7 @@ const RESTOCK_SETUP: &str = r#"
 const DROP_RESULT: (&str, &str) = ("B.result = {text = table.concat(parts, \"; \"), ok = ok}", "local _unused = 0");
 
 #[test]
-fn fix2_item1_a_partial_restock_or_a_full_bank_shows_its_reason_on_the_result_line_not_a_green_bought() {
+fn item1_a_partial_restock_or_a_full_bank_shows_its_reason_on_the_result_line_not_a_green_bought() {
     let lua = world();
     run(&lua, RESTOCK_SETUP);
     run(&lua, "MONEY = 60; H.start_restock(); open_merchant(); batch_ends(1)");
@@ -637,7 +637,7 @@ fn fix2_item1_a_partial_restock_or_a_full_bank_shows_its_reason_on_the_result_li
 }
 
 #[test]
-fn fix2_item2a_sell_junk_during_another_batch_refuses_and_leaves_that_batchs_session_alone() {
+fn item2a_sell_junk_during_another_batch_refuses_and_leaves_that_batchs_session_alone() {
     let run_it = |lua: &Lua| {
         run(lua, JUNK_PACK);
         run(lua, "B.start_sell_junk(); open_merchant({})"); // a Sell junk batch is running (merchant session held)
@@ -659,7 +659,7 @@ fn fix2_item2a_sell_junk_during_another_batch_refuses_and_leaves_that_batchs_ses
 }
 
 #[test]
-fn fix2_item2b_restock_and_bank_marked_during_another_batch_never_talk_or_open_a_hidden_session() {
+fn item2b_restock_and_bank_marked_during_another_batch_never_talk_or_open_a_hidden_session() {
     let setup = r#"
         set_pack({item(10, "Healing Potion", {q = 5}), item(20, "Moonstone")})
         H.keep["10"] = 20; H.bank["20"] = true
@@ -689,7 +689,7 @@ fn fix2_item2b_restock_and_bank_marked_during_another_batch_never_talk_or_open_a
 }
 
 #[test]
-fn fix2_item2c_closing_the_bag_viewer_forgets_a_pending_talk_so_a_late_reply_does_nothing() {
+fn item2c_closing_the_bag_viewer_forgets_a_pending_talk_so_a_late_reply_does_nothing() {
     let main = source("eqoa_bag_viewer/main.lua");
     let leave_at = main.find("B.leave_npcs()").expect("close() asks the NPCs to be left");
     let drop_at = main.find("B.drop_pending_npc_open()").expect("close() drops the pending talk");
@@ -723,7 +723,7 @@ fn fix2_item2c_closing_the_bag_viewer_forgets_a_pending_talk_so_a_late_reply_doe
 }
 
 #[test]
-fn fix2_item3_one_ware_that_cannot_be_bought_does_not_stop_the_others_and_a_cut_plan_costs_what_it_buys() {
+fn item3_one_ware_that_cannot_be_bought_does_not_stop_the_others_and_a_cut_plan_costs_what_it_buys() {
     let setup = r#"
         set_pack({item(12, "Rat Pelt", {q = 1})})
         H.keep["10"], H.keep["11"] = 20, 5

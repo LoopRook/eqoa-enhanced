@@ -228,9 +228,38 @@ fn host_line_names_the_project(line: &str) -> bool {
     if ["wereoxxs", "arpg", "avoids' modern", "avoid's modern", "stats box"].iter().any(|n| low.contains(n)) {
         return true;
     }
+    if has_round_label(&low) {
+        return true;
+    }
     let comment = comment_of(&low);
     ["(owner", "owner's", "owner test", "owner log", "owner report", "owner decision", "owner audit", "owner request"].iter().any(|p| comment.contains(p))
         || comment_names_the_projects_history(comment)
+}
+
+/// Whether `low` (lowercase) carries a work round's label in any shape: `round a5`, `round 7h`, `round7c`, `round-4`, `fix round 4` (not `round7c_x`, a name in code),
+/// `round7a_` in a name. The word alone (`a round of easing`, `rounded`, `ground`) and the folder `docs/round3-captures` are not.
+fn has_round_label(low: &str) -> bool {
+    let low = low.replace("docs/round3-captures", "");
+    let b = low.as_bytes();
+    low.match_indices("round").any(|(i, _)| {
+        let after = &b[i + 5..];
+        let mut k = 0;
+        while after.get(k).is_some_and(|c| matches!(c, b' ' | b'-')) {
+            k += 1;
+        }
+        if after.get(k).is_some_and(u8::is_ascii_lowercase) && after.get(k + 1).is_some_and(u8::is_ascii_digit) {
+            k += 1;
+        }
+        if !(after.get(k).is_some_and(u8::is_ascii_digit) && (i == 0 || !b[i - 1].is_ascii_alphabetic())) {
+            return false;
+        }
+        // a name in code (`round7c_x`: a test's name, which a comment may quote) is not a label
+        let mut end = k;
+        while after.get(end).is_some_and(|c| c.is_ascii_alphanumeric()) {
+            end += 1;
+        }
+        k > 0 || after.get(end) != Some(&b'_')
+    })
 }
 
 /// What a comment may not carry of how the project got here: a work round's label (`round a5`), a date of a decision or a
@@ -238,7 +267,7 @@ fn host_line_names_the_project(line: &str) -> bool {
 /// code does and why; a date or a label is for the log.
 fn comment_names_the_projects_history(comment: &str) -> bool {
     let b = comment.as_bytes();
-    let round = comment.match_indices("round a").any(|(i, _)| (i == 0 || !b[i - 1].is_ascii_alphabetic()) && b.get(i + 7).is_some_and(u8::is_ascii_digit));
+    let round = has_round_label(comment) || comment.contains("fix round") || comment.contains("build round");
     let date = b.windows(10).any(|w| {
         w[..2] == *b"20" && w[2].is_ascii_digit() && w[3].is_ascii_digit() && w[4] == b'-' && w[5].is_ascii_digit() && w[6].is_ascii_digit() && w[7] == b'-' && w[8].is_ascii_digit() && w[9].is_ascii_digit()
     });
@@ -328,6 +357,12 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "// owner log 2~026-11-24",
         "-- the owner's request",
         "/// R~ound A5: the character window's contract",
+        "// r~ound 7H of the build",
+        "// the fix r~ound 4 change",
+        "// a b~uild round 7c label",
+        "// r~ound7c: what it does",
+        "    eprintln!(\"SKIP r~ound7c single-item sell: no GPU adapter\");",
+        "    eprintln!(\"SKIP r~ound7a texture service: no GPU adapter\");",
         "        // r~ound A1: destroy is supported",
         "/// found in play (2~026-11-27)",
         "// see docs/plans/eqoa-api/window-replacement-design.md",
@@ -347,6 +382,10 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "// a round of the camera's easing (the word round is the code's)",
         "    let date = \"2~026-11-24 10:00 PST\";",
         "/// Agr~ound A1 is not a label",
+        "// a round of the camera's easing",
+        "// the background draw list; rounded corners",
+        "// the ground 7 tiles away",
+        "    fn round7a_files_list_overlay_and_bounds() { // a test's own name is the code's",
     ].map(p) {
         assert!(host_lines_naming_the_project(&line).is_empty(), "{line} is not caught");
     }
@@ -471,4 +510,59 @@ fn real() {{}}
 "), &ids).is_empty(), "a test `use` is left out");
     assert!(non_test_lines_naming("let eqoa_bag = 1; let eqoa_manager = 2;
 ", &ids).is_empty(), "a word that only starts like an id is not one");
+}
+
+/// What a file of the host's code may not say anywhere, its own test modules included: a retired mod of the build (its
+/// id, its HUD piece and option name) and the build's scene-log switch. A real mod is only a fixture in a separate test
+/// file (a file under `tests/` or one whose name holds `test`); a test inside a code file uses a neutral fixture.
+const RETIRED_WORDS: [&str; 4] = ["eqoa_stats_box", "eqoa_best_gear", "stats_box", "SCENE_BAG"];
+
+/// The lines of `source` that carry a retired word.
+fn lines_with_retired_words(source: &str, words: &[String]) -> Vec<(usize, String)> {
+    source
+        .replace("
+", "
+")
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| words.iter().any(|w| line.contains(w.as_str())))
+        .map(|(i, l)| (i + 1, l.trim().to_string()))
+        .collect()
+}
+
+#[test]
+fn no_host_code_file_names_a_retired_mod_even_in_its_own_tests() {
+    let words: Vec<String> = RETIRED_WORDS.iter().map(|w| w.to_string()).collect();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("modhost");
+    let mut files = Vec::new();
+    host_sources(&dir, &mut files);
+    let mut found = Vec::new();
+    for path in files.iter().filter(|p| p.extension().is_some_and(|e| e == "rs")) {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let in_tests_folder = path.strip_prefix(&dir).is_ok_and(|r| r.components().any(|c| c.as_os_str() == "tests"));
+        if in_tests_folder || name.contains("test") {
+            continue;
+        }
+        let source = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        for (line, text) in lines_with_retired_words(&source, &words) {
+            found.push(format!("{}:{line}: {text}", path.strip_prefix(&dir).unwrap().display()));
+        }
+    }
+    assert!(found.is_empty(), "host code files that name a retired mod:
+{}", found.join("
+"));
+}
+
+/// The control: each word is caught on a code line and in an in-file test module line; a neutral fixture is not.
+#[test]
+fn the_retired_mod_scan_catches_each_word_and_leaves_neutral_fixtures() {
+    let words: Vec<String> = RETIRED_WORDS.iter().map(|w| w.to_string()).collect();
+    for word in ["eqoa_s~tats_box", "eqoa_b~est_gear", "s~tats_box", "SCENE_B~AG"].map(p) {
+        assert_eq!(lines_with_retired_words(&format!("fn a() {{ let _ = \"{word}\"; }}"), &words).len(), 1, "{word} in code");
+        assert_eq!(lines_with_retired_words(&format!("#[cfg(test)]
+mod tests {{
+    register(\"{word}\");
+}}"), &words).len(), 1, "{word} in an in-file test");
+    }
+    assert!(lines_with_retired_words("register(\"example_mod\", \"toggle\"); // EQOA_SCENE_LOG", &words).is_empty());
 }

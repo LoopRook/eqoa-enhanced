@@ -101,7 +101,7 @@ fn key(k: NamedKey) {
 }
 
 #[test]
-fn a1_drop_quest_asks_first_and_only_the_players_yes_sends_it() {
+fn drop_quest_asks_first_and_only_the_players_yes_sends_it() {
     let (mut p, host) = rig();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, "return eqoa.actions.drop_quest(eqoa.quests.list()[2].ref)");
@@ -134,7 +134,7 @@ fn a1_drop_quest_asks_first_and_only_the_players_yes_sends_it() {
 }
 
 #[test]
-fn a1_drop_quest_is_dropped_only_if_the_quest_is_still_the_one_asked_about() {
+fn drop_quest_is_dropped_only_if_the_quest_is_still_the_one_asked_about() {
     let (mut p, host) = rig();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, "return eqoa.actions.drop_quest(eqoa.quests.list()[2].ref)");
@@ -155,7 +155,7 @@ fn a1_drop_quest_is_dropped_only_if_the_quest_is_still_the_one_asked_about() {
 }
 
 #[test]
-fn a1_destroy_asks_first_names_the_item_and_only_the_players_yes_sends_it() {
+fn destroy_asks_first_names_the_item_and_only_the_players_yes_sends_it() {
     let (mut p, host) = rig();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.destroy(inv.items[2].ref)");
@@ -181,7 +181,7 @@ fn a1_destroy_asks_first_names_the_item_and_only_the_players_yes_sends_it() {
 }
 
 #[test]
-fn a1_destroy_refuses_what_cannot_be_asked_and_a_yes_for_a_changed_slot() {
+fn destroy_refuses_what_cannot_be_asked_and_a_yes_for_a_changed_slot() {
     let (mut p, host) = rig();
     let sent = p.session.sends_lost;
     // more than the stack holds
@@ -224,7 +224,7 @@ fn server_answers(p: &mut Play, name: &str) {
 }
 
 #[test]
-fn a1_destroy_many_asks_once_with_the_list_and_only_the_players_yes_sends_each_stack_in_turn() {
+fn destroy_many_asks_once_with_the_list_and_only_the_players_yes_sends_each_stack_in_turn() {
     let (mut p, host) = rig3();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, BOTH);
@@ -270,7 +270,7 @@ fn a1_destroy_many_asks_once_with_the_list_and_only_the_players_yes_sends_each_s
 }
 
 #[test]
-fn a1_destroy_many_skips_a_stack_that_changed_and_stops_with_the_world() {
+fn destroy_many_skips_a_stack_that_changed_and_stops_with_the_world() {
     let (mut p, host) = rig3();
     let sent = p.session.sends_lost;
     // the second stack is something else by its turn: skipped and counted, never destroyed
@@ -302,7 +302,7 @@ fn a1_destroy_many_skips_a_stack_that_changed_and_stops_with_the_world() {
 }
 
 #[test]
-fn a1_destroy_many_never_takes_a_worn_stack_asked_for_or_put_on_during_the_run() {
+fn destroy_many_never_takes_a_worn_stack_asked_for_or_put_on_during_the_run() {
     let (mut p, host) = rig3();
     let sent = p.session.sends_lost;
     // asked for: refused for every mod, no question is put to the player (the rig's first item is the worn sword)
@@ -325,7 +325,7 @@ fn a1_destroy_many_never_takes_a_worn_stack_asked_for_or_put_on_during_the_run()
 }
 
 #[test]
-fn a1_destroy_many_with_a_full_pack_names_twelve_stacks_and_counts_the_rest_so_yes_and_no_stay_on_screen() {
+fn destroy_many_with_a_full_pack_names_twelve_stacks_and_counts_the_rest_so_yes_and_no_stay_on_screen() {
     let (mut p, host) = rig();
     // 40 stacks (the pack's size): the worn sword is dropped from the list, 39 plain ones are asked about
     p.dump.inventory.items.retain(|it| it.equip_slot == -1);
@@ -347,7 +347,7 @@ fn a1_destroy_many_with_a_full_pack_names_twelve_stacks_and_counts_the_rest_so_y
 }
 
 #[test]
-fn a1_destroy_many_refuses_what_cannot_be_asked() {
+fn destroy_many_refuses_what_cannot_be_asked() {
     let (mut p, host) = rig3();
     ask(&mut p, &host, "return eqoa.actions.destroy_many({})");
     host.execute("assert(last_err ~= nil and last_err.code == 'invalid_argument')").unwrap();
@@ -401,7 +401,7 @@ fn pointer_pressed_and_wheel_carry_the_modifiers_held() {
 }
 
 #[test]
-fn a1_a_worn_item_says_so_in_the_question() {
+fn a_worn_item_says_so_in_the_question() {
     let (mut p, host) = rig();
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.destroy(inv.items[1].ref)");
     let q = confirm::current_for_test().unwrap();
@@ -410,7 +410,7 @@ fn a1_a_worn_item_says_so_in_the_question() {
 }
 
 #[test]
-fn a1_link_item_and_hide_look_use_the_games_own_item_menu_steps() {
+fn link_item_and_hide_look_use_the_games_own_item_menu_steps() {
     let (mut p, host) = rig();
     // where the server offers no Hide Look, nothing is sent (the control for the line below)
     let sent = p.session.sends_lost;
@@ -449,7 +449,7 @@ fn a1_link_item_and_hide_look_use_the_games_own_item_menu_steps() {
 }
 
 #[test]
-fn a1_the_question_ends_as_no_on_death_zoning_and_leaving_the_world() {
+fn the_question_ends_as_no_on_death_zoning_and_leaving_the_world() {
     for (what, end) in [
         ("death", Box::new(|p: &mut Play| p.death = Some(crate::death::DeathCam::new([0.; 3], [0., 0., 1.], [0.; 3]))) as Box<dyn Fn(&mut Play)>),
         ("left_world", Box::new(|p: &mut Play| p.quit = true)),
@@ -480,7 +480,7 @@ fn a1_the_question_ends_as_no_on_death_zoning_and_leaving_the_world() {
 }
 
 #[test]
-fn a1_a_session_tick_tells_the_registry_what_play_is_doing() {
+fn a_session_tick_tells_the_registry_what_play_is_doing() {
     let (mut p, host) = rig();
     host.execute("s = assert(eqoa.windows.open_session('spellbook'))").unwrap();
     step(&mut p, &host);
@@ -498,7 +498,7 @@ fn a1_a_session_tick_tells_the_registry_what_play_is_doing() {
 }
 
 #[test]
-fn a1_a_held_corpse_is_a_session_and_pass_opens_the_games_own_window() {
+fn a_held_corpse_is_a_session_and_pass_opens_the_games_own_window() {
     let (mut p, host) = rig();
     let vm = native_events::bus(&host.lua).borrow().vm;
     assert!(window_takeover::takeover(vm, "mod", TakeoverKind::Loot, TakeoverScope::Own).is_ok());
@@ -526,7 +526,7 @@ fn a1_a_held_corpse_is_a_session_and_pass_opens_the_games_own_window() {
 }
 
 #[test]
-fn a1_pass_waits_for_plain_play_and_is_refused_over_a_game_window() {
+fn pass_waits_for_plain_play_and_is_refused_over_a_game_window() {
     let (mut p, host) = rig();
     let vm = native_events::bus(&host.lua).borrow().vm;
     window_takeover::takeover(vm, "mod", TakeoverKind::Bank, TakeoverScope::Own).unwrap();
@@ -546,7 +546,7 @@ fn a1_pass_waits_for_plain_play_and_is_refused_over_a_game_window() {
 // ---- (review findings 3, 4 and 5) ----
 
 #[test]
-fn a1_fix1_leaving_the_world_ends_every_mod_window_the_question_and_the_controller() {
+fn fix1_leaving_the_world_ends_every_mod_window_the_question_and_the_controller() {
     use crate::input::{Report, bit};
     for how in ["quit", "disconnect"] {
         let (mut p, host) = rig();
@@ -580,7 +580,7 @@ fn a1_fix1_leaving_the_world_ends_every_mod_window_the_question_and_the_controll
 }
 
 #[test]
-fn a1_fix1_the_full_map_is_not_plain_play_for_the_controller_or_a_new_window() {
+fn fix1_the_full_map_is_not_plain_play_for_the_controller_or_a_new_window() {
     use crate::input::{Report, bit};
     let (mut p, host) = rig();
     host.execute("s = assert(eqoa.windows.open_session('inventory')); assert(eqoa.windows.focus(s.ref))").unwrap();
@@ -602,7 +602,7 @@ fn a1_fix1_the_full_map_is_not_plain_play_for_the_controller_or_a_new_window() {
 }
 
 #[test]
-fn a1_fix1_pass_is_refused_where_the_game_cannot_open_its_window() {
+fn fix1_pass_is_refused_where_the_game_cannot_open_its_window() {
     let (mut p, host) = rig();
     let vm = native_events::bus(&host.lua).borrow().vm;
     window_takeover::takeover(vm, "mod", TakeoverKind::Loot, TakeoverScope::Own).unwrap();
@@ -684,7 +684,7 @@ fn yes() {
 }
 
 #[test]
-fn a1_sell_asks_in_the_three_cases_the_game_asks_and_only_the_players_yes_sells() {
+fn sell_asks_in_the_three_cases_the_game_asks_and_only_the_players_yes_sells() {
     // negative control: a client that sold at once (the old behaviour) has the sale pending after the first pump
     for (n, name, count, total) in [(3usize, "Rat Pelt", 3i64, 30i64), (4, "Bound Ring", 1, 10), (5, "Healing Potion", 2, 20)] {
         let (mut p, host) = rig_sell();
@@ -713,7 +713,7 @@ fn a1_sell_asks_in_the_three_cases_the_game_asks_and_only_the_players_yes_sells(
 }
 
 #[test]
-fn a1_sell_a_misc_item_sells_at_once() {
+fn sell_a_misc_item_sells_at_once() {
     let (mut p, host) = rig_sell();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, &sell_one(2, 5));
@@ -724,7 +724,7 @@ fn a1_sell_a_misc_item_sells_at_once() {
 }
 
 #[test]
-fn a1_sell_a_worn_item_is_still_refused() {
+fn sell_a_worn_item_is_still_refused() {
     let (mut p, host) = rig_sell();
     ask(&mut p, &host, &sell_one(1, 1));
     host.execute("assert(results[1].ok == false and results[1].code == 'not_ready', tostring(results[1] and results[1].code))").unwrap();
@@ -732,7 +732,7 @@ fn a1_sell_a_worn_item_is_still_refused() {
 }
 
 #[test]
-fn a1_sell_a_yes_sells_only_what_the_player_was_asked_about() {
+fn sell_a_yes_sells_only_what_the_player_was_asked_about() {
     // each change between the question and the Yes: nothing is sold, and the mod hears sent == false
     let changes: [(&str, fn(&mut Play)); 5] = [
         ("a different item in the slot", |p| p.dump.inventory.items[2] = item(900_009, "Something Else", 13, 3, -1, 2)),
@@ -763,7 +763,7 @@ fn a1_sell_a_yes_sells_only_what_the_player_was_asked_about() {
 }
 
 #[test]
-fn a1_sell_no_merchant_is_window_closed() {
+fn sell_no_merchant_is_window_closed() {
     let (mut p, host) = rig_sell();
     p.mode = 0;
     p.npcw.shop.id = None;
@@ -774,7 +774,7 @@ fn a1_sell_no_merchant_is_window_closed() {
 }
 
 #[test]
-fn a1_sell_a_batch_step_the_game_would_ask_about_is_refused() {
+fn sell_a_batch_step_the_game_would_ask_about_is_refused() {
     let (mut p, host) = rig_sell();
     let sent = p.session.sends_lost;
     ask(
@@ -790,7 +790,7 @@ fn a1_sell_a_batch_step_the_game_would_ask_about_is_refused() {
 }
 
 #[test]
-fn a1_sell_a_batch_step_the_game_does_not_ask_about_still_sells() {
+fn sell_a_batch_step_the_game_does_not_ask_about_still_sells() {
     let (mut p, host) = rig_sell();
     ask(
         &mut p,
@@ -803,7 +803,7 @@ fn a1_sell_a_batch_step_the_game_does_not_ask_about_still_sells() {
 }
 
 #[test]
-fn a1_sell_a_mod_cannot_answer_its_own_question() {
+fn sell_a_mod_cannot_answer_its_own_question() {
     let (mut p, host) = rig_sell();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, &sell_one(3, 3));
@@ -831,7 +831,7 @@ fn a1_sell_a_mod_cannot_answer_its_own_question() {
 }
 
 #[test]
-fn a1_sell_many_asks_once_for_a_mixed_batch_and_a_yes_sells_in_order() {
+fn sell_many_asks_once_for_a_mixed_batch_and_a_yes_sells_in_order() {
     let (mut p, host) = rig_sell();
     let sent = p.session.sends_lost;
     // Iron Ore (misc), Rat Pelt (quick slot), Healing Potion (not misc), Bone Chip (misc)
@@ -880,7 +880,7 @@ fn a1_sell_many_asks_once_for_a_mixed_batch_and_a_yes_sells_in_order() {
 }
 
 #[test]
-fn a1_sell_many_with_nothing_to_ask_sells_at_once_and_says_when_it_is_done() {
+fn sell_many_with_nothing_to_ask_sells_at_once_and_says_when_it_is_done() {
     let (mut p, host) = rig_sell();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.sell_many({inv.items[2].ref, inv.items[6].ref})");
@@ -898,7 +898,7 @@ fn a1_sell_many_with_nothing_to_ask_sells_at_once_and_says_when_it_is_done() {
 }
 
 #[test]
-fn a1_sell_many_refuses_a_worn_stack() {
+fn sell_many_refuses_a_worn_stack() {
     let (mut p, host) = rig_sell();
     let sent = p.session.sends_lost;
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.sell_many({inv.items[2].ref, inv.items[1].ref})");
@@ -910,7 +910,7 @@ fn a1_sell_many_refuses_a_worn_stack() {
 }
 
 #[test]
-fn a1_sell_many_with_no_merchant_is_window_closed() {
+fn sell_many_with_no_merchant_is_window_closed() {
     let (mut p, host) = rig_sell();
     p.mode = 0;
     p.npcw.shop.id = None;
@@ -920,7 +920,7 @@ fn a1_sell_many_with_no_merchant_is_window_closed() {
 }
 
 #[test]
-fn a1_sell_many_argument_errors_are_destroy_manys() {
+fn sell_many_argument_errors_are_destroy_manys() {
     let (mut p, host) = rig_sell();
     ask(&mut p, &host, "return eqoa.actions.sell_many({})");
     host.execute("assert(last_err ~= nil and last_err.code == 'invalid_argument')").unwrap();
@@ -930,7 +930,7 @@ fn a1_sell_many_argument_errors_are_destroy_manys() {
 }
 
 #[test]
-fn a1_sell_many_skips_what_changed_before_its_turn() {
+fn sell_many_skips_what_changed_before_its_turn() {
     let (mut p, host) = rig_sell();
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.sell_many({inv.items[3].ref, inv.items[6].ref})");
     yes();
@@ -946,7 +946,7 @@ fn a1_sell_many_skips_what_changed_before_its_turn() {
 }
 
 #[test]
-fn a1_sell_many_stops_when_the_merchant_leaves() {
+fn sell_many_stops_when_the_merchant_leaves() {
     let (mut p, host) = rig_sell();
     ask(&mut p, &host, "local inv = eqoa.inventory.get(); return eqoa.actions.sell_many({inv.items[3].ref, inv.items[6].ref})");
     yes();
@@ -961,7 +961,7 @@ fn a1_sell_many_stops_when_the_merchant_leaves() {
 // ---------------------------------------------------------------- (H1): a Yes is for the merchant and price asked under
 
 #[test]
-fn a1_h1_a_yes_to_a_sell_is_for_the_merchant_and_the_rate_it_was_asked_under() {
+fn h1_a_yes_to_a_sell_is_for_the_merchant_and_the_rate_it_was_asked_under() {
     // each change between the question and the Yes: nothing is sold (negative control: without the check the first
     // two sell, to another merchant and at half the price)
     let changes: [(&str, fn(&mut Play)); 3] = [
@@ -991,7 +991,7 @@ fn a1_h1_a_yes_to_a_sell_is_for_the_merchant_and_the_rate_it_was_asked_under() {
 }
 
 #[test]
-fn a1_h1_a_yes_to_a_sell_many_is_for_the_merchant_and_the_rate_it_was_asked_under() {
+fn h1_a_yes_to_a_sell_many_is_for_the_merchant_and_the_rate_it_was_asked_under() {
     for (what, change) in [
         ("another merchant", (|p: &mut Play| p.npcw.shop.id = Some(88)) as fn(&mut Play)),
         ("a lower rate", |p| p.npcw.shop.sell_rate = 50),
@@ -1015,7 +1015,7 @@ fn a1_h1_a_yes_to_a_sell_many_is_for_the_merchant_and_the_rate_it_was_asked_unde
 }
 
 #[test]
-fn a1_h1_a_quiet_sell_many_has_the_guards_of_an_asked_one() {
+fn h1_a_quiet_sell_many_has_the_guards_of_an_asked_one() {
     // a second call while one is under way is busy (negative control: both used to be accepted and overlap)
     let (mut p, host) = rig_sell();
     ask(

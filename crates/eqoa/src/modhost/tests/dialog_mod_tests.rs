@@ -129,7 +129,7 @@ fn assert_holds(vm: u64, kinds: &[window_takeover::TakeoverKind]) {
 }
 
 #[test]
-fn a2_manifests_declare_what_the_mods_call() {
+fn manifests_declare_what_the_mods_call() {
     for id in ["eqoa_dialogs"] {
         let m = manifest(id);
         let declared: Vec<String> = m["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
@@ -152,7 +152,7 @@ fn a2_manifests_declare_what_the_mods_call() {
 }
 
 #[test]
-fn a2_mods_and_addons_labels_the_dialog_mods() {
+fn mods_and_addons_labels_the_dialog_mods() {
     let found = crate::modhost::vm::discovery::discover(root("eqoa_dialogs").parent().unwrap());
     let lines = |id: &str| {
         let a = found.addons.iter().find(|a| a.id == id).unwrap_or_else(|| panic!("{id} is bundled"));
@@ -181,7 +181,7 @@ fn drawn_with(options: &[&str], highlight: bool) -> usize {
 }
 
 #[test]
-fn a2_dialogs_mark_an_answer_that_names_a_quest_by_its_words_and_pass_nothing() {
+fn dialogs_mark_an_answer_that_names_a_quest_by_its_words_and_pass_nothing() {
     let mut r = rig("eqoa_dialogs");
     r.frames(3);
     assert_eq!(options::get_toggle("eqoa_dialogs", "highlight"), Some(true), "highlight is on by default");
@@ -198,7 +198,7 @@ fn a2_dialogs_mark_an_answer_that_names_a_quest_by_its_words_and_pass_nothing() 
 }
 
 #[test]
-fn a2_dialogs_match_on_the_options_words_never_on_their_position() {
+fn dialogs_match_on_the_options_words_never_on_their_position() {
     // the same words in another place are still a match
     let moved = ["Goodbye", "Not now", "About The Militia: I am done", "Tell me more"];
     assert!(drawn_with(&moved, true) > drawn_with(&moved, false), "a quest named in the third answer is marked");
@@ -645,7 +645,7 @@ fn speed_hand_ins_after_a_stopped_choice_the_rest_of_the_talk_is_the_players() {
 }
 
 #[test]
-fn a2_dialog_window_draws_a_dialog_answers_with_a_key_and_gives_it_back_on_escape() {
+fn dialog_window_draws_a_dialog_answers_with_a_key_and_gives_it_back_on_escape() {
     let mut r = rig("eqoa_dialogs");
     assert_eq!(r.frames(3), 0, "no dialog, nothing drawn");
     assert_holds(
@@ -678,7 +678,7 @@ fn a2_dialog_window_draws_a_dialog_answers_with_a_key_and_gives_it_back_on_escap
 /// An offer has to be answered: Escape is held (the game never sees it) and does nothing: no answer, no close, and the offer is
 /// not handed to the game's window either.
 #[test]
-fn a2_dialog_window_an_offers_escape_does_nothing_and_does_not_pass() {
+fn dialog_window_an_offers_escape_does_nothing_and_does_not_pass() {
     const ESCAPE: u8 = 0x1B;
     let mut r = rig("eqoa_dialogs");
     r.frames(2);
@@ -693,7 +693,7 @@ fn a2_dialog_window_an_offers_escape_does_nothing_and_does_not_pass() {
 }
 
 #[test]
-fn a2_dialog_window_pages_a_long_list_and_shows_an_offer() {
+fn dialog_window_pages_a_long_list_and_shows_an_offer() {
     let mut r = rig("eqoa_dialogs");
     r.frames(2);
     let many: Vec<String> = (1..=10).map(|i| format!("Choice {i}")).collect();
@@ -719,7 +719,7 @@ fn a2_dialog_window_pages_a_long_list_and_shows_an_offer() {
 /// and the key went on to the game. Enter is the window's while a dialog is up, on both kinds of dialog, and the game has
 /// it again the moment the dialog is gone (nothing stays claimed).
 #[test]
-fn a2_dialog_window_keeps_enter_from_the_game_while_up_and_gives_it_back_after() {
+fn dialog_window_keeps_enter_from_the_game_while_up_and_gives_it_back_after() {
     const ENTER: u8 = 0x0D;
     let suppressed = || crate::modhost::ui::input::is_key_suppressed(ENTER);
     let mut r = rig("eqoa_dialogs");
@@ -761,7 +761,7 @@ fn a2_dialog_window_keeps_enter_from_the_game_while_up_and_gives_it_back_after()
 /// Drawing a plain text dialog read `data.options`, a field only a response dialog has, and the
 /// Addons window showed `eqoa.windows.SessionData.options [unknown_symbol]`. Each kind the mod holds draws silently.
 #[test]
-fn a2_dialogs_draw_every_kind_they_hold_without_an_unknown_field_diagnostic() {
+fn dialogs_draw_every_kind_they_hold_without_an_unknown_field_diagnostic() {
     let noise = |r: &mut Rig| -> Vec<String> {
         r.host.drain_logs().unwrap().into_iter().filter(|l| l.contains("unknown_symbol") || l.contains("SessionData")).collect()
     };
@@ -786,7 +786,7 @@ fn a2_dialogs_draw_every_kind_they_hold_without_an_unknown_field_diagnostic() {
 /// scales, in the PC interface and in the Controller's. Control: with the minimap off the box keeps its old centred place, and
 /// that place does overlap the minimap's rectangle for the 360-wide dialog at 100% (so the check can fail), and the fix moves nothing then.
 #[test]
-fn a2_dialog_window_stays_clear_of_the_minimap_in_both_interfaces_at_any_hud_scale() {
+fn dialog_window_stays_clear_of_the_minimap_in_both_interfaces_at_any_hud_scale() {
     // one more frame, and the vertices it drew: the box's bounds (the layer draws nothing else)
     fn bounds(r: &mut Rig) -> Option<[f32; 4]> {
         r.context.frame();

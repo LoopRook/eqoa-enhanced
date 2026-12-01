@@ -150,7 +150,7 @@ fn key(k: NamedKey) {
 /// does not open one over any window. The state is kept, and with the hidden session gone the same open works.
 /// Negative control: without the hook, the first assertion (mode stays 0) fails, the window opens over the session.
 #[test]
-fn a11_a_mercenary_window_does_not_open_over_a_hidden_session() {
+fn a_mercenary_window_does_not_open_over_a_hidden_session() {
     let mut p = ready();
     hide_a_session(&mut p);
     open_merc(&mut p);
@@ -188,7 +188,7 @@ fn a11_a_mercenary_window_does_not_open_over_a_hidden_session() {
 /// The dye picker waits where the game keeps it waiting (a window up) and opens when the hidden session ends.
 /// Negative control: without the hook the picker opens at once, mode 63 over the session.
 #[test]
-fn a11_the_dye_picker_waits_for_a_hidden_session_to_end() {
+fn the_dye_picker_waits_for_a_hidden_session_to_end() {
     let mut p = ready();
     hide_a_session(&mut p);
     p.dyepick_opcode(&dye_open(0xAABB_CCDD, true));
@@ -208,7 +208,7 @@ fn a11_the_dye_picker_waits_for_a_hidden_session_to_end() {
 /// starts under another window. Negative control: without the hook mode 36 opens and nothing is cancelled. The
 /// control after it: with no hidden session the session opens and nothing is cancelled.
 #[test]
-fn a11_a_fishing_session_over_a_hidden_session_is_cancelled_as_under_any_window() {
+fn a_fishing_session_over_a_hidden_session_is_cancelled_as_under_any_window() {
     let mut p = ready();
     hide_a_session(&mut p);
     sent(&mut p);
@@ -228,7 +228,7 @@ fn a11_a_fishing_session_over_a_hidden_session_is_cancelled_as_under_any_window(
 /// window test pins), one at a time, only for a record the merc holds in that way.
 /// Negative control: dropping the record check makes the stale ids reach the server.
 #[test]
-fn a11_merc_requests_are_the_windows_own_bytes_one_at_a_time() {
+fn merc_requests_are_the_windows_own_bytes_one_at_a_time() {
     let mut p = ready();
     open_merc(&mut p);
     sent(&mut p);
@@ -259,7 +259,7 @@ fn a11_merc_requests_are_the_windows_own_bytes_one_at_a_time() {
 /// To a mod it is still "carried" (the `eqoa/1` schema has no new kind), and Take Back takes it as it takes any carried
 /// record. Negative control: before the fix its kind read "other" and Take Back refused it as a stale handle.
 #[test]
-fn a11_review_a_mercs_carried_food_reads_carried_and_is_taken_back() {
+fn review_a_mercs_carried_food_reads_carried_and_is_taken_back() {
     let mut p = ready();
     p.session.merc_windows = true;
     p.session.mercs = net::session::Mercs::read(&[1, 1, 1, 0, 3, b'K', b'e', b'l']);
@@ -283,7 +283,7 @@ fn a11_review_a_mercs_carried_food_reads_carried_and_is_taken_back() {
 /// Memorizing onto one of the ten slots sends the spell window's own bytes (the literal its own test pins); a spell
 /// that is not in the book, and a state the server has not sent, are refused.
 #[test]
-fn a11_merc_spell_slots_are_the_windows_own_bytes() {
+fn merc_spell_slots_are_the_windows_own_bytes() {
     let mut p = ready();
     p.session.merc_windows = true;
     assert!(matches!(dispatch(&mut p, &A11Action::MercSpellsClear), DispatchOutcome::Refused { code: "not_ready", .. }), "no state yet");
@@ -301,7 +301,7 @@ fn a11_merc_spell_slots_are_the_windows_own_bytes() {
 /// Dismissing a mercenary is asked first: the call sends nothing, only the player's Yes sends 0x7E5C (the game's own
 /// entry's bytes), and a No sends nothing. Negative control: an unasked dismissal would send at the call.
 #[test]
-fn a11_dismissing_a_mercenary_asks_the_player_first() {
+fn dismissing_a_mercenary_asks_the_player_first() {
     let (mut p, host) = rig();
     open_merc(&mut p);
     sent(&mut p);
@@ -333,7 +333,7 @@ fn a11_dismissing_a_mercenary_asks_the_player_first() {
 /// picker's OK. A token that is not the picker's is refused before any question. A No sends nothing; Cancel goes at
 /// once with the picker's cancel bytes. Negative control: an unchecked token would reach the server wrong.
 #[test]
-fn a11_the_dye_picker_echoes_its_token_and_asks_before_a_colour() {
+fn the_dye_picker_echoes_its_token_and_asks_before_a_colour() {
     let (mut p, host) = rig();
     open_dye(&mut p, 0xAABB_CCDD, false);
     assert_eq!(p.mode, crate::play::dyeplay::MODE);
@@ -362,7 +362,7 @@ fn a11_the_dye_picker_echoes_its_token_and_asks_before_a_colour() {
 }
 
 #[test]
-fn a11_the_dye_picker_cancel_and_the_reads() {
+fn the_dye_picker_cancel_and_the_reads() {
     let (mut p, host) = rig();
     open_dye(&mut p, 0x0000_0102, true);
     step(&mut p, &host);
@@ -392,7 +392,7 @@ fn fishing(p: &mut Play) {
 /// Reel, Pull and Keep send the catch window's own bytes; a second one waits for the server; Cancel is the Escape key's
 /// (0x0F01 2, or 4 with a catch on the line). Negative control: with no guard a repeat would go out twice.
 #[test]
-fn a11_fishing_requests_are_the_windows_own_bytes_and_not_repeated() {
+fn fishing_requests_are_the_windows_own_bytes_and_not_repeated() {
     let mut p = ready();
     fishing(&mut p);
     // nothing on the line: no reel, keep or pull
@@ -470,7 +470,7 @@ fn a11_fishing_requests_are_the_windows_own_bytes_and_not_repeated() {
 /// has no way to give a power. Release needs a cast under way; a cast under way is not started again; none of it
 /// without the window up.
 #[test]
-fn a11_fishing_cast_is_the_windows_own_key_never_a_chosen_power() {
+fn fishing_cast_is_the_windows_own_key_never_a_chosen_power() {
     let mut p = ready();
     assert!(matches!(dispatch(&mut p, &A11Action::FishCast), DispatchOutcome::Refused { code: "window_closed", .. }), "no window");
     fishing(&mut p);
@@ -489,7 +489,7 @@ fn a11_fishing_cast_is_the_windows_own_key_never_a_chosen_power() {
 
 /// The three reads, and nil when there is nothing to read; a merc's records and slots as the window holds them.
 #[test]
-fn a11_the_reads_say_what_the_windows_hold() {
+fn the_reads_say_what_the_windows_hold() {
     let (mut p, host) = rig();
     step(&mut p, &host);
     host.execute("assert(eqoa.merc.get() == nil and eqoa.dye.get() == nil and eqoa.fishing.get() == nil)").unwrap();
@@ -523,7 +523,7 @@ fn a11_the_reads_say_what_the_windows_hold() {
 
 /// A mod that does not declare a capability cannot read or act; with no mod the game's windows are what they were.
 #[test]
-fn a11_capabilities_are_checked_and_the_games_windows_are_unchanged() {
+fn capabilities_are_checked_and_the_games_windows_are_unchanged() {
     let p = ready();
     let host = Host::with_test_capabilities(&["eqoa.merc.get"]).unwrap();
     host.execute("assert(eqoa.merc.get() == nil)").unwrap();
@@ -555,7 +555,7 @@ fn session_ok(host: &Host, kind: &str) -> bool {
 /// window; its data follows the window's state; the server's gone flag ends it. Negative control: with no claim the
 /// same packet puts the game in mode 61 (the first assertion of the control).
 #[test]
-fn a11_a_held_mercenary_inventory_is_a_session_and_follows_the_servers_state() {
+fn a_held_mercenary_inventory_is_a_session_and_follows_the_servers_state() {
     let (mut p, host) = rig();
     // the control: no claim, the game's window opens
     open_merc(&mut p);
@@ -586,7 +586,7 @@ fn a11_a_held_mercenary_inventory_is_a_session_and_follows_the_servers_state() {
 /// a hidden session is up still gives the mod its session. Negative control: without the give, the passed window never
 /// opens (mode stays 0).
 #[test]
-fn a11_closing_passing_and_releasing_a_held_mercenary_window() {
+fn closing_passing_and_releasing_a_held_mercenary_window() {
     let (mut p, host) = rig();
     let vm = hold(&host, TakeoverKind::MercItems);
     hide_a_session(&mut p);
@@ -624,7 +624,7 @@ fn a11_closing_passing_and_releasing_a_held_mercenary_window() {
 /// bytes; the colour asks first and goes out with the picker's token; the server's close ends the session; `pass`
 /// opens the game's picker. Negative control: without the claim the picker opens natively (mode 63).
 #[test]
-fn a11_a_held_dye_picker_is_a_session_with_the_pickers_own_answers() {
+fn a_held_dye_picker_is_a_session_with_the_pickers_own_answers() {
     let (mut p, host) = rig();
     // control: no claim
     open_dye(&mut p, 0x0000_0001, true);
@@ -680,7 +680,7 @@ fn a11_a_held_dye_picker_is_a_session_with_the_pickers_own_answers() {
 /// no power), the cast request the window itself would send, and a close that is the window's Escape. Negative control:
 /// with no claim the window opens (mode 36).
 #[test]
-fn a11_a_held_fishing_window_keeps_the_meter_and_sends_the_games_cast() {
+fn a_held_fishing_window_keeps_the_meter_and_sends_the_games_cast() {
     let (mut p, host) = rig();
     assert!(p.fishing_opcode(crate::fishing::OP_IN, &[1]));
     post_event(&mut p);
@@ -744,7 +744,7 @@ fn merc_open_held(p: &mut Play, kind_mode: i32, host: &Host) {
 /// H1: a window given back (or waiting) opens whatever the last state's flags say: the server clears the open flag with
 /// every later state. Negative control: the old test of the open flag dropped both.
 #[test]
-fn a11_r2_a_merc_window_given_back_or_waiting_opens_after_any_state_update() {
+fn r2_a_merc_window_given_back_or_waiting_opens_after_any_state_update() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::MercItems);
     merc_open_held(&mut p, crate::play::mercplay::ITEMS_MODE, &host);
@@ -766,7 +766,7 @@ fn a11_r2_a_merc_window_given_back_or_waiting_opens_after_any_state_update() {
 /// waits (nothing is cancelled) and opens with the list; the idle limit does not run while something is on the line.
 /// Negative control: the old give-back left no list, cancelled under a window, and idled out.
 #[test]
-fn a11_r2_a_fishing_window_given_back_with_a_catch_is_usable() {
+fn r2_a_fishing_window_given_back_with_a_catch_is_usable() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::Fishing);
     assert!(p.fishing_opcode(crate::fishing::OP_IN, &[1]));
@@ -800,7 +800,7 @@ fn a11_r2_a_fishing_window_given_back_with_a_catch_is_usable() {
 /// window stays until the server stops the session; closing again at a waiting line cancels (2) and ends it.
 /// Negative control: the old close ended the session after the 4 and stranded the server's session.
 #[test]
-fn a11_r2_closing_a_held_fishing_window_with_a_catch_keeps_it_until_the_server_answers() {
+fn r2_closing_a_held_fishing_window_with_a_catch_keeps_it_until_the_server_answers() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::Fishing);
     assert!(p.fishing_opcode(crate::fishing::OP_IN, &[1]));
@@ -823,7 +823,7 @@ fn a11_r2_closing_a_held_fishing_window_with_a_catch_keeps_it_until_the_server_a
 /// packet that comes meanwhile; two windows given back together both open, one after the other. Negative control: the
 /// old single slot lost one, and the old wait bounced a pass back to the mod.
 #[test]
-fn a11_r2_passed_merc_windows_wait_for_the_game_and_two_survive() {
+fn r2_passed_merc_windows_wait_for_the_game_and_two_survive() {
     let (mut p, host) = rig();
     let vm = hold(&host, TakeoverKind::MercItems);
     hold(&host, TakeoverKind::MercSpells);
@@ -851,7 +851,7 @@ fn a11_r2_passed_merc_windows_wait_for_the_game_and_two_survive() {
 /// M2: zoning leaves nothing of a held window in the new world: the picker's token is gone, so is a waiting window.
 /// Negative control: the old state survived and `eqoa.dye.get()` still named the old zone's picker.
 #[test]
-fn a11_r2_zoning_clears_the_held_dye_and_the_waiting_windows() {
+fn r2_zoning_clears_the_held_dye_and_the_waiting_windows() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::DyePicker);
     let bytes = dye_open(0xAABB_CCDD, true);
@@ -872,7 +872,7 @@ fn a11_r2_zoning_clears_the_held_dye_and_the_waiting_windows() {
 /// M4: the one-request guard lets go at any answer of the fishing server, even one that changes nothing.
 /// Negative control: the old guard stayed busy while state and catch size were the same.
 #[test]
-fn a11_r2_the_fishing_guard_lets_go_at_any_answer() {
+fn r2_the_fishing_guard_lets_go_at_any_answer() {
     let mut p = ready();
     assert!(p.fishing_opcode(crate::fishing::OP_IN, &[1]));
     p.fish.part.state = state::CAUGHT;
@@ -894,7 +894,7 @@ fn a11_r2_the_fishing_guard_lets_go_at_any_answer() {
 /// walking more than 25 units from where it opened ends it with the game's cancel. Negative control: the old hook
 /// cancelled the start, and a held session let the player walk away for good.
 #[test]
-fn a11_r2_held_fishing_over_a_hidden_session_and_walking_away() {
+fn r2_held_fishing_over_a_hidden_session_and_walking_away() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::Fishing);
     hide_a_session(&mut p);
@@ -915,7 +915,7 @@ fn a11_r2_held_fishing_over_a_hidden_session_and_walking_away() {
 /// L1, L2, L3, L8: no cast after the server's Stop; the merc's waiting flag is reset by a new session; a second dye open
 /// cancels the first; the quality of a throw is pinned (1.6 s of the meter is a poor throw, 1.99 s a perfect one).
 #[test]
-fn a11_r2_small_things() {
+fn r2_small_things() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::Fishing);
     hold(&host, TakeoverKind::MercItems);
@@ -974,7 +974,7 @@ fn a11_r2_small_things() {
 /// `mail_auction::dropped()` out of `dropped()` into a wasm stub). Negative control: without `mail_auction::dropped()` in
 /// `dropped()`, `native_a10::current_mail()` and `current_auction()` remain `Some` after `drop(p)`.
 #[test]
-fn a11_r3_play_drop_clears_a10_and_a11_snapshots() {
+fn r3_play_drop_clears_a10_and_a11_snapshots() {
     use crate::modhost::api::mail_auction as native_a10;
     let p = ready();
     native_a10::publish_mail(serde_json::json!({"revision": 0, "status": "idle", "entries": []}));
@@ -996,7 +996,7 @@ fn a11_r3_play_drop_clears_a10_and_a11_snapshots() {
 /// refill waiting lists afterwards. Negative control: polling `play.world_change.is_some()` in `tick` leaves `LOCAL`
 /// and `eqoa.dye.get()` stale on same-world teleports and after `take_world_change()`.
 #[test]
-fn a11_r3_world_entry_teleport_and_disconnect_clear_local_and_reads() {
+fn r3_world_entry_teleport_and_disconnect_clear_local_and_reads() {
     use net::session::Event;
 
     for (label, interested, kind) in [
@@ -1141,7 +1141,7 @@ fn a11_r3_world_entry_teleport_and_disconnect_clear_local_and_reads() {
 /// `post_event` starts the new session and not checking `up(kind)` in `resume_merc` opens native `ITEMS_MODE` (61)
 /// over the mod's active session when mode returns to 0.
 #[test]
-fn a11_r3_passed_merc_window_does_not_open_over_a_fresh_session() {
+fn r3_passed_merc_window_does_not_open_over_a_fresh_session() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::MercItems);
     merc_open_held(&mut p, crate::play::mercplay::ITEMS_MODE, &host);
@@ -1176,7 +1176,7 @@ fn a11_r3_passed_merc_window_does_not_open_over_a_fresh_session() {
 /// character. Negative control: without the `play.is_dead()` check in `resume_merc`/`resume_fishing`, mode becomes
 /// 61/36 while dead.
 #[test]
-fn a11_r3_waiting_windows_do_not_open_on_a_dead_character() {
+fn r3_waiting_windows_do_not_open_on_a_dead_character() {
     let dead_cam = || crate::death::DeathCam::new([0.0; 3], [0.0, 0.0, 1.0], [0.0; 3]);
 
     // Case A: merc window waiting behind a hidden bank session when the character dies.
@@ -1222,7 +1222,7 @@ fn a11_r3_waiting_windows_do_not_open_on_a_dead_character() {
 /// kinds (`mercenary_items`, `mercenary_spells`, `dye_picker`, `fishing`). Negative control: without the updated
 /// message text, the assertion on `'mercenary_items'` fails.
 #[test]
-fn a11_r3_low_parse_errors_name_a11_kinds() {
+fn r3_low_parse_errors_name_a11_kinds() {
     for (bad, want_code) in [("inventory", "unsupported"), ("not_a_window_kind", "invalid_argument")] {
         let err = TakeoverKind::parse(bad).expect_err("expected parse error");
         assert_eq!(err.0, want_code);
@@ -1236,7 +1236,7 @@ fn a11_r3_low_parse_errors_name_a11_kinds() {
 /// `out_of_range`. Negative control: returning `0` from `Item::answers()` and passing it to `whole(..., 1, 0)`
 /// returns `out_of_range`.
 #[test]
-fn a11_r3_low_dialog_answer_returns_unsupported_on_a11_sessions() {
+fn r3_low_dialog_answer_returns_unsupported_on_a11_sessions() {
     let (mut p, host) = rig();
     hold(&host, TakeoverKind::MercItems);
     hold(&host, TakeoverKind::DyePicker);
@@ -1259,7 +1259,7 @@ fn a11_r3_low_dialog_answer_returns_unsupported_on_a11_sessions() {
 /// `close_window`) cancels the open confirm instead of letting it fire on a native picker with the same token.
 /// Negative control: passing `session_kind = ""` leaves `confirm::is_open() == true` after `pass` and `close_window`.
 #[test]
-fn a11_r3_low_dye_confirm_ends_with_session() {
+fn r3_low_dye_confirm_ends_with_session() {
     let (mut p, host) = rig();
     p.session.dye_picker_version = 2;
     hold(&host, TakeoverKind::DyePicker);
@@ -1374,7 +1374,7 @@ fn close_hidden_a9(p: &mut Play, which: &str) {
 /// start is cancelled with the game's cancel bytes and chat notice. Negative control: without `trade::hidden_active()`
 /// in `hidden_held()`, all three open natively over the hidden trade/duel/blacksmith.
 #[test]
-fn a11_m1_merc_dye_and_fishing_respect_hidden_trade_duel_and_blacksmith() {
+fn m1_merc_dye_and_fishing_respect_hidden_trade_duel_and_blacksmith() {
     for which in ["trade", "duel", "blacksmith"] {
         // 1. Mercenary inventory waits behind hidden A9 window, then opens when it closes
         let mut p = ready();
@@ -1417,7 +1417,7 @@ fn a11_m1_merc_dye_and_fishing_respect_hidden_trade_duel_and_blacksmith() {
 /// picker (`dyeplay.rs`, `run_dyepick` when `mode` leaves `MODE`); disconnecting sends nothing. Negative control:
 /// dropping `LOCAL.dye` without queueing `dye_cancel_owed` sends no cancel bytes on teleport.
 #[test]
-fn a11_r4_low1_zoning_with_held_dye_picker_sends_same_cancel_bytes_as_native() {
+fn r4_low1_zoning_with_held_dye_picker_sends_same_cancel_bytes_as_native() {
     use net::session::Event;
 
     // Native picker baseline: Teleport sets mode = 0, then `run_dyepick` cancels with `net::dyepick::cancelled(token)`.
@@ -1474,7 +1474,7 @@ fn a11_r4_low1_zoning_with_held_dye_picker_sends_same_cancel_bytes_as_native() {
 /// `eqoa.dye.get()` clears and a later native picker is not refused `stale_handle`. Negative control: without the
 /// orphan check in `tick`, `LOCAL.dye` stays `Some(0xDEAD_BEEF)`.
 #[test]
-fn a11_r4_low2_dye_token_cleared_when_mod_goes_in_same_step_as_death() {
+fn r4_low2_dye_token_cleared_when_mod_goes_in_same_step_as_death() {
     let (mut p, host) = rig();
     let vm = hold(&host, TakeoverKind::DyePicker);
     let bytes = dye_open(0xDEAD_BEEF, true);
@@ -1523,7 +1523,7 @@ fn hold_a_dialog(vm: u64, addon: &str) -> String {
 /// picker wait for it and open when it ends, and a fishing start under it is cancelled. Negative control (run red):
 /// with `dialog_sessions::any_up()` out of `mod_window_up()` (the old `hidden_held()`), all three open natively over it.
 #[test]
-fn a11_m3_merc_dye_and_fishing_respect_a_held_dialog() {
+fn m3_merc_dye_and_fishing_respect_a_held_dialog() {
     // 1. the mercenary inventory waits behind the dialog, then opens when it ends
     let mut p = ready();
     let id = hold_a_dialog(7, "dialogs");
@@ -1561,7 +1561,7 @@ fn a11_m3_merc_dye_and_fishing_respect_a_held_dialog() {
 /// not a view of the mod's own (Bags). Negative control (run red): with `client_window_up` matching `held` (the old
 /// check) the real Start menu session is not counted; matching all three kinds counts chat_entry and map.
 #[test]
-fn a11_m3_the_one_check_counts_the_start_menu_and_not_the_chat_line_map_or_views() {
+fn m3_the_one_check_counts_the_start_menu_and_not_the_chat_line_map_or_views() {
     let _p = ready();
     assert!(!mod_window_up(), "nothing held");
     ws::open(7, "mod", "inventory", "mod").unwrap();
@@ -1582,7 +1582,7 @@ fn a11_m3_the_one_check_counts_the_start_menu_and_not_the_chat_line_map_or_views
 /// new entry into another world (a zone) and a disconnect. Negative control (run red): with the closes left in the
 /// outbox (the old order) they arrived after `state.reset`.
 #[test]
-fn p5_a_world_change_tells_leaving_then_the_closed_sessions_then_the_reset() {
+fn a_world_change_tells_leaving_then_the_closed_sessions_then_the_reset() {
     use net::session::Event;
     for which in ["teleport", "world_entry_same_world", "world_entry_other_world", "disconnect"] {
         let (mut p, host) = rig();

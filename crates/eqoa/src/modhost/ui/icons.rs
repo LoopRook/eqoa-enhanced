@@ -1425,9 +1425,9 @@ pub(crate) fn install_test_gpu_for_host(
 mod round7a_tests {
     use super::*;
     #[test]
-    fn round7a_real_addon_texture_install_serves_icon_textures() {
+    fn real_addon_texture_install_serves_icon_textures() {
         let root =
-            std::env::temp_dir().join(format!("eqoa_round7a_texture_{}", std::process::id()));
+            std::env::temp_dir().join(format!("eqoa_scratch_texture_{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
         crate::modhost::fixture::eqoa1(&root);
@@ -1435,7 +1435,7 @@ mod round7a_tests {
         let host = crate::modhost::vm::host::Host::for_addon(&addon).unwrap();
         let instance = render::wgpu::Instance::default();
         let Ok(adapter) = pollster::block_on(instance.request_adapter(&Default::default())) else {
-            eprintln!("SKIP round7a texture service: no GPU adapter");
+            eprintln!("SKIP texture service: no GPU adapter");
             return;
         };
         let (device, queue) =
@@ -1480,10 +1480,10 @@ mod round7a_tests {
         assert!(crate::modhost::api::drain(&host.lua).is_empty());
     }
     #[test]
-    fn round7a_icon_source_format_describes_decoder_limit() {
+    fn icon_source_format_describes_decoder_limit() {
         let host = crate::modhost::vm::host::Host::new().unwrap();
         let Some(_gpu) = install_test_gpu_for_host(&host) else {
-            eprintln!("SKIP round7a source format: no GPU adapter");
+            eprintln!("SKIP source format: no GPU adapter");
             return;
         };
         assert_eq!(

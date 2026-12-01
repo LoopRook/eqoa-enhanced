@@ -145,7 +145,7 @@ fn inbox_rig() -> (Play, Host) {
 }
 
 #[test]
-fn a10_the_inbox_is_asked_for_at_open_read_and_one_mail_opened_with_the_games_own_requests() {
+fn the_inbox_is_asked_for_at_open_read_and_one_mail_opened_with_the_games_own_requests() {
     let (mut p, host) = rig();
     // control: no mod window, no request, and the gram client is as the game left it
     step(&mut p, &host);
@@ -189,7 +189,7 @@ fn a10_the_inbox_is_asked_for_at_open_read_and_one_mail_opened_with_the_games_ow
 }
 
 #[test]
-fn a10_one_mail_request_at_a_time_and_a_lost_connection_never_replays_a_send() {
+fn one_mail_request_at_a_time_and_a_lost_connection_never_replays_a_send() {
     let (mut p, host) = rig();
     open(&mut p, &host, "mail_inbox");
     open(&mut p, &host, "mail_compose");
@@ -221,7 +221,7 @@ fn a10_one_mail_request_at_a_time_and_a_lost_connection_never_replays_a_send() {
 }
 
 #[test]
-fn a10_the_games_checks_come_first_an_empty_name_subject_or_text_is_refused() {
+fn the_games_checks_come_first_an_empty_name_subject_or_text_is_refused() {
     let (mut p, host) = inbox_rig();
     open(&mut p, &host, "mail_compose");
     let n = sent().len();
@@ -241,7 +241,7 @@ fn a10_the_games_checks_come_first_an_empty_name_subject_or_text_is_refused() {
 }
 
 #[test]
-fn a10_delete_asks_first_and_checks_the_mail_again_at_the_yes() {
+fn delete_asks_first_and_checks_the_mail_again_at_the_yes() {
     let (mut p, host) = inbox_rig();
     let n = sent().len();
     let (ok, _, _) = act(&mut p, &host, "return eqoa.actions.mail_delete(12)");
@@ -279,7 +279,7 @@ fn a10_delete_asks_first_and_checks_the_mail_again_at_the_yes() {
 }
 
 #[test]
-fn a10_a_mail_that_carries_tunar_or_an_item_asks_first_and_is_sent_once_on_the_yes() {
+fn a_mail_that_carries_tunar_or_an_item_asks_first_and_is_sent_once_on_the_yes() {
     let (mut p, host) = inbox_rig();
     open(&mut p, &host, "mail_compose");
     p.mail.grams.live = true;
@@ -318,7 +318,7 @@ fn a10_a_mail_that_carries_tunar_or_an_item_asks_first_and_is_sent_once_on_the_y
 }
 
 #[test]
-fn a10_the_pack_row_must_still_hold_the_item_at_the_yes_and_a_take_needs_a_read_first() {
+fn the_pack_row_must_still_hold_the_item_at_the_yes_and_a_take_needs_a_read_first() {
     let (mut p, host) = inbox_rig();
     open(&mut p, &host, "mail_compose");
     p.mail.grams.live = true;
@@ -341,7 +341,7 @@ fn a10_the_pack_row_must_still_hold_the_item_at_the_yes_and_a_take_needs_a_read_
 }
 
 #[test]
-fn a10_the_games_own_mail_window_up_means_busy_and_no_mod_window_changes_nothing() {
+fn the_games_own_mail_window_up_means_busy_and_no_mod_window_changes_nothing() {
     let (mut p, host) = rig();
     // the game's inbox is up: the mod's window opens without asking for anything
     p.mode = 24;
@@ -426,7 +426,7 @@ fn native_search_bytes(a: &mut Auction, bank: &net::dump::Bank) -> Vec<u8> {
 }
 
 #[test]
-fn a10_a_search_is_the_game_forms_own_bytes_and_one_page_is_awaited_at_a_time() {
+fn a_search_is_the_game_forms_own_bytes_and_one_page_is_awaited_at_a_time() {
     let (mut p, host) = rig();
     // the game's own press, on this state (the page counter the mod's opening and the form's opening both raise)
     let mut native = p.bank.auction.clone();
@@ -465,7 +465,7 @@ fn a10_a_search_is_the_game_forms_own_bytes_and_one_page_is_awaited_at_a_time() 
 }
 
 #[test]
-fn a10_without_the_one_line_the_hidden_search_misses_its_pages() {
+fn without_the_one_line_the_hidden_search_misses_its_pages() {
     let (mut p, host) = rig();
     // the game's own reading, as `bankplay.rs` has it with the mode at 0 and no mod window: the page is dropped
     p.bank.auction.page = 4;
@@ -498,7 +498,7 @@ fn a10_without_the_one_line_the_hidden_search_misses_its_pages() {
 }
 
 #[test]
-fn a10_pages_turn_with_the_games_own_requests_and_only_in_a_search() {
+fn pages_turn_with_the_games_own_requests_and_only_in_a_search() {
     let (mut p, host) = auction_rig();
     let (ok, code, _) = act(&mut p, &host, "return eqoa.actions.auction_page(true)");
     assert!(!ok && code == "not_ready", "{code}: nothing to turn from");
@@ -555,7 +555,7 @@ fn lot_page(p: &mut Play, host: &Host, lots: &[(i64, i64, i64)]) {
 }
 
 #[test]
-fn a10_a_bid_asks_first_checks_the_lot_again_and_sends_the_games_bid_once() {
+fn a_bid_asks_first_checks_the_lot_again_and_sends_the_games_bid_once() {
     let (mut p, host) = auction_rig();
     lot_page(&mut p, &host, &[(501, 1, 400), (502, 1, 0)]);
     let n = sent().len();
@@ -599,7 +599,7 @@ fn a10_a_bid_asks_first_checks_the_lot_again_and_sends_the_games_bid_once() {
 }
 
 #[test]
-fn a10_a_lot_of_my_own_or_one_that_has_ended_is_not_bid_on() {
+fn a_lot_of_my_own_or_one_that_has_ended_is_not_bid_on() {
     let (mut p, host) = auction_rig();
     lot_page(&mut p, &host, &[(501, 1, 400)]);
     p.dump.bank.lots.push(p.bank.auction.results[0].clone());
@@ -623,7 +623,7 @@ fn a10_a_lot_of_my_own_or_one_that_has_ended_is_not_bid_on() {
 }
 
 #[test]
-fn a10_the_live_auction_bids_for_a_count_and_buys_out_the_whole_stack() {
+fn the_live_auction_bids_for_a_count_and_buys_out_the_whole_stack() {
     // the play fixture sets the feature word itself, so the live word is set after it is made
     let (mut p, host) = auction_rig();
     crate::live::with_features(Some(0x1B), || {
@@ -661,7 +661,7 @@ fn bank_rig() -> (Play, Host) {
 }
 
 #[test]
-fn a10_selling_is_a_page_of_the_bank_asks_first_and_names_the_banker() {
+fn selling_is_a_page_of_the_bank_asks_first_and_names_the_banker() {
     let (mut p, host) = bank_rig();
     let call = "return eqoa.actions.auction_sell({slot = 1, id = '700001', price = 100, buyout = 300, hours = 12})";
     let n = sent().len();
@@ -693,7 +693,7 @@ fn a10_selling_is_a_page_of_the_bank_asks_first_and_names_the_banker() {
 }
 
 #[test]
-fn a10_selling_needs_the_mods_own_bank_and_the_bank_offering_the_auction_and_the_item_still_there_at_the_yes() {
+fn selling_needs_the_mods_own_bank_and_the_bank_offering_the_auction_and_the_item_still_there_at_the_yes() {
     // no bank held: refused, with the words that say what to do
     let (mut p, host) = rig();
     p.dump.bank.items = net::dump::ItemList { p04: 0, items: vec![item(700_001, "Gold Ring", 21, 1)] };
@@ -721,7 +721,7 @@ fn a10_selling_needs_the_mods_own_bank_and_the_bank_offering_the_auction_and_the
 }
 
 #[test]
-fn a10_actions_are_offered_only_where_the_bank_offers_the_auction() {
+fn actions_are_offered_only_where_the_bank_offers_the_auction() {
     let (mut p, host) = rig();
     p.dump.bank.p78cc = false;
     open(&mut p, &host, "auction_search");
@@ -735,7 +735,7 @@ fn a10_actions_are_offered_only_where_the_bank_offers_the_auction() {
 }
 
 #[test]
-fn a10_a_request_the_server_never_answers_is_given_up_on_and_never_replayed() {
+fn a_request_the_server_never_answers_is_given_up_on_and_never_replayed() {
     let (mut p, host) = auction_rig();
     let (ok, _, _) = act(&mut p, &host, "return eqoa.actions.auction_search()");
     assert!(ok);
@@ -759,7 +759,7 @@ fn a10_a_request_the_server_never_answers_is_given_up_on_and_never_replayed() {
 }
 
 #[test]
-fn a10_my_lots_and_bids_and_the_bidders_use_the_games_requests() {
+fn my_lots_and_bids_and_the_bidders_use_the_games_requests() {
     let (mut p, host) = auction_rig();
     let mut l = net::dump::AuctionItem::default();
     l.lot_id = 31;
@@ -793,7 +793,7 @@ fn a10_my_lots_and_bids_and_the_bidders_use_the_games_requests() {
 }
 
 #[test]
-fn a10_the_games_own_auction_window_up_is_busy_and_no_mod_window_leaves_everything_as_it_was() {
+fn the_games_own_auction_window_up_is_busy_and_no_mod_window_leaves_everything_as_it_was() {
     let (mut p, host) = auction_rig();
     p.mode = 39;
     let (ok, code, _) = act(&mut p, &host, "return eqoa.actions.auction_search()");
@@ -811,7 +811,7 @@ fn a10_the_games_own_auction_window_up_is_busy_and_no_mod_window_leaves_everythi
 }
 
 #[test]
-fn a10_dead_or_out_of_the_world_nothing_is_sent() {
+fn dead_or_out_of_the_world_nothing_is_sent() {
     let (mut p, host) = inbox_rig();
     open(&mut p, &host, "auction_search");
     let n = sent().len();
@@ -833,7 +833,7 @@ fn live_rig() -> (Play, Host) {
 }
 
 #[test]
-fn a10_m1_a_bid_is_held_to_the_games_own_bid_form_limits_and_the_question_shows_the_buyout() {
+fn m1_a_bid_is_held_to_the_games_own_bid_form_limits_and_the_question_shows_the_buyout() {
     let (mut p, host) = auction_rig();
     // the disc's form: the lowest bid is the lot's minimum or one above the high bid
     let (ok, _, _) = act(&mut p, &host, "return eqoa.actions.auction_search()");
@@ -858,7 +858,7 @@ fn a10_m1_a_bid_is_held_to_the_games_own_bid_form_limits_and_the_question_shows_
 }
 
 #[test]
-fn a10_m1_the_live_form_holds_the_count_at_the_existing_bids_and_the_buyout_price_to_the_whole_stack() {
+fn m1_the_live_form_holds_the_count_at_the_existing_bids_and_the_buyout_price_to_the_whole_stack() {
     let (mut p, host) = auction_rig();
     crate::live::with_features(Some(0x1B), || {
         lot_page(&mut p, &host, &[(501, 20, 400)]);
@@ -882,7 +882,7 @@ fn a10_m1_the_live_form_holds_the_count_at_the_existing_bids_and_the_buyout_pric
 }
 
 #[test]
-fn a10_m1_a_lot_that_changed_before_the_yes_is_not_bid_on() {
+fn m1_a_lot_that_changed_before_the_yes_is_not_bid_on() {
     let (mut p, host) = auction_rig();
     lot_page(&mut p, &host, &[(501, 1, 400)]);
     let n = sent().len();
@@ -903,7 +903,7 @@ fn a10_m1_a_lot_that_changed_before_the_yes_is_not_bid_on() {
 }
 
 #[test]
-fn a10_m2_a_sale_is_held_to_the_games_own_sell_form_limits() {
+fn m2_a_sale_is_held_to_the_games_own_sell_form_limits() {
     let (mut p, host) = bank_rig();
     let n = sent().len();
     for (call, why) in [
@@ -937,7 +937,7 @@ fn a10_m2_a_sale_is_held_to_the_games_own_sell_form_limits() {
 }
 
 #[test]
-fn a10_m3_the_mods_window_going_never_empties_the_games_own_auction_window() {
+fn m3_the_mods_window_going_never_empties_the_games_own_auction_window() {
     for how in ["close", "disable", "lua_error", "death"] {
         let (mut p, host) = auction_rig();
         lot_page(&mut p, &host, &[(501, 1, 400)]);
@@ -964,7 +964,7 @@ fn a10_m3_the_mods_window_going_never_empties_the_games_own_auction_window() {
 }
 
 #[test]
-fn a10_l1_a_bid_given_up_on_stays_unknown_until_a_fresh_read_and_is_not_repeated() {
+fn l1_a_bid_given_up_on_stays_unknown_until_a_fresh_read_and_is_not_repeated() {
     let (mut p, host) = auction_rig();
     lot_page(&mut p, &host, &[(501, 1, 400), (502, 1, 400)]);
     let (ok, _, _) = act(&mut p, &host, "return eqoa.actions.auction_bid({lot = 501, price = 150})");
@@ -991,7 +991,7 @@ fn a10_l1_a_bid_given_up_on_stays_unknown_until_a_fresh_read_and_is_not_repeated
 }
 
 #[test]
-fn a10_l2_the_give_up_never_resets_the_game_windows_own_request_state() {
+fn l2_the_give_up_never_resets_the_game_windows_own_request_state() {
     let (mut p, host) = auction_rig();
     lot_page(&mut p, &host, &[(501, 1, 400)]);
     let (ok, _, _) = act(&mut p, &host, "return eqoa.actions.auction_bid({lot = 501, price = 150})");
@@ -1013,7 +1013,7 @@ fn a10_l2_the_give_up_never_resets_the_game_windows_own_request_state() {
 }
 
 #[test]
-fn a10_l3_opening_the_mods_auction_window_does_not_forget_a_sale_waiting() {
+fn l3_opening_the_mods_auction_window_does_not_forget_a_sale_waiting() {
     let (mut p, host) = bank_rig();
     let (ok, _, _) = act(&mut p, &host, "return eqoa.actions.auction_sell({slot = 1, id = '700001', price = 100, buyout = 300, hours = 12})");
     assert!(ok);
@@ -1034,7 +1034,7 @@ fn a10_l3_opening_the_mods_auction_window_does_not_forget_a_sale_waiting() {
 }
 
 #[test]
-fn a10_l4_a_mail_that_carries_something_goes_to_one_name_and_the_question_names_it_as_sent() {
+fn l4_a_mail_that_carries_something_goes_to_one_name_and_the_question_names_it_as_sent() {
     let (mut p, host) = inbox_rig();
     open(&mut p, &host, "mail_compose");
     p.mail.grams.live = true;
@@ -1060,7 +1060,7 @@ fn a10_l4_a_mail_that_carries_something_goes_to_one_name_and_the_question_names_
 }
 
 #[test]
-fn a10_l5_one_take_at_a_time_and_l7_a_mail_id_is_the_whole_u32() {
+fn l5_one_take_at_a_time_and_l7_a_mail_id_is_the_whole_u32() {
     let (mut p, host) = inbox_rig();
     p.mail.grams.attach.carried = Some(crate::mailattach::Carried { id: 11, tunar: 40, items: vec![], returned: false });
     let (ok, _, _) = act(&mut p, &host, "return eqoa.actions.mail_take(11)");
@@ -1966,7 +1966,7 @@ mod mods {
     }
 
     #[test]
-    fn owner1125_auction_class_race_and_type_pickers_put_their_values_in_the_search() {
+    fn auction_class_race_and_type_pickers_put_their_values_in_the_search() {
         // (the picker's button, the row to pick (None: the first wear slot), what the game's own form would send)
         for case in 0..3 {
             let mut r = auction_rig_mod();
@@ -2002,7 +2002,7 @@ mod mods {
     }
 
     #[test]
-    fn owner1125_auction_header_columns_fit_their_titles_and_values_on_every_tab() {
+    fn auction_header_columns_fit_their_titles_and_values_on_every_tab() {
         let mut r = auction_rig_mod();
         // the tabs: Search is the first, My lots and My bids the others (their own clicks)
         for (tab, x) in [("search", 28.0), ("lots", 112.0), ("bids", 196.0)] {
@@ -2030,7 +2030,7 @@ mod mods {
     /// The Search tab has Seller and Price (from, to) boxes that reach the search, typed in and released
     /// as the Name and Level boxes are (Tab moves on, Enter searches, a click elsewhere ends the typing).
     #[test]
-    fn owner1126_auction_seller_and_price_boxes_reach_the_search() {
+    fn auction_seller_and_price_boxes_reach_the_search() {
         // what the action itself sends for the same fields, from a fresh rig (the same page number)
         let (mut p, host) = super::auction_rig();
         let (ok, code, reason) = act(&mut p, &host, "return eqoa.actions.auction_search({name = 'Iron', seller = 'Zed', min_price = 100, max_price = 900})");
@@ -2064,7 +2064,7 @@ mod mods {
     /// Clicking a column title orders the rows shown, ascending then descending; a click on a row acts on the lot shown there;
     /// the line under the list says the order is within this page; the header still fits at the window's width.
     #[test]
-    fn owner1126_auction_columns_order_the_rows_shown_and_a_click_acts_on_the_lot_shown() {
+    fn auction_columns_order_the_rows_shown_and_a_click_acts_on_the_lot_shown() {
         let mut r = auction_rig_mod();
         let (x, y) = au_hit(&r, "Search");
         r.press_px(x, y, "left", false);
@@ -2236,7 +2236,7 @@ mod mods {
     }
 
     #[test]
-    fn owner1125_bank_money_deposit_and_withdraw_send_the_typed_amount_and_refuse_too_much() {
+    fn bank_money_deposit_and_withdraw_send_the_typed_amount_and_refuse_too_much() {
         let mut r = bank_money_rig(true);
         assert_eq!(bm_amounts(&r), "1000/500", "carried and banked, from the game's own state");
         // an empty box: nothing is sent, the reason is shown
@@ -2284,7 +2284,7 @@ mod mods {
     }
 
     #[test]
-    fn owner1125b_bank_money_works_near_a_banker_with_no_window_open() {
+    fn bank_money_works_near_a_banker_with_no_window_open() {
         let mut r = bank_money_rig(false);
         assert_eq!(state_of(&r, "return tostring(eqoa.bank.get().open)"), "false", "no bank window is open");
         // a banker near: Deposit opens the mod's own hidden bank itself, then moves the tunar
@@ -2302,7 +2302,7 @@ mod mods {
     }
 
     #[test]
-    fn owner1125b_bank_money_too_far_from_the_banker_is_refused_with_the_reason() {
+    fn bank_money_too_far_from_the_banker_is_refused_with_the_reason() {
         let mut r = bank_money_rig(false);
         r.host.execute("require('bags').range.bank = {fail = 0, misses = {0, 0}}").unwrap();
         bm_type(&mut r, "10");
@@ -2314,7 +2314,7 @@ mod mods {
     }
 
     #[test]
-    fn owner1125_the_amount_box_takes_the_keyboard_only_while_typed_in() {
+    fn the_amount_box_takes_the_keyboard_only_while_typed_in() {
         let mut r = bank_money_rig(true);
         let other = Host::with_test_capabilities(&["eqoa.input.claim"]).unwrap();
         let free = |o: &Host| -> bool { o.lua.load("local t = eqoa.input.claim('Enter', true); if t then eqoa.input.release(t) end; return t ~= nil").eval().unwrap() };

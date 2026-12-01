@@ -663,7 +663,7 @@ impl Runtime {
         }
         self.stopped = true;
         if let Some(Graphics::Managed(active)) = self.graphics.as_mut() {
-            if std::env::var("EQOA_SCENE_BAG_LOG").is_ok_and(|value| value == "1") {
+            if std::env::var("EQOA_SCENE_LOG").is_ok_and(|value| value == "1") {
                 crate::modhost::build_slots::scene_report(&|id| active.manager.shipped_lua(id));
             }
             active.manager.shutdown();
@@ -938,7 +938,7 @@ pub(crate) fn autonomous_action_label(caps: &[String]) -> Option<String> {
                 // Their own lines (`native_a9::trading_label`, `asks_first_label`)
                 "blacksmith_repair" => "repair items (spends your coin)",
                 k if crate::modhost::api::trade::NAMES.contains(&k) => continue,
-                // Their own line (`native_a11::a11_label`)
+                // Their own line (`native_a11::label_again`)
                 k if crate::modhost::api::merc_dye_fishing::NAMES.contains(&k) => continue,
                 // Their own line (`native_a10::mail_label`) or asked first (`asks_first_label`)
                 k if crate::modhost::api::mail_auction::is_a10_action(k) => continue,
@@ -1038,7 +1038,7 @@ pub(crate) fn disclosure_lines(addon: &crate::modhost::vm::discovery::Discovered
     lines.extend(asks_first_label(caps));
     lines.extend(crate::modhost::api::craft::crafting_label(caps));
     lines.extend(crate::modhost::api::trade::trading_label(caps));
-    lines.extend(crate::modhost::api::merc_dye_fishing::a11_label(caps));
+    lines.extend(crate::modhost::api::merc_dye_fishing::label_again(caps));
     lines.extend(crate::modhost::api::mail_auction::mail_label(caps));
     lines
 }
@@ -1340,7 +1340,7 @@ mod tests {
     /// flush the mod's changed option to the profile before the GPU objects go,
     /// and the replacement runtime must read that option back on its new device.
     #[test]
-    fn round4_device_recovery_flushes_json_and_releases_views_claims_guides_and_options() {
+    fn device_recovery_flushes_json_and_releases_views_claims_guides_and_options() {
         let instance = wgpu::Instance::default();
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
             Ok(a) => a,
@@ -1713,7 +1713,7 @@ mod tests {
     }
 
     #[test]
-    fn round7e_mgr2_a_manager_combo_is_consumed_on_press_repeat_and_release_with_no_mod() {
+    fn mgr2_a_manager_combo_is_consumed_on_press_repeat_and_release_with_no_mod() {
         crate::settings::testing::reset(false);
         crate::modhost::controls::reset_in_memory();
         crate::modhost::controls::register_manager_row();
@@ -2608,7 +2608,7 @@ mod tests {
     }
 
     #[test]
-    fn round7c_manager_labels_come_from_manifest_declarations() {
+    fn manager_labels_come_from_manifest_declarations() {
         assert_eq!(replacement_labels(&[], true), [None, None, None]);
         assert_eq!(
             replacement_labels(&["bank".into(), "spellbook".into(), "loot".into(), "bank".into()], true),
@@ -2634,7 +2634,7 @@ mod tests {
     /// a mod's destroy or drop-quest put to them. The negative control is the same press made synthetic or a
     /// repeat: it answers nothing, and goes on to the game as any key does.
     #[test]
-    fn a1_the_question_takes_only_the_players_own_key_press() {
+    fn the_question_takes_only_the_players_own_key_press() {
         use crate::modhost::api::confirm;
         confirm_reset();
         let mut runtime = Runtime::new(Paths::select(PathBuf::new(), None, None));
@@ -2677,7 +2677,7 @@ mod tests {
     }
 
     #[test]
-    fn round65_addons_ui_labels_autonomous_action_capabilities() {
+    fn addons_ui_labels_autonomous_action_capabilities() {
         assert_eq!(
             autonomous_action_label(&["eqoa.inventory.get".into(), "eqoa.actions.*".into()]).as_deref(),
             Some("Actions: can act on its own (all actions)")

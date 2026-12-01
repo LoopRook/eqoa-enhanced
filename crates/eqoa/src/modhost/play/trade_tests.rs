@@ -243,7 +243,7 @@ fn lua_ok(host: &Host, code: &str) {
 // ---- trade requests ----
 
 #[test]
-fn a9_trade_request_is_held_hidden_answered_like_the_window_and_times_out() {
+fn trade_request_is_held_hidden_answered_like_the_window_and_times_out() {
     let _baseline = Baseline;
     // control: no mod holds trade_ask: the game's own ask is up in mode 16, exactly as before
     let mut p = ready();
@@ -341,7 +341,7 @@ fn a9_trade_request_is_held_hidden_answered_like_the_window_and_times_out() {
 }
 
 #[test]
-fn a9_a_held_request_goes_back_to_the_game_or_is_turned_away() {
+fn a_held_request_goes_back_to_the_game_or_is_turned_away() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -401,7 +401,7 @@ fn a9_a_held_request_goes_back_to_the_game_or_is_turned_away() {
 // ---- trades ----
 
 #[test]
-fn a9_trade_offers_follow_the_game_and_accepting_asks_the_player_first() {
+fn trade_offers_follow_the_game_and_accepting_asks_the_player_first() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -551,7 +551,7 @@ fn a9_trade_offers_follow_the_game_and_accepting_asks_the_player_first() {
 }
 
 #[test]
-fn a9_a_second_trade_request_never_disturbs_a_held_trade() {
+fn a_second_trade_request_never_disturbs_a_held_trade() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -578,7 +578,7 @@ fn a9_a_second_trade_request_never_disturbs_a_held_trade() {
 // ---- duels ----
 
 #[test]
-fn a9_duel_invitation_wager_and_the_queue_behind_it() {
+fn duel_invitation_wager_and_the_queue_behind_it() {
     let _baseline = Baseline;
     // control: no holder, the invitation opens in mode 43
     let mut p = ready();
@@ -687,7 +687,7 @@ fn a9_duel_invitation_wager_and_the_queue_behind_it() {
 }
 
 #[test]
-fn a9_a_duel_invitation_nobody_answers_is_declined_and_acting_needs_the_hold() {
+fn a_duel_invitation_nobody_answers_is_declined_and_acting_needs_the_hold() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -746,7 +746,7 @@ fn smith_bags(p: &mut Play) {
 }
 
 #[test]
-fn a9_blacksmith_lists_repairs_like_the_window_and_refuses_what_the_game_does() {
+fn blacksmith_lists_repairs_like_the_window_and_refuses_what_the_game_does() {
     let _baseline = Baseline;
     // control: no holder, the game's own window opens; its X on the first row repairs it
     let mut p = ready();
@@ -863,7 +863,7 @@ fn a9_blacksmith_lists_repairs_like_the_window_and_refuses_what_the_game_does() 
 // ---- reads and the labels ----
 
 #[test]
-fn a9_the_reads_say_nothing_before_a_world_and_nothing_with_nothing_open() {
+fn the_reads_say_nothing_before_a_world_and_nothing_with_nothing_open() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -875,7 +875,7 @@ fn a9_the_reads_say_nothing_before_a_world_and_nothing_with_nothing_open() {
 }
 
 #[test]
-fn a9_the_labels_name_what_the_manifest_declares() {
+fn the_labels_name_what_the_manifest_declares() {
     let caps = |names: &[&str]| names.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
     let lines = native_a9::trading_label(&caps(&["eqoa.actions.trade_add", "eqoa.actions.trade_money", "eqoa.actions.blacksmith_repair"]));
     assert_eq!(lines, vec!["Trading: can offer items in a trade, offer coin in a trade".to_string()]);
@@ -904,7 +904,7 @@ fn sub_msgs(p: &Play, sub: u8) -> usize {
 }
 
 #[test]
-fn a9_h1_the_answering_player_ends_up_in_a_usable_trade() {
+fn h1_the_answering_player_ends_up_in_a_usable_trade() {
     let _baseline = Baseline;
     // control: with no holder the game's own Yes leaves the answerer's window started in mode 16, and it reads as open
     let mut p = ready();
@@ -974,7 +974,7 @@ fn a9_h1_the_answering_player_ends_up_in_a_usable_trade() {
 }
 
 #[test]
-fn a9_h2_a_queued_invitation_is_held_once_and_declined_for_real() {
+fn h2_a_queued_invitation_is_held_once_and_declined_for_real() {
     let _baseline = Baseline;
     let mut p = ready();
     p.duel.part.features = crate::duel::FEATURE_DUELS;
@@ -1049,7 +1049,7 @@ fn a9_h2_a_queued_invitation_is_held_once_and_declined_for_real() {
 }
 
 #[test]
-fn a9_m1_the_question_waits_for_the_servers_echo_of_our_own_change() {
+fn m1_the_question_waits_for_the_servers_echo_of_our_own_change() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -1084,7 +1084,7 @@ fn a9_m1_the_question_waits_for_the_servers_echo_of_our_own_change() {
 }
 
 #[test]
-fn a9_m2_a_standing_accept_is_taken_back_when_the_offer_changes() {
+fn m2_a_standing_accept_is_taken_back_when_the_offer_changes() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -1114,7 +1114,7 @@ fn a9_m2_a_standing_accept_is_taken_back_when_the_offer_changes() {
 }
 
 #[test]
-fn a9_the_repair_is_one_at_a_time_and_names_its_item() {
+fn the_repair_is_one_at_a_time_and_names_its_item() {
     let _baseline = Baseline;
     let mut p = ready();
     smith_bags(&mut p);
@@ -1148,7 +1148,7 @@ fn a9_the_repair_is_one_at_a_time_and_names_its_item() {
 }
 
 #[test]
-fn a9_requests_behind_a_hidden_window_are_kept_or_answered_busy_as_the_game_does() {
+fn requests_behind_a_hidden_window_are_kept_or_answered_busy_as_the_game_does() {
     let _baseline = Baseline;
     // a trade request while a wager is held: busy
     let mut p = ready();
@@ -1177,7 +1177,7 @@ fn a9_requests_behind_a_hidden_window_are_kept_or_answered_busy_as_the_game_does
 }
 
 #[test]
-fn a9_a_world_reset_ends_the_hold_at_once_and_the_refusal_is_sent_once() {
+fn a_world_reset_ends_the_hold_at_once_and_the_refusal_is_sent_once() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -1198,7 +1198,7 @@ fn a9_a_world_reset_ends_the_hold_at_once_and_the_refusal_is_sent_once() {
 }
 
 #[test]
-fn a9_the_wagers_partner_accept_is_told_and_a_held_trade_handed_back_takes_the_accept_back() {
+fn the_wagers_partner_accept_is_told_and_a_held_trade_handed_back_takes_the_accept_back() {
     let _baseline = Baseline;
     let mut p = ready();
     p.duel.part.features = crate::duel::FEATURE_DUELS;
@@ -1235,7 +1235,7 @@ fn a9_the_wagers_partner_accept_is_told_and_a_held_trade_handed_back_takes_the_a
 // ---- the second review (N1 to N3, the cheap LOWs) ----
 
 #[test]
-fn a9_n1_a_second_trade_starts_with_nothing_accepted_whatever_the_last_one_left() {
+fn n1_a_second_trade_starts_with_nothing_accepted_whatever_the_last_one_left() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -1276,7 +1276,7 @@ fn a9_n1_a_second_trade_starts_with_nothing_accepted_whatever_the_last_one_left(
 }
 
 #[test]
-fn a9_n2_a_yes_from_a_trade_ask_only_holder_puts_other_windows_away_as_the_games_yes_does() {
+fn n2_a_yes_from_a_trade_ask_only_holder_puts_other_windows_away_as_the_games_yes_does() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -1305,7 +1305,7 @@ fn a9_n2_a_yes_from_a_trade_ask_only_holder_puts_other_windows_away_as_the_games
 }
 
 #[test]
-fn a9_n3_the_opponents_coin_change_is_not_the_echo_of_ours() {
+fn n3_the_opponents_coin_change_is_not_the_echo_of_ours() {
     let _baseline = Baseline;
     let mut p = ready();
     p.duel.part.features = crate::duel::FEATURE_DUELS;
@@ -1328,7 +1328,7 @@ fn a9_n3_the_opponents_coin_change_is_not_the_echo_of_ours() {
 }
 
 #[test]
-fn a9_l_a_withdrawn_invitation_does_not_come_back_from_behind_a_hidden_trade() {
+fn l_a_withdrawn_invitation_does_not_come_back_from_behind_a_hidden_trade() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -1348,7 +1348,7 @@ fn a9_l_a_withdrawn_invitation_does_not_come_back_from_behind_a_hidden_trade() {
 }
 
 #[test]
-fn a9_l_an_unanswered_repair_at_the_games_own_smith_does_not_block_the_item_for_good() {
+fn l_an_unanswered_repair_at_the_games_own_smith_does_not_block_the_item_for_good() {
     let _baseline = Baseline;
     let mut p = ready();
     smith_bags(&mut p);
@@ -1374,7 +1374,7 @@ fn a9_l_an_unanswered_repair_at_the_games_own_smith_does_not_block_the_item_for_
 }
 
 #[test]
-fn a9_mods_review_the_item_text_the_game_shows_is_in_the_read_and_a_wager_question_says_what_happens() {
+fn mods_review_the_item_text_the_game_shows_is_in_the_read_and_a_wager_question_says_what_happens() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);
@@ -1400,7 +1400,7 @@ fn a9_mods_review_the_item_text_the_game_shows_is_in_the_read_and_a_wager_questi
 }
 
 #[test]
-fn a9_the_item_text_of_the_two_sides_is_not_shared_by_a_bag_key() {
+fn the_item_text_of_the_two_sides_is_not_shared_by_a_bag_key() {
     let _baseline = Baseline;
     let mut p = ready();
     bags(&mut p);

@@ -106,7 +106,7 @@ fn frames(host: &Host, bridge: &Bridge, context: &mut Context, n: usize) -> usiz
 }
 
 #[test]
-fn a3_frames_mod_ships_off_and_declares_exactly_the_actions_it_calls() {
+fn frames_mod_ships_off_and_declares_exactly_the_actions_it_calls() {
     let manifest = manifest();
     assert_eq!(manifest["enabled"], false, "bundled demo mods start off");
     assert_eq!(manifest["id"], "eqoa_frames");
@@ -145,7 +145,7 @@ fn a3_frames_mod_ships_off_and_declares_exactly_the_actions_it_calls() {
 }
 
 #[test]
-fn a3_frames_mod_loads_draws_and_raises_no_diagnostic_and_a_mod_that_is_not_run_draws_nothing() {
+fn frames_mod_loads_draws_and_raises_no_diagnostic_and_a_mod_that_is_not_run_draws_nothing() {
     fixture();
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
@@ -166,7 +166,7 @@ fn a3_frames_mod_loads_draws_and_raises_no_diagnostic_and_a_mod_that_is_not_run_
 }
 
 #[test]
-fn a3_frames_mod_draws_a_target_whose_consider_code_the_client_does_not_know() {
+fn frames_mod_draws_a_target_whose_consider_code_the_client_does_not_know() {
     fixture();
     // the server's second byte is outside the six colours: `consider` has a code and no name or colour
     crate::modhost::api::frames::set_target(0xA3, || json!({"id": 8193, "title": null, "guild": null, "consider": {"code": 9}}));
@@ -185,7 +185,7 @@ fn a3_frames_mod_draws_a_target_whose_consider_code_the_client_does_not_know() {
 }
 
 #[test]
-fn a3_frames_mod_keeps_drawing_when_the_server_sends_no_buff_window_and_when_nothing_is_targeted() {
+fn frames_mod_keeps_drawing_when_the_server_sends_no_buff_window_and_when_nothing_is_targeted() {
     fixture();
     // no buff window, no pet strip, no target, no pet
     crate::modhost::api::frames::sync_buffs(false, 0, Vec::new);
@@ -286,7 +286,7 @@ fn invite_offered(target_id: u64, kind: &str, member: bool) -> bool {
 }
 
 #[test]
-fn a3_frames_mod_offers_invite_only_for_another_player_outside_the_group() {
+fn frames_mod_offers_invite_only_for_another_player_outside_the_group() {
     // control: another player outside the group gets the button, and clicking it queues the invite
     assert!(invite_offered(8193, "player", false), "a player outside the group can be invited");
     // and these do not: a monster, yourself, and someone already in your group
@@ -303,7 +303,7 @@ fn tip_at(host: &Host, bridge: &Bridge, context: &mut Context, at: [f32; 2]) -> 
 }
 
 #[test]
-fn a3_frames_mod_shows_an_effects_tip_only_while_the_pointer_is_on_an_effect() {
+fn frames_mod_shows_an_effects_tip_only_while_the_pointer_is_on_an_effect() {
     fixture();
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
@@ -364,7 +364,7 @@ fn content_height(name: &std::ffi::CStr) -> f32 {
 /// pet line. Negative control: with the pet's effect in the list and no section the window is shorter than when the
 /// same effect is in the section (a server with no pet lines in its list), and the old code made it taller than both.
 #[test]
-fn a3_frames_mod_shows_each_pet_effect_once() {
+fn frames_mod_shows_each_pet_effect_once() {
     let name = c"Effects";
     // the list holds the player's Dark Ward and the pet's Plague, and the pet strip names Rage as well
     fixture();
@@ -398,7 +398,7 @@ fn a3_frames_mod_shows_each_pet_effect_once() {
 /// once each, whether they came in the buff list (`whose` 1) or from the pet strip. Negative control: the old window drew
 /// a pet line of the list as a "Pet:" button and no section, which is a different height from the section's lines.
 #[test]
-fn a3_frames_mod_shows_the_pets_effects_as_the_dimmer_pet_section_never_as_buttons() {
+fn frames_mod_shows_the_pets_effects_as_the_dimmer_pet_section_never_as_buttons() {
     let name = c"Effects";
     let own = || vec![BuffLine { whose: 0, id: 9304, icon: 11, removable: true, name: "Dark Ward".into(), ends_tick: Some(1800), description: None }];
     let plague = || BuffLine { whose: 1, id: 77, icon: 12, removable: false, name: "Plague".into(), ends_tick: None, description: None };
@@ -542,7 +542,7 @@ fn probe_cells(host: &Host) -> Vec<(String, String, f64, f64, f64, bool, bool, S
 }
 
 #[test]
-fn owner1126_effects_window_draws_one_icon_per_effect_with_the_short_time_wrapped_at_the_width() {
+fn effects_window_draws_one_icon_per_effect_with_the_short_time_wrapped_at_the_width() {
     effects_fixture(9);
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
@@ -580,7 +580,7 @@ fn owner1126_effects_window_draws_one_icon_per_effect_with_the_short_time_wrappe
 }
 
 #[test]
-fn owner1126_effects_icons_name_the_effect_on_hover_and_only_a_removable_one_comes_off_on_a_click() {
+fn effects_icons_name_the_effect_on_hover_and_only_a_removable_one_comes_off_on_a_click() {
     effects_fixture(4);
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();

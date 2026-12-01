@@ -21,14 +21,14 @@ use serde_json::json;
 const ID: &str = "eqoa_character";
 
 #[test]
-fn a5_character_opens_on_shift_c_draws_and_closes_every_way_it_should() {
+fn character_opens_on_shift_c_draws_and_closes_every_way_it_should() {
     run(ID, "c", "shift+c", "trainer");
 }
 
 /// Shift+C is free: no game row, macro or other mod has it (a game key always wins and would leave the row empty).
 /// Controls: plain C is the game's (chat history), so a mod default on it gets an empty row.
 #[test]
-fn a5_character_default_key_is_free_on_the_controls_page() {
+fn character_default_key_is_free_on_the_controls_page() {
     use crate::modhost::controls as bindpage;
     bindpage::reset_in_memory();
     let main = std::fs::read_to_string(crate::modhost::window_mods_tests::root(ID).join("main.lua")).unwrap();
@@ -51,7 +51,7 @@ fn discovered() -> crate::modhost::vm::discovery::DiscoveredAddon {
 /// What Mods & Addons says before the mod is enabled: what it provides, which steps ask first, and what it asks of
 /// the server on its own. Control: a mod that declares none of these says none of them.
 #[test]
-fn a5_mods_and_addons_says_what_the_character_mod_can_do() {
+fn mods_and_addons_says_what_the_character_mod_can_do() {
     let lines = crate::modhost::overlay::disclosure_lines(&discovered());
     assert!(lines.contains(&"Provides: Character window (Shift+C)".to_string()), "{lines:?}");
     assert!(
@@ -158,7 +158,7 @@ fn points_asked() -> Vec<[i32; 7]> {
 /// Placing points and Train: the stat stops at the points held and at its cap; Train asks for exactly what was placed
 /// and only once something is placed. Controls: no Train control before a point is placed; a stat at its cap takes none.
 #[test]
-fn a5_character_places_points_and_trains_what_was_placed() {
+fn character_places_points_and_trains_what_was_placed() {
     let mut w = window();
     w.open();
     assert!(w.find("Train").is_none(), "nothing placed: no Train button");
@@ -177,7 +177,7 @@ fn a5_character_places_points_and_trains_what_was_placed() {
 
 /// The cap: a stat at its cap takes no point. Control: the stat one below its cap takes one.
 #[test]
-fn a5_character_a_stat_at_its_cap_takes_no_point() {
+fn character_a_stat_at_its_cap_takes_no_point() {
     let mut w = window();
     native_a3::set_training(Some((5, 100, [51, 100, 100, 100, 100, 100, 100])));
     w.open();
@@ -193,7 +193,7 @@ fn a5_character_a_stat_at_its_cap_takes_no_point() {
 /// Controls: the session is gone after leaving the tab; Buy is not offered for an owned skill, Refund not for one that
 /// is not owned, and neither before the skill has been read.
 #[test]
-fn a5_character_masteries_tab_holds_a_session_and_buys_and_refunds() {
+fn character_masteries_tab_holds_a_session_and_buys_and_refunds() {
     let mut w = window();
     CORE.with(|c| {
         c.borrow_mut().view.mastery_skills =
@@ -236,7 +236,7 @@ fn a5_character_masteries_tab_holds_a_session_and_buys_and_refunds() {
 /// shows it. Negative control: before the list, no skill row exists; the old code cached the empty answer and
 /// kept waiting for ever (the rows never appeared).
 #[test]
-fn a5_character_masteries_tab_picks_up_a_list_that_arrives_between_frames() {
+fn character_masteries_tab_picks_up_a_list_that_arrives_between_frames() {
     let mut w = window();
     w.open();
     assert!(w.tap("tab:masteries"));
@@ -251,7 +251,7 @@ fn a5_character_masteries_tab_picks_up_a_list_that_arrives_between_frames() {
 /// A skill turns known (the server's sub-op 7 changes no counter, so no `mastery.changed`): Buy is offered without a tab
 /// switch. Negative control: while it is not known, Buy is not offered, and it stays so until the read changes.
 #[test]
-fn a5_character_a_skill_turning_known_is_picked_up_without_a_tab_switch() {
+fn character_a_skill_turning_known_is_picked_up_without_a_tab_switch() {
     let mut w = window();
     CORE.with(|c| c.borrow_mut().view.mastery_skills = Some(vec![skill(3, "Locked", false, false, 1)]));
     w.open();
@@ -268,7 +268,7 @@ fn a5_character_a_skill_turning_known_is_picked_up_without_a_tab_switch() {
 /// Closing the window closes the Class Mastery session with it, and the client ending the window's session closes
 /// the mod's window. Control: the session was open just before.
 #[test]
-fn a5_character_closing_ends_every_session() {
+fn character_closing_ends_every_session() {
     let mut w = window();
     w.open();
     assert!(w.tap("tab:masteries"));
@@ -293,7 +293,7 @@ fn page<S: ToString>(n: i32, pages: i32, entries: &[(S, i32)]) -> serde_json::Va
 /// The Factions tab asks for the first page on entering, shows what arrives and pages with its buttons; the Combat tab
 /// asks for the record. Controls: no Previous on the first page, no Next on the last; no list before the reply.
 #[test]
-fn a5_character_factions_and_combat_tabs_ask_and_show() {
+fn character_factions_and_combat_tabs_ask_and_show() {
     let mut w = window();
     w.open();
     assert!(w.tap("tab:factions"));
@@ -328,7 +328,7 @@ fn a5_character_factions_and_combat_tabs_ask_and_show() {
 /// line. The button now waits for the server like the game's window, and comes back when the answer is in.
 /// Negative control: with nothing awaited the same skill offers Buy.
 #[test]
-fn a5_character_buy_waits_while_the_servers_last_answer_is_awaited() {
+fn character_buy_waits_while_the_servers_last_answer_is_awaited() {
     let mut w = window();
     CORE.with(|c| c.borrow_mut().view.mastery_skills = Some(vec![skill(1, "Ironhide", true, false, 1)]));
     w.open();
@@ -352,7 +352,7 @@ fn a5_character_buy_waits_while_the_servers_last_answer_is_awaited() {
 /// a test in play: the skill's detail line and the red status line ran off the window. They wrap over two lines now.
 /// Negative control: the same ordinary sentences, cut to one line, were cut (this test failed with one line).
 #[test]
-fn a5_character_masteries_detail_and_status_lines_wrap_inside_the_window() {
+fn character_masteries_detail_and_status_lines_wrap_inside_the_window() {
     let mut w = window();
     CORE.with(|c| {
         let mut c = c.borrow_mut();
@@ -388,7 +388,7 @@ fn a5_character_masteries_detail_and_status_lines_wrap_inside_the_window() {
 /// server may send (the lists scroll). Controls: the same data really was too long for the lines (texts were cut); a
 /// normal name is not cut; and the check itself fails for a text drawn outside the window.
 #[test]
-fn a5_character_no_text_exceeds_the_window_on_any_tab() {
+fn character_no_text_exceeds_the_window_on_any_tab() {
     let long = "Very Long Faction Name That Keeps Going And Going Past Any Sensible Column Width Indeed";
     let mut w = window();
     CORE.with(|c| {

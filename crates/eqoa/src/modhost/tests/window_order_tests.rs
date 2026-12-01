@@ -81,7 +81,7 @@ fn wo_setup(settle_first: bool) -> (Context, Mod) {
 /// it, and the button of the client's window under it is not pressed. Control (the order the runtime used before): the same
 /// click also pressed the client's button.
 #[test]
-fn owner1127h_a_click_on_a_mod_window_in_front_of_mods_and_addons_does_not_press_what_is_behind() {
+fn a_click_on_a_mod_window_in_front_of_mods_and_addons_does_not_press_what_is_behind() {
     for settle_first in [true, false] {
         let (mut context, book) = wo_setup(settle_first);
         let rb = rect(book.vm);
@@ -99,7 +99,7 @@ fn owner1127h_a_click_on_a_mod_window_in_front_of_mods_and_addons_does_not_press
 /// The reverse: the player brings the client's window to the front (a click on it where the Spellbook does not cover it),
 /// then clicks where the two overlap: the client's button is pressed and the Spellbook, behind, hears nothing.
 #[test]
-fn owner1127h_with_mods_and_addons_in_front_a_click_is_its_alone() {
+fn with_mods_and_addons_in_front_a_click_is_its_alone() {
     let (mut context, book) = wo_setup(true);
     let rb = rect(book.vm);
     let off = find_point(|x, y| inside(&WO_BUTTON, x, y) && !inside(&rb, x, y));
@@ -116,7 +116,7 @@ fn owner1127h_with_mods_and_addons_in_front_a_click_is_its_alone() {
 /// the tests above drive the order the player gets. Negative control: before, `render_managed` called `controls(...)` (Mods &
 /// Addons) before `with_question_on_top` settled the pointer.
 #[test]
-fn owner1127h_the_runtime_builds_mods_and_addons_after_the_pointer_is_settled() {
+fn the_runtime_builds_mods_and_addons_after_the_pointer_is_settled() {
     let src = include_str!("../overlay.rs").replace("\r\n", "\n");
     let start = src.find("fn render_managed(").expect("render_managed");
     let body = &src[start..start + src[start..].find("\nfn ").unwrap_or(src.len() - start)];

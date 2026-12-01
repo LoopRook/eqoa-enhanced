@@ -37,7 +37,7 @@ bytes whichever build wrote it. Printed to a terminal it also names the compiled
 client version and the `EQOA_BUILD_COMMIT` stamp (or says it is unstamped). After changing the API, rebuild the
 client, rerun both `--out` commands above, and commit both files.
 
-`round7b_support_table_matches_the_running_client` regenerates the reference
+`support_table_matches_the_running_client` regenerates the reference
 through the same installers and compares every capability and the Markdown
 layout. It retains the committed generation metadata during comparison: another
 date or build stamp alone does not change the API. The Windows snapshot is not
@@ -59,7 +59,7 @@ python tools/run_gates.py [options]
 
 1. `round`: `cargo test --locked -p eqoa --bin eqoa -- <filters> --test-threads=1 --nocapture` (filters from `--filter`; step skipped when no filter is provided).
 2. `addons`: `cargo test --locked -p eqoa --bin eqoa modhost:: -- --test-threads=1 --nocapture`.
-3. `full`: `cargo test --locked -p eqoa --bin eqoa -- --test-threads=1 --nocapture --skip round4_ --skip frame_time --skip benchmark --skip scrollback_10000 --skip measure` (extended via `--extra-skip`).
+3. `full`: `cargo test --locked -p eqoa --bin eqoa -- --test-threads=1 --nocapture --skip <each heavy host test, `HEAVY_HOST_TESTS` in `tools/run_gates.py`> --skip frame_time --skip benchmark --skip scrollback_10000 --skip measure` (extended via `--extra-skip`).
 4. `wasm`: `cargo check --locked -p eqoa --target wasm32-unknown-unknown`.
 5. `footprint`: `python tools/check_fork_footprint.py --base <reviewed_base>`.
 6. `paths`: `python -X utf8 tools/check_no_local_paths.py`.
@@ -116,7 +116,7 @@ The cost: the first cargo step after another worktree built recompiles the works
 
 `docs/modding/eqoa-1-frozen.json` lists every `supported` path (names only). It is separate from the regenerated `eqoa-1-surface.json`, so regenerating the reference never
 moves it. Test `eqoa1_frozen_surface_only_grows` (needs a graphics adapter, like
-`round7b_support_table_matches_the_running_client`; it prints a SKIP only where that one does) fails when a
+`support_table_matches_the_running_client`; it prints a SKIP only where that one does) fails when a
 recorded path is removed or drops below `supported`; additions pass (a frozen leaf may gain children). The
 failure names the path with its before and after status.
 
@@ -126,9 +126,9 @@ no longer emitted; a changed argument or return shape; names whose status comes 
 registration (the Forge and UiForge layers, `ImGui.*`/`eqoa.imgui.*`, `bit.*`, and the hand check in
 `annotate_host` in `native.rs`; round 7 H handles status-follows-registration). The freeze rests on three
 things: this guard for names; the round 7C tests for fields and events
-(`round7c_play_records_match_declared_fields`, `round7c_supported_event_inventory_has_fixture_coverage`,
-`round7c_host_service_events_reach_lua_from_their_producers`, `round7c_world_events_come_from_play_changes`,
-`round7c_item_records_and_window_events_use_projected_native_state`); and the spec plus reviews for shapes and
+(`play_records_match_declared_fields`, `supported_event_inventory_has_fixture_coverage`,
+`host_service_events_reach_lua_from_their_producers`, `world_events_come_from_play_changes`,
+`item_records_and_window_events_use_projected_native_state`); and the spec plus reviews for shapes and
 meanings.
 
 When the surface grows, regenerate `eqoa-1-surface.json` (above), then add the new names:

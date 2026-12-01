@@ -43,7 +43,7 @@ fn host_with(id: &str, caps: &[&str], replaces: &[&str]) -> Host {
 const TAKEOVER: &[&str] = &["eqoa.windows.takeover", "eqoa.windows.session", "eqoa.events.on"];
 
 #[test]
-fn a6_start_menu_and_chat_entry_are_held_whole_and_declared() {
+fn start_menu_and_chat_entry_are_held_whole_and_declared() {
     fresh();
     let h = host_with("holder", TAKEOVER, &["start_menu", "chat_entry"]);
     h.execute(
@@ -82,7 +82,7 @@ fn a6_start_menu_and_chat_entry_are_held_whole_and_declared() {
 }
 
 #[test]
-fn a6_a_mod_cannot_open_these_two_itself() {
+fn a_mod_cannot_open_these_two_itself() {
     fresh();
     let h = host_with("opener", &["eqoa.windows.session"], &[]);
     h.execute(
@@ -97,7 +97,7 @@ fn a6_a_mod_cannot_open_these_two_itself() {
 }
 
 #[test]
-fn a6_a_client_session_carries_its_data_and_changes_are_told() {
+fn a_client_session_carries_its_data_and_changes_are_told() {
     fresh();
     let h = host_with("reader", TAKEOVER, &["start_menu"]);
     h.execute("log = {}; eqoa.events.on('windows.session', function(e) log[#log + 1] = e.data.phase .. ':' .. e.data.kind .. ':' .. e.data.revision end)").unwrap();
@@ -130,7 +130,7 @@ fn a6_a_client_session_carries_its_data_and_changes_are_told() {
 }
 
 #[test]
-fn a6_chat_reads() {
+fn chat_reads() {
     fresh();
     let h = host_with("reader", &["eqoa.events.on"], &[]);
     h.execute("local t, e = eqoa.chat.tabs(); assert(t == nil and e.code == 'not_in_world', e and e.code); local r, e2 = eqoa.chat.reply_to(); assert(r == nil and e2.code == 'not_in_world')").unwrap();
@@ -153,7 +153,7 @@ fn a6_chat_reads() {
 }
 
 #[test]
-fn a6_a_chat_message_says_what_kind_of_line_it_is() {
+fn a_chat_message_says_what_kind_of_line_it_is() {
     fresh();
     let h = host_with("reader", &["eqoa.events.on"], &[]);
     for (text, color) in [
@@ -176,7 +176,7 @@ fn a6_a_chat_message_says_what_kind_of_line_it_is() {
 }
 
 #[test]
-fn a6_chat_line_checks_its_arguments() {
+fn chat_line_checks_its_arguments() {
     fresh();
     let h = host_with("sender", &["eqoa.actions.chat", "eqoa.actions.command"], &[]);
     h.execute(
@@ -239,7 +239,7 @@ fn a6_chat_line_checks_its_arguments() {
 }
 
 #[test]
-fn a6_set_channel_and_open_link_and_menu_command_need_their_own_capability() {
+fn set_channel_and_open_link_and_menu_command_need_their_own_capability() {
     fresh();
     let none = host_with("none", &["eqoa.actions.chat"], &[]);
     none.execute(
@@ -387,7 +387,7 @@ fn ships(id: &str) {
 }
 
 #[test]
-fn a6_start_menu_mod_shows_the_session_and_runs_a_command_on_the_keys() {
+fn start_menu_mod_shows_the_session_and_runs_a_command_on_the_keys() {
     fresh();
     ships("eqoa_start_menu");
     let mut context = context();
@@ -442,7 +442,7 @@ fn a6_start_menu_mod_shows_the_session_and_runs_a_command_on_the_keys() {
 }
 
 #[test]
-fn a6_chat_mod_has_all_and_a_tab_per_style_and_sends_on_the_picked_channel() {
+fn chat_mod_has_all_and_a_tab_per_style_and_sends_on_the_picked_channel() {
     fresh();
     ships("eqoa_chat");
     let mut context = context();
@@ -513,7 +513,7 @@ fn a6_chat_mod_has_all_and_a_tab_per_style_and_sends_on_the_picked_channel() {
 /// Negative controls: a press and drag on the lines moves nothing; the window starts where it always did; a size is
 /// clamped to the smallest.
 #[test]
-fn a6_chat_window_moves_and_sizes_with_the_pointer_and_keeps_its_place() {
+fn chat_window_moves_and_sizes_with_the_pointer_and_keeps_its_place() {
     use crate::modhost::api::settings as native_settings;
     use crate::modhost::ui::pointer as pointer_api;
     use std::{cell::RefCell, rc::Rc};
@@ -616,7 +616,7 @@ fn a6_chat_window_moves_and_sizes_with_the_pointer_and_keeps_its_place() {
 /// Negative controls are inline: a left click opens no menu, All has no Delete or style rows, the first tab's Move left
 /// is off, Escape drops a rename, a new tab shows nothing while All shows the lines, no Mine or Notices view exists.
 #[test]
-fn a6_chat_tabs_are_edited_inside_the_window_and_kept() {
+fn chat_tabs_are_edited_inside_the_window_and_kept() {
     use crate::modhost::api::settings as native_settings;
     use crate::modhost::ui::pointer as pointer_api;
     use std::{cell::RefCell, rc::Rc};
@@ -872,7 +872,7 @@ fn probe_str(host: &Host, code: &str) -> String {
 /// mod's (`wants_key_capture`); when it ends they are the game's again.
 /// Negative control: with the old Lua the capture is gone after a second of waiting (the first assertion) and nothing typed arrives.
 #[test]
-fn a6_chat_rename_takes_the_typed_keys_for_longer_than_a_second_and_holds_the_hot_keys() {
+fn chat_rename_takes_the_typed_keys_for_longer_than_a_second_and_holds_the_hot_keys() {
     let (host, bridge, mut context, _vm) = loaded();
     tick_n(&host, &bridge, &mut context, 3);
     host.execute("chat_probe.state.w = 640").unwrap();
@@ -928,7 +928,7 @@ fn open_line(host: &Host, bridge: &Bridge, context: &mut Context, vm: u64, text:
 /// keeps going into the line; a line opened by T or Shift+T ("/tell ") takes the keys at once, even a second later.
 /// Negative control: before, "/g" sent a command and closed the line, and the capture lapsed after a second.
 #[test]
-fn a6_chat_line_keeps_taking_keys_after_a_channel_change_and_for_a_tell() {
+fn chat_line_keeps_taking_keys_after_a_channel_change_and_for_a_tell() {
     let (host, bridge, mut context, vm) = loaded();
     tick_n(&host, &bridge, &mut context, 3);
     let state = |code: &str| probe_str(&host, &format!("chat_probe.state.{code}"));
@@ -1005,7 +1005,7 @@ fn a6_chat_line_keeps_taking_keys_after_a_channel_change_and_for_a_tell() {
 /// chat lines that are combat too. Negative controls: before any hit the tab is empty; someone else's hit is not shown;
 /// All does not show the combat log.
 #[test]
-fn a6_chat_combat_tab_shows_the_hits_the_game_tells_the_client_of() {
+fn chat_combat_tab_shows_the_hits_the_game_tells_the_client_of() {
     let (host, bridge, mut context, _vm) = loaded();
     CORE.with(|c| {
         let mut c = c.borrow_mut();
@@ -1058,7 +1058,7 @@ fn a6_chat_combat_tab_shows_the_hits_the_game_tells_the_client_of() {
 /// `from_merc`). Negative control: the run against
 /// the old mod (git stash of `bundled-mods/eqoa_chat/main.lua`) fails with the merc's lines written as "You".
 #[test]
-fn a6_chat_combat_tab_does_not_write_a_mercs_or_pets_hit_as_yours() {
+fn chat_combat_tab_does_not_write_a_mercs_or_pets_hit_as_yours() {
     let (host, bridge, mut context, _vm) = loaded();
     CORE.with(|c| {
         let mut c = c.borrow_mut();
@@ -1106,7 +1106,7 @@ fn a6_chat_combat_tab_does_not_write_a_mercs_or_pets_hit_as_yours() {
 /// still named, and against the old mod (`by_player ~= false`) the unknown lines read "You hit ..." (the git stash of
 /// `bundled-mods/eqoa_chat/main.lua` run fails on the first line).
 #[test]
-fn a6_chat_combat_tab_does_not_say_you_when_it_cannot_tell() {
+fn chat_combat_tab_does_not_say_you_when_it_cannot_tell() {
     let (host, bridge, mut context, _vm) = loaded();
     CORE.with(|c| {
         let mut c = c.borrow_mut();
@@ -1147,7 +1147,7 @@ fn a6_chat_combat_tab_does_not_say_you_when_it_cannot_tell() {
 /// the merc bits reads as the mercenary's; a heal the server sends without a tag is "Your side". Negative control: the
 /// old mod writes "Your pet hits Gnoll for 9." for the first line (git stash of `bundled-mods/eqoa_chat/main.lua`).
 #[test]
-fn a6_chat_combat_tab_says_your_pet_only_while_the_player_has_one() {
+fn chat_combat_tab_says_your_pet_only_while_the_player_has_one() {
     let (host, bridge, mut context, _vm) = loaded();
     CORE.with(|c| {
         let mut c = c.borrow_mut();
@@ -1187,7 +1187,7 @@ fn a6_chat_combat_tab_says_your_pet_only_while_the_player_has_one() {
 }
 
 #[test]
-fn a6_chat_mod_tabs_are_all_plus_one_per_style_or_the_players_own() {
+fn chat_mod_tabs_are_all_plus_one_per_style_or_the_players_own() {
     fresh();
     let source = std::fs::read_to_string(root("eqoa_chat").join("main.lua")).unwrap();
     for needle in ["id = \"all\"", "STYLE_LABELS", "eqoa.chat.tabs()"] {
@@ -1202,7 +1202,7 @@ fn a6_chat_mod_tabs_are_all_plus_one_per_style_or_the_players_own() {
 }
 
 #[test]
-fn a6_a_failing_handler_releases_its_windows_and_is_told_they_closed() {
+fn a_failing_handler_releases_its_windows_and_is_told_they_closed() {
     fresh();
     let h = host_with("faulty", TAKEOVER, &["start_menu", "chat_entry"]);
     let other = host_with("steady", TAKEOVER, &["raid_ready"]);
@@ -1250,7 +1250,7 @@ include!("chat_hud_scale_tests.rs");
 /// limit), and the mod never asks for the clipboard. Control: a plain V types the letter. Negative control: without the paste
 /// handling Ctrl+V types the letter "v" and nothing is pasted.
 #[test]
-fn a6_chat_line_takes_a_paste_as_typed_text() {
+fn chat_line_takes_a_paste_as_typed_text() {
     let (host, bridge, mut context, vm) = loaded();
     tick_n(&host, &bridge, &mut context, 3);
     let state = |code: &str| probe_str(&host, &format!("chat_probe.state.{code}"));
@@ -1310,7 +1310,7 @@ fn ctrl_v(host: &Host) {
 /// paste key was pressed. Another mod that listens to `input.key` is told of the key (as it is of every typed key) but never
 /// of the text. Negative control: with the text told to every mod (`emit` for `emit_to`) the listener hears it.
 #[test]
-fn a6_a_paste_reaches_only_the_mod_that_held_the_text_capture() {
+fn a_paste_reaches_only_the_mod_that_held_the_text_capture() {
     let (host, bridge, mut context, vm) = loaded();
     tick_n(&host, &bridge, &mut context, 3);
     let other = listener();
@@ -1331,7 +1331,7 @@ fn a6_a_paste_reaches_only_the_mod_that_held_the_text_capture() {
 /// Point 1: the capture changed hands before the clipboard answered: nobody gets the text. And the world changing does
 /// the same. Negative control: without the check the new holder gets it.
 #[test]
-fn a6_a_paste_is_dropped_when_the_capture_has_moved_on_or_the_world_changed() {
+fn a_paste_is_dropped_when_the_capture_has_moved_on_or_the_world_changed() {
     let (host, bridge, mut context, vm) = loaded();
     tick_n(&host, &bridge, &mut context, 3);
     let other = listener();
@@ -1373,7 +1373,7 @@ fn a6_a_paste_is_dropped_when_the_capture_has_moved_on_or_the_world_changed() {
 /// way); only one read is in flight at a time; AltGr+V is a letter, not a paste.
 /// Negative controls: reading on every press (the second text is taken), and AltGr taken for Ctrl.
 #[test]
-fn a6_a_paste_needs_a_text_entry_one_read_at_a_time_and_not_altgr() {
+fn a_paste_needs_a_text_entry_one_read_at_a_time_and_not_altgr() {
     let (host, bridge, mut context, vm) = loaded();
     tick_n(&host, &bridge, &mut context, 3);
     let state = |code: &str| probe_str(&host, &format!("chat_probe.state.{code}"));
@@ -1418,7 +1418,7 @@ fn a6_a_paste_needs_a_text_entry_one_read_at_a_time_and_not_altgr() {
 /// Point 2: what a paste lets through is what typing does: everything but control characters, line breaks and tabs as a
 /// space, at most 4096 characters. Negative control: the game's own boxes' filter drops the accents and symbols.
 #[test]
-fn a6_a_paste_keeps_what_typing_keeps() {
+fn a_paste_keeps_what_typing_keeps() {
     assert_eq!(crate::modhost::ui::input::paste_text_for_test("a\r\nb\rc\nd\te\u{7}f\u{2028}g\u{7f}"), "a b c d ef g");
     assert_eq!(crate::modhost::ui::input::paste_text_for_test("caf\u{e9} & $ ^ < > [ ] { } \\ | ` \u{65e5}"), "caf\u{e9} & $ ^ < > [ ] { } \\ | ` \u{65e5}");
     assert_eq!(crate::modhost::ui::input::paste_text_for_test(&"x".repeat(5000)).chars().count(), 4096);
@@ -1432,7 +1432,7 @@ fn a6_a_paste_keeps_what_typing_keeps() {
 /// name, tags left out, nil where no player speaks. Negative control: a line observed with no speaker carries none, and so
 /// does a creature's (the game dropped it), so the field follows the game's reading and not the text alone.
 #[test]
-fn a6_a_chat_message_names_the_player_who_spoke_as_the_games_chat_reads_it() {
+fn a_chat_message_names_the_player_who_spoke_as_the_games_chat_reads_it() {
     fresh();
     let h = host_with("reader", &["eqoa.events.on"], &[]);
     let white = [1.0f32; 4];
@@ -1474,7 +1474,7 @@ fn a6_a_chat_message_names_the_player_who_spoke_as_the_games_chat_reads_it() {
 /// `open_chat_line` needs its own capability and checks its text; a valid call is queued and sends nothing.
 /// Negative control: a call with the capability and a good text is queued (the refusals are not a broken action).
 #[test]
-fn a6_open_chat_line_checks_its_text_and_needs_its_capability() {
+fn open_chat_line_checks_its_text_and_needs_its_capability() {
     fresh();
     let none = host_with("none", &["eqoa.actions.chat", "eqoa.actions.command"], &[]);
     none.execute("local r, e = eqoa.actions.open_chat_line('/tell Ann '); assert(r == nil and e.code == 'permission_denied', e and e.code)").unwrap();
@@ -1520,7 +1520,7 @@ fn a6_open_chat_line_checks_its_text_and_needs_its_capability() {
 /// `/tell Name `. Negative controls: a creature's line (no sender) and a system line are no place to click; a click beside
 /// the name and a right click on it ask for nothing; with the line already open and holding text, a click replaces nothing.
 #[test]
-fn a6_chat_mod_opens_a_tell_on_a_click_on_a_players_name_and_on_nothing_else() {
+fn chat_mod_opens_a_tell_on_a_click_on_a_players_name_and_on_nothing_else() {
     use crate::modhost::ui::pointer as pointer_api;
     let (host, bridge, mut context, vm) = loaded();
     let white = [1.0f32; 4];

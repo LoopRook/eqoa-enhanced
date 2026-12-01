@@ -159,7 +159,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a3_the_label_names_each_new_action_the_mod_declares_and_none_it_does_not() {
+    fn the_label_names_each_new_action_the_mod_declares_and_none_it_does_not() {
         let label = crate::modhost::overlay::autonomous_action_label(&[
             "eqoa.actions.group_invite".to_string(),
             "eqoa.actions.pet_attack".to_string(),

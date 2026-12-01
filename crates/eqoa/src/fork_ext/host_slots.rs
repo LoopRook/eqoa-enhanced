@@ -23,6 +23,7 @@ pub(crate) fn slots() {
         legacy_keys: LEGACY_KEYS,
         keys_taken: KEYS_TAKEN,
         scene_report,
+        hud_right_side_names: &["stats_box"],
         #[cfg(test)]
         update_notes: "FORK-UPDATE-NOTES.md",
     });
@@ -49,7 +50,7 @@ const LEGACY_KEYS: &[(&str, &str)] = &[
 /// (F4 is the Stat Window): Map Search's "Clear map guide" has none now.
 const KEYS_TAKEN: &[(&str, &str, &str)] = &[("eqoa_map_search", "clear", "f4")];
 
-/// The bundled Bag Viewer's rendered loot log, for the local scene runner (`EQOA_SCENE_BAG_LOG=1`).
+/// The bundled Bag Viewer's rendered loot log, for the local scene runner (the host's `EQOA_SCENE_LOG=1`).
 fn scene_report(lua_of: &dyn Fn(&str) -> Option<mlua::Lua>) {
     let Some(lua) = lua_of("eqoa_bag_viewer") else { return };
     let log = (|| -> mlua::Result<mlua::Table> {
@@ -279,5 +280,22 @@ mod tests {
         // control: the neutral slots list none of them
         let _empty = Scoped::new(NEUTRAL);
         assert!(build_slots::toggles().is_empty() && build_slots::legacy_keys().is_empty() && build_slots::keys_taken().is_empty());
+    }
+
+    /// The build answers `hud.visible('stats_box')` as the HUD's right side being up, as `plain_play`; the host alone does not
+    /// know the name (the control: neutral slots answer false for it, and still true for `plain_play`).
+    #[test]
+    fn this_build_names_the_right_side_of_the_hud_stats_box() {
+        use crate::modhost::ui::hud_layout::{hud_element_visible as visible, set_hud_state};
+        crate::hideui::show();
+        set_hud_state(true, true, false, 0, 0);
+        super::slots();
+        assert!(visible("stats_box") && visible("plain_play"));
+        set_hud_state(false, true, false, 0, 0);
+        assert!(!visible("stats_box") && !visible("plain_play"), "down with the right side");
+        set_hud_state(true, true, false, 0, 0);
+        let _empty = Scoped::new(NEUTRAL);
+        assert!(!visible("stats_box"), "control: the host alone does not know the name");
+        assert!(visible("plain_play"));
     }
 }

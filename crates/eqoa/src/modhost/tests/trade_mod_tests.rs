@@ -106,7 +106,7 @@ fn open_state(accepted_mine: bool) -> serde_json::Value {
 // ---- manifests, labels, packaging ----
 
 #[test]
-fn a9_mods_trade_ships_off_declares_what_it_uses_and_says_what_it_can_do() {
+fn mods_trade_ships_off_declares_what_it_uses_and_says_what_it_can_do() {
     fixture();
     let m = manifest(TRADE);
     assert_eq!(m["enabled"], false, "eqoa_trade must ship off");
@@ -149,7 +149,7 @@ fn a9_mods_trade_ships_off_declares_what_it_uses_and_says_what_it_can_do() {
 // ---- the Trade mod ----
 
 #[test]
-fn a9_trade_mod_holds_the_windows_only_while_on_and_a_request_is_answered_with_one_click() {
+fn trade_mod_holds_the_windows_only_while_on_and_a_request_is_answered_with_one_click() {
     // control: before the mod runs, nothing is held (the game's windows are the game's)
     fixture();
     for k in TakeoverKind::A9 {
@@ -199,7 +199,7 @@ fn a9_trade_mod_holds_the_windows_only_while_on_and_a_request_is_answered_with_o
 }
 
 #[test]
-fn a9_trade_mod_draws_the_answering_players_open_trade_and_never_accepts_by_itself() {
+fn trade_mod_draws_the_answering_players_open_trade_and_never_accepts_by_itself() {
     let (host, bridge, mut ctx, vm) = start(TRADE);
     // the answering player's trade (initiated: false), long names, three bag rows, one of them worn
     crate::modhost::api::trade::publish(View::Trade, Some(open_state(false)), None);
@@ -241,7 +241,7 @@ fn a9_trade_mod_draws_the_answering_players_open_trade_and_never_accepts_by_itse
 }
 
 #[test]
-fn a9_trade_mod_coin_box_holds_enter_by_its_exact_name_and_renews_text_capture_every_frame() {
+fn trade_mod_coin_box_holds_enter_by_its_exact_name_and_renews_text_capture_every_frame() {
     let (host, bridge, mut ctx, vm) = start(TRADE);
     crate::modhost::api::trade::publish(View::Trade, Some(open_state(false)), None);
     hold(vm, TakeoverKind::Trade);
@@ -306,7 +306,7 @@ fn sent_ok(host: &Host) {
 }
 
 #[test]
-fn a9_bag_viewer_repair_lists_costs_asks_once_for_all_and_repairs_one_at_a_time() {
+fn bag_viewer_repair_lists_costs_asks_once_for_all_and_repairs_one_at_a_time() {
     let (host, bridge, mut ctx, _vm) = start(BV);
     // control: no smith open, no panel
     assert!(!window_drawn("Repair##eqoa_bag_viewer_repair"));
@@ -403,7 +403,7 @@ fn a9_bag_viewer_repair_lists_costs_asks_once_for_all_and_repairs_one_at_a_time(
 }
 
 #[test]
-fn a9_bag_viewer_repair_automatically_is_off_by_default_per_character_and_repairs_all_when_the_smith_opens() {
+fn bag_viewer_repair_automatically_is_off_by_default_per_character_and_repairs_all_when_the_smith_opens() {
     // control: the option is off, a smith opens, nothing is sent
     {
         let (host, bridge, mut ctx, _vm) = start(BV);
@@ -449,7 +449,7 @@ fn a9_bag_viewer_repair_automatically_is_off_by_default_per_character_and_repair
 }
 
 #[test]
-fn a9_trade_mod_takes_its_windows_again_after_zoning() {
+fn trade_mod_takes_its_windows_again_after_zoning() {
     let (host, bridge, mut ctx, _vm) = start(TRADE);
     let kinds = [TakeoverKind::TradeAsk, TakeoverKind::Trade, TakeoverKind::DuelInvite, TakeoverKind::Duel];
     for k in kinds {
@@ -603,7 +603,7 @@ fn click(host: &Host, bridge: &Bridge, ctx: &mut dear_imgui_rs::Context, button:
 const TRADE_WIN: &str = "eqoa_trade_window";
 
 #[test]
-fn a9_trade_mod_set_button_sends_what_was_typed_by_a_real_click() {
+fn trade_mod_set_button_sends_what_was_typed_by_a_real_click() {
     let (host, bridge, mut ctx, vm) = start(TRADE);
     crate::modhost::api::trade::publish(View::Trade, Some(open_state(false)), None);
     hold(vm, TakeoverKind::Trade);
@@ -626,7 +626,7 @@ fn a9_trade_mod_set_button_sends_what_was_typed_by_a_real_click() {
 }
 
 #[test]
-fn a9_trade_mod_offers_by_button_and_by_right_click_with_the_window_in_front() {
+fn trade_mod_offers_by_button_and_by_right_click_with_the_window_in_front() {
     let (host, bridge, mut ctx, vm) = start(TRADE);
     crate::modhost::api::trade::publish(View::Trade, Some(open_state(false)), None);
     hold(vm, TakeoverKind::Trade);
@@ -655,7 +655,7 @@ fn a9_trade_mod_offers_by_button_and_by_right_click_with_the_window_in_front() {
 }
 
 #[test]
-fn a9_trade_mod_takes_its_windows_again_when_the_switch_was_turned_off_and_on() {
+fn trade_mod_takes_its_windows_again_when_the_switch_was_turned_off_and_on() {
     let (host, bridge, mut ctx, _vm) = start(TRADE);
     let kinds = [TakeoverKind::TradeAsk, TakeoverKind::Trade, TakeoverKind::DuelInvite, TakeoverKind::Duel];
     // the player's switch releases every claim, with no zone and no event the mod sees
@@ -672,7 +672,7 @@ fn a9_trade_mod_takes_its_windows_again_when_the_switch_was_turned_off_and_on() 
 }
 
 #[test]
-fn a9_trade_mod_buttons_work_in_the_middle_and_empty_enter_and_double_clicks_offer_nothing_extra() {
+fn trade_mod_buttons_work_in_the_middle_and_empty_enter_and_double_clicks_offer_nothing_extra() {
     let (host, bridge, mut ctx, vm) = start(TRADE);
     crate::modhost::api::trade::publish(View::Trade, Some(open_state(false)), None);
     hold(vm, TakeoverKind::Trade);
@@ -744,7 +744,7 @@ fn a9_trade_mod_buttons_work_in_the_middle_and_empty_enter_and_double_clicks_off
 }
 
 #[test]
-fn a9_bag_viewer_closing_the_smith_in_the_middle_of_a_run_still_tells_what_was_repaired() {
+fn bag_viewer_closing_the_smith_in_the_middle_of_a_run_still_tells_what_was_repaired() {
     let (host, bridge, mut ctx, _vm) = start(BV);
     crate::modhost::api::trade::publish(View::Smith, Some(smith_state(&[(1, 50), (2, 70)], false, 500)), None);
     frames(&host, &bridge, &mut ctx, 2);
