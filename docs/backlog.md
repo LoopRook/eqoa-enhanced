@@ -521,7 +521,7 @@ A font restored after going missing is retried after a face or size change or af
   exclude them for every mod key (it changes when all mod keys work).
 - **A player's own talk to a merchant within 3 s of a mod's sale** may not show the window on the first click. The fix
   is one upstream hook line in `Play::interact_with_target` (quoted in the round 7C report), for the upstream-seam round.
-- **Unreliable test:** `round65_fix4_item1_bags_window_costs_under_a_millisecond_a_frame` counts creature-list scans per
+- **Unreliable test:** `fix4_item1_bags_window_costs_under_a_millisecond_a_frame` counts creature-list scans per
   second against the design cap of 4.0 and reads 4.1 to 4.2 under load (failed once on CI and once locally on
   2026-11-20, passes alone). Measure over an exact interval or allow the timer's granularity; do not raise the cap.
 - **Why Shift+Space did not jump in the owner's 15163407 test is unexplained** (by the code it should have; a Forge
@@ -750,7 +750,7 @@ every normal quit.
   test failed now and then.
 - **What to do:** keep spawn rows as plain arrays (not one table per spawn), make the index text cheaper, load the
   journal lazily when the panel first opens, and let go of the catalogue when the panel has been closed for a while.
-  The test `round4b_fix_busy_world_max_journal_cost_and_incremental_queries` keeps its guard at 90% of the OLD 128 MiB
+  The test `fix_busy_world_max_journal_cost_and_incremental_queries` keeps its guard at 90% of the OLD 128 MiB
   on purpose, so the mods do not grow into the new room; lower that guard as the mods get leaner.
 - **Not measured:** the owner's real journal in play.
 

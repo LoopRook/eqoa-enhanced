@@ -1425,7 +1425,7 @@ pub(crate) fn install_test_gpu_for_host(
 mod round7a_tests {
     use super::*;
     #[test]
-    fn round7a_real_addon_texture_install_serves_icon_textures() {
+    fn real_addon_texture_install_serves_icon_textures() {
         let root =
             std::env::temp_dir().join(format!("eqoa_scratch_texture_{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -1480,7 +1480,7 @@ mod round7a_tests {
         assert!(crate::modhost::api::drain(&host.lua).is_empty());
     }
     #[test]
-    fn round7a_icon_source_format_describes_decoder_limit() {
+    fn icon_source_format_describes_decoder_limit() {
         let host = crate::modhost::vm::host::Host::new().unwrap();
         let Some(_gpu) = install_test_gpu_for_host(&host) else {
             eprintln!("SKIP source format: no GPU adapter");

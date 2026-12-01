@@ -1,17 +1,17 @@
 // Real Manager + GPU evidence for the two map mods (included in manager tests).
-fn r4_begin(gpu: &mut Gpu) {
-    r4_begin_at(gpu, (1024, 768))
+fn begin_again(gpu: &mut Gpu) {
+    begin_at(gpu, (1024, 768))
 }
-fn r4_begin_at(gpu: &mut Gpu, size: (u32, u32)) {
+fn begin_at(gpu: &mut Gpu, size: (u32, u32)) {
     gpu.context.io_mut().set_display_size([size.0 as f32, size.1 as f32]);
     gpu.context.io_mut().set_display_framebuffer_scale([1., 1.]);
     gpu.context.io_mut().set_delta_time(1. / 60.);
     gpu.context.frame();
 }
-fn r4_render(gpu: &mut Gpu, map: &crate::map::Map) -> wgpu::Texture {
-    r4_render_at(gpu, map, (1024, 768))
+fn render_again(gpu: &mut Gpu, map: &crate::map::Map) -> wgpu::Texture {
+    render_at(gpu, map, (1024, 768))
 }
-fn r4_render_at(gpu: &mut Gpu, map: &crate::map::Map, size: (u32, u32)) -> wgpu::Texture {
+fn render_at(gpu: &mut Gpu, map: &crate::map::Map, size: (u32, u32)) -> wgpu::Texture {
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("native map + addons"),
         size: wgpu::Extent3d {
@@ -97,7 +97,7 @@ fn r4_render_at(gpu: &mut Gpu, map: &crate::map::Map, size: (u32, u32)) -> wgpu:
     gpu.queue.submit([encoder.finish()]);
     target
 }
-fn r4_pixels(gpu: &Gpu, target: &wgpu::Texture) -> Vec<u8> {
+fn pixels_again(gpu: &Gpu, target: &wgpu::Texture) -> Vec<u8> {
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: 1024 * 768 * 4,
@@ -130,10 +130,10 @@ fn r4_pixels(gpu: &Gpu, target: &wgpu::Texture) -> Vec<u8> {
     bytes
 }
 #[test]
-fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost() {
-    big_stack(round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body)
+fn manager_map_mods_large_journal_gpu_captures_and_frame_cost() {
+    big_stack(manager_map_mods_large_journal_gpu_captures_and_frame_cost_body)
 }
-fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
+fn manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     use crate::modhost::ui::hud_layout;
     use crate::modhost::ui::input;
     use crate::modhost::api::core as native_core;
@@ -201,7 +201,7 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     let mut snapshot = play.host_snapshot(None);
     snapshot.capture_pending = false;
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
-    let scene = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, (1024, 768), true);
+    let scene = crate::map::Map::fixture_again(&gpu.device, &gpu.queue, (1024, 768), true);
     // Real worker + sliced materialization, bounded by a wall-clock deadline.
     let load_started = Instant::now();
     let deadline = load_started + Duration::from_secs(60);
@@ -209,10 +209,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     let mut load_state = (0usize, 0usize, 0usize);
     while Instant::now() < deadline {
         manager.flush_pending_fonts(&mut gpu.context);
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
         assert!(
             manager.entries.iter().all(|e| e.status == Status::Enabled),
@@ -266,10 +266,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     // Keep callbacks/data/UI through Manager; no direct calls to model functions.
     for _ in 0..90 {
         manager.flush_pending_fonts(&mut gpu.context);
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
     }
     let lua = lua(&manager, "eqoa_map_search");
@@ -283,12 +283,12 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     let mut costs = Vec::new();
     for _ in 0..120 {
         manager.flush_pending_fonts(&mut gpu.context);
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         let start = Instant::now();
         manager.frame(snapshot);
         costs.push(start.elapsed().as_secs_f64() * 1000.);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
     }
     costs.sort_by(f64::total_cmp);
@@ -336,10 +336,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
         "open search must consume an outside wheel"
     );
     for _ in 0..2 {
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
     }
     assert_eq!(
@@ -359,10 +359,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
         "closing click must be consumed before native world input"
     );
     for _ in 0..3 {
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
     }
     assert!(
@@ -376,10 +376,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     );
     input::route_mod_key(&Key::Named(NamedKey::F2), true, false, false, true, false);
     for _ in 0..3 {
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
     }
     for mini in [true, false] {
@@ -387,20 +387,20 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
         play.map.mini.up = mini;
         snapshot = play.host_snapshot(None);
         snapshot.capture_pending = false;
-        let map = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, (1024, 768), mini);
+        let map = crate::map::Map::fixture_again(&gpu.device, &gpu.queue, (1024, 768), mini);
         let mut target = None;
         for _ in 0..3 {
             manager.flush_pending_fonts(&mut gpu.context);
-            r4_begin(&mut gpu);
+            begin_again(&mut gpu);
             native_core::presentation();
             manager.frame(snapshot);
-            target = Some(r4_render(&mut gpu, &map));
+            target = Some(render_again(&mut gpu, &map));
             manager.after_render();
         }
         if !mini {
             assert!(lua.load("local s=require('search');local a=eqoa.map.get().search_anchor;return a~=nil and s.panel_rect~=nil and s.panel_rect.y>=a.y+26").eval::<bool>().unwrap(),"rendered full-map search must clear the actual header");
         }
-        let pixels = r4_pixels(&gpu, target.as_ref().unwrap());
+        let pixels = pixels_again(&gpu, target.as_ref().unwrap());
         assert!(
             pixels
                 .chunks_exact(4)
@@ -452,10 +452,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     let exported = desktop.join("EQOA-Creature-Journal.json");
     for _ in 0..100 {
         manager.flush_pending_fonts(&mut gpu.context);
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
         if exported.exists() {
             break;
@@ -476,10 +476,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     );
     for _ in 0..3 {
         manager.flush_pending_fonts(&mut gpu.context);
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
     }
     assert!(
@@ -518,10 +518,10 @@ fn round4b_manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
     let mut last_import_state = (0usize, None::<String>);
     while Instant::now() < deadline {
         manager.flush_pending_fonts(&mut gpu.context);
-        r4_begin(&mut gpu);
+        begin_again(&mut gpu);
         native_core::presentation();
         manager.frame(snapshot);
-        r4_render(&mut gpu, &scene);
+        render_again(&mut gpu, &scene);
         manager.after_render();
         last_import_state = lua
             .load("local s=require('search');return #s.journal,s.message")
@@ -600,14 +600,14 @@ fn map_search_full_map_hud_scale_body() {
         play.map.mini.up = minimap;
         let mut snapshot = play.host_snapshot(None);
         snapshot.capture_pending = false;
-        let map = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, win, minimap);
+        let map = crate::map::Map::fixture_again(&gpu.device, &gpu.queue, win, minimap);
         // the mod's VM exists after the manager's first frame; then the panel is opened and a few frames are drawn
         for i in 0..5 {
             manager.flush_pending_fonts(&mut gpu.context);
-            r4_begin_at(gpu, win);
+            begin_at(gpu, win);
             native_core::presentation();
             manager.frame(snapshot);
-            r4_render_at(gpu, &map, win);
+            render_at(gpu, &map, win);
             manager.after_render();
             if i == 0 {
                 lua(manager, "eqoa_map_search").load("require('search').open=true").exec().unwrap();

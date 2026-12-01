@@ -130,7 +130,7 @@ fn used_names(src: &str, prefix: &str) -> Vec<String> {
 }
 
 #[test]
-fn a7_social_manifest_capabilities_and_disclosures_are_exact_and_ships_off() {
+fn social_manifest_capabilities_and_disclosures_are_exact_and_ships_off() {
     fixture();
     let m = manifest(ID);
     assert_eq!(m["enabled"], false, "eqoa_social must ship disabled");
@@ -193,7 +193,7 @@ fn a7_social_manifest_capabilities_and_disclosures_are_exact_and_ships_off() {
 }
 
 #[test]
-fn a7_social_shift_f_and_shift_g_lifecycle_and_mod_off_control() {
+fn social_shift_f_and_shift_g_lifecycle_and_mod_off_control() {
     fixture();
     // Mod-off control: before eqoa_social loads, no prompt takeover is held
     assert!(!window_takeover::is_taken(TakeoverKind::FriendRequest));
@@ -336,7 +336,7 @@ fn assert_window_fits_horizontally(name: &str, label: &str) {
 /// empty one) and says "Nobody found". Negative control: before any answer the note is the old "No group search results
 /// yet"; the same events with players give a count, not "nobody".
 #[test]
-fn a7_social_group_search_says_nobody_found_for_an_empty_answer() {
+fn social_group_search_says_nobody_found_for_an_empty_answer() {
     fixture();
     let mut context = context();
     let a = addon(ID);
@@ -394,7 +394,7 @@ fn a7_social_group_search_says_nobody_found_for_an_empty_answer() {
 }
 
 #[test]
-fn a7_social_no_text_exceeds_window_at_default_size_across_all_tabs_and_prompts() {
+fn social_no_text_exceeds_window_at_default_size_across_all_tabs_and_prompts() {
     fixture();
     // Populate realistic long data for every tab + both incoming request boxes
     crate::modhost::api::social::sync_friends(1, || {

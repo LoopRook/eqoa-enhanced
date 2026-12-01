@@ -405,7 +405,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
 /// The honest Mods & Addons line for a mod that declares any of these steps (`runtime::disclosure_lines`). Reads and
 /// the picker's Cancel change nothing the player has; dismissing a merc and applying a colour are shown as asking
 /// the player first (the client's own question), the rest are named as what they do.
-pub(crate) fn a11_label(caps: &[String]) -> Option<String> {
+pub(crate) fn label_again(caps: &[String]) -> Option<String> {
     let mut steps: Vec<&str> = Vec::new();
     let any = |names: &[&str]| names.iter().any(|n| crate::modhost::api::capability_grants(caps, &format!("eqoa.actions.{n}")));
     if any(&["merc_give", "merc_equip", "merc_unequip", "merc_take", "merc_stock", "merc_spell_set", "merc_spells_clear"]) {

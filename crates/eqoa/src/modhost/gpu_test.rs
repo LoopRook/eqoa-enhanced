@@ -9,7 +9,7 @@ use render::wgpu;
 use std::{cell::RefCell, rc::Rc};
 
 #[test]
-fn round4_owned_texture_circle_masks_corners_but_square_keeps_them() {
+fn owned_texture_circle_masks_corners_but_square_keeps_them() {
     let instance = wgpu::Instance::default();
     let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
         Ok(a) => a,

@@ -203,10 +203,10 @@ pub(crate) const FROZEN_POLICY: &str = "Policy (docs/modding/VERSIONING.md, the 
 /// Covers NAMES and their `supported` status only. Not covered here: a supported function whose body
 /// starts refusing while its registration stays; a record field no longer projected; an event no longer
 /// emitted; a changed argument or return shape; names whose status comes from presence rather than a
-/// registration (legacy and legacy UI layers, `ImGui.*`/`eqoa.imgui.*`, `bit.*`). Fields and events are covered by `round7c_play_records_match_declared_fields`,
-/// `round7c_supported_event_inventory_has_fixture_coverage`,
-/// `round7c_host_service_events_reach_lua_from_their_producers`, `round7c_world_events_come_from_play_changes`
-/// and `round7c_item_records_and_window_events_use_projected_native_state`; shapes and meanings rest on
+/// registration (legacy and legacy UI layers, `ImGui.*`/`eqoa.imgui.*`, `bit.*`). Fields and events are covered by `play_records_match_declared_fields`,
+/// `supported_event_inventory_has_fixture_coverage`,
+/// `host_service_events_reach_lua_from_their_producers`, `world_events_come_from_play_changes`
+/// and `item_records_and_window_events_use_projected_native_state`; shapes and meanings rest on
 /// the spec and reviews.
 #[cfg(test)]
 pub(crate) fn frozen_violations(frozen: &Json, current: &Json) -> Vec<String> {
@@ -391,7 +391,7 @@ pub(crate) mod tests {
 
     /// The media records that need an ImGui context but no GPU: checked on every machine, CI included.
     #[test]
-    fn round7c_media_records_without_a_gpu_match_their_fields() {
+    fn media_records_without_a_gpu_match_their_fields() {
         crate::modhost::big_stack(|| {
             let scratch = Scratch::new().unwrap();
             let package = scratch.0.join("media_fields");
@@ -426,7 +426,7 @@ pub(crate) mod tests {
 
     /// The media record that needs a GPU texture. Without a GPU adapter it prints a SKIP the gate counts.
     #[test]
-    fn round7c_texture_record_matches_its_fields() {
+    fn texture_record_matches_its_fields() {
         crate::modhost::big_stack(|| {
             match with_reference_host(render::wgpu::Instance::default(), |host| {
                 crate::modhost::native_tests::install_field_check(host)?;
@@ -437,7 +437,7 @@ pub(crate) mod tests {
             }) {
                 Ok(()) => {}
                 Err(error) if error.is::<GraphicsUnavailable>() => {
-                    eprintln!("SKIP round7c_texture_record_matches_its_fields: {error}");
+                    eprintln!("SKIP texture_record_matches_its_fields: {error}");
                 }
                 Err(error) => panic!("{error}"),
             }
@@ -447,7 +447,7 @@ pub(crate) mod tests {
     /// `eqoa.textures.formats.png` and `.rgba` are capability flags a mod probes with
     /// `eqoa.capabilities.has`; there is no `eqoa.textures.formats` table, and the descriptor says so.
     #[test]
-    fn round7h_fix3_texture_formats_are_described_as_capability_flags() {
+    fn fix3_texture_formats_are_described_as_capability_flags() {
         crate::modhost::big_stack(|| {
             match with_reference_host(render::wgpu::Instance::default(), |host| {
                 host.execute(
@@ -464,7 +464,7 @@ pub(crate) mod tests {
             }) {
                 Ok(()) => {}
                 Err(error) if error.is::<GraphicsUnavailable>() => {
-                    eprintln!("SKIP round7h_fix3_texture_formats_are_described_as_capability_flags: {error}");
+                    eprintln!("SKIP fix3_texture_formats_are_described_as_capability_flags: {error}");
                 }
                 Err(error) => panic!("{error}"),
             }
@@ -472,7 +472,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn round7b_without_adapter_is_an_explicit_skip() {
+    fn without_adapter_is_an_explicit_skip() {
         let mut descriptor =
             render::wgpu::InstanceDescriptor::new_without_display_handle_from_env();
         descriptor.backends = render::wgpu::Backends::empty();
@@ -481,7 +481,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn round7b_scratch_cleans_during_unwind() {
+    fn scratch_cleans_during_unwind() {
         let scratch = Scratch::new().unwrap();
         let path = scratch.0.clone();
         let caught = std::panic::catch_unwind(move || {
@@ -497,7 +497,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn round7b_command_dispatch_and_output() {
+    fn command_dispatch_and_output() {
         assert!(run(&args(&[])).is_none());
         assert!(run(&args(&["boot"])).is_none());
         let dir = Scratch::new().unwrap();
@@ -622,7 +622,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn round7b_command_refuses_invalid_options() {
+    fn command_refuses_invalid_options() {
         for options in [
             vec!["mod-api", "--format", "xml"],
             vec!["mod-api", "--out"],
@@ -641,7 +641,7 @@ pub(crate) mod tests {
     #[test]
 
     #[cfg(windows)]
-    fn round7b_support_table_matches_the_running_client() {
+    fn support_table_matches_the_running_client() {
         const REGENERATE: &str = "Rebuild eqoa, then run: eqoa mod-api --format md --out docs/modding/SUPPORT-TABLE.md AND eqoa mod-api --format json --out docs/modding/eqoa-1-surface.json";
         let Some(mut current) = with_graphics(reference()) else {
             return;

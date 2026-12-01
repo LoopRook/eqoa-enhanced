@@ -316,7 +316,7 @@ fn pkt_0840(rows: &[(&str, u8, i32, i32, u32)]) -> Vec<u8> {
 }
 
 #[test]
-fn a7_friends_read_events_and_wire_byte_parity_with_negative_controls() {
+fn friends_read_events_and_wire_byte_parity_with_negative_controls() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -371,7 +371,7 @@ fn a7_friends_read_events_and_wire_byte_parity_with_negative_controls() {
 }
 
 #[test]
-fn a7_ignore_read_events_and_wire_byte_parity_with_negative_controls() {
+fn ignore_read_events_and_wire_byte_parity_with_negative_controls() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -422,7 +422,7 @@ fn a7_ignore_read_events_and_wire_byte_parity_with_negative_controls() {
 }
 
 #[test]
-fn a7_guild_roster_motd_rank_actions_wire_parity_and_no_disband_or_quit() {
+fn guild_roster_motd_rank_actions_wire_parity_and_no_disband_or_quit() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -499,7 +499,7 @@ fn a7_guild_roster_motd_rank_actions_wire_parity_and_no_disband_or_quit() {
 }
 
 #[test]
-fn a7_guild_kick_asks_a1_confirm_and_only_players_yes_sends_exact_bytes() {
+fn guild_kick_asks_a1_confirm_and_only_players_yes_sends_exact_bytes() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -543,7 +543,7 @@ fn a7_guild_kick_asks_a1_confirm_and_only_players_yes_sends_exact_bytes() {
 }
 
 #[test]
-fn a7_who_request_and_reply_with_stale_serial_negative_control() {
+fn who_request_and_reply_with_stale_serial_negative_control() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -579,7 +579,7 @@ fn a7_who_request_and_reply_with_stale_serial_negative_control() {
 }
 
 #[test]
-fn a7_lfg_gated_on_non_live_and_wire_parity_on_live_server() {
+fn lfg_gated_on_non_live_and_wire_parity_on_live_server() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -643,7 +643,7 @@ fn a7_lfg_gated_on_non_live_and_wire_parity_on_live_server() {
 }
 
 #[test]
-fn a7_group_invite_optional_args_match_native_invite_to_group_bytes() {
+fn group_invite_optional_args_match_native_invite_to_group_bytes() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -682,7 +682,7 @@ fn a7_group_invite_optional_args_match_native_invite_to_group_bytes() {
 }
 
 #[test]
-fn a7_friend_request_mod_off_control_takeover_45s_timeout_and_confirmed_accept() {
+fn friend_request_mod_off_control_takeover_45s_timeout_and_confirmed_accept() {
     let _baseline = Baseline;
     // 1. Control: mod off (no takeover) -> native mode 17 box opens unchanged
     let mut p = ready();
@@ -819,7 +819,7 @@ fn a7_friend_request_mod_off_control_takeover_45s_timeout_and_confirmed_accept()
 }
 
 #[test]
-fn a7_guild_invite_mod_off_control_takeover_45s_timeout_confirm_and_drop_cleanup() {
+fn guild_invite_mod_off_control_takeover_45s_timeout_confirm_and_drop_cleanup() {
     let _baseline = Baseline;
     // 1. Control: mod off -> native mode 20 opens unchanged
     let mut p = ready();
@@ -930,7 +930,7 @@ fn a7_guild_invite_mod_off_control_takeover_45s_timeout_confirm_and_drop_cleanup
 }
 
 #[test]
-fn a7_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match() {
+fn every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match_again() {
     let _baseline = Baseline;
     let mut p = ready();
     let host = host_all();
@@ -1014,7 +1014,7 @@ fn hold_both(p: &mut Play, host: &Host) {
 }
 
 #[test]
-fn a7_zoning_teleport_and_disconnect_refuse_held_requests_with_the_games_bytes() {
+fn zoning_teleport_and_disconnect_refuse_held_requests_with_the_games_bytes() {
     let _baseline = Baseline;
     let mut ref_buddies = crate::social::Buddies::default();
     ref_buddies.request = 401;
@@ -1061,7 +1061,7 @@ fn a7_zoning_teleport_and_disconnect_refuse_held_requests_with_the_games_bytes()
 }
 
 #[test]
-fn a7_a_mod_that_fails_hands_back_its_held_requests_and_the_next_ones_are_the_games() {
+fn a_mod_that_fails_hands_back_its_held_requests_and_the_next_ones_are_the_games() {
     let _baseline = Baseline;
     // control: a healthy mod keeps both claims and the prompts stay hidden
     let mut p = ready();

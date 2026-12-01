@@ -566,7 +566,7 @@ fn native_draw(
 mod tests {
     use super::*;
     #[test]
-    fn round4_native_minimap_route_is_exclusive_and_no_view_has_no_capture() {
+    fn native_minimap_route_is_exclusive_and_no_view_has_no_capture() {
         assert_eq!(route(false, true, true), Route::Stock);
         assert_eq!(route(true, true, true), Route::Capture);
         assert_eq!(route(true, false, true), Route::None);
@@ -574,11 +574,11 @@ mod tests {
     }
 
     #[test]
-    fn round4_live_capture_quota_lifecycle_and_device_cleanup() {
+    fn live_capture_quota_lifecycle_and_device_cleanup() {
         live_capture_fixture(true);
     }
     #[test]
-    fn round4_live_texture_quota_returns_nil_error() {
+    fn live_texture_quota_returns_nil_error() {
         live_capture_fixture(false);
     }
     fn live_capture_fixture(check_draw_count: bool) {

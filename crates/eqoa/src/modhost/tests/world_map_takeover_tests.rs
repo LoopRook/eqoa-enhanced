@@ -38,7 +38,7 @@ fn host_with(id: &str, caps: &[&str], replaces: &[&str]) -> Host {
 const TAKEOVER: &[&str] = &["eqoa.windows.takeover", "eqoa.windows.session", "eqoa.events.on"];
 
 #[test]
-fn a13_the_map_is_held_whole_and_declared() {
+fn the_map_is_held_whole_and_declared() {
     fresh();
     let h = host_with("holder", TAKEOVER, &["map"]);
     h.execute(
@@ -73,7 +73,7 @@ fn a13_the_map_is_held_whole_and_declared() {
 }
 
 #[test]
-fn a13_a_mod_cannot_open_the_map_itself_and_the_session_is_the_players_key() {
+fn a_mod_cannot_open_the_map_itself_and_the_session_is_the_players_key() {
     fresh();
     let h = host_with("opener", TAKEOVER, &["map"]);
     h.execute(
@@ -93,7 +93,7 @@ fn a13_a_mod_cannot_open_the_map_itself_and_the_session_is_the_players_key() {
 }
 
 #[test]
-fn a13_pass_queues_the_games_map_and_is_busy_while_a_window_is_up() {
+fn pass_queues_the_games_map_and_is_busy_while_a_window_is_up() {
     fresh();
     let h = host_with("passer", TAKEOVER, &["map"]);
     let vm = native_events::bus(&h.lua).borrow().vm;
@@ -113,7 +113,7 @@ fn a13_pass_queues_the_games_map_and_is_busy_while_a_window_is_up() {
 }
 
 #[test]
-fn a13_the_terrain_checks_its_arguments_and_keeps_its_quota() {
+fn the_terrain_checks_its_arguments_and_keeps_its_quota() {
     fresh();
     map_terrain::release_vm(0);
     let h = host_with("terra", &[], &[]);
@@ -165,7 +165,7 @@ fn a13_the_terrain_checks_its_arguments_and_keeps_its_quota() {
 }
 
 #[test]
-fn a13_the_surface_names_are_supported() {
+fn the_surface_names_are_supported() {
     fresh();
     let h = host_with("surface", &[], &[]);
     h.execute(
@@ -178,7 +178,7 @@ fn a13_the_surface_names_are_supported() {
 }
 
 #[test]
-fn a13_a_waypoint_set_with_keep_stays_when_the_mod_goes_and_one_without_it_goes() {
+fn a_waypoint_set_with_keep_stays_when_the_mod_goes_and_one_without_it_goes() {
     use crate::modhost::api::map_waypoint;
     map_waypoint::reset_for_test();
     map_waypoint::placed(1, "a", 0, [1.0, 2.0], None, true);

@@ -203,7 +203,7 @@ fn world() -> (Play, Host) {
 }
 
 #[test]
-fn round7c_item_records_and_window_events_use_projected_native_state() {
+fn item_records_and_window_events_use_projected_native_state() {
     crate::modhost::big_stack(|| {
         let (mut p, host) = world();
         let mut words = vec!["Fixture word"; 1474];
@@ -298,7 +298,7 @@ fn round7c_item_records_and_window_events_use_projected_native_state() {
 }
 
 #[test]
-fn round5_pack_and_bank_come_from_the_dump_with_real_item_fields() {
+fn pack_and_bank_come_from_the_dump_with_real_item_fields() {
     let mut p = ready();
     let h = Host::new().unwrap();
     h.execute("for _, f in ipairs({eqoa.inventory.get, eqoa.bank.get, eqoa.loot.get, eqoa.merchant.get}) do local v, e = f(); assert(v == nil and e.code == 'not_in_world') end").unwrap();
@@ -347,7 +347,7 @@ fn round5_pack_and_bank_come_from_the_dump_with_real_item_fields() {
 }
 
 #[test]
-fn round5_full_pack_counts_remaining_from_the_native_capacity() {
+fn full_pack_counts_remaining_from_the_native_capacity() {
     let mut p = ready();
     let h = Host::new().unwrap();
     let many: Vec<Spec> = (0..40).map(|i| Spec::new(1000 + i, "Filler", 100 + i as u32)).collect();
@@ -369,7 +369,7 @@ fn capture_all(p: &Play) {
 }
 
 #[test]
-fn round5_taking_an_item_compacts_the_list_and_handles_follow_their_stacks() {
+fn taking_an_item_compacts_the_list_and_handles_follow_their_stacks() {
     let (mut p, h) = world();
     h.execute("held = {}; for i, it in ipairs(eqoa.inventory.get().items) do held[i] = it.ref end; assert(#log == 0)").unwrap();
     // the whole first stack goes (0x003C): the potion and the ring move up
@@ -409,7 +409,7 @@ fn round5_taking_an_item_compacts_the_list_and_handles_follow_their_stacks() {
 }
 
 #[test]
-fn round5_stack_quantity_item_hp_and_tunar_each_change_once_with_their_cause() {
+fn stack_quantity_item_hp_and_tunar_each_change_once_with_their_cause() {
     let (mut p, h) = world();
     // 3 more potions join the stack of 5: the same stack, quantity 8
     let mut more = potion();
@@ -441,7 +441,7 @@ fn round5_stack_quantity_item_hp_and_tunar_each_change_once_with_their_cause() {
 }
 
 #[test]
-fn round5_bank_opens_by_0x124d_moves_items_and_money_and_is_readable_closed() {
+fn bank_opens_by_0x124d_moves_items_and_money_and_is_readable_closed() {
     let (mut p, h) = world();
     apply(&mut p, opcode(0x124D, vec![]));
     native_events::dispatch(&h).unwrap();
@@ -475,7 +475,7 @@ fn round5_bank_opens_by_0x124d_moves_items_and_money_and_is_readable_closed() {
 }
 
 #[test]
-fn round5_corpse_window_opens_loses_rows_and_closes_to_nothing() {
+fn corpse_window_opens_loses_rows_and_closes_to_nothing() {
     let (mut p, h) = world();
     let loot = [Spec::new(2001, "Rat Pelt", 31), {
         let mut s = Spec::new(2002, "Snake Fang", 32);
@@ -527,7 +527,7 @@ fn round5_corpse_window_opens_loses_rows_and_closes_to_nothing() {
 }
 
 #[test]
-fn round5_empty_corpse_is_open_with_no_items() {
+fn empty_corpse_is_open_with_no_items() {
     let (mut p, h) = world();
     apply(&mut p, opcode(0x0018, list_bytes(&[])));
     native_events::dispatch(&h).unwrap();
@@ -535,7 +535,7 @@ fn round5_empty_corpse_is_open_with_no_items() {
 }
 
 #[test]
-fn round5_merchant_opens_by_0x00b7_prices_natively_and_close_discards_the_wares() {
+fn merchant_opens_by_0x00b7_prices_natively_and_close_discards_the_wares() {
     let (mut p, h) = world();
     let mut axe = Spec::new(3001, "Bronze Axe", 41);
     axe.value = 15;
@@ -588,7 +588,7 @@ fn round5_merchant_opens_by_0x00b7_prices_natively_and_close_discards_the_wares(
 }
 
 #[test]
-fn round5_zoning_resets_every_container_and_stales_every_handle() {
+fn zoning_resets_every_container_and_stales_every_handle() {
     let (mut p, h) = world();
     apply(&mut p, opcode(0x0018, list_bytes(&[Spec::new(2001, "Rat Pelt", 31)])));
     native_events::dispatch(&h).unwrap();
@@ -629,7 +629,7 @@ fn round5_zoning_resets_every_container_and_stales_every_handle() {
 }
 
 #[test]
-fn round5_an_empty_pack_and_bank_are_empty_lists_not_missing() {
+fn an_empty_pack_and_bank_are_empty_lists_not_missing() {
     let mut p = ready();
     let h = Host::new().unwrap();
     p.host_snapshot(None);
@@ -644,7 +644,7 @@ fn round5_an_empty_pack_and_bank_are_empty_lists_not_missing() {
 }
 
 #[test]
-fn round5_pure_item_helpers_use_the_native_rules() {
+fn pure_item_helpers_use_the_native_rules() {
     let (_p, h) = world();
     h.execute(
         r#"
@@ -699,7 +699,7 @@ fn round5_pure_item_helpers_use_the_native_rules() {
 }
 
 #[test]
-fn round5_gems_use_the_shipped_lookup() {
+fn gems_use_the_shipped_lookup() {
     let h = Host::new().unwrap();
     h.execute(
         r#"
@@ -719,7 +719,7 @@ fn round5_gems_use_the_shipped_lookup() {
 }
 
 #[test]
-fn round5_capabilities_list_every_new_function_and_say_what_is_missing() {
+fn capabilities_list_every_new_function_and_say_what_is_missing() {
     let h = Host::new().unwrap();
     h.execute(
         r#"
@@ -744,7 +744,7 @@ fn round5_capabilities_list_every_new_function_and_say_what_is_missing() {
 }
 
 #[test]
-fn round5_no_addon_means_no_item_copies_and_no_events() {
+fn no_addon_means_no_item_copies_and_no_events() {
     let mut p = ready();
     crate::modhost::api::core::fixture_demand(false);
     crate::modhost::api::core::manager_demand(false);
@@ -780,7 +780,7 @@ fn round5_no_addon_means_no_item_copies_and_no_events() {
 
 
 #[test]
-fn round5_a_kept_corpse_and_a_shop_behind_another_window_are_closed() {
+fn a_kept_corpse_and_a_shop_behind_another_window_are_closed() {
     let (mut p, h) = world();
     // the world-entry dump's corpse is kept by the client but its window is not up (`npcw_world_entry`)
     p.npcw.corpse = Some(list(&[Spec::new(2001, "Rat Pelt", 31)]));
@@ -800,7 +800,7 @@ fn round5_a_kept_corpse_and_a_shop_behind_another_window_are_closed() {
 }
 
 #[test]
-fn round5_a_frame_sees_a_window_closed_and_tunar_changed_with_no_event_of_their_own() {
+fn a_frame_sees_a_window_closed_and_tunar_changed_with_no_event_of_their_own() {
     let (mut p, h) = world();
     // from here the live path: one full publish was made, the frames after it are incremental
     crate::modhost::api::core::fixture_demand(false);
@@ -824,7 +824,7 @@ fn round5_a_frame_sees_a_window_closed_and_tunar_changed_with_no_event_of_their_
 }
 
 #[test]
-fn round5_a_corpse_opened_again_with_the_same_wire_keys_is_a_new_session() {
+fn a_corpse_opened_again_with_the_same_wire_keys_is_a_new_session() {
     let (mut p, h) = world();
     apply(&mut p, opcode(0x0018, list_bytes(&[Spec::new(2001, "Rat Pelt", 31)])));
     native_events::dispatch(&h).unwrap();
@@ -844,7 +844,7 @@ fn round5_a_corpse_opened_again_with_the_same_wire_keys_is_a_new_session() {
 }
 
 #[test]
-fn round5_a_merchant_sent_again_by_the_same_merchant_is_a_new_session() {
+fn a_merchant_sent_again_by_the_same_merchant_is_a_new_session() {
     let (mut p, h) = world();
     let wares = [Spec::new(3001, "Bronze Axe", 41)];
     apply(&mut p, opcode(0x00B7, shop_bytes(7001, 90, 110, &wares, "Hi")));
@@ -865,7 +865,7 @@ fn round5_a_merchant_sent_again_by_the_same_merchant_is_a_new_session() {
 }
 
 #[test]
-fn round5_a_quiet_frame_does_no_stack_work_and_events_fire_once() {
+fn a_quiet_frame_does_no_stack_work_and_events_fire_once() {
     let (mut p, h) = world();
     crate::modhost::api::core::fixture_demand(false);
     p.host_snapshot(None);
@@ -904,7 +904,7 @@ fn pelt() -> Vec<u8> {
 const SOURCE: &str = "local s = eqoa.loot.get().source if s then return s.entity_id .. ':' .. s.name end return 'nil'";
 
 #[test]
-fn round5b_a_corpse_clicked_and_looted_at_once_is_the_source_of_its_loot_window() {
+fn a_corpse_clicked_and_looted_at_once_is_the_source_of_its_loot_window() {
     let (mut p, h) = world();
     // the player clicks the corpse: it is targeted and the loot request goes out in the same action
     p.bags_target_corpse(5001, "a decaying skeleton");
@@ -919,7 +919,7 @@ fn round5b_a_corpse_clicked_and_looted_at_once_is_the_source_of_its_loot_window(
 }
 
 #[test]
-fn round5b_a_target_switched_before_the_reply_is_still_the_requested_corpse() {
+fn a_target_switched_before_the_reply_is_still_the_requested_corpse() {
     let (mut p, h) = world();
     p.bags_target_corpse(5001, "a decaying skeleton");
     p.bags_press_loot();
@@ -931,7 +931,7 @@ fn round5b_a_target_switched_before_the_reply_is_still_the_requested_corpse() {
 }
 
 #[test]
-fn round5b_requests_that_overlap_name_no_corpse_until_a_quiet_point() {
+fn requests_that_overlap_name_no_corpse_until_a_quiet_point() {
     let (mut p, h) = world();
     let said = |h: &Host| h.lua.load(SOURCE).eval::<String>().unwrap();
     let reply = |p: &mut Play, h: &Host| {
@@ -987,7 +987,7 @@ fn round5b_requests_that_overlap_name_no_corpse_until_a_quiet_point() {
 }
 
 #[test]
-fn round5b_a_refused_request_is_answered_and_does_not_spoil_the_next() {
+fn a_refused_request_is_answered_and_does_not_spoil_the_next() {
     let (mut p, h) = world();
     p.bags_target_corpse(5001, "a decaying skeleton");
     p.bags_press_loot();
@@ -1001,7 +1001,7 @@ fn round5b_a_refused_request_is_answered_and_does_not_spoil_the_next() {
 }
 
 #[test]
-fn round5b_a_request_does_not_survive_the_world_it_was_made_in() {
+fn a_request_does_not_survive_the_world_it_was_made_in() {
     let (mut p, h) = world();
     p.bags_target_corpse(5001, "a decaying skeleton");
     p.bags_press_loot();
@@ -1017,7 +1017,7 @@ fn round5b_a_request_does_not_survive_the_world_it_was_made_in() {
 }
 
 #[test]
-fn round5b_a_reply_with_no_recent_request_for_a_corpse_has_no_source() {
+fn a_reply_with_no_recent_request_for_a_corpse_has_no_source() {
     let (mut p, h) = world();
     // no request was made at all
     p.bags_target_corpse(5001, "a decaying skeleton");
@@ -1142,7 +1142,7 @@ fn tabbed_pack() -> Vec<Spec> {
 }
 
 #[test]
-fn round5b_the_item_pages_tab_and_lit_row_are_the_pack_containers_view_and_each_change_is_one_event() {
+fn the_item_pages_tab_and_lit_row_are_the_pack_containers_view_and_each_change_is_one_event() {
     let (mut p, h) = world();
     p.dump.inventory = list(&tabbed_pack());
     capture_all(&p);
@@ -1211,7 +1211,7 @@ fn round5b_the_item_pages_tab_and_lit_row_are_the_pack_containers_view_and_each_
 }
 
 #[test]
-fn round5b_the_merchant_windows_mode_option_and_row_are_the_containers_state_and_each_change_is_one_event() {
+fn the_merchant_windows_mode_option_and_row_are_the_containers_state_and_each_change_is_one_event() {
     use crate::pointer::key;
     let (mut p, h) = world();
     let wares = [Spec::new(3001, "Bronze Axe", 41), Spec::new(3002, "Bread", 42)];
@@ -1707,7 +1707,7 @@ impl Play {
 }
 
 #[test]
-fn round6b_items_use_equip_swap_quick_slot_and_stale_handles() {
+fn items_use_equip_swap_quick_slot_and_stale_handles() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -1816,7 +1816,7 @@ fn round6b_items_use_equip_swap_quick_slot_and_stale_handles() {
 }
 
 #[test]
-fn round6b_merchant_buy_sell_bank_move_bank_money_and_loot() {
+fn merchant_buy_sell_bank_move_bank_money_and_loot() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2015,7 +2015,7 @@ fn round6b_merchant_buy_sell_bank_move_bank_money_and_loot() {
 }
 
 #[test]
-fn round6b_transactions_route_through_native_consumers_and_camera_hook() {
+fn transactions_route_through_native_consumers_and_camera_hook() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2154,7 +2154,7 @@ fn round6b_transactions_route_through_native_consumers_and_camera_hook() {
 }
 
 #[test]
-fn round6c_no_false_confirmations_unrelated_invadd_or_corpse_close() {
+fn no_false_confirmations_unrelated_invadd_or_corpse_close() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2327,7 +2327,7 @@ fn round6c_no_false_confirmations_unrelated_invadd_or_corpse_close() {
 }
 
 #[test]
-fn round6c_contention_retains_staged_deposit_and_never_confirms_on_player_reply() {
+fn contention_retains_staged_deposit_and_never_confirms_on_player_reply() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2445,7 +2445,7 @@ fn round6c_contention_retains_staged_deposit_and_never_confirms_on_player_reply(
 }
 
 #[test]
-fn round6c_loot_partial_decrease_and_noop_loot_all_yield_unknown_and_stop_batch() {
+fn loot_partial_decrease_and_noop_loot_all_yield_unknown_and_stop_batch() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2552,7 +2552,7 @@ fn round6c_loot_partial_decrease_and_noop_loot_all_yield_unknown_and_stop_batch(
 
 // The player's own native output while a broker request is in flight makes the
 // result `unknown` whatever the frame order (`begin_iteration` runs between the draw and the reply).
-fn r6f3_host() -> Host {
+fn host_3() -> Host {
     let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();
     host.execute(
         r#"
@@ -2568,7 +2568,7 @@ fn r6f3_host() -> Host {
     host
 }
 
-fn r6f3_press(host: &Host, code: &str) {
+fn press_again(host: &Host, code: &str) {
     use crate::modhost::api::events as native_events;
     host.execute(code).unwrap();
     CORE.with(|c| {
@@ -2581,7 +2581,7 @@ fn r6f3_press(host: &Host, code: &str) {
 }
 
 #[test]
-fn round6f3_player_loot_while_broker_loot_in_flight_is_unknown_and_stops_batch() {
+fn player_loot_while_broker_loot_in_flight_is_unknown_and_stops_batch() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2598,9 +2598,9 @@ fn round6f3_player_loot_while_broker_loot_in_flight_is_unknown_and_stops_batch()
     p.npcw.corpse = Some(list(&[stack, c2]));
     p.mode = 1;
     p.host_snapshot(None);
-    let host = r6f3_host();
+    let host = host_3();
     host.execute("local l = assert(eqoa.loot.get()); h_gem, h_sword = l.items[1].ref, l.items[2].ref").unwrap();
-    r6f3_press(&host, "next_fn = function() return eqoa.actions.batch({ steps = { { kind = 'loot', item = h_gem, count = 1 }, { kind = 'loot', item = h_sword, count = 1 } }, require_window = 'loot' }) end");
+    press_again(&host, "next_fn = function() return eqoa.actions.batch({ steps = { { kind = 'loot', item = h_gem, count = 1 }, { kind = 'loot', item = h_sword, count = 1 } }, require_window = 'loot' }) end");
     // frame 1: step, then the draw sends the broker's loot
     p.bags_broker_tick();
     native_events::dispatch(&host).unwrap();
@@ -2629,7 +2629,7 @@ fn round6f3_player_loot_while_broker_loot_in_flight_is_unknown_and_stops_batch()
 }
 
 #[test]
-fn round6f3_player_bank_deposit_while_broker_deposit_in_flight_is_unknown() {
+fn player_bank_deposit_while_broker_deposit_in_flight_is_unknown() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2645,9 +2645,9 @@ fn round6f3_player_bank_deposit_while_broker_deposit_in_flight_is_unknown() {
     p.mode = 11;
     p.bank.state = 0;
     p.host_snapshot(None);
-    let host = r6f3_host();
+    let host = host_3();
     host.execute("h_pot = assert(eqoa.inventory.get()).items[1].ref").unwrap();
-    r6f3_press(&host, "next_fn = function() return eqoa.actions.bank_move(h_pot, 1) end");
+    press_again(&host, "next_fn = function() return eqoa.actions.bank_move(h_pot, 1) end");
     p.bags_broker_tick();
     native_events::dispatch(&host).unwrap();
     assert_eq!(p.bank.state, 2, "broker deposit sent");
@@ -2670,7 +2670,7 @@ fn round6f3_player_bank_deposit_while_broker_deposit_in_flight_is_unknown() {
 }
 
 #[test]
-fn round6f3_player_sale_while_broker_sale_in_flight_is_unknown_and_stops_batch() {
+fn player_sale_while_broker_sale_in_flight_is_unknown_and_stops_batch() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2687,9 +2687,9 @@ fn round6f3_player_sale_while_broker_sale_in_flight_is_unknown_and_stops_batch()
     p.dump.inventory = list(&[a, b]);
     p.bags_open_merchant(88);
     p.host_snapshot(None);
-    let host = r6f3_host();
+    let host = host_3();
     host.execute("local inv = assert(eqoa.inventory.get()); h_a, h_b = inv.items[1].ref, inv.items[2].ref").unwrap();
-    r6f3_press(&host, "next_fn = function() return eqoa.actions.batch({ steps = { { kind = 'sell', item = h_a, count = 1 }, { kind = 'sell', item = h_b, count = 1 } }, require_window = 'merchant' }) end");
+    press_again(&host, "next_fn = function() return eqoa.actions.batch({ steps = { { kind = 'sell', item = h_a, count = 1 }, { kind = 'sell', item = h_b, count = 1 } }, require_window = 'merchant' }) end");
     p.bags_broker_tick();
     native_events::dispatch(&host).unwrap();
     assert!(p.npcw.shop.pending, "broker sale sent");
@@ -2708,7 +2708,7 @@ fn round6f3_player_sale_while_broker_sale_in_flight_is_unknown_and_stops_batch()
 }
 
 #[test]
-fn round6f3_staged_sale_refused_when_player_sale_shrinks_the_stack() {
+fn staged_sale_refused_when_player_sale_shrinks_the_stack() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     action_broker::reset_all_for_test();
@@ -2723,9 +2723,9 @@ fn round6f3_staged_sale_refused_when_player_sale_shrinks_the_stack() {
     p.dump.inventory = list(&[a]);
     p.bags_open_merchant(88);
     p.host_snapshot(None);
-    let host = r6f3_host();
+    let host = host_3();
     host.execute("h_a = assert(eqoa.inventory.get()).items[1].ref").unwrap();
-    r6f3_press(&host, "next_fn = function() return eqoa.actions.sell(h_a, 2) end");
+    press_again(&host, "next_fn = function() return eqoa.actions.sell(h_a, 2) end");
     // the step stages the sale; the player's own sale occupies the merchant output that frame
     super::super::begin_iteration(&mut p, true);
     let sent = p.session.sends_lost;
@@ -2759,7 +2759,7 @@ impl vi::ui::Raster for CountingRaster {
 }
 
 #[test]
-fn round65_window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
+fn window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
     use crate::modhost::api::events as native_events;
@@ -3023,7 +3023,7 @@ fn round65_window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
 }
 
 #[test]
-fn round65_open_loot_talk_npc_flags_and_strict_target_guards() {
+fn open_loot_talk_npc_flags_and_strict_target_guards() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
     use crate::modhost::api::events as native_events;
@@ -3218,7 +3218,7 @@ fn round65_open_loot_talk_npc_flags_and_strict_target_guards() {
 }
 
 #[test]
-fn round65_zero_addon_zero_takeover_probes() {
+fn zero_addon_zero_takeover_probes() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
@@ -3250,7 +3250,7 @@ fn round65_zero_addon_zero_takeover_probes() {
 }
 
 #[test]
-fn round65_reset_all_for_test_clears_hidden_sessions() {
+fn reset_all_for_test_clears_hidden_sessions() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
@@ -3303,7 +3303,7 @@ fn round65_reset_all_for_test_clears_hidden_sessions() {
 }
 
 #[test]
-fn round65_loot_release_clears_corpse_visibility_and_master_loot() {
+fn loot_release_clears_corpse_visibility_and_master_loot() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
@@ -3344,7 +3344,7 @@ fn round65_loot_release_clears_corpse_visibility_and_master_loot() {
 }
 
 #[test]
-fn round65_window_takeover_scopes_own_and_all() {
+fn window_takeover_scopes_own_and_all() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
     use crate::modhost::api::window_takeover;
@@ -3546,7 +3546,7 @@ fn round65_window_takeover_scopes_own_and_all() {
 
 // ---- review fixes (M1-M3, L4) -------------------------------------------------------
 
-fn r65fix_creature(id: u32, name: &str, p18: u8, flags: u16, at: [f32; 3]) -> Option<net::entity::Entity> {
+fn creature_again(id: u32, name: &str, p18: u8, flags: u16, at: [f32; 3]) -> Option<net::entity::Entity> {
     Some(net::entity::Entity {
         id,
         world: 0,
@@ -3559,27 +3559,27 @@ fn r65fix_creature(id: u32, name: &str, p18: u8, flags: u16, at: [f32; 3]) -> Op
     })
 }
 
-fn r65fix_world() -> Play {
+fn world_again() -> Play {
     let mut p = ready();
     p.session.conn = Some(usize::MAX);
     p.self_at = Some(([0.0, 0.0, 0.0], None));
     p.entities.slots = vec![
-        r65fix_creature(9001, "a fallen orc", 3, 0, [3.0, 0.0, 0.0]),
-        r65fix_creature(9002, "Merchant Kim", 1, 0x81, [6.0, 0.0, 0.0]),
-        r65fix_creature(9003, "Banker Dan", 1, 0x82, [8.0, 0.0, 0.0]),
-        r65fix_creature(9004, "a fallen gnoll", 3, 0, [4.0, 0.0, 0.0]),
-        r65fix_creature(9005, "Merchant Lee", 1, 0x81, [7.0, 0.0, 0.0]),
-        r65fix_creature(9007, "Banker Sue", 1, 0x82, [9.0, 0.0, 0.0]),
+        creature_again(9001, "a fallen orc", 3, 0, [3.0, 0.0, 0.0]),
+        creature_again(9002, "Merchant Kim", 1, 0x81, [6.0, 0.0, 0.0]),
+        creature_again(9003, "Banker Dan", 1, 0x82, [8.0, 0.0, 0.0]),
+        creature_again(9004, "a fallen gnoll", 3, 0, [4.0, 0.0, 0.0]),
+        creature_again(9005, "Merchant Lee", 1, 0x81, [7.0, 0.0, 0.0]),
+        creature_again(9007, "Banker Sue", 1, 0x82, [9.0, 0.0, 0.0]),
     ];
     p
 }
 
-fn r65fix_own(kind: crate::modhost::api::window_takeover::TakeoverKind) {
+fn own_again(kind: crate::modhost::api::window_takeover::TakeoverKind) {
     use crate::modhost::api::window_takeover::{self, TakeoverScope};
     assert!(window_takeover::takeover(1, "r65fix_mod", kind, TakeoverScope::Own).is_ok());
 }
 
-fn r65fix_host(caps: &[&str]) -> Host {
+fn host_again(caps: &[&str]) -> Host {
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
     let root = std::env::temp_dir();
     Host::for_addon(&DiscoveredAddon {
@@ -3605,15 +3605,15 @@ fn r65fix_host(caps: &[&str]) -> Host {
 /// observed id, bank by the player's current target (0x124D carries no id). A player-started open
 /// beside it stays native and the pending open survives for its own reply.
 #[test]
-fn round65_fix_m2_pending_open_never_claims_a_player_started_open() {
+fn fix_m2_pending_open_never_claims_a_player_started_open() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    let mut p = r65fix_world();
+    let mut p = world_again();
     for k in TakeoverKind::ALL {
-        r65fix_own(k);
+        own_again(k);
     }
     let _ = window_takeover::take_log_for_test();
 
@@ -3673,14 +3673,14 @@ fn round65_fix_m2_pending_open_never_claims_a_player_started_open() {
 
 /// M2: a refused (0x0085) or timed-out open leaves no pending claim behind.
 #[test]
-fn round65_fix_m2_refused_open_clears_pending_claim() {
+fn fix_m2_refused_open_clears_pending_claim() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    let host = r65fix_host(&["eqoa.windows.takeover", "eqoa.actions.*"]);
-    let mut p = r65fix_world();
+    let host = host_again(&["eqoa.windows.takeover", "eqoa.actions.*"]);
+    let mut p = world_again();
     p.host_snapshot(None);
     host.execute("assert(eqoa.windows.takeover('merchant'))").unwrap();
     host.execute("local r, e = eqoa.actions.talk(9002, {kind = 'merchant'}); assert(r, e and (e.code .. ': ' .. e.message))")
@@ -3699,14 +3699,14 @@ fn round65_fix_m2_refused_open_clears_pending_claim() {
 /// M3: a hidden session that ends while a native window of the player's is open is not forgotten:
 /// the close is owed and goes out once nothing blocks it, leaving no stale corpse.
 #[test]
-fn round65_fix_m3_hidden_session_end_while_mode_nonzero_is_deferred_not_dropped() {
+fn fix_m3_hidden_session_end_while_mode_nonzero_is_deferred_not_dropped() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    let mut p = r65fix_world();
-    r65fix_own(TakeoverKind::Loot);
+    let mut p = world_again();
+    own_again(TakeoverKind::Loot);
     assert!(window_takeover::arm_pending_open(TakeoverKind::Loot, 1, 9001));
     crate::modhost::loot_requested(9001);
     apply(&mut p, opcode(0x0018, list_bytes(&[gem()])));
@@ -3737,15 +3737,15 @@ fn round65_fix_m3_hidden_session_end_while_mode_nonzero_is_deferred_not_dropped(
 /// L4: a window the player already had open natively is never taken over by a reply that arrives
 /// while a pending open for the same thing waits.
 #[test]
-fn round65_fix_l4_window_already_open_is_not_hidden_on_arrival() {
+fn fix_l4_window_already_open_is_not_hidden_on_arrival() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    let mut p = r65fix_world();
+    let mut p = world_again();
     for k in TakeoverKind::ALL {
-        r65fix_own(k);
+        own_again(k);
     }
     // loot: native window up, then the mod's request is pending and its reply arrives
     apply(&mut p, opcode(0x0018, list_bytes(&[gem()])));
@@ -3783,16 +3783,16 @@ fn round65_fix_l4_window_already_open_is_not_hidden_on_arrival() {
 /// session ended) the previous target comes back if it still exists, is not a corpse and the
 /// player has not chosen another meanwhile.
 #[test]
-fn round65_fix_m1_previous_target_restored_when_the_mods_open_is_done() {
+fn fix_m1_previous_target_restored_when_the_mods_open_is_done() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    let host = r65fix_host(&["eqoa.windows.takeover", "eqoa.actions.*"]);
-    let mut p = r65fix_world();
-    p.entities.slots.push(r65fix_creature(9500, "a bristly rat", 1, 0, [10.0, 0.0, 0.0]));
-    p.entities.slots.push(r65fix_creature(9600, "a gnoll pup", 1, 0, [11.0, 0.0, 0.0]));
+    let host = host_again(&["eqoa.windows.takeover", "eqoa.actions.*"]);
+    let mut p = world_again();
+    p.entities.slots.push(creature_again(9500, "a bristly rat", 1, 0, [10.0, 0.0, 0.0]));
+    p.entities.slots.push(creature_again(9600, "a gnoll pup", 1, 0, [11.0, 0.0, 0.0]));
     p.host_snapshot(None);
     host.execute("assert(eqoa.windows.takeover('loot'))").unwrap();
 
@@ -3845,13 +3845,13 @@ fn round65_fix_m1_previous_target_restored_when_the_mods_open_is_done() {
 /// One close per hidden session, and none when there is nothing to close: the mod's end of a
 /// session that the server already closed, or a release with no session up, sends no 0x0016.
 #[test]
-fn round65_fix2_one_close_per_hidden_session() {
+fn fix2_one_close_per_hidden_session() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    let mut p = r65fix_world();
+    let mut p = world_again();
     let sys = p.session.drdp.system_endpoint;
     let remote = drdp::address_to_endpoint([127, 0, 0, 1], 10071, drdp::PORT_LEADER);
     p.session.conn = p.session.drdp.connection_open(sys, remote);
@@ -3869,7 +3869,7 @@ fn round65_fix2_one_close_per_hidden_session() {
     };
 
     // a) a live hidden session: the mod's release AND an idle expiry in the same pass send exactly one 0x0016
-    r65fix_own(TakeoverKind::Loot);
+    own_again(TakeoverKind::Loot);
     assert!(window_takeover::arm_pending_open(
         TakeoverKind::Loot,
         1,
@@ -3899,7 +3899,7 @@ fn round65_fix2_one_close_per_hidden_session() {
     // b) the server closed the corpse first (its own 0x0016): our end of the session sends nothing
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    r65fix_own(TakeoverKind::Loot);
+    own_again(TakeoverKind::Loot);
     assert!(window_takeover::arm_pending_open(
         TakeoverKind::Loot,
         1,
@@ -3925,7 +3925,7 @@ fn round65_fix2_one_close_per_hidden_session() {
 
     // c) a release with no hidden session up closes nothing and sends nothing
     window_takeover::reset_all_for_test();
-    r65fix_own(TakeoverKind::Loot);
+    own_again(TakeoverKind::Loot);
     let before = closes(&p);
     assert!(window_takeover::release(1, TakeoverKind::Loot));
     super::super::begin_iteration(&mut p, true);
@@ -3948,21 +3948,21 @@ fn round65_fix2_one_close_per_hidden_session() {
 /// a session opened on a corpse beyond 25 units must stay up, ending only when the player walks away from where it
 /// opened.
 #[test]
-fn round65_fix2_far_corpse_session_is_not_closed_at_once() {
+fn fix2_far_corpse_session_is_not_closed_at_once() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     crate::modhost::loot_source::clear();
-    let mut p = r65fix_world();
-    p.entities.slots.push(r65fix_creature(
+    let mut p = world_again();
+    p.entities.slots.push(creature_again(
         9400,
         "a far orc corpse",
         3,
         0,
         [40.0, 0.0, 0.0],
     ));
-    r65fix_own(TakeoverKind::Loot);
+    own_again(TakeoverKind::Loot);
     assert!(window_takeover::arm_pending_open(
         TakeoverKind::Loot,
         1,
@@ -3993,16 +3993,16 @@ fn round65_fix2_far_corpse_session_is_not_closed_at_once() {
 /// Use the native merchant flag, and inspect the actual packet rather than treating any lost
 /// send as a successful merchant request. A closer smith must never win merchant selection.
 #[test]
-fn round65_fix2_merchant_uses_native_flags_and_exact_request() {
+fn fix2_merchant_uses_native_flags_and_exact_request() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
-    let host = r65fix_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
-    let mut p = r65fix_world();
+    let host = host_again(&["eqoa.actions.*", "eqoa.windows.takeover"]);
+    let mut p = world_again();
     p.entities.slots = vec![
-        r65fix_creature(9401, "Merchant", 1, 0x81, [6.0, 0.0, 0.0]),
-        r65fix_creature(9402, "Smith", 1, 0x88, [1.0, 0.0, 0.0]),
+        creature_again(9401, "Merchant", 1, 0x81, [6.0, 0.0, 0.0]),
+        creature_again(9402, "Smith", 1, 0x88, [1.0, 0.0, 0.0]),
     ];
     let sys = p.session.drdp.system_endpoint;
     let remote = drdp::address_to_endpoint([127, 0, 0, 1], 10071, drdp::PORT_LEADER);
@@ -4060,7 +4060,7 @@ fn round65_fix2_merchant_uses_native_flags_and_exact_request() {
 /// The "Use the game's windows" switch holds after a restart, and turning it on stops a
 /// running batch whose window claim it released, exactly as the Stop button does.
 #[test]
-fn round7c_game_windows_switch_is_saved_and_stops_a_claimed_batch() {
+fn game_windows_switch_is_saved_and_stops_a_claimed_batch() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
@@ -4092,7 +4092,7 @@ fn round7c_game_windows_switch_is_saved_and_stops_a_claimed_batch() {
     p.bags_open_merchant(88);
     p.host_snapshot(None);
     // the switch governs full replacements: the claim is `all`
-    let host = round7c_all_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
+    let host = all_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
     host.execute(
         r#"
         bres = {}
@@ -4139,15 +4139,15 @@ fn round7c_game_windows_switch_is_saved_and_stops_a_claimed_batch() {
 }
 
 #[test]
-fn round7c_switch_stops_batch_that_reaches_a_claim_by_talking() {
+fn switch_stops_batch_that_reaches_a_claim_by_talking() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
     for (claim, npc) in [("merchant", 9002), ("bank", 9003)] {
         action_broker::reset_all_for_test();
         window_takeover::reset_all_for_test();
-        let host = round7c_all_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
-        let mut p = r65fix_world();
+        let host = all_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
+        let mut p = world_again();
         p.host_snapshot(None);
         host.execute(&format!(r#"
             assert(eqoa.windows.takeover('{claim}', {{scope = 'all'}}))
@@ -4175,12 +4175,12 @@ fn round7c_switch_stops_batch_that_reaches_a_claim_by_talking() {
     action_broker::reset_all_for_test();
 }
 
-fn round7c_sale_batch_for_switch() -> (Play, Host) {
-    round7c_sale_batch("all")
+fn sale_batch_for_switch() -> (Play, Host) {
+    sale_batch("all")
 }
 
 /// Two sales in a merchant window, as a batch, by a mod holding a `scope` claim on the merchant.
-fn round7c_sale_batch(scope: &str) -> (Play, Host) {
+fn sale_batch(scope: &str) -> (Play, Host) {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
@@ -4197,7 +4197,7 @@ fn round7c_sale_batch(scope: &str) -> (Play, Host) {
     p.dump.inventory = list(&[a, b]);
     p.bags_open_merchant(88);
     p.host_snapshot(None);
-    let host = round7c_all_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
+    let host = all_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
     host.lua.globals().set("claim_scope", scope).unwrap();
     host.execute(
         r#"
@@ -4215,10 +4215,10 @@ fn round7c_sale_batch(scope: &str) -> (Play, Host) {
 }
 
 #[test]
-fn round7c_switch_counts_an_already_sent_step_after_its_late_reply() {
+fn switch_counts_an_already_sent_step_after_its_late_reply() {
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
-    let (mut p, host) = round7c_sale_batch_for_switch();
+    let (mut p, host) = sale_batch_for_switch();
     p.bags_broker_tick();
     native_events::dispatch(&host).unwrap();
     assert!(p.npcw.shop.pending, "first sale sent");
@@ -4238,10 +4238,10 @@ fn round7c_switch_counts_an_already_sent_step_after_its_late_reply() {
 }
 
 #[test]
-fn round7c_switch_discards_a_staged_unsent_step() {
+fn switch_discards_a_staged_unsent_step() {
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
-    let (mut p, host) = round7c_sale_batch_for_switch();
+    let (mut p, host) = sale_batch_for_switch();
     super::super::begin_iteration(&mut p, true);
     assert!(!p.npcw.shop.pending, "sale is staged only");
     let sent = p.session.sends_lost;
@@ -4259,7 +4259,7 @@ fn round7c_switch_discards_a_staged_unsent_step() {
 /// and off keeps both, and after every cache is dropped (a restart: the store alone survives) the client's own
 /// start-up read (which runs the defaults migration) leaves the text alone and the switch reads back.
 #[test]
-fn round7c_game_windows_switch_round_trips_through_the_settings_store() {
+fn game_windows_switch_round_trips_through_the_settings_store() {
     use crate::modhost::api::window_takeover;
     let file = crate::modhost::api::window_takeover::SETTINGS_FILE;
     let seed = "first_run_defaults_applied=on\nunrelated=keep this line\n";
@@ -4302,14 +4302,14 @@ fn round7c_game_windows_switch_round_trips_through_the_settings_store() {
 /// runs; the one answering the last arrives after the batch ended the hidden session. Both stay hidden. A
 /// list no sale of the mod's waits for (the player talking to that merchant themselves) shows the window.
 #[test]
-fn round7c_merchant_list_after_a_hidden_sale_stays_hidden() {
+fn merchant_list_after_a_hidden_sale_stays_hidden() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
-    let host = r65fix_host(&["eqoa.actions.*", "eqoa.windows.takeover", "eqoa.inventory.get"]);
-    let mut p = r65fix_world();
+    let host = host_again(&["eqoa.actions.*", "eqoa.windows.takeover", "eqoa.inventory.get"]);
+    let mut p = world_again();
     let mut a = potion();
     a.key = 101;
     a.equip_slot = -1;
@@ -4366,13 +4366,13 @@ fn round7c_merchant_list_after_a_hidden_sale_stays_hidden() {
 /// The guard: while the mod's hidden merchant session is up and no sale or buy
 /// of the mod's waits for an answer, a list for that merchant is the player's own talk: it shows the window.
 #[test]
-fn round7c_player_talk_to_the_mods_hidden_merchant_shows_the_window() {
+fn player_talk_to_the_mods_hidden_merchant_shows_the_window() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
-    let host = r65fix_host(&["eqoa.actions.*", "eqoa.windows.takeover"]);
-    let mut p = r65fix_world();
+    let host = host_again(&["eqoa.actions.*", "eqoa.windows.takeover"]);
+    let mut p = world_again();
     p.host_snapshot(None);
     host.execute("assert(eqoa.windows.takeover('merchant')); assert(eqoa.actions.talk(9002, {kind = 'merchant'}))").unwrap();
     p.bags_broker_tick();
@@ -4387,7 +4387,7 @@ fn round7c_player_talk_to_the_mods_hidden_merchant_shows_the_window() {
 
 /// A mod that declares full replacements of the corpse, merchant and bank windows (`replaces`), so it may
 /// claim them with `scope = "all"`.
-fn round7c_all_host(caps: &[&str]) -> Host {
+fn all_host(caps: &[&str]) -> Host {
     use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
     let root = std::env::temp_dir();
     Host::for_addon(&DiscoveredAddon {
@@ -4416,15 +4416,15 @@ fn round7c_all_host(caps: &[&str]) -> Host {
 /// works: Bag Viewer's Sell junk shape (a talk answered hidden, then a two-sale batch) runs to the end and the
 /// game's merchant window never shows. A full replacement (`all`) is refused `unavailable` meanwhile.
 #[test]
-fn round7c_switch_on_leaves_helper_claims_working() {
+fn switch_on_leaves_helper_claims_working() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
     window_takeover::set_use_game_windows(true);
-    let host = round7c_all_host(&["eqoa.actions.*", "eqoa.windows.takeover", "eqoa.inventory.get"]);
-    let mut p = r65fix_world();
+    let host = all_host(&["eqoa.actions.*", "eqoa.windows.takeover", "eqoa.inventory.get"]);
+    let mut p = world_again();
     let mut a = potion();
     a.key = 101;
     a.equip_slot = -1;
@@ -4477,10 +4477,10 @@ fn round7c_switch_on_leaves_helper_claims_working() {
 /// Turning "Use the game's windows" on in the middle of a batch that
 /// works through a helper claim (`own`) neither releases the claim nor stops the batch.
 #[test]
-fn round7c_switch_on_mid_batch_leaves_a_helper_claim_batch_running() {
+fn switch_on_mid_batch_leaves_a_helper_claim_batch_running() {
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover::{self, TakeoverKind};
-    let (mut p, host) = round7c_sale_batch("own");
+    let (mut p, host) = sale_batch("own");
     p.bags_broker_tick();
     native_events::dispatch(&host).unwrap();
     assert!(p.npcw.shop.pending, "the first sale went out");
@@ -4509,7 +4509,7 @@ fn round7c_switch_on_mid_batch_leaves_a_helper_claim_batch_running() {
 /// Recheck LOW 2: zoning ends the loot and merchant list graces with every claim, so a new zone's entity that
 /// reuses the id within 3 s is not taken hidden.
 #[test]
-fn round7c_zoning_ends_the_list_graces() {
+fn zoning_ends_the_list_graces() {
     use crate::modhost::api::window_takeover::{
         self, TakeoverKind, TakeoverScope, arm_pending_open, end_session_for_vm, release_all, takeover, try_accept_open,
     };
@@ -4548,13 +4548,13 @@ fn round7c_zoning_ends_the_list_graces() {
 
 /// A world that records what the client sends, with a live rat (9500) the player is fighting.
 fn bid_world() -> Play {
-    let mut p = r65fix_world();
+    let mut p = world_again();
     let sys = p.session.drdp.system_endpoint;
     let remote = drdp::address_to_endpoint([127, 0, 0, 1], 10071, drdp::PORT_LEADER);
     p.session.conn = p.session.drdp.connection_open(sys, remote);
     assert!(p.session.conn.is_some());
     p.session.record = Some(vec![]);
-    p.entities.slots.push(r65fix_creature(9500, "a bristly rat", 1, 0, [2.0, 0.0, 0.0]));
+    p.entities.slots.push(creature_again(9500, "a bristly rat", 1, 0, [2.0, 0.0, 0.0]));
     p
 }
 
@@ -4585,7 +4585,7 @@ fn bid_reset() {
 /// The player is fighting the rat (targeted, auto-attack on); a mod that holds the loot takeover.
 fn bid_fight() -> (Host, Play) {
     bid_reset();
-    let host = r65fix_host(&["eqoa.windows.takeover", "eqoa.actions.*"]);
+    let host = host_again(&["eqoa.windows.takeover", "eqoa.actions.*"]);
     let mut p = bid_world();
     p.host_snapshot(None);
     host.execute("assert(eqoa.windows.takeover('loot'))").unwrap();
@@ -4670,7 +4670,7 @@ fn autoloot_by_id_session_stays_hidden_through_the_servers_relists_with_the_targ
     for by_id in [true, false] {
         bid_reset();
         let mut p = bid_world();
-        r65fix_own(TakeoverKind::Loot);
+        own_again(TakeoverKind::Loot);
         p.target = 9500; // the player fights on
         if by_id {
             assert!(window_takeover::arm_pending_open_by_id(1, 9001));
@@ -4908,7 +4908,7 @@ fn autoloot_loot_changed_says_who_closed_the_window() {
     // the player's own click on the game's window, the server's own close, and the mod's end of its session
     for who in ["player", "server", "mod"] {
         bid_reset();
-        let host = r65fix_host(&["eqoa.windows.takeover", "eqoa.actions.*"]);
+        let host = host_again(&["eqoa.windows.takeover", "eqoa.actions.*"]);
         let mut p = bid_world();
         p.host_snapshot(None);
         host.execute("closed = {}; eqoa.events.on('loot.changed', function(e) if e.data.cause == 'close' then closed[#closed + 1] = tostring(e.data.closed_by) end end)").unwrap();
@@ -5004,7 +5004,7 @@ fn autoloot_fix1_the_grace_after_a_session_does_not_hide_a_players_own_request()
     for by_id in [true, false] {
         bid_reset();
         let mut p = bid_world();
-        r65fix_own(TakeoverKind::Loot);
+        own_again(TakeoverKind::Loot);
         p.target = 9500;
         if by_id {
             assert!(window_takeover::arm_pending_open_by_id(1, 9001));
@@ -5088,7 +5088,7 @@ fn autoloot_fix1_an_open_nobody_waits_for_any_more_decides_nothing() {
 /// (`trade.rs`: the deposit form sends `Bank(0, v)`, the withdraw form `Bank(1, v)`). Asserted on the request the game's
 /// bank loop sends (`bankplay.rs` writes `target, dir, n` from it), the same request the game's own form makes.
 #[test]
-fn owner1125b_bank_money_sends_the_games_own_direction_deposit_0_and_withdraw_1() {
+fn bank_money_sends_the_games_own_direction_deposit_0_and_withdraw_1() {
     use crate::modhost::api::broker as action_broker;
     use crate::modhost::api::events as native_events;
     for (call, want) in [
@@ -5104,8 +5104,8 @@ fn owner1125b_bank_money_sends_the_games_own_direction_deposit_0_and_withdraw_1(
         p.mode = 11;
         p.bank.state = 0;
         p.host_snapshot(None);
-        let host = r6f3_host();
-        r6f3_press(&host, &format!("next_fn = function() return eqoa.actions.bank_money('{call}) end"));
+        let host = host_3();
+        press_again(&host, &format!("next_fn = function() return eqoa.actions.bank_money('{call}) end"));
         host.execute("assert(last_req ~= nil, last_err and last_err.reason or 'nil')").unwrap();
         super::super::begin_iteration(&mut p, true);
         let mut out = vec![];
@@ -5198,7 +5198,7 @@ fn corpse_tab_scope_all_loot_claim_lists_the_hand_opened_corpse_and_take_and_tak
 fn a_bank_the_server_opens_for_a_mod_that_holds_it_does_not_come_up_as_the_games_window() {
     use crate::modhost::api::window_takeover::{self, TakeoverKind, TakeoverScope};
     window_takeover::reset_all_for_test();
-    let mut p = r65fix_world();
+    let mut p = world_again();
     apply(&mut p, opcode(0x124D, vec![]));
     assert_eq!(p.mode, 11, "control: the game's own bank window comes up");
     p.mode = 0;

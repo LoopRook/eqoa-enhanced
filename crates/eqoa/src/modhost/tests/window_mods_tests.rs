@@ -202,12 +202,12 @@ pub(in crate::modhost) fn run(id: &str, key: &str, combo: &str, title_kind: &str
 }
 
 #[test]
-fn a1_spellbook_opens_on_shift_k_draws_and_closes_every_way_it_should() {
+fn spellbook_opens_on_shift_k_draws_and_closes_every_way_it_should() {
     run("eqoa_spellbook", "k", "shift+k", "spellbook");
 }
 
 #[test]
-fn a1_quest_journal_opens_on_shift_j_draws_and_closes_every_way_it_should() {
+fn quest_journal_opens_on_shift_j_draws_and_closes_every_way_it_should() {
     run("eqoa_quest_journal", "j", "shift+j", "quest_log");
 }
 
@@ -268,7 +268,7 @@ fn hovered_window_name() -> String {
 }
 
 #[test]
-fn a1_fix1_the_question_is_over_every_mod_window_and_a_mod_cannot_take_its_name() {
+fn fix1_the_question_is_over_every_mod_window_and_a_mod_cannot_take_its_name() {
     fixture();
     // a mod window as big as the screen, with a fake button over where the question's Yes will be; and a mod that
     // tries to open a window with the question's id, to add to it
@@ -330,7 +330,7 @@ fn a1_fix1_the_question_is_over_every_mod_window_and_a_mod_cannot_take_its_name(
 }
 
 #[test]
-fn a1_fix1_a_mod_that_errors_in_render_or_windows_key_loses_the_controller_and_its_windows_at_once() {
+fn fix1_a_mod_that_errors_in_render_or_windows_key_loses_the_controller_and_its_windows_at_once() {
     use crate::input::{Report, bit};
     for event in ["render", "windows.key"] {
         fixture();
@@ -388,7 +388,7 @@ fn drawn_back_to_front(context: &mut Context) -> Vec<String> {
 }
 
 #[test]
-fn a1_fix1_no_mod_tooltip_popup_or_window_is_drawn_above_the_question() {
+fn fix1_no_mod_tooltip_popup_or_window_is_drawn_above_the_question() {
     fixture();
     let (a, dir) = scratch_addon(
         "layers",
@@ -443,7 +443,7 @@ fn a1_fix1_no_mod_tooltip_popup_or_window_is_drawn_above_the_question() {
 /// a test in play: with "Use the game's windows" on, the key must not raise a mod error (the mods' "did not
 /// open" note used to call `eqoa.log.write` without a level). Each of the three mods writes a leveled note instead.
 #[test]
-fn a1_owner_fix_a_key_that_cannot_open_a_window_logs_a_note_not_a_mod_error() {
+fn owner_fix_a_key_that_cannot_open_a_window_logs_a_note_not_a_mod_error() {
     for (id, key, combo) in [
         ("eqoa_spellbook", "k", "shift+k"),
         ("eqoa_quest_journal", "j", "shift+j"),
@@ -485,7 +485,7 @@ fn ability(n: i64, slot: Option<i64>) -> serde_json::Value {
 /// mod's (HUD pixels: search row at y 22, list at y 40, 12 rows of 13 with a header row for each ten levels; slots
 /// from y 228; buttons at y 395; the window is 419 high).
 #[test]
-fn a1_owner_fix_spellbook_scrollbar_click_and_memorize_button() {
+fn owner_fix_spellbook_scrollbar_click_and_memorize_button() {
     let id = "eqoa_spellbook";
     fixture();
     // 20 abilities (more than the 13 rows), the first memorized in slot 1
@@ -530,7 +530,7 @@ fn a1_owner_fix_spellbook_scrollbar_click_and_memorize_button() {
 /// The game's own rule (`SpellBook::popup_message`): memorized refuses, not learned refuses, else it goes on the
 /// slot: here the first free one.
 #[test]
-fn a1_owner_fix_spellbook_memorizes_a_learned_unmemorized_ability_into_the_first_free_slot() {
+fn owner_fix_spellbook_memorizes_a_learned_unmemorized_ability_into_the_first_free_slot() {
     let id = "eqoa_spellbook";
     fixture();
     // slots 1, 2 and 4 are taken; Skill 03 is learned and not memorized; Skill 05 is not learned at all
@@ -604,7 +604,7 @@ fn spellbook_vertices() -> Vec<(f32, f32, u32)> {
 /// window's X. Drawn headless at the default size with a long name, a long description and a long refusal: nothing is
 /// drawn outside the window, the mod says it cut no text, and the hint ends before the X.
 #[test]
-fn a1_owner_fix_spellbook_text_stays_inside_its_window() {
+fn owner_fix_spellbook_text_stays_inside_its_window() {
     let id = "eqoa_spellbook";
     fixture();
     CORE.with(|c| {

@@ -1,5 +1,5 @@
     #[test]
-    fn round4b_review_key_migration_keeps_existing_mod_collision() {
+    fn review_key_migration_keeps_existing_mod_collision() {
         crate::modhost::build_slots::use_test_build();
         let mut files = std::collections::HashMap::new();
         migrate_key_text(
@@ -24,7 +24,7 @@
         assert!(files[LEGACY_KEYS_FILE].is_empty());
     }
     #[test]
-    fn round4b_migration_keeps_rebound_search_and_stop_keys() {
+    fn migration_keeps_rebound_search_and_stop_keys() {
         crate::modhost::build_slots::use_test_build();
         let legacy = b"key.map_search=f8\nkey.map_stop=f9\nkey.jump=space\n";
         let mut files = std::collections::HashMap::new();

@@ -19,7 +19,7 @@ fn view_proj(eye: Vec3, dir: Vec3) -> Mat4 {
 }
 
 #[test]
-fn a12_a_known_world_point_lands_on_the_expected_pixel() {
+fn a_known_world_point_lands_on_the_expected_pixel() {
     let vp = view_proj(Vec3::ZERO, Vec3::NEG_Z);
     // straight ahead: the middle of the surface
     let (at, depth, on, behind) = native_a12::project(vp, SIZE, [0.0, 0.0, -10.0]);
@@ -44,7 +44,7 @@ fn a12_a_known_world_point_lands_on_the_expected_pixel() {
 }
 
 #[test]
-fn a12_a_far_corner_of_the_world_keeps_its_pixel() {
+fn a_far_corner_of_the_world_keeps_its_pixel() {
     // Freeport: x 25,300. The point is 10 ahead of the eye, 5 to the right.
     let eye = Vec3::new(25_300.0, 80.0, -4_000.0);
     let vp = view_proj(eye, Vec3::NEG_Z);
@@ -63,7 +63,7 @@ fn in_world_host() -> Host {
 }
 
 #[test]
-fn a12_camera_project_through_lua_with_its_refusals() {
+fn camera_project_through_lua_with_its_refusals() {
     // not in a world: refused
     crate::settings::testing::reset(false);
     CORE.with(|c| *c.borrow_mut() = Core::default());
@@ -92,7 +92,7 @@ fn a12_camera_project_through_lua_with_its_refusals() {
 }
 
 #[test]
-fn a12_the_point_follows_the_view_of_the_frame_drawn_over_with_no_lag() {
+fn the_point_follows_the_view_of_the_frame_drawn_over_with_no_lag() {
     let h = in_world_host();
     // frame 1: the camera looks ahead; frame 2: it has turned to the right. The same world point, asked for in each
     // frame, is where THAT frame put it (a plate is never a frame behind its head).
@@ -110,7 +110,7 @@ fn a12_the_point_follows_the_view_of_the_frame_drawn_over_with_no_lag() {
 }
 
 #[test]
-fn a12_a_hundred_projections_a_frame_are_cheap() {
+fn a_hundred_projections_a_frame_are_cheap() {
     let h = in_world_host();
     native_a12::set_view(view_proj(Vec3::ZERO, Vec3::NEG_Z), SIZE);
     h.execute("pts={} for i=1,100 do pts[i]={x=i-50,y=i%7,z=-20-i} end").unwrap();
@@ -166,7 +166,7 @@ fn hidden() -> (bool, bool, bool) {
 }
 
 #[test]
-fn a12_each_hide_switch_holds_back_only_its_own_and_comes_back() {
+fn each_hide_switch_holds_back_only_its_own_and_comes_back() {
     let h = hud();
     // negative control: no mod holds anything, the game draws all three
     assert_eq!(hidden(), (false, false, false));
@@ -188,7 +188,7 @@ fn a12_each_hide_switch_holds_back_only_its_own_and_comes_back() {
 }
 
 #[test]
-fn a12_the_game_keeps_its_plates_numbers_and_rings_under_the_other_hide_tokens() {
+fn the_game_keeps_its_plates_numbers_and_rings_under_the_other_hide_tokens() {
     let h = hud();
     h.host
         .execute("a=assert(eqoa.hud.hide('all')); b=assert(eqoa.hud.hide('all_pieces')); c=assert(eqoa.hud.hide('player'))")
@@ -199,7 +199,7 @@ fn a12_the_game_keeps_its_plates_numbers_and_rings_under_the_other_hide_tokens()
 }
 
 #[test]
-fn a12_a_disabled_or_failed_mod_gives_them_back() {
+fn a_disabled_or_failed_mod_gives_them_back() {
     let h = hud();
     h.host
         .execute("assert(eqoa.hud.hide('name_plates')); assert(eqoa.hud.hide('damage_numbers')); assert(eqoa.hud.hide('target_rings'))")
@@ -217,7 +217,7 @@ fn a12_a_disabled_or_failed_mod_gives_them_back() {
 }
 
 #[test]
-fn a12_two_mods_holding_one_switch_keep_it_until_both_let_go() {
+fn two_mods_holding_one_switch_keep_it_until_both_let_go() {
     let a = hud();
     let b = hud_on(a.claims.clone());
     a.host.execute("t=assert(eqoa.hud.hide('name_plates'))").unwrap();
@@ -233,7 +233,7 @@ fn a12_two_mods_holding_one_switch_keep_it_until_both_let_go() {
 }
 
 #[test]
-fn a12_the_disclosure_names_the_three_world_pieces() {
+fn the_disclosure_names_the_three_world_pieces() {
     use crate::modhost::vm::discovery::DiscoveredAddon;
     for (token, label) in [
         ("hud.name_plates", "Name plates"),
@@ -270,7 +270,7 @@ fn a12_the_disclosure_names_the_three_world_pieces() {
 /// `Play::draw_rings` need real puppets and a window's renderer to run, so the lines are checked in place and the
 /// switch itself above.)
 #[test]
-fn a12_the_guard_lines_sit_in_the_games_own_draws() {
+fn the_guard_lines_sit_in_the_games_own_draws() {
     let src = include_str!("../../play.rs").replace("\r\n", "\n");
     let section = |from: &str, to: &str| {
         let a = src.find(from).unwrap_or_else(|| panic!("{from}"));
@@ -290,7 +290,7 @@ fn a12_the_guard_lines_sit_in_the_games_own_draws() {
 // ---- the game's own plate point -----------------------------------------------------------------------------------
 
 #[test]
-fn a12_plate_points_are_the_ones_play_plates_would_draw() {
+fn plate_points_are_the_ones_play_plates_would_draw() {
     use crate::modhost::api::world_overlays::{PlateSource, plate_points_of};
     let ok = PlateSource { id: 7, has_creature: true, name_empty: false, shown: true, name_at: Some([1.0, 2.0, 3.0]) };
     let with = |f: fn(&mut PlateSource)| {
@@ -312,7 +312,7 @@ fn a12_plate_points_are_the_ones_play_plates_would_draw() {
 }
 
 #[test]
-fn a12_project_entity_projects_the_point_the_game_puts_its_plate_at() {
+fn project_entity_projects_the_point_the_game_puts_its_plate_at() {
     let h = in_world_host();
     native_a12::set_plates(vec![]);
     native_a12::set_view(view_proj(Vec3::ZERO, Vec3::NEG_Z), SIZE);
@@ -343,7 +343,7 @@ fn a12_project_entity_projects_the_point_the_game_puts_its_plate_at() {
 // ---- finite results, quest marks and merc tags, guard negative control ----------------------------------
 
 #[test]
-fn a12_project_never_returns_a_value_that_is_not_a_number() {
+fn project_never_returns_a_value_that_is_not_a_number() {
     let vp = view_proj(Vec3::ZERO, Vec3::NEG_Z);
     let all_sane = |name: &str, (at, depth, on, behind): (Option<[f64; 2]>, f64, bool, bool)| {
         assert!(depth.is_finite(), "{name}: depth {depth}");
@@ -375,7 +375,7 @@ fn a12_project_never_returns_a_value_that_is_not_a_number() {
 }
 
 #[test]
-fn a12_project_through_lua_gives_a_number_or_nil_only_when_behind() {
+fn project_through_lua_gives_a_number_or_nil_only_when_behind() {
     let h = in_world_host();
     native_a12::set_view(view_proj(Vec3::ZERO, Vec3::NEG_Z), SIZE);
     h.execute(
@@ -401,7 +401,7 @@ fn a12_project_through_lua_gives_a_number_or_nil_only_when_behind() {
 }
 
 #[test]
-fn a12_the_entity_record_carries_the_plates_quest_mark_and_merc_tag() {
+fn the_entity_record_carries_the_plates_quest_mark_and_merc_tag() {
     crate::settings::testing::reset(false);
     CORE.with(|c| *c.borrow_mut() = Core::default());
     let mut p = crate::play::Play::ui_fixture();
@@ -449,8 +449,8 @@ fn a12_the_entity_record_carries_the_plates_quest_mark_and_merc_tag() {
 }
 
 #[test]
-fn a12_the_guard_placement_check_fails_without_the_guards() {
-    // negative control for `a12_the_guard_lines_sit_in_the_games_own_draws`: the same test on play.rs with the
+fn the_guard_placement_check_fails_without_the_guards() {
+    // negative control for `the_guard_lines_sit_in_the_games_own_draws`: the same test on play.rs with the
     // guard lines taken out must fail
     let src = include_str!("../../play.rs").replace("\r\n", "\n");
     assert!(guards_ok(&src));

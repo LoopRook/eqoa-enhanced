@@ -199,7 +199,7 @@ fn native_answer(id: u32, body: &str, options: &[&str], downs: usize) -> Vec<Vec
 const OPTIONS: [&str; 8] = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 
 #[test]
-fn a2_a_held_text_dialog_is_a_session_and_not_the_games_window() {
+fn a_held_text_dialog_is_a_session_and_not_the_games_window() {
     let mut p = ready(false);
     // the control: nobody holds it, and the game's own window opens (this is what the held case must not do)
     text(&mut p, "Hail, traveller");
@@ -217,7 +217,7 @@ fn a2_a_held_text_dialog_is_a_session_and_not_the_games_window() {
 }
 
 #[test]
-fn a2_a_window_already_open_before_the_packet_keeps_its_text_for_the_mod_only_when_it_ends() {
+fn a_window_already_open_before_the_packet_keeps_its_text_for_the_mod_only_when_it_ends() {
     let mut p = ready(false);
     hold(VM, &[TakeoverKind::TextDialog]);
     // the start menu is up: the game queues the words behind it
@@ -240,7 +240,7 @@ fn a2_a_window_already_open_before_the_packet_keeps_its_text_for_the_mod_only_wh
 }
 
 #[test]
-fn a2_pass_shows_the_same_dialog_in_the_games_window() {
+fn pass_shows_the_same_dialog_in_the_games_window() {
     let (mut p, host) = rig();
     hold(vm_of(&host), &[TakeoverKind::ResponseDialog, TakeoverKind::TextDialog]);
     dialog(&mut p, 5, "Choose", &OPTIONS[..3]);
@@ -259,7 +259,7 @@ fn a2_pass_shows_the_same_dialog_in_the_games_window() {
 }
 
 #[test]
-fn a2_answering_a_session_sends_what_the_games_own_key_sends() {
+fn answering_a_session_sends_what_the_games_own_key_sends() {
     for pick in [0usize, 2, 7] {
         let want = native_answer(9, "Which one?", &OPTIONS, pick);
         assert_eq!(want, vec![answer_msg(9, pick as u8)], "the game's own key sends the dialog id and the choice");
@@ -279,7 +279,7 @@ fn a2_answering_a_session_sends_what_the_games_own_key_sends() {
 }
 
 #[test]
-fn a2_a_stale_or_foreign_ref_is_refused_and_an_answer_is_not_replayed() {
+fn a_stale_or_foreign_ref_is_refused_and_an_answer_is_not_replayed() {
     let (mut p, host) = rig();
     hold(vm_of(&host), &[TakeoverKind::ResponseDialog]);
     dialog(&mut p, 5, "Choose", &OPTIONS[..3]);
@@ -300,7 +300,7 @@ fn a2_a_stale_or_foreign_ref_is_refused_and_an_answer_is_not_replayed() {
 }
 
 #[test]
-fn a2_a_second_answerable_dialog_is_refused_to_the_server_like_the_game_does() {
+fn a_second_answerable_dialog_is_refused_to_the_server_like_the_game_does() {
     let mut p = ready(true);
     hold(VM, &[TakeoverKind::ResponseDialog]);
     dialog(&mut p, 1, "First", &OPTIONS[..2]);
@@ -321,7 +321,7 @@ fn a2_a_second_answerable_dialog_is_refused_to_the_server_like_the_game_does() {
 }
 
 #[test]
-fn a2_plain_text_queues_eleven_and_drops_the_rest() {
+fn plain_text_queues_eleven_and_drops_the_rest() {
     let mut p = ready(false);
     hold(VM, &[TakeoverKind::TextDialog]);
     for i in 0..14 {
@@ -333,7 +333,7 @@ fn a2_plain_text_queues_eleven_and_drops_the_rest() {
 }
 
 #[test]
-fn a2_a_mod_that_goes_away_gives_every_dialog_back_to_the_games_window() {
+fn a_mod_that_goes_away_gives_every_dialog_back_to_the_games_window() {
     for how in ["release", "vm_gone", "all_ended"] {
         let mut p = ready(true);
         hold(VM, &[TakeoverKind::ResponseDialog, TakeoverKind::TextDialog]);
@@ -361,7 +361,7 @@ fn a2_a_mod_that_goes_away_gives_every_dialog_back_to_the_games_window() {
 }
 
 #[test]
-fn a2_the_dialog_a_mod_stops_showing_goes_back_to_the_game_after_the_idle_time() {
+fn the_dialog_a_mod_stops_showing_goes_back_to_the_game_after_the_idle_time() {
     let mut p = ready(false);
     hold(VM, &[TakeoverKind::TextDialog]);
     text(&mut p, "Idle words");
@@ -383,7 +383,7 @@ fn a2_the_dialog_a_mod_stops_showing_goes_back_to_the_game_after_the_idle_time()
 }
 
 #[test]
-fn a2_walking_away_lets_the_dialog_go_as_the_games_escape_would() {
+fn walking_away_lets_the_dialog_go_as_the_games_escape_would() {
     let mut p = ready(true);
     hold(VM, &[TakeoverKind::ResponseDialog]);
     p.self_at = Some(([0.0, 0.0, 0.0], None));
@@ -401,7 +401,7 @@ fn a2_walking_away_lets_the_dialog_go_as_the_games_escape_would() {
 }
 
 #[test]
-fn a2_the_world_changing_drops_the_old_worlds_dialogs_and_sends_nothing() {
+fn the_world_changing_drops_the_old_worlds_dialogs_and_sends_nothing() {
     let mut p = ready(true);
     hold(VM, &[TakeoverKind::ResponseDialog, TakeoverKind::TextDialog]);
     dialog(&mut p, 8, "Choose", &OPTIONS[..3]);
@@ -414,7 +414,7 @@ fn a2_the_world_changing_drops_the_old_worlds_dialogs_and_sends_nothing() {
 }
 
 #[test]
-fn a2_scope_own_is_refused_for_every_dialog_kind_and_all_needs_replaces() {
+fn scope_own_is_refused_for_every_dialog_kind_and_all_needs_replaces() {
     let (_p, host) = rig();
     for kind in ["text_dialog", "response_dialog", "group_invite", "revive_offer", "summon_offer"] {
         host.execute(&format!(
@@ -429,7 +429,7 @@ fn a2_scope_own_is_refused_for_every_dialog_kind_and_all_needs_replaces() {
 }
 
 #[test]
-fn a2_a_second_mod_asking_for_the_dialog_is_told_busy() {
+fn a_second_mod_asking_for_the_dialog_is_told_busy() {
     hold(VM, &[TakeoverKind::ResponseDialog]);
     let err = window_takeover::takeover(VM + 1, "other", TakeoverKind::ResponseDialog, TakeoverScope::All).unwrap_err();
     assert_eq!(err.0, "busy");
@@ -437,7 +437,7 @@ fn a2_a_second_mod_asking_for_the_dialog_is_told_busy() {
 }
 
 #[test]
-fn a2_a_group_invitation_is_a_session_accepted_and_declined_through_the_games_box() {
+fn a_group_invitation_is_a_session_accepted_and_declined_through_the_games_box() {
     for accept in [true, false] {
         let mut p = ready(true);
         hold(VM, &[TakeoverKind::GroupInvite]);
@@ -467,7 +467,7 @@ fn a2_a_group_invitation_is_a_session_accepted_and_declined_through_the_games_bo
 }
 
 #[test]
-fn a2_a_resurrection_is_accepted_only_through_the_players_own_yes() {
+fn a_resurrection_is_accepted_only_through_the_players_own_yes() {
     let (mut p, host) = rig_with(true);
     p.death = Some(crate::death::DeathCam::new([0.; 3], [0., 0., 1.], [0.; 3]));
     // the step that notices the death comes first; the offer is made to the dead character after it
@@ -501,7 +501,7 @@ fn a2_a_resurrection_is_accepted_only_through_the_players_own_yes() {
 }
 
 #[test]
-fn a2_declining_an_offer_is_always_allowed_and_sent_at_once() {
+fn declining_an_offer_is_always_allowed_and_sent_at_once() {
     let (mut p, host) = rig_with(true);
     let vm = vm_of(&host);
     hold(vm, &[TakeoverKind::SummonOffer]);
@@ -519,7 +519,7 @@ fn a2_declining_an_offer_is_always_allowed_and_sent_at_once() {
 }
 
 #[test]
-fn a2_an_offer_over_another_window_leaves_that_window_as_it_was() {
+fn an_offer_over_another_window_leaves_that_window_as_it_was() {
     let mut p = ready(false);
     hold(VM, &[TakeoverKind::SummonOffer]);
     p.mode = 10;
@@ -536,7 +536,7 @@ fn a2_an_offer_over_another_window_leaves_that_window_as_it_was() {
 }
 
 #[test]
-fn a2_close_window_on_a_dialog_session_is_the_games_no_choice() {
+fn close_window_on_a_dialog_session_is_the_games_no_choice() {
     let (mut p, host) = rig_with(true);
     hold(vm_of(&host), &[TakeoverKind::ResponseDialog, TakeoverKind::TextDialog]);
     dialog(&mut p, 12, "Choose", &OPTIONS[..3]);
@@ -551,7 +551,7 @@ fn a2_close_window_on_a_dialog_session_is_the_games_no_choice() {
 }
 
 #[test]
-fn a2_an_option_on_a_later_page_is_reached_with_the_games_more_entry() {
+fn an_option_on_a_later_page_is_reached_with_the_games_more_entry() {
     let mut p = ready(true);
     hold(VM, &[TakeoverKind::ResponseDialog]);
     let many: Vec<Vec<u16>> = (1..=14).map(|i| wide(&format!("Choice {i}"))).collect();
@@ -570,7 +570,7 @@ fn a2_an_option_on_a_later_page_is_reached_with_the_games_more_entry() {
 }
 
 #[test]
-fn a2_a_dialog_session_that_the_player_cannot_answer_now_is_busy_not_lost() {
+fn a_dialog_session_that_the_player_cannot_answer_now_is_busy_not_lost() {
     let mut p = ready(true);
     hold(VM, &[TakeoverKind::TextDialog]);
     text(&mut p, "Words");
@@ -584,7 +584,7 @@ fn a2_a_dialog_session_that_the_player_cannot_answer_now_is_busy_not_lost() {
 }
 
 #[test]
-fn a2_an_invitation_withdrawn_while_parked_ends_its_session() {
+fn an_invitation_withdrawn_while_parked_ends_its_session() {
     let mut p = ready(false);
     hold(VM, &[TakeoverKind::GroupInvite]);
     deliver(&mut p, Event::GroupInvite { id: 3002, x: 0, name: "Ally".into() });
@@ -599,7 +599,7 @@ fn die(p: &mut Play) {
 }
 
 #[test]
-fn a2_death_closes_held_dialogs_as_the_game_does_and_a_dead_character_answers_nothing() {
+fn death_closes_held_dialogs_as_the_game_does_and_a_dead_character_answers_nothing() {
     let mut p = ready(true);
     hold(VM, &[TakeoverKind::ResponseDialog, TakeoverKind::TextDialog, TakeoverKind::GroupInvite]);
     dialog(&mut p, 5, "Choose", &OPTIONS[..3]);
@@ -629,7 +629,7 @@ fn a2_death_closes_held_dialogs_as_the_game_does_and_a_dead_character_answers_no
 }
 
 #[test]
-fn a2_a_mod_that_fails_loses_its_claims_and_the_next_dialog_shows_at_once() {
+fn a_mod_that_fails_loses_its_claims_and_the_next_dialog_shows_at_once() {
     // control: a healthy mod keeps the claim and the dialog stays hidden
     let (mut p, host) = rig();
     hold(vm_of(&host), &[TakeoverKind::ResponseDialog]);
@@ -656,7 +656,7 @@ fn a2_a_mod_that_fails_loses_its_claims_and_the_next_dialog_shows_at_once() {
 
 /// Disable then Enable of a mod in a running session: the new run's answers must reach the server as they did before.
 #[test]
-fn a2_a_mod_turned_off_and_on_again_still_answers_its_dialogs() {
+fn a_mod_turned_off_and_on_again_still_answers_its_dialogs() {
     let (mut p, host) = rig_with(true);
     hold(vm_of(&host), &[TakeoverKind::ResponseDialog]);
     dialog(&mut p, 5, "Choose", &OPTIONS[..3]);
@@ -689,7 +689,7 @@ fn a2_a_mod_turned_off_and_on_again_still_answers_its_dialogs() {
 /// turned off and on again the way the manager does (`Manager::disable`: "disabling", `native_events::clear`; enable:
 /// `Host::frame_entry` and `finish_frame(true)`). The player's key on the first answer sends 0x0035 before and after.
 #[test]
-fn a2_the_real_dialog_mod_answers_and_leaves_after_disable_and_enable() {
+fn the_real_dialog_mod_answers_and_leaves_after_disable_and_enable() {
     use crate::modhost::ui::imgui::Bridge;
     use crate::modhost::vm::discovery;
     use crate::modhost::ui::toggles as options;

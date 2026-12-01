@@ -1255,7 +1255,7 @@ mod round7a_tests {
     "#
     );
     #[test]
-    fn round7a_stale_arity_name_removed() {
+    fn stale_arity_name_removed() {
         let host = addon_host("arity");
         host.lua
             .load("assert(eqoa.capabilities.get('eqoa.client.time').status=='unknown')")
@@ -1264,7 +1264,7 @@ mod round7a_tests {
         assert!(!include_str!("../api/mod.rs").contains("| \"eqoa.client.time\""));
     }
     #[test]
-    fn round7a_item_header_matches_implemented_hint() {
+    fn item_header_matches_implemented_hint() {
         let host = addon_host("header");
         host.lua
             .load("assert(type(eqoa.windows.format_hint)=='function')")
@@ -1272,7 +1272,7 @@ mod round7a_tests {
             .unwrap();
     }
     #[test]
-    fn round7a_bit_unknown_diagnoses() {
+    fn bit_unknown_diagnoses() {
         let host = addon_host("bit_unknown");
         native::drain(&host.lua);
         host.lua
@@ -1292,7 +1292,7 @@ mod round7a_tests {
 mod round7a_more_tests {
     use super::super::*;
     #[test]
-    fn round7a_files_list_overlay_and_bounds() {
+    fn files_list_overlay_and_bounds() {
         let root = std::env::temp_dir().join(format!(
             "eqoa_scratch_files_{}_{:?}",
             std::process::id(),

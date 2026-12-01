@@ -159,7 +159,7 @@ fn open_mastery_session(p: &mut Play, host: &Host) {
 /// The points read are the client's own `p40`, and each stat's cap is the level's cap plus what the masteries raise
 /// it by (the trainer window's rule). Control: a different `p40` and bonus read differently, so the read is not fixed.
 #[test]
-fn a5_training_reads_the_points_and_each_stats_cap() {
+fn training_reads_the_points_and_each_stats_cap() {
     let (mut p, host) = rig();
     p.cm.m.bonuses[1] = 7;
     frame(&p, &host);
@@ -181,7 +181,7 @@ fn a5_training_reads_the_points_and_each_stats_cap() {
 /// (0x001D, the same bytes `trainer::train_stats` builds for the same points) goes out once, at the player's Yes.
 /// Controls: No sends nothing; the question starts on No; a second step after the Yes sends nothing more.
 #[test]
-fn a5_train_stats_asks_first_and_only_the_players_yes_sends_the_trainer_request() {
+fn train_stats_asks_first_and_only_the_players_yes_sends_the_trainer_request() {
     let (mut p, host) = rig();
     ask(&mut p, &host, "return eqoa.actions.train_stats({strength = 1, stamina = 2})");
     host.execute("assert(results[1] ~= nil and results[1].ok == true and results[1].detail.asked == true, tostring(last_err and last_err.code))").unwrap();
@@ -211,7 +211,7 @@ fn a5_train_stats_asks_first_and_only_the_players_yes_sends_the_trainer_request(
 /// stat past its cap (with the masteries' bonus), a stat that is not one, no points at all. Nothing is asked or sent.
 /// Control: the same stat is accepted once the mastery bonus lifts the cap.
 #[test]
-fn a5_train_stats_is_refused_over_the_points_past_a_cap_and_for_bad_arguments() {
+fn train_stats_is_refused_over_the_points_past_a_cap_and_for_bad_arguments() {
     let (mut p, host) = rig();
     for (code, expect) in [
         ("return eqoa.actions.train_stats({strength = 3, stamina = 2})", "out_of_range"),
@@ -238,7 +238,7 @@ fn a5_train_stats_is_refused_over_the_points_past_a_cap_and_for_bad_arguments() 
 /// A Yes is carried out only if the points are still what the question named: spent elsewhere meanwhile, nothing is
 /// sent (the trainer's request itself refuses more than the points held). Control: unchanged points are sent.
 #[test]
-fn a5_train_stats_yes_for_points_that_went_meanwhile_sends_nothing() {
+fn train_stats_yes_for_points_that_went_meanwhile_sends_nothing() {
     let (mut p, host) = rig();
     ask(&mut p, &host, "return eqoa.actions.train_stats({strength = 3})");
     p.dump.player.p40 = 2;
@@ -252,7 +252,7 @@ fn a5_train_stats_yes_for_points_that_went_meanwhile_sends_nothing() {
 
 /// The call needs its capability; without it nothing is asked.
 #[test]
-fn a5_the_acting_calls_need_their_capabilities() {
+fn the_acting_calls_need_their_capabilities() {
     let (mut p, host) = rig_with(&["eqoa.actions.chat", "eqoa.events.on"]);
     for (code, name) in [
         ("return eqoa.actions.train_stats({strength = 1})", "train_stats"),
@@ -275,7 +275,7 @@ fn a5_the_acting_calls_need_their_capabilities() {
 
 /// What Mods & Addons says of a mod that can do these: the steps that ask first say so, in the existing words.
 #[test]
-fn a5_mods_and_addons_label_says_what_the_mod_can_do() {
+fn mods_and_addons_label_says_what_the_mod_can_do() {
     use crate::modhost::overlay::{asks_first_label, autonomous_action_label};
     let caps = |names: &[&str]| names.iter().map(|n| format!("eqoa.actions.{n}")).collect::<Vec<_>>();
     assert_eq!(
@@ -298,7 +298,7 @@ fn a5_mods_and_addons_label_says_what_the_mod_can_do() {
 /// A mod's window session gets the list the game's window gets: fetched when it opens (sub-op 4), cleared when it
 /// closes. Control: with no session nothing is fetched at any step.
 #[test]
-fn a5_a_mastery_session_fetches_the_list_and_clears_it_on_close() {
+fn a_mastery_session_fetches_the_list_and_clears_it_on_close() {
     let (mut p, host) = rig();
     step(&mut p, &host);
     assert!(mastery_requests(&p).is_empty(), "no session, no fetch");
@@ -326,7 +326,7 @@ fn a5_a_mastery_session_fetches_the_list_and_clears_it_on_close() {
 /// The game's own window is not disturbed: its list stays when a mod's session opens and closes beside it, and the
 /// game's window that is not open is not opened.
 #[test]
-fn a5_a_mastery_session_leaves_the_games_own_window_alone() {
+fn a_mastery_session_leaves_the_games_own_window_alone() {
     let (mut p, host) = rig();
     p.mode = 40;
     p.cm.skills = list_skills();
@@ -349,7 +349,7 @@ fn list_skills() -> Vec<crate::classmastery::Skill> {
 /// Controls: without a session the skill is dropped as the game drops it with no window, and a call has no window to
 /// work on; No sends nothing.
 #[test]
-fn a5_mastery_buy_from_a_mod_window_asks_first_and_the_yes_sends_it_once() {
+fn mastery_buy_from_a_mod_window_asks_first_and_the_yes_sends_it_once() {
     let (mut p, host) = rig();
     // control: no session, no game window: the inspected skill is dropped, calls are refused
     receive(&mut p, list_reply(&SKILLS));
@@ -405,7 +405,7 @@ fn a5_mastery_buy_from_a_mod_window_asks_first_and_the_yes_sends_it_once() {
 /// its box for one request at a time, so the Yes now waits for the answer (or the 10 s give-up) and then sends.
 /// Negative control: before this, the Yes was answered at once with sent = false and nothing was bought.
 #[test]
-fn a5_mastery_yes_during_a_pending_request_waits_for_the_answer_then_sends() {
+fn mastery_yes_during_a_pending_request_waits_for_the_answer_then_sends() {
     let (mut p, host) = rig();
     open_mastery_session(&mut p, &host);
     ask(&mut p, &host, "return eqoa.actions.mastery_browse(100)");
@@ -448,7 +448,7 @@ fn a5_mastery_yes_during_a_pending_request_waits_for_the_answer_then_sends() {
 /// Switching off an owned skill asks too; the skill must be owned. A Yes after the list changed under the question
 /// (the skill is no longer owned) sends nothing.
 #[test]
-fn a5_mastery_refund_asks_first_and_checks_again_at_the_yes() {
+fn mastery_refund_asks_first_and_checks_again_at_the_yes() {
     let (mut p, host) = rig();
     open_mastery_session(&mut p, &host);
     ask(&mut p, &host, "return eqoa.actions.mastery_browse(101)");
@@ -478,7 +478,7 @@ fn a5_mastery_refund_asks_first_and_checks_again_at_the_yes() {
 /// The Master Class rule is the game's: a second Master Class is refused at the call (with the game's warning), not
 /// asked about. Control: with no other Master Class owned the same skill is asked about.
 #[test]
-fn a5_mastery_buy_keeps_the_master_class_rule() {
+fn mastery_buy_keeps_the_master_class_rule() {
     let (mut p, host) = rig();
     let master = crate::classmastery::MASTER_CLASS;
     let list = [(1, true, 1, 100, 0, master, 3, "Master Smith"), (2, false, 1, 101, 0, master, 3, "Master Mage")];
@@ -501,7 +501,7 @@ fn a5_mastery_buy_keeps_the_master_class_rule() {
 /// With the game's own Class Mastery window open (no mod session) the same calls work and ask the same: a mod never
 /// skips the question where the game would have asked. Control: nothing is sent before the Yes.
 #[test]
-fn a5_mastery_buy_in_the_games_own_window_asks_too() {
+fn mastery_buy_in_the_games_own_window_asks_too() {
     let (mut p, host) = rig();
     p.mode = 40;
     p.cm.skills = list_skills();
@@ -518,7 +518,7 @@ fn a5_mastery_buy_in_the_games_own_window_asks_too() {
 /// A session that ends (here by the mod's window closing) takes its question with it: a Yes cannot come for a
 /// window that is gone.
 #[test]
-fn a5_closing_the_window_ends_its_question() {
+fn closing_the_window_ends_its_question() {
     let (mut p, host) = rig();
     open_mastery_session(&mut p, &host);
     ask(&mut p, &host, "return eqoa.actions.mastery_browse(100)");
@@ -536,7 +536,7 @@ fn a5_closing_the_window_ends_its_question() {
 /// The game's own window for the same data is unchanged with the mod off: nothing is fetched, no list is touched, and
 /// a skill the game's window did not hold is dropped as before. The one hook is false without a mod's session.
 #[test]
-fn a5_with_no_mod_window_the_games_class_mastery_is_unchanged() {
+fn with_no_mod_window_the_games_class_mastery_is_unchanged() {
     let (mut p, host) = rig();
     p.cm.skills = list_skills();
     for _ in 0..3 {
@@ -569,7 +569,7 @@ fn factions_reply(seq: i64, page: i64, pages: i64, list: &[(&str, i64)]) -> Vec<
 /// nothing to read before a reply; a reply for an older request is dropped as the game drops it; a page past the page
 /// count is refused.
 #[test]
-fn a5_factions_are_asked_by_page_and_read_when_the_reply_comes() {
+fn factions_are_asked_by_page_and_read_when_the_reply_comes() {
     let (mut p, host) = rig();
     frame(&p, &host);
     host.execute("local f, err = eqoa.factions.list(); assert(f == nil and err.code == 'unavailable')").unwrap();
@@ -606,7 +606,7 @@ fn a5_factions_are_asked_by_page_and_read_when_the_reply_comes() {
 /// The combat record is asked of a server that offers it and read when the server's push arrives. Controls: on a
 /// server that does not offer it the ask is refused and nothing is sent, and the read says why.
 #[test]
-fn a5_the_combat_record_is_asked_and_read() {
+fn the_combat_record_is_asked_and_read() {
     let (mut p, host) = rig();
     frame(&p, &host);
     host.execute("local r, err = eqoa.combat.record(); assert(r == nil and err.code == 'unavailable' and err.message:find('keeps no combat record'))").unwrap();
@@ -639,7 +639,7 @@ fn a5_the_combat_record_is_asked_and_read() {
 
 /// The reads and the asks are the game's own state: nothing is read outside the world.
 #[test]
-fn a5_the_reads_say_not_in_the_world_outside_it() {
+fn the_reads_say_not_in_the_world_outside_it() {
     let (p, host) = rig();
     CORE.with(|c| c.borrow_mut().view.in_world = false);
     let _ = &p;

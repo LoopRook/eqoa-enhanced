@@ -71,7 +71,7 @@ impl Rm {
             play.entities.slots.push(Some(rm_creature(5000 + i as u32, &format!("Busy Creature {i}"), at, 0, 1 + (i % 50) as u8)));
         }
         let manager = gpu.manager(&root.0, Some(config.0.clone()));
-        let scene = crate::map::Map::round4_fixture(&gpu.device, &gpu.queue, win, true);
+        let scene = crate::map::Map::fixture_again(&gpu.device, &gpu.queue, win, true);
         Some(Rm { gpu, _root: root, _config: config, manager, play, walker, me, scene, draws: 0, win, scale, stand_in: RM_GREEN, target: None, zoning: false, hud: None })
     }
     /// Adds the viewer's HUD pass to every frame: the HUD layer drawn through a `Ui` to the GPU (the disc's
@@ -116,7 +116,7 @@ impl Rm {
         let at = [at.x.0, at.y.0, at.z.0];
         if self.play.map.mini.up {
             let view = self.mini_view();
-            self.scene.round4_mini_frame(&self.gpu.device, &self.gpu.queue, self.win, at, &view, self.stand_in);
+            self.scene.mini_frame_again(&self.gpu.device, &self.gpu.queue, self.win, at, &view, self.stand_in);
         } else {
             self.scene.mini_off();
         }
@@ -407,7 +407,7 @@ fn round_minimap_circle_follows_move_hud_and_clips_to_a_circle_body() {
     let Some(mut rm) = Rm::new(false) else { return };
     rm.frames(4);
     let t = rm.frames(2);
-    let pixels = r4_pixels(&rm.gpu, &t);
+    let pixels = pixels_again(&rm.gpu, &t);
     rm_png(&pixels, "r4-minimap-outdoors.png");
     assert_eq!(rm.state::<Option<String>>("round_minimap.image_error"), None);
     let (cx, cy, r) = rm.circle();
@@ -418,9 +418,9 @@ fn round_minimap_circle_follows_move_hud_and_clips_to_a_circle_body() {
     // the square picture's corner lies outside the circle: cut off (control: the same corner in the stock square)
     assert_eq!(rm_px(&pixels, cx + r * 0.95, cy + r * 0.95), RM_BG, "the picture's corner is cut off by the circle");
     {
-        r4_begin(&mut rm.gpu);
-        let t = r4_render(&mut rm.gpu, &rm.scene);
-        let direct = r4_pixels(&rm.gpu, &t);
+        begin_again(&mut rm.gpu);
+        let t = render_again(&mut rm.gpu, &rm.scene);
+        let direct = pixels_again(&rm.gpu, &t);
         assert!(rm_is_picture(rm_px(&direct, cx + r * 0.95, cy + r * 0.95)), "control: the stock square draws that corner");
     }
     // Move HUD: drag the minimap left and down
@@ -437,7 +437,7 @@ fn round_minimap_circle_follows_move_hud_and_clips_to_a_circle_body() {
     assert!((moved[0] - stock[0]).abs() > 20.0, "Move HUD moved the stock rectangle");
     rm.frames(4);
     let t = rm.frames(2);
-    let pixels = r4_pixels(&rm.gpu, &t);
+    let pixels = pixels_again(&rm.gpu, &t);
     rm_png(&pixels, "r4-minimap-moved.png");
     let (nx, ny, _) = rm.circle();
     assert!((nx - (moved[0] + moved[2]) as f64 / 2.0).abs() < 1.0 && (ny - (moved[1] + moved[3]) as f64 / 2.0).abs() < 1.0, "circle follows the moved rectangle");
@@ -486,7 +486,7 @@ fn round_minimap_dot_card_wheel_zoom_and_n_toggle_body() {
     assert_eq!(lines[1], "Level 7 / NPC");
     assert!(lines[2].starts_with("50 away"), "distance 50: {lines:?}");
     let t = rm.frames(1);
-    rm_png(&r4_pixels(&rm.gpu, &t), "r4-minimap-hover-card.png");
+    rm_png(&pixels_again(&rm.gpu, &t), "r4-minimap-hover-card.png");
     // wheel zooms the native minimap (and a wheel outside the circle does not)
     let before = rm.scene.mini.scale;
     rm.at((cx + r * 1.5) as f32, cy as f32);
@@ -533,7 +533,7 @@ fn round_minimap_rim_arrow_only_where_the_circle_crops_the_square_mark_body() {
     };
     assert!(arrows(&rm).is_empty(), "no waypoint: no arrow");
     // a waypoint far off to the south-east: the square picture puts its mark in a corner, which the circle crops
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
+    rm.play.map.waypoint_again(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
     rm.frames(3);
     let a = arrows(&rm);
     assert_eq!(a.len(), 1, "one rim arrow for the diagonal waypoint: {a:?}");
@@ -542,11 +542,11 @@ fn round_minimap_rim_arrow_only_where_the_circle_crops_the_square_mark_body() {
     assert!((dx.hypot(dy) - ring).abs() < 1.0, "arrow sits just outside the ring: {} vs {ring}", dx.hypot(dy));
     assert!(dx > 0.0 && dy > 0.0 && (dx / dy - 1.0).abs() < 0.3, "south-east of the centre: {dx} {dy}");
     // control: straight east the square's own rim mark stays inside the circle, so the mod adds none
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2]]));
+    rm.play.map.waypoint_again(world, Some([rm.me[0] + 3000.0, rm.me[2]]));
     rm.frames(3);
     assert!(arrows(&rm).is_empty(), "an axis-aligned waypoint keeps the native rim mark only: {:?}", arrows(&rm));
     // control: a waypoint inside the circle is no rim mark
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 20.0, rm.me[2] + 20.0]));
+    rm.play.map.waypoint_again(world, Some([rm.me[0] + 20.0, rm.me[2] + 20.0]));
     rm.frames(3);
     assert!(arrows(&rm).is_empty());
     rm.manager.shutdown();
@@ -565,7 +565,7 @@ fn round_minimap_carries_the_search_button_and_box_when_the_search_mod_is_on_bod
     let t = rm.frames(4);
     let search = lua(&rm.manager, "eqoa_map_search");
     assert!(search.load("return require('search').open").eval::<bool>().unwrap(), "F2 opens the search box over the round minimap (the stock one is hidden)");
-    let pixels = r4_pixels(&rm.gpu, &t);
+    let pixels = pixels_again(&rm.gpu, &t);
     assert!(pixels.chunks_exact(4).filter(|p| p[0] > 150 && p[1] < 80 && p[2] < 90).count() > 100, "the red search controls render");
     rm_png(&pixels, "r4-minimap-search.png");
     rm.manager.shutdown();
@@ -1012,8 +1012,8 @@ fn round_minimap_rim_arrows_keep_the_waypoint_colours_body() {
     let Some(mut rm) = Rm::new(false) else { return };
     let world = rm.play.player.world as i32;
     rm.frames(4);
-    rm.play.map.round4_waypoint(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
-    rm.play.map.round4_group_waypoint(world, [rm.me[0] - 3000.0, rm.me[2] + 3000.0]);
+    rm.play.map.waypoint_again(world, Some([rm.me[0] + 3000.0, rm.me[2] + 3000.0]));
+    rm.play.map.group_waypoint_again(world, [rm.me[0] - 3000.0, rm.me[2] + 3000.0]);
     let t = rm.frames(3);
     let pixels = rm_pixels(&rm.gpu, &t);
     let arrows: Vec<(String, f64, f64)> = rm
@@ -1057,10 +1057,10 @@ fn rm_claims(rm: &Rm, at: [f32; 2]) -> bool {
 /// completion. Debug builds only prove the workload ran (`R4C_SAMPLES` sets the frames timed per
 /// configuration, 300 by default); the recorded numbers come from `--release`.
 #[test]
-fn round4c_frame_time_with_all_map_mods_in_a_busy_world() {
-    big_stack(round4c_frame_time_with_all_map_mods_in_a_busy_world_body)
+fn frame_time_with_all_map_mods_in_a_busy_world() {
+    big_stack(frame_time_with_all_map_mods_in_a_busy_world_body)
 }
-fn round4c_frame_time_with_all_map_mods_in_a_busy_world_body() {
+fn frame_time_with_all_map_mods_in_a_busy_world_body() {
     use std::time::Instant;
     // the disc's own HUD art when `$EQOA_ISO` is set (the frame, the font): the real minimap chrome
     let real_art = crate::map::extension::use_real_ui(true);
@@ -1590,10 +1590,10 @@ fn give_key(row: usize, key: &str, pc: bool) -> Option<String> {
 /// (the keys swap, a row left with no key says so), and each row then still does its own thing. With the mod off the game's key
 /// is the game's and the mod's key does nothing, in either interface.
 #[test]
-fn owner1127a_stats_box_keys_each_flip_the_box_once_and_the_game_window_only_with_the_mod_off() {
-    big_stack(owner1127a_stats_box_keys_body)
+fn stats_box_keys_each_flip_the_box_once_and_the_game_window_only_with_the_mod_off() {
+    big_stack(stats_box_keys_body)
 }
-fn owner1127a_stats_box_keys_body() {
+fn stats_box_keys_body() {
     use crate::binds::row_named;
     for pc in [true, false] {
         crate::modhost::ui::toggles::reset_in_memory();
@@ -1645,10 +1645,10 @@ fn owner1127a_stats_box_keys_body() {
 /// `toggle_stats_box` twice. One press of the mod's key, and one press of the game's Stat Window key, flips the box exactly once,
 /// also after the mod was rebuilt (reloaded, disabled and enabled again) as entering the world or loading a profile does it.
 #[test]
-fn owner1127a_one_press_flips_the_stats_box_once_also_after_the_mod_was_rebuilt() {
-    big_stack(owner1127a_one_press_body)
+fn one_press_flips_the_stats_box_once_also_after_the_mod_was_rebuilt() {
+    big_stack(one_press_body)
 }
-fn owner1127a_one_press_body() {
+fn one_press_body() {
     for pc in [true, false] {
         crate::modhost::ui::toggles::reset_in_memory();
         crate::modhost::controls::reset_in_memory();
@@ -1693,10 +1693,10 @@ fn owner1127a_one_press_body() {
 /// the circle was the picture's ("the window is over the minimap's picture" failed) while its pixel on the ring was blue.
 /// Set `EQOA_R4_CAPTURE_DIR` to keep the picture (`owner1127h-window-over-minimap.png`).
 #[test]
-fn owner1127h_a_mod_window_over_the_round_minimap_covers_its_picture_and_its_ring_alike() {
-    big_stack(owner1127h_window_over_minimap_body)
+fn a_mod_window_over_the_round_minimap_covers_its_picture_and_its_ring_alike() {
+    big_stack(window_over_minimap_body)
 }
-fn owner1127h_window_over_minimap_body() {
+fn window_over_minimap_body() {
     let Some(mut rm) = Rm::new(false) else { return };
     rm.frames(4);
     let (cx, cy, r) = rm.circle();

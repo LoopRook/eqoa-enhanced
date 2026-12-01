@@ -1330,7 +1330,7 @@ fn menu_values_persist_on_disk_and_reach_reloaded_bundled_lua() {
     crate::modhost::ui::toggles::reset_in_memory();
 }
 #[test]
-fn round3_capabilities_and_stats_records_match_public_contract() {
+fn capabilities_and_stats_records_match_public_contract() {
     crate::modhost::api::core::CORE.with(|c| {
         let mut c = c.borrow_mut();
         c.view.in_world = true;

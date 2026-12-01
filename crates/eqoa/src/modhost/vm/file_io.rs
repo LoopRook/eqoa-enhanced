@@ -918,7 +918,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_export_waits_for_accepted_async_snapshot_before_first_file_exists() {
+    fn export_waits_for_accepted_async_snapshot_before_first_file_exists() {
         use crate::modhost::vm::json_save;
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
@@ -974,7 +974,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_remove_notifies_shared_readers() {
+    fn review_remove_notifies_shared_readers() {
         let (dir, owner, mut addon) = fixture();
         addon.id = "owner_remove".into();
         addon.extensions.shares = vec!["data/journal.json".into()];
@@ -992,7 +992,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_disconnect_reports_original_import_kind() {
+    fn review_disconnect_reports_original_import_kind() {
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
         use crate::modhost::vm::player_files::{self, TestIo};
@@ -1021,7 +1021,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_export_has_no_partial_final_file() {
+    fn review_export_has_no_partial_final_file() {
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
         use crate::modhost::vm::player_files::{self, TestIo};
@@ -1074,7 +1074,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_unused_delegated_action_expires_after_dispatch() {
+    fn review_unused_delegated_action_expires_after_dispatch() {
         use crate::modhost::api::core::CORE;
         use crate::modhost::api::events as native_events;
         use std::sync::atomic::Ordering;
@@ -1108,7 +1108,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_disabled_dialog_stays_single_and_has_mod_title() {
+    fn review_disabled_dialog_stays_single_and_has_mod_title() {
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
         use crate::modhost::vm::player_files::{BlockPick, TestIo};
@@ -1197,7 +1197,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_one_physical_action_is_spent_across_vms() {
+    fn review_one_physical_action_is_spent_across_vms() {
         use crate::modhost::api::core::CORE;
         use crate::modhost::api::events as native_events;
         use crate::modhost::vm::player_files::TestIo;
@@ -1266,7 +1266,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_import_ids_survive_enable_and_staging_cannot_starve_saves() {
+    fn review_import_ids_survive_enable_and_staging_cannot_starve_saves() {
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
         use crate::modhost::vm::player_files::TestIo;
@@ -1339,7 +1339,7 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn round4b_review_redirected_desktop_and_picked_file_keep_private_checks() {
+    fn review_redirected_desktop_and_picked_file_keep_private_checks() {
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
         use crate::modhost::vm::player_files::TestIo;
@@ -1409,7 +1409,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_commands_preserve_other_events_and_sender_fairness() {
+    fn review_commands_preserve_other_events_and_sender_fairness() {
         use crate::modhost::api::core::CORE;
         use crate::modhost::api::events as native_events;
         let (rd, receiver, mut ra) = fixture();
@@ -1443,7 +1443,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_review_export_refuses_executable_and_reserved_names() {
+    fn review_export_refuses_executable_and_reserved_names() {
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
         use crate::modhost::vm::player_files::TestIo;
@@ -1479,7 +1479,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_option_buttons_are_player_activations_and_disable_cleanly() {
+    fn option_buttons_are_player_activations_and_disable_cleanly() {
         use crate::modhost::api::events as native_events;
         use crate::modhost::ui::toggles as options;
         use crate::modhost::vm::player_files::TestIo;
@@ -1520,7 +1520,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_mod_command_can_target_its_own_vm() {
+    fn mod_command_can_target_its_own_vm() {
         let (dir, host, mut addon) = fixture();
         addon.extensions.commands = vec!["self".into()];
         install(&host, &addon, Some(dir.0.join("config"))).unwrap();
@@ -1530,7 +1530,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_player_command_import_export_copy_files_and_cancel() {
+    fn player_command_import_export_copy_files_and_cancel() {
         use crate::modhost::api::core::CORE;
         use crate::modhost::api::events as events;
         use crate::modhost::vm::player_files::TestIo;
@@ -1624,7 +1624,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_file_actions_require_permission_and_player_activation() {
+    fn file_actions_require_permission_and_player_activation() {
         let (dir, host, mut addon) = fixture();
         host.execute("local ok,e=eqoa.files.import({title='Journal',extensions={'json'}});assert(ok==nil and e.code=='permission_denied');local ok,e=eqoa.files.export('journal.json','journal.json');assert(ok==nil and e.code=='permission_denied')").unwrap();
         addon.extensions.permissions = vec!["import".into(), "export".into()];
@@ -1637,7 +1637,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_mod_commands_are_declared_bounded_and_delayed() {
+    fn mod_commands_are_declared_bounded_and_delayed() {
         let (dir, receiver, mut addon) = fixture();
         addon.id = "journal_receiver".into();
         addon.extensions.commands = vec!["import_journal".into()];
@@ -1654,7 +1654,7 @@ mod tests {
     }
 
     #[test]
-    fn round4b_shared_json_requires_running_owner_and_declared_path() {
+    fn shared_json_requires_running_owner_and_declared_path() {
         let (_owner_dir, owner, mut addon) = fixture();
         addon.id = "journal_owner".into();
         addon.extensions.shares = vec!["data/journal.json".into()];
@@ -1848,7 +1848,7 @@ mod tests {
         }
     }
     #[test]
-    fn round4_json_calls_keep_ordinary_heap_and_manifest_opt_in() {
+    fn json_calls_keep_ordinary_heap_and_manifest_opt_in() {
         let (_scratch, h, addon) = fixture();
         fs::write(addon.package_root.join("resources/a.json"), b"{}").unwrap();
         h.execute("assert(eqoa.files.load_json('package_resources/a.json'))")
@@ -1860,7 +1860,7 @@ mod tests {
         );
     }
     #[test]
-    fn round4_json_memory_failure_delivers_failed_without_faulting_host() {
+    fn json_memory_failure_delivers_failed_without_faulting_host() {
         let (_scratch, h, addon) = fixture();
         fs::write(
             addon.package_root.join("resources/nodes.json"),
@@ -1878,7 +1878,7 @@ mod tests {
         h.execute("assert(1+1==2)").unwrap();
     }
     #[test]
-    fn round4_json_private_journal_flushes_on_drop_and_reloads() {
+    fn json_private_journal_flushes_on_drop_and_reloads() {
         let (scratch, h, addon) = fixture();
         h.lua.set_memory_limit(crate::modhost::vm::async_json::JSON_HEAP).unwrap();
         let data = h
@@ -1900,7 +1900,7 @@ mod tests {
         drive_json(&next, "finished");
     }
     #[test]
-    fn round4_save_generations_reject_old_commit_and_disable_flushes() {
+    fn save_generations_reject_old_commit_and_disable_flushes() {
         let (scratch, old, addon) = fixture();
         let (started, release) = crate::modhost::vm::json_save::pause_next_commit();
         old.execute("finished=false;eqoa.events.on('resource.failed',function(e) assert(e.data.request==req and e.data.kind=='json_saved');finished=true end);req=assert(eqoa.files.save_json_async('journal.json',{stage=1}))").unwrap();
@@ -1952,7 +1952,7 @@ mod tests {
         assert!(!file.exists(), "no late write after disable");
     }
     #[test]
-    fn round4_save_timeout_is_bounded_and_cancels_late_rename() {
+    fn save_timeout_is_bounded_and_cancels_late_rename() {
         let (_scratch, h, _addon) = fixture();
         let data = h
             .lua
@@ -1990,32 +1990,32 @@ mod tests {
         drive_json(&h, "finished");
     }
     #[test]
-    fn round4_json_read_cap_is_enforced() {
+    fn json_read_cap_is_enforced() {
         rejected_json(
             format!("{{\"v\":\"{}\"}}", "x".repeat(16 * 1024 * 1024)).as_bytes(),
             "byte limit",
         );
     }
     #[test]
-    fn round4_json_root_is_enforced() {
+    fn json_root_is_enforced() {
         rejected_json(b"123", "root");
     }
     #[test]
-    fn round4_json_depth_is_enforced() {
+    fn json_depth_is_enforced() {
         rejected_json(
             format!("{}0{}", "[".repeat(34), "]".repeat(34)).as_bytes(),
             "depth/node",
         );
     }
     #[test]
-    fn round4_json_nodes_are_enforced() {
+    fn json_nodes_are_enforced() {
         rejected_json(
             format!("[{}0]", "0,".repeat(2_000_000)).as_bytes(),
             "depth/node",
         );
     }
     #[test]
-    fn round4_json_shared_mount_and_inflight_quota() {
+    fn json_shared_mount_and_inflight_quota() {
         let (_scratch, h, addon) = fixture();
         fs::write(
             addon.script_root.join("resources/shared.json"),
@@ -2026,7 +2026,7 @@ mod tests {
         drive_json(&h, "finished");
     }
     #[test]
-    fn round4_json_worker_save_quota_reports_correlated_failure() {
+    fn json_worker_save_quota_reports_correlated_failure() {
         let (_scratch, h, _addon) = fixture();
         let data = h
             .lua
@@ -2041,7 +2041,7 @@ mod tests {
         drive_json(&h, "finished");
     }
     #[test]
-    fn round4_catalogue_materialisation_benchmark_asserts_real_workload() {
+    fn catalogue_materialisation_benchmark_asserts_real_workload() {
         let (_scratch, h, addon) = fixture();
         h.lua.set_memory_limit(crate::modhost::vm::async_json::JSON_HEAP).unwrap();
         let bytes = include_bytes!("../../../../../mods/resources/map-entities.json");
@@ -2083,7 +2083,7 @@ mod tests {
     }
 
     #[test]
-    fn round4_disabling_releases_a_partially_materialised_json_tree() {
+    fn disabling_releases_a_partially_materialised_json_tree() {
         let (_scratch, h, addon) = fixture_with_large_data(true);
         fs::write(
             addon.package_root.join("resources/pending.json"),
@@ -2104,7 +2104,7 @@ mod tests {
         );
     }
     #[test]
-    fn round4_async_json_loads_large_readonly_resource_and_reports_failure() {
+    fn async_json_loads_large_readonly_resource_and_reports_failure() {
         let (scratch, h, addon) = fixture_with_large_data(true);
         fs::write(
             addon.package_root.join("resources/large.json"),
@@ -2134,7 +2134,7 @@ mod tests {
     }
 
     #[test]
-    fn round4_async_json_save_is_private_and_latest_value_wins() {
+    fn async_json_save_is_private_and_latest_value_wins() {
         let (_scratch, h, addon) = fixture_with_large_data(true);
         h.execute("saved=false;eqoa.events.on('resource.ready',function(e) if e.data.kind=='json_saved' and e.data.request==last then saved=true end end);assert(eqoa.files.save_json_async('journal.json',{stage=0}));payload=string.rep('x',14*1024*1024-128) ;local n,e=eqoa.files.save_json_async('../escape',{});assert(n==nil and e.code=='permission_denied');local n,e=eqoa.files.save_json_async('package_resources/no.json',{});assert(n==nil and e.code=='permission_denied');local c={};c.self=c;local n,e=eqoa.files.save_json_async('cycle.json',c);assert(n==nil and e.code=='invalid_argument')").unwrap();
         let now = std::time::Instant::now();
@@ -2312,7 +2312,7 @@ mod tests {
         "#).unwrap();
     }
     #[test]
-    fn round4b_optional_json_missing_is_not_found_without_warning() {
+    fn optional_json_missing_is_not_found_without_warning() {
         let (_scratch, host, _addon) = fixture();
         host.execute("local value,err=eqoa.files.load_json('missing.json');assert(value==nil and err.code=='not_found')").unwrap();
         assert!(

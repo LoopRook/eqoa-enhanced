@@ -135,7 +135,7 @@ fn state(question: bool) -> serde_json::Value {
 const READ: &str = "eqoa.craft.get";
 
 #[test]
-fn a8_every_name_needs_its_own_declaration_and_a_mod_without_it_gets_nothing() {
+fn every_name_needs_its_own_declaration_and_a_mod_without_it_gets_nothing_again() {
     fresh();
     native_a8::publish(state(false));
     let bare = host(&["eqoa.events.on"]);
@@ -161,7 +161,7 @@ fn a8_every_name_needs_its_own_declaration_and_a_mod_without_it_gets_nothing() {
 }
 
 #[test]
-fn a8_arguments_are_checked_before_anything_is_queued() {
+fn arguments_are_checked_before_anything_is_queued_again() {
     fresh();
     let h = host(&["eqoa.actions.*"]);
     for (call, code) in [
@@ -202,7 +202,7 @@ fn a8_arguments_are_checked_before_anything_is_queued() {
 }
 
 #[test]
-fn a8_a_mod_may_open_the_two_crafting_windows_and_support_inbox_is_still_not_one() {
+fn a_mod_may_open_the_two_crafting_windows_and_support_inbox_is_still_not_one() {
     fresh();
     let h = host(&["eqoa.windows.session", "eqoa.events.on"]);
     h.execute(
@@ -234,7 +234,7 @@ fn a8_a_mod_may_open_the_two_crafting_windows_and_support_inbox_is_still_not_one
 }
 
 #[test]
-fn a8_mods_and_addons_says_what_crafting_can_do_and_nothing_for_a_mod_that_cannot() {
+fn mods_and_addons_says_what_crafting_can_do_and_nothing_for_a_mod_that_cannot() {
     let found = crate::modhost::vm::discovery::discover(root().parent().unwrap());
     let a = found.addons.into_iter().find(|a| a.id == ID).expect("the Crafting mod is bundled");
     let lines = crate::modhost::overlay::disclosure_lines(&a);
@@ -258,7 +258,7 @@ fn a8_mods_and_addons_says_what_crafting_can_do_and_nothing_for_a_mod_that_canno
 }
 
 #[test]
-fn a8_the_read_returns_the_declared_fields_and_changes_revision_only_when_the_state_does() {
+fn the_read_returns_the_declared_fields_and_changes_revision_only_when_the_state_does() {
     fresh();
     let h = host(&[READ]);
     h.execute("assert(eqoa.craft.get() == nil, 'no window, nothing to read')").unwrap();
@@ -292,7 +292,7 @@ fn a8_the_read_returns_the_declared_fields_and_changes_revision_only_when_the_st
 
 /// Every `eqoa.<module>.<name>` the script calls that needs a declaration is declared.
 #[test]
-fn a8_the_mod_ships_off_says_what_it_provides_and_declares_exactly_what_it_calls() {
+fn the_mod_ships_off_says_what_it_provides_and_declares_exactly_what_it_calls() {
     let m = manifest();
     assert_eq!(m["enabled"], false, "ships off");
     assert!(m["provides"].as_array().is_some_and(|p| p.len() == 1));
@@ -338,7 +338,7 @@ fn a8_the_mod_ships_off_says_what_it_provides_and_declares_exactly_what_it_calls
 }
 
 #[test]
-fn a8_shift_r_is_free_on_the_controls_page_and_a_plain_r_is_the_games() {
+fn shift_r_is_free_on_the_controls_page_and_a_plain_r_is_the_games() {
     use crate::modhost::controls as bindpage;
     bindpage::reset_in_memory();
     bindpage::register(ID, "open", "shift+r", "Crafting");
@@ -363,7 +363,7 @@ fn session_open() -> bool {
 }
 
 #[test]
-fn a8_the_mod_opens_on_shift_r_draws_and_closes_every_way_it_should() {
+fn the_mod_opens_on_shift_r_draws_and_closes_every_way_it_should() {
     fresh();
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
@@ -437,7 +437,7 @@ fn screen(host: &Host) -> Screen {
 }
 
 #[test]
-fn a8_clicks_ask_the_game_for_the_list_the_detail_the_tray_and_one_combine() {
+fn clicks_ask_the_game_for_the_list_the_detail_the_tray_and_one_combine() {
     fresh();
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
@@ -482,7 +482,7 @@ fn a8_clicks_ask_the_game_for_the_list_the_detail_the_tray_and_one_combine() {
 }
 
 #[test]
-fn a8_while_the_server_has_not_answered_the_buttons_that_would_send_are_not_there() {
+fn while_the_server_has_not_answered_the_buttons_that_would_send_are_not_there() {
     fresh();
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
@@ -507,7 +507,7 @@ fn a8_while_the_server_has_not_answered_the_buttons_that_would_send_are_not_ther
 }
 
 #[test]
-fn a8_the_question_is_answered_by_its_two_buttons_and_nothing_behind_it_takes_a_click() {
+fn the_question_is_answered_by_its_two_buttons_and_nothing_behind_it_takes_a_click() {
     fresh();
     let mut context = context();
     let host = Host::for_addon(&addon()).unwrap();
@@ -554,7 +554,7 @@ fn layer_vertices() -> Vec<[f32; 2]> {
 }
 
 #[test]
-fn a8_no_text_leaves_the_window_at_the_default_size_with_the_longest_names() {
+fn no_text_leaves_the_window_at_the_default_size_with_the_longest_names() {
     for (tab_click, question) in [(None, false), (Some((8.0 + 84.0 + 20.0, 28.0)), false), (None, true)] {
         fresh();
         let mut context = context();

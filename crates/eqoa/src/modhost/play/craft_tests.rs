@@ -177,7 +177,7 @@ fn game_hook_reads(p: &mut Play, data: &[u8]) {
 }
 
 #[test]
-fn a8_the_book_and_the_detail_are_read_while_a_mod_window_is_open_and_missed_without_the_hook() {
+fn the_book_and_the_detail_are_read_while_a_mod_window_is_open_and_missed_without_the_hook() {
     let (mut p, host) = rig();
     let book = recipe_list(0x0A0B_0C0D, &[(11, "Iron Ring", 3, 0), (12, "Silk Hood", 3, 1)]);
     // control: the game's own reading, as `play.rs` does it with its mode at 0, drops the book. This is what the
@@ -222,7 +222,7 @@ fn a8_the_book_and_the_detail_are_read_while_a_mod_window_is_open_and_missed_wit
 }
 
 #[test]
-fn a8_with_the_mod_off_the_games_own_crafting_windows_work_as_they_did() {
+fn with_the_mod_off_the_games_own_crafting_windows_work_as_they_did() {
     let (mut p, _host) = rig();
     let book = recipe_list(1, &[(11, "Iron Ring", 3, 0)]);
     // no mod window: the hook never takes a reply, and the game's own recipe book (mode 6) reads the list as always
@@ -251,7 +251,7 @@ fn a8_with_the_mod_off_the_games_own_crafting_windows_work_as_they_did() {
 }
 
 #[test]
-fn a8_actions_need_the_mods_own_window_and_wait_for_the_games_own_to_go() {
+fn actions_need_the_mods_own_window_and_wait_for_the_games_own_to_go() {
     let (mut p, host) = rig();
     // no window: refused, nothing sent (the control for the line below, where the same call works)
     let (ok, code, _) = act(&mut p, &host, "return eqoa.actions.craft_list(3)");
@@ -270,7 +270,7 @@ fn a8_actions_need_the_mods_own_window_and_wait_for_the_games_own_to_go() {
 }
 
 #[test]
-fn a8_list_and_inspect_send_the_games_own_requests_one_at_a_time() {
+fn list_and_inspect_send_the_games_own_requests_one_at_a_time() {
     let (mut p, host) = rig();
     open(&mut p, &host, "recipe_book");
     let (ok, ..) = act(&mut p, &host, "return eqoa.actions.craft_list(3)");
@@ -300,7 +300,7 @@ fn a8_list_and_inspect_send_the_games_own_requests_one_at_a_time() {
 }
 
 #[test]
-fn a8_the_tray_keeps_the_games_limits_and_a_fill_is_all_or_nothing() {
+fn the_tray_keeps_the_games_limits_and_a_fill_is_all_or_nothing() {
     let (mut p, host) = rig();
     open(&mut p, &host, "experiment");
     host.execute("c = assert(eqoa.craft.get()); assert(#c.items == 3, 'components only'); iron, pine, silk = c.items[1], c.items[2], c.items[3]").unwrap();
@@ -359,7 +359,7 @@ fn a8_the_tray_keeps_the_games_limits_and_a_fill_is_all_or_nothing() {
 }
 
 #[test]
-fn a8_one_combine_goes_once_and_is_never_replayed() {
+fn one_combine_goes_once_and_is_never_replayed() {
     let (mut p, host) = rig();
     open(&mut p, &host, "experiment");
     host.execute("c = assert(eqoa.craft.get()); iron = c.items[1]").unwrap();
@@ -408,7 +408,7 @@ fn wide_notice() -> String {
 }
 
 #[test]
-fn a8_the_keep_recipe_question_shows_and_only_an_explicit_answer_sends_anything() {
+fn the_keep_recipe_question_shows_and_only_an_explicit_answer_sends_anything() {
     let (mut p, host) = rig();
     open(&mut p, &host, "experiment");
     host.execute("c = assert(eqoa.craft.get()); iron = c.items[1]").unwrap();
@@ -454,7 +454,7 @@ fn a8_the_keep_recipe_question_shows_and_only_an_explicit_answer_sends_anything(
 }
 
 #[test]
-fn a8_a_closed_window_drops_the_tray_and_the_snapshot_and_a_reopen_copies_the_bags_again() {
+fn a_closed_window_drops_the_tray_and_the_snapshot_and_a_reopen_copies_the_bags_again() {
     let (mut p, host) = rig();
     open(&mut p, &host, "experiment");
     host.execute("c = assert(eqoa.craft.get()); iron = c.items[1]").unwrap();
@@ -474,7 +474,7 @@ fn a8_a_closed_window_drops_the_tray_and_the_snapshot_and_a_reopen_copies_the_ba
 }
 
 #[test]
-fn a8_the_snapshot_reads_skills_difficulty_and_the_game_words_for_components() {
+fn the_snapshot_reads_skills_difficulty_and_the_game_words_for_components() {
     let (mut p, host) = rig();
     open(&mut p, &host, "recipe_book");
     assert!(reply(&mut p, &recipe_list(1, &[(11, "Iron Ring", 3, 0)])));
@@ -497,7 +497,7 @@ fn a8_the_snapshot_reads_skills_difficulty_and_the_game_words_for_components() {
 }
 
 #[test]
-fn a8_the_component_tables_match_the_games_own() {
+fn the_component_tables_match_the_games_own() {
     // the arrays copied from `craftwnd.rs` are the same numbers (a text check: they are private there)
     let src = include_str!("../../craftwnd.rs");
     for (name, table) in [
@@ -519,7 +519,7 @@ fn a8_the_component_tables_match_the_games_own() {
 }
 
 #[test]
-fn a8_dead_or_out_of_the_world_nothing_is_sent() {
+fn dead_or_out_of_the_world_nothing_is_sent_again() {
     let (mut p, host) = rig();
     open(&mut p, &host, "recipe_book");
     p.death = Some(crate::death::DeathCam::new([0.; 3], [0., 0., 1.], [0.; 3]));
@@ -533,7 +533,7 @@ fn a8_dead_or_out_of_the_world_nothing_is_sent() {
 }
 
 #[test]
-fn a8_a_mod_window_opening_or_closing_leaves_the_games_own_crafting_state_alone() {
+fn a_mod_window_opening_or_closing_leaves_the_games_own_crafting_state_alone() {
     let (mut p, host) = rig();
     // the game's own Experiment is up with a combine out and a filled tray
     p.mode = 37;
@@ -562,7 +562,7 @@ fn a8_a_mod_window_opening_or_closing_leaves_the_games_own_crafting_state_alone(
 }
 
 #[test]
-fn a8_only_the_rows_the_games_experiment_lists_are_offered() {
+fn only_the_rows_the_games_experiment_lists_are_offered() {
     let (mut p, host) = rig();
     let mut tool = item(900_010, "Tool Kit", 20, 1, true);
     tool.item.p54 = 2;
@@ -587,7 +587,7 @@ fn a8_only_the_rows_the_games_experiment_lists_are_offered() {
 }
 
 #[test]
-fn a8_the_tray_follows_the_real_bags_while_the_window_is_open() {
+fn the_tray_follows_the_real_bags_while_the_window_is_open() {
     let (mut p, host) = rig();
     open(&mut p, &host, "experiment");
     host.execute("c = assert(eqoa.craft.get()); iron, silk = c.items[1], c.items[3]").unwrap();
@@ -617,7 +617,7 @@ fn a8_the_tray_follows_the_real_bags_while_the_window_is_open() {
 }
 
 #[test]
-fn a8_the_one_line_in_play_rs_offers_the_reply_to_the_mod_before_the_games_own_arm() {
+fn the_one_line_in_play_rs_offers_the_reply_to_the_mod_before_the_games_own_arm() {
     // the arm is not reachable without a whole game loop, so the wiring is checked in the source: the build's guard
     // arm comes first, upstream's arm is unchanged after it, and nothing else mentions the hook. Without the guard
     // line the mod's session would miss every reply (the first test above shows what the game's arm alone does).
@@ -635,7 +635,7 @@ fn a8_the_one_line_in_play_rs_offers_the_reply_to_the_mod_before_the_games_own_a
 /// changes, once per changed step, nothing for a step with no change, and once more, `open = false`, when the window
 /// goes. Negative control: with the flush left out of `begin_iteration`, nothing is ever heard (the first assertion).
 #[test]
-fn a8_craft_changed_is_told_by_the_game_step_once_per_change_and_when_the_window_goes() {
+fn craft_changed_is_told_by_the_game_step_once_per_change_and_when_the_window_goes() {
     let (mut p, host) = rig();
     host.execute(
         r#"heard = {}; eqoa.events.on("craft.changed", function(e) heard[#heard + 1] = tostring(e.data.open) .. ":" .. tostring(e.data.revision) end)"#,
@@ -799,7 +799,7 @@ mod e2e {
     }
 
     #[test]
-    fn a8_a_recipe_picked_fills_the_tray_and_each_click_on_combine_does_one_combine() {
+    fn a_recipe_picked_fills_the_tray_and_each_click_on_combine_does_one_combine() {
         let mut r = rig_with_mod();
         assert!(mod_window_open(), "Shift+R opened a recipe_book session");
         // the skill (the fourth of six): the game is asked for its list, as its own recipe book asks
@@ -849,7 +849,7 @@ mod e2e {
     }
 
     #[test]
-    fn a8_a_fill_that_the_bags_cannot_give_says_what_is_missing_and_sends_nothing() {
+    fn a_fill_that_the_bags_cannot_give_says_what_is_missing_and_sends_nothing() {
         let mut r = rig_with_mod();
         let sw = (W - 16.0) / 6.0;
         r.tap(8.0 + 3.0 * sw + 10.0, 50.0);

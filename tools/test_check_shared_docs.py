@@ -23,9 +23,10 @@ class SharedDocs(unittest.TestCase):
         self.assertEqual(self.found({"A.md": "See [b](B.md#x) and [web](https://example.org/a).", "B.md": "Plain `eqoa/1` text. Client 1.0."}), [])
 
     def test_each_planted_word_fails_and_the_control_does_not(self):
-        for word in ("EQOA Enhanced", "LoopRook", "the bundled mods", "bundled-mods/", "a Fork of it", "forkhud", "FORK-UPDATE-NOTES.md", "FrontiersForge", "frontiers_forge.x", "UiForge", "arpg_ui", "avoids_modern_ui", "Wereoxxs", "eqoa.ChatHistory()", "eqoa.actions.toggle_stats_box"):
+        for word in ("EQOA Enhanced", "LoopRook", "the bundled mods", "bundled-mods/", "a Fork of it", "forkhud", "FORK-UPDATE-NOTES.md", "FrontiersForge", "frontiers_forge.x", "UiForge", "arpg_ui", "avoids_modern_ui", "Wereoxxs", "eqoa.ChatHistory()", "eqoa.actions.toggle_stats_box", "hud.visible('stats_box')"):
             self.assertTrue(self.found({"A.md": f"text {word} text"}), word)
         self.assertEqual(self.found({"A.md": "text about a fortress, the zone Forkwatch and a reinforcement"}), [])
+        self.assertEqual(self.found({"A.md": "the HUD piece `plain_play` and boxes of stats"}), [], "control: a neutral piece name")
 
     def test_a_version_fails_other_numbers_do_not(self):
         self.assertTrue(self.found({"A.md": "from 0.7.0 on"}))

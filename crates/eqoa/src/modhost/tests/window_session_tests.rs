@@ -43,7 +43,7 @@ impl Drop for SwitchOff {
 }
 
 #[test]
-fn a1_a_mod_opens_its_own_window_and_the_session_is_the_same_until_it_closes() {
+fn a_mod_opens_its_own_window_and_the_session_is_the_same_until_it_closes() {
     fresh();
     let h = host(SESSION_CAPS);
     h.execute(
@@ -67,7 +67,7 @@ fn a1_a_mod_opens_its_own_window_and_the_session_is_the_same_until_it_closes() {
 }
 
 #[test]
-fn a1_open_session_refuses_what_it_should_and_says_why() {
+fn open_session_refuses_what_it_should_and_says_why() {
     fresh();
     let h = host(SESSION_CAPS);
     h.execute(
@@ -87,7 +87,7 @@ fn a1_open_session_refuses_what_it_should_and_says_why() {
 }
 
 #[test]
-fn a1_pass_hands_back_only_what_a_mod_holds_hidden() {
+fn pass_hands_back_only_what_a_mod_holds_hidden() {
     fresh();
     let h = host(SESSION_CAPS);
     h.execute("s = eqoa.windows.open_session('inventory'); local ok, e = eqoa.windows.pass(s.ref); assert(ok == nil and e.code == 'unsupported', e and e.code)").unwrap();
@@ -118,7 +118,7 @@ fn a1_pass_hands_back_only_what_a_mod_holds_hidden() {
 }
 
 #[test]
-fn a1_a_closed_session_is_told_to_its_own_mod_only_and_with_the_reason() {
+fn a_closed_session_is_told_to_its_own_mod_only_and_with_the_reason() {
     fresh();
     let a = host(SESSION_CAPS);
     let b = host(SESSION_CAPS);
@@ -143,7 +143,7 @@ fn a1_a_closed_session_is_told_to_its_own_mod_only_and_with_the_reason() {
 }
 
 #[test]
-fn a1_zoning_death_leaving_the_world_and_the_players_switch_each_end_open_windows() {
+fn zoning_death_leaving_the_world_and_the_players_switch_each_end_open_windows() {
     fresh();
     let _off = SwitchOff;
     let h = host(SESSION_CAPS);
@@ -180,7 +180,7 @@ fn a1_zoning_death_leaving_the_world_and_the_players_switch_each_end_open_window
 }
 
 #[test]
-fn a1_disabling_or_reloading_a_mod_takes_its_windows_focus_and_question_with_it() {
+fn disabling_or_reloading_a_mod_takes_its_windows_focus_and_question_with_it() {
     fresh();
     let h = host(SESSION_CAPS);
     h.execute("s = assert(eqoa.windows.open_session('inventory')); assert(eqoa.windows.focus(s.ref))").unwrap();
@@ -196,7 +196,7 @@ fn a1_disabling_or_reloading_a_mod_takes_its_windows_focus_and_question_with_it(
 }
 
 #[test]
-fn a1_focus_takes_the_menu_buttons_and_gives_them_back() {
+fn focus_takes_the_menu_buttons_and_gives_them_back() {
     use crate::input::{Report, bit};
     fresh();
     let h = host(SESSION_CAPS);
@@ -246,7 +246,7 @@ fn a1_focus_takes_the_menu_buttons_and_gives_them_back() {
 }
 
 #[test]
-fn a1_one_window_holds_the_controller_and_closing_it_gives_it_back() {
+fn one_window_holds_the_controller_and_closing_it_gives_it_back() {
     fresh();
     let h = host(SESSION_CAPS);
     let g = host(SESSION_CAPS);
@@ -262,7 +262,7 @@ fn a1_one_window_holds_the_controller_and_closing_it_gives_it_back() {
 }
 
 #[test]
-fn a1_the_question_starts_on_no_and_only_keys_the_player_presses_answer_it() {
+fn the_question_starts_on_no_and_only_keys_the_player_presses_answer_it() {
     use winit::keyboard::{Key, NamedKey};
     fresh();
     let named = |k: NamedKey| Key::Named(k);
@@ -297,7 +297,7 @@ fn a1_the_question_starts_on_no_and_only_keys_the_player_presses_answer_it() {
 }
 
 #[test]
-fn a1_a_second_question_waits_and_time_running_out_is_no() {
+fn a_second_question_waits_and_time_running_out_is_no() {
     fresh();
     let act = || confirm::Act::Destroy { inv_index: 1, name: "Rock".into(), count: 1 };
     assert!(confirm::open(1, "a", None, act(), "x".into(), 0).is_ok());
@@ -311,7 +311,7 @@ fn a1_a_second_question_waits_and_time_running_out_is_no() {
 }
 
 #[test]
-fn a1_the_question_is_asked_only_to_a_living_player_in_the_world_and_ends_with_the_mod_window() {
+fn the_question_is_asked_only_to_a_living_player_in_the_world_and_ends_with_the_mod_window() {
     fresh();
     let act = || confirm::Act::Destroy { inv_index: 1, name: "Rock".into(), count: 1 };
     ws::set_env(ws::Env { dead: true, ..ws::Env::default() });
@@ -342,7 +342,7 @@ fn discovered(id: &str) -> DiscoveredAddon {
 }
 
 #[test]
-fn a1_mods_and_addons_says_what_a_mod_provides_before_it_is_enabled() {
+fn mods_and_addons_says_what_a_mod_provides_before_it_is_enabled() {
     let lines = |id: &str| crate::modhost::overlay::disclosure_lines(&discovered(id));
     let spell = lines("eqoa_spellbook");
     assert!(spell.contains(&"Provides: Spellbook window (Shift+K)".to_string()), "{spell:?}");
@@ -371,7 +371,7 @@ fn a1_mods_and_addons_says_what_a_mod_provides_before_it_is_enabled() {
 }
 
 #[test]
-fn a1_the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
+fn the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
     use crate::modhost::controls as bindpage;
     bindpage::reset_in_memory();
     // the stats window mod answers the game's own Stat Window key, so its own key is an extra and is unbound until the player binds it
@@ -407,7 +407,7 @@ fn a1_the_three_windows_take_their_keys_and_the_stats_box_gives_up_b() {
 }
 
 #[test]
-fn a1_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match() {
+fn every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match() {
     use crate::input::{Report, bit};
     fresh();
     let h = host(SESSION_CAPS);
@@ -459,7 +459,7 @@ fn a1_every_new_event_reaches_lua_with_its_declared_fields_and_the_records_match
 /// the base host far from it, because the legacy host test that tries a 32 MiB string and then loads a module is
 /// the first to notice a host that has grown.
 #[test]
-fn a1_the_new_bindings_leave_the_lua_ceiling_far_away() {
+fn the_new_bindings_leave_the_lua_ceiling_far_away() {
     let h = Host::new().unwrap();
     let used = h.lua.used_memory();
     eprintln!("A1 base host Lua memory: {used} bytes of {}", 8 * 1024 * 1024);
@@ -467,7 +467,7 @@ fn a1_the_new_bindings_leave_the_lua_ceiling_far_away() {
 }
 
 #[test]
-fn a1_fix1_a_stopped_runtime_gives_the_controller_back_and_ends_sessions_and_the_question() {
+fn fix1_a_stopped_runtime_gives_the_controller_back_and_ends_sessions_and_the_question() {
     use crate::input::{Report, bit};
     fresh();
     let h = host(SESSION_CAPS);

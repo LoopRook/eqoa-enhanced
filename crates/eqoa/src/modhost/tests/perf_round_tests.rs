@@ -101,10 +101,10 @@ fn perf_wait_for_loads(rm: &mut Rm) {
 /// update and drawing, with the guide set against the same scene without it, is under half a
 /// millisecond a frame, and the guide's dots really are drawn on the minimap.
 #[test]
-fn round4_guide_costs_under_half_a_millisecond() {
-    big_stack(round4_guide_costs_under_half_a_millisecond_body)
+fn guide_costs_under_half_a_millisecond() {
+    big_stack(guide_costs_under_half_a_millisecond_body)
 }
-fn round4_guide_costs_under_half_a_millisecond_body() {
+fn guide_costs_under_half_a_millisecond_body() {
     crate::modhost::perf::force_for_test(false);
     let packages = |p: &str| matches!(p, "eqoa_creature_journal" | "eqoa_map_search" | "eqoa_round_minimap");
     let samples: usize = std::env::var("R4C_SAMPLES").ok().and_then(|v| v.parse().ok()).unwrap_or(300);
@@ -153,10 +153,10 @@ fn round4_guide_costs_under_half_a_millisecond_body() {
 /// How long one entity record takes to build as a guarded Lua record (what `entities.list` and every
 /// `entity.*` event pay per entity).
 #[test]
-fn round4_record_build_micro() {
-    big_stack(round4_record_build_micro_body)
+fn record_build_micro() {
+    big_stack(record_build_micro_body)
 }
-fn round4_record_build_micro_body() {
+fn record_build_micro_body() {
     let Some(mut rm) = Rm::with(|p| p == "eqoa_round_minimap", 20) else { return };
     rm.frames(8);
     let json = crate::modhost::api::core::CORE.with(|c| c.borrow().view.entities[6].clone());
@@ -219,10 +219,10 @@ fn round4_record_build_micro_body() {
 /// updates reaching the API, the stock minimap's art, the native HUD layer drawn through a `Ui` to the
 /// GPU, the ImGui pass, to the GPU's completion. Printed per mod (`addons:`, `core:`, `addon-api:`).
 #[test]
-fn round4_seven_mods_in_a_real_shaped_scene() {
-    big_stack(round4_seven_mods_in_a_real_shaped_scene_body)
+fn seven_mods_in_a_real_shaped_scene() {
+    big_stack(seven_mods_in_a_real_shaped_scene_body)
 }
-fn round4_seven_mods_in_a_real_shaped_scene_body() {
+fn seven_mods_in_a_real_shaped_scene_body() {
     use crate::modhost::perf as addon_perf;
     use crate::modhost::ui::hud_layer;
     let real = crate::map::extension::use_real_ui(true);
@@ -279,10 +279,10 @@ fn round4_seven_mods_in_a_real_shaped_scene_body() {
 
 /// What one read of the host's snapshot costs: the cell hands out a copy of the whole struct.
 #[test]
-fn round4_snapshot_read_cost_micro() {
-    big_stack(round4_snapshot_read_cost_micro_body)
+fn snapshot_read_cost_micro() {
+    big_stack(snapshot_read_cost_micro_body)
 }
-fn round4_snapshot_read_cost_micro_body() {
+fn snapshot_read_cost_micro_body() {
     let cell = std::rc::Rc::new(std::cell::Cell::new(Snapshot::default()));
     let n = 20_000;
     let t = std::time::Instant::now();
@@ -297,7 +297,7 @@ fn round4_snapshot_read_cost_micro_body() {
 /// The replacement for the recorded-session budgets: native HUD mods in the busy 200-creature zone add only a
 /// small, bounded cost to a drawn frame. Four of the bundled HUD mods against no mod, the same scene, the same frames;
 /// the mean frame time over no mods stays under a generous bound for a debug build (it is the regression the legacy
-/// budgets caught, a mod that costs a frame each, not a measurement: `round4_seven_mods_in_a_real_shaped_scene` prints those).
+/// budgets caught, a mod that costs a frame each, not a measurement: `seven_mods_in_a_real_shaped_scene` prints those).
 /// Control: the bound is checked against the measured no-mod frames of the same run, so a slow machine moves both.
 #[test]
 fn native_hud_mods_busy_zone_frame_cost_stays_in_budget() {

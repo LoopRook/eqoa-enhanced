@@ -37,7 +37,7 @@ fn read(device: &wgpu::Device, queue: &wgpu::Queue, tex: &wgpu::Texture, size: (
 }
 
 #[test]
-fn a13_the_transform_puts_world_points_on_their_pixels_and_back() {
+fn the_transform_puts_world_points_on_their_pixels_and_back() {
     // Tunaria's overview: 13 x 17 cells of 2000 units, from column 1, row 0
     let t = Transform { extent: [2000.0, 0.0, 28000.0, 34000.0], size: (783, 1024), view: None };
     let (px, py) = t.project(2000.0, 0.0);
@@ -55,7 +55,7 @@ fn a13_the_transform_puts_world_points_on_their_pixels_and_back() {
 }
 
 #[test]
-fn a13_the_picture_is_the_worlds_shape_and_never_bigger_than_the_overview() {
+fn the_picture_is_the_worlds_shape_and_never_bigger_than_the_overview() {
     assert_eq!(canvas_size(1024.0, (1664, 2176)), (783, 1024));
     assert_eq!(canvas_size(4096.0, (1664, 2176)), (1566, 2048), "never past the 2048 a mod may hold");
     assert_eq!(canvas_size(2048.0, (400, 300)), (400, 300), "never larger than the overview itself");
@@ -63,7 +63,7 @@ fn a13_the_picture_is_the_worlds_shape_and_never_bigger_than_the_overview() {
 }
 
 #[test]
-fn a13_terrain_draws_the_overview_and_a_known_point_lands_on_its_pixel() {
+fn terrain_draws_the_overview_and_a_known_point_lands_on_its_pixel() {
     let Some((device, queue)) = gpu() else {
         eprintln!("SKIP a13 terrain GPU test: no adapter");
         return;
@@ -149,7 +149,7 @@ fn a13_terrain_draws_the_overview_and_a_known_point_lands_on_its_pixel() {
 }
 
 #[test]
-fn a13_a_view_at_the_games_opening_zoom_uses_the_games_detail_tiles() {
+fn a_view_at_the_games_opening_zoom_uses_the_games_detail_tiles() {
     // Tunaria: 13 x 17 cells from column 1; the game opens on 2500 units across the window's shorter side
     let extent = [2000.0, 0.0, 28000.0, 34000.0];
     let window = (1920u32, 1080u32);
@@ -195,7 +195,7 @@ fn draw_once(map: &Map, device: &wgpu::Device, queue: &wgpu::Queue) -> std::time
 }
 
 #[test]
-fn a13_a_view_draws_the_tiles_keeps_its_handle_while_redrawn_and_a_view_change_is_cheap() {
+fn a_view_draws_the_tiles_keeps_its_handle_while_redrawn_and_a_view_change_is_cheap() {
     let Some((device, queue)) = gpu() else {
         eprintln!("SKIP a13 terrain view GPU test: no adapter");
         return;

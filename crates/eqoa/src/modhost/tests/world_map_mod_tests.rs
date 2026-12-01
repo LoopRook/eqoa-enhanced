@@ -164,7 +164,7 @@ impl Rig {
 }
 
 #[test]
-fn a13_world_map_ships_off_holds_the_map_and_gives_it_back_when_off() {
+fn world_map_ships_off_holds_the_map_and_gives_it_back_when_off() {
     fresh();
     let m = manifest();
     assert_eq!(m["enabled"], false, "it ships off");
@@ -186,7 +186,7 @@ fn a13_world_map_ships_off_holds_the_map_and_gives_it_back_when_off() {
 }
 
 #[test]
-fn a13_world_map_opens_with_the_map_key_holds_its_keys_only_while_open_and_pass_gives_the_games_map() {
+fn world_map_opens_with_the_map_key_holds_its_keys_only_while_open_and_pass_gives_the_games_map() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     // control: shut, the walking keys and Escape and Enter are the game's
@@ -223,7 +223,7 @@ fn a13_world_map_opens_with_the_map_key_holds_its_keys_only_while_open_and_pass_
 }
 
 #[test]
-fn a13_world_map_pans_on_wasd_zooms_on_the_wheel_and_only_while_open() {
+fn world_map_pans_on_wasd_zooms_on_the_wheel_and_only_while_open() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     // control: W with the map shut does nothing here (the game walks)
@@ -254,7 +254,7 @@ fn a13_world_map_pans_on_wasd_zooms_on_the_wheel_and_only_while_open() {
 }
 
 #[test]
-fn a13_world_map_pins_are_saved_per_world_removed_on_right_click_and_come_back() {
+fn world_map_pins_are_saved_per_world_removed_on_right_click_and_come_back() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -306,7 +306,7 @@ fn rig_with(saved: serde_json::Value) -> Rig {
 }
 
 #[test]
-fn a13_world_map_sets_the_games_waypoint_and_searches_places_without_map_search() {
+fn world_map_sets_the_games_waypoint_and_searches_places_without_map_search() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -345,7 +345,7 @@ fn a13_world_map_sets_the_games_waypoint_and_searches_places_without_map_search(
 /// The World Map's box finds creatures (the live ones Map Search lists, with the same filter) and group
 /// members as well as places; a pick centres the map on it; the box says "Find a place or creature...".
 #[test]
-fn owner1126_world_map_search_finds_live_creatures_and_places_still_work() {
+fn world_map_search_finds_live_creatures_and_places_still_work() {
     fresh();
     let entity = |id: u64, name: &str, hp: f64, corpse: bool, at: [f64; 2]| {
         json!({
@@ -392,7 +392,7 @@ fn owner1126_world_map_search_finds_live_creatures_and_places_still_work() {
 }
 
 #[test]
-fn a13_world_map_text_fits_its_window_at_the_default_and_the_smallest_size() {
+fn world_map_text_fits_its_window_at_the_default_and_the_smallest_size() {
     fresh();
     for (win, display) in [(json!({"w": 760, "h": 540}), [1024.0, 768.0]), (json!({"w": 360, "h": 260}), [1024.0, 768.0]), (json!({"w": 360, "h": 260}), [640.0, 480.0])] {
         fresh();
@@ -414,7 +414,7 @@ fn a13_world_map_text_fits_its_window_at_the_default_and_the_smallest_size() {
 }
 
 #[test]
-fn a13_world_map_moves_resizes_and_keeps_its_place() {
+fn world_map_moves_resizes_and_keeps_its_place() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -454,7 +454,7 @@ fn a13_world_map_moves_resizes_and_keeps_its_place() {
 }
 
 #[test]
-fn a13_world_map_takes_the_map_key_back_after_a_zoning_and_after_the_switch() {
+fn world_map_takes_the_map_key_back_after_a_zoning_and_after_the_switch() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     assert!(window_takeover::is_taken(TakeoverKind::Map));
@@ -487,7 +487,7 @@ fn route(rig: &mut Rig, key: &str, down: bool) {
 }
 
 #[test]
-fn a13_world_map_typing_ends_with_a_click_back_in_the_game_and_gives_the_keyboard_back_at_once() {
+fn world_map_typing_ends_with_a_click_back_in_the_game_and_gives_the_keyboard_back_at_once() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -548,7 +548,7 @@ fn a13_world_map_typing_ends_with_a_click_back_in_the_game_and_gives_the_keyboar
 }
 
 #[test]
-fn a13_world_map_holds_the_shifted_pan_keys_and_ignores_keys_another_mod_is_typing() {
+fn world_map_holds_the_shifted_pan_keys_and_ignores_keys_another_mod_is_typing() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -568,7 +568,7 @@ fn a13_world_map_holds_the_shifted_pan_keys_and_ignores_keys_another_mod_is_typi
 }
 
 #[test]
-fn a13_world_map_waypoint_removal_runs_the_whole_round_trip_and_shows_a_refusal() {
+fn world_map_waypoint_removal_runs_the_whole_round_trip_and_shows_a_refusal() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     // the player's own waypoint (no owner), on the player
@@ -600,7 +600,7 @@ fn a13_world_map_waypoint_removal_runs_the_whole_round_trip_and_shows_a_refusal(
 }
 
 #[test]
-fn a13_world_map_removal_always_sets_the_pin_again_for_its_own_world_before_clearing() {
+fn world_map_removal_always_sets_the_pin_again_for_its_own_world_before_clearing() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     // a pin this mod owns in world 0, while it also placed one in world 1 earlier (clear_waypoint would clear the latest)
@@ -620,7 +620,7 @@ fn a13_world_map_removal_always_sets_the_pin_again_for_its_own_world_before_clea
 }
 
 #[test]
-fn a13_world_map_is_in_the_window_order_so_the_click_goes_to_the_window_in_front() {
+fn world_map_is_in_the_window_order_so_the_click_goes_to_the_window_in_front() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -632,7 +632,7 @@ fn a13_world_map_is_in_the_window_order_so_the_click_goes_to_the_window_in_front
 }
 
 #[test]
-fn a13_world_map_hides_camps_with_map_markers_off_even_for_the_hover_and_keeps_the_drawing_cheap() {
+fn world_map_hides_camps_with_map_markers_off_even_for_the_hover_and_keeps_the_drawing_cheap() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -657,7 +657,7 @@ fn a13_world_map_hides_camps_with_map_markers_off_even_for_the_hover_and_keeps_t
 }
 
 #[test]
-fn a13_world_map_lets_go_of_held_keys_when_another_text_field_takes_the_keyboard() {
+fn world_map_lets_go_of_held_keys_when_another_text_field_takes_the_keyboard() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -683,7 +683,7 @@ fn bar_box(rig: &Rig, name: &str) -> (f64, f64, f64, f64) {
 }
 
 #[test]
-fn a13_world_map_text_follows_the_ui_scale_and_the_text_size_setting() {
+fn world_map_text_follows_the_ui_scale_and_the_text_size_setting() {
     // Negative control: with the old fixed 12 pixel text the size would not change with the setting or the display.
     let mut sizes = Vec::new();
     let mut k = 1.0;
@@ -707,7 +707,7 @@ fn a13_world_map_text_follows_the_ui_scale_and_the_text_size_setting() {
 }
 
 #[test]
-fn a13_world_map_top_bar_and_footer_do_not_overlap_at_the_smallest_window_and_largest_text() {
+fn world_map_top_bar_and_footer_do_not_overlap_at_the_smallest_window_and_largest_text() {
     // Negative control: the old fixed 150 + 56 wide buttons and clipped footer overlap or run out at a larger text.
     for display in [[1024.0, 768.0], [640.0, 480.0], [1280.0, 720.0]] {
         for opt in [1, 4] {
@@ -735,7 +735,7 @@ fn a13_world_map_top_bar_and_footer_do_not_overlap_at_the_smallest_window_and_la
 }
 
 #[test]
-fn a13_world_map_card_stays_in_the_window_and_markers_grow_with_the_marker_size() {
+fn world_map_card_stays_in_the_window_and_markers_grow_with_the_marker_size() {
     // Negative control: a card and hit area fixed in pixels would not change with the setting.
     let mut reach = Vec::new();
     for opt in [1, 4] {
@@ -766,7 +766,7 @@ fn a13_world_map_card_stays_in_the_window_and_markers_grow_with_the_marker_size(
 }
 
 #[test]
-fn a13_world_map_size_settings_are_saved_whole_and_come_back() {
+fn world_map_size_settings_are_saved_whole_and_come_back() {
     // Negative control: a save that carried only the two sizes would lose the pins and the window.
     fresh();
     let rig1 = rig([1024.0, 768.0], None);
@@ -793,7 +793,7 @@ fn a13_world_map_size_settings_are_saved_whole_and_come_back() {
 /// mod draws that picture larger: down to 0.25 units a pixel (4 times), the point under the pointer staying under it.
 /// Negative control: the old limit was 1, so the scale stopped there and these assertions fail.
 #[test]
-fn owner1125b_world_map_zooms_in_to_a_quarter_unit_a_pixel_about_the_pointer() {
+fn world_map_zooms_in_to_a_quarter_unit_a_pixel_about_the_pointer() {
     fresh();
     let mut rig = rig([1024.0, 768.0], None);
     rig.open();
@@ -824,7 +824,7 @@ fn owner1125b_world_map_zooms_in_to_a_quarter_unit_a_pixel_about_the_pointer() {
 /// was gone. The World Map holds a hide claim on the minimap while its window is up and the round minimap steps aside for it.
 /// Negative control: the old mods leave `suppressed` false with the window up.
 #[test]
-fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_when_it_closes() {
+fn round_minimap_goes_while_the_world_map_window_is_up_and_returns_when_it_closes() {
     fresh();
     let mut map = rig([1024.0, 768.0], None);
     let round_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods/eqoa_round_minimap").canonicalize().unwrap();
@@ -886,7 +886,7 @@ fn owner1125b_round_minimap_goes_while_the_world_map_window_is_up_and_returns_wh
 }
 
 #[test]
-fn a13_world_map_asks_for_its_picture_at_scale_one_or_more_even_when_zoomed_closer() {
+fn world_map_asks_for_its_picture_at_scale_one_or_more_even_when_zoomed_closer() {
     // (H2): the API refuses a picture closer than 1 unit a pixel; the mod magnifies the 1-unit picture.
     // Negative control: asking for the saved 0.25 itself gives "The map picture is not available" (terrain nil).
     fresh();

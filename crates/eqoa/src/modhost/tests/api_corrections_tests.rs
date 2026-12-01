@@ -37,7 +37,7 @@ fn mod_host(id: &str) -> Host {
 
 /// Item 8: the two constant tables are described like `eqoa.items.slots`, not only their keys.
 #[test]
-fn round7h_8_constant_tables_have_their_own_descriptor() {
+fn case_8_constant_tables_have_their_own_descriptor() {
     let host = Host::new().unwrap();
     for (table, key) in [("eqoa.entities.status", "poisoned"), ("eqoa.abilities.scope", "target")] {
         assert_eq!(status(&host, table), "supported", "{table}");
@@ -50,7 +50,7 @@ fn round7h_8_constant_tables_have_their_own_descriptor() {
 /// Item 9: each draw-list method is in the registry as `ImDrawList.<Name>`, read from the methods the draw
 /// list really has: every described name is callable on a live draw list, and nothing else is described.
 #[test]
-fn round7h_9_draw_list_methods_are_described_from_their_registration() {
+fn case_9_draw_list_methods_are_described_from_their_registration() {
     let mut context = dear_imgui_rs::Context::create();
     context.set_ini_filename::<std::path::PathBuf>(None).unwrap();
     context.io_mut().set_display_size([256., 192.]);
@@ -93,7 +93,7 @@ fn round7h_9_draw_list_methods_are_described_from_their_registration() {
 
 /// Item 10: `eqoa.options.button` returns an `eqoa.options.Button` whose fields are declared.
 #[test]
-fn round7h_10_option_button_record_has_declared_fields() {
+fn case_10_option_button_record_has_declared_fields() {
     let host = mod_host("round7h_button");
     crate::modhost::native_tests::install_field_check(&host).unwrap();
     host.execute(
@@ -109,7 +109,7 @@ fn round7h_10_option_button_record_has_declared_fields() {
 
 /// Item 12: a load that fails reports, in `error.capability`, a name the registry has.
 #[test]
-fn round7h_12_a_failed_load_names_a_capability_that_exists() {
+fn case_12_a_failed_load_names_a_capability_that_exists() {
     CORE.with(|c| *c.borrow_mut() = Core::default());
     let host = Host::new().unwrap();
     host.execute(
@@ -135,7 +135,7 @@ fn round7h_12_a_failed_load_names_a_capability_that_exists() {
 /// Item 13: a loss inside the core (pending deltas discarded before they became events) has no event
 /// numbers: `events.dropped` gives the count and the stream, and no made-up `first_seq`/`last_seq`.
 #[test]
-fn round7h_13_core_side_loss_reports_no_made_up_sequence_numbers() {
+fn case_13_core_side_loss_reports_no_made_up_sequence_numbers() {
     CORE.with(|c| *c.borrow_mut() = Core::default());
     crate::modhost::api::core::discard_deferred();
     let host = Host::new().unwrap();
@@ -159,7 +159,7 @@ fn round7h_13_core_side_loss_reports_no_made_up_sequence_numbers() {
 
 /// Low item: `eqoa.input.bind` called again for the same id replaces the callback: one press, one call.
 #[test]
-fn round7h_low_input_bind_twice_runs_one_callback_per_press() {
+fn low_input_bind_twice_runs_one_callback_per_press() {
     CORE.with(|c| *c.borrow_mut() = Core::default());
     crate::modhost::controls::reset_in_memory();
     let host = Host::with_test_capabilities(&[]).unwrap();
@@ -185,7 +185,7 @@ fn round7h_low_input_bind_twice_runs_one_callback_per_press() {
 /// Low item: the functions that take no arguments include `chat.get_channel` and `combat.get_counters` (the
 /// list named `chat.channel` and `combat.counters`, which do not exist, so those two ignored arguments).
 #[test]
-fn round7h_low_no_argument_functions_refuse_an_argument() {
+fn low_no_argument_functions_refuse_an_argument() {
     let host = Host::new().unwrap();
     host.execute(
         r#"
@@ -202,7 +202,7 @@ fn round7h_low_no_argument_functions_refuse_an_argument() {
 /// The hidden session's idle timeout the spec quotes, 15 seconds (scope `own`), pinned
 /// through a clock seam: still open after 14.9 s without use, ended at 15 s.
 #[test]
-fn round7h_fix5_hidden_session_idle_timeout_is_15_seconds() {
+fn fix5_hidden_session_idle_timeout_is_15_seconds() {
     use crate::modhost::api::window_takeover::{self as wt, TakeoverKind, TakeoverScope};
     use std::time::Duration;
     wt::reset_all_for_test();

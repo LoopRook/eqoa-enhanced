@@ -1018,7 +1018,7 @@
     }
 
     #[test]
-    fn round7e_mgr2_the_manager_key_is_blocked_while_loading_and_while_the_map_is_up() {
+    fn mgr2_the_manager_key_is_blocked_while_loading_and_while_the_map_is_up() {
         let mut p = play();
         // a fresh play is on the loading screen
         assert!(p.loading.up());

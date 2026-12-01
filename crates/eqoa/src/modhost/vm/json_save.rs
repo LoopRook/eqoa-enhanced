@@ -554,7 +554,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
-    fn round4_save_queue_coalesces_and_rejects_another_path() {
+    fn save_queue_coalesces_and_rejects_another_path() {
         let mut q = Queue::default();
         let job = |id, key: &str| Job {
             id,
@@ -571,7 +571,7 @@ mod tests {
         assert_eq!(q.pending.as_ref().unwrap().id, 2);
     }
     #[test]
-    fn round4_json_encoder_caps_output_and_preserves_arrays_null() {
+    fn json_encoder_caps_output_and_preserves_arrays_null() {
         let lua = Lua::new();
         let h = Host::new().unwrap();
         let value = h
