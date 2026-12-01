@@ -827,10 +827,10 @@ fn spellbook2_mouse_button_state_and_drag_delta_follow_the_real_mouse() {
         eqoa.imgui.Begin('bad arguments', true, eqoa.imgui.WindowFlags.NoTitleBar)
         for _, name in ipairs({'IsMouseDown', 'IsMouseReleased', 'GetMouseDragDelta'}) do
             for _, bad in ipairs({5, -1, 99, 'left', {}}) do
-                local ok, err = pcall(ImGui[name], bad)
+                local ok, err = pcall(eqoa.imgui[name], bad)
                 assert(not ok, name .. '(' .. tostring(bad) .. ') must be an error')
             end
-            assert(pcall(ImGui[name], 4), name .. '(4): the last button is allowed')
+            assert(pcall(eqoa.imgui[name], 4), name .. '(4): the last button is allowed')
         end
         assert(not pcall(eqoa.imgui.GetMouseDragDelta, 0, 1 / 0), 'infinite threshold')
         assert(not pcall(eqoa.imgui.GetMouseDragDelta, 0, 0 / 0), 'NaN threshold')
