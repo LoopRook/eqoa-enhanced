@@ -13,7 +13,7 @@ local ui = eqoa.imgui
 -- While the game's own full map is up this mod draws nothing and takes no click or key; it comes back as it was.
 local function map_up() local m = eqoa.map.get(); return m ~= nil and m.open == true end
 -- Plates belong to the world: they are not drawn over a game window that fills the screen (Options, the Start menu and its
--- pages, the Abilities, Character Summary, quest log and the like). `eqoa.windows.get().native_mode` is the game's own number
+-- pages, the Abilities, Character Summary, quest log and the like). `eqoa.windows.get().game_mode` is the game's own number
 -- for what has its controls (the table in the API spec's "Reading the game's windows"); the small windows over the world (loot,
 -- a merchant, a dialog) leave the plates alone.
 local FULL_SCREEN_MODES = {
@@ -24,7 +24,7 @@ local FULL_SCREEN_MODES = {
 local function game_page_up()
     local w = eqoa.windows.get()
     if not w then return false end
-    return w.start_menu_open == true or FULL_SCREEN_MODES[w.native_mode] == true
+    return w.start_menu_open == true or FULL_SCREEN_MODES[w.game_mode] == true
 end
 
 local DEFAULTS = {

@@ -1186,7 +1186,7 @@ fn clear_staged_for_kind(kind_name: &'static str) {
                 *b.borrow_mut() = None;
             }
         }),
-        "camera" => PENDING_CAMERA.with(|c| c.set(None)),
+        "set_camera" => PENDING_CAMERA.with(|c| c.set(None)),
         _ => {}
     }
 }
@@ -1449,13 +1449,13 @@ pub(crate) fn apply_camera(_play: &mut Play, _walker: &mut crate::walker::Walker
         };
         if !matches!(_play.mode, 0 | 38) || _play.is_dead() {
             crate::modhost::api::broker::resolve_staged_refusal(
-                "camera",
+                "set_camera",
                 "busy",
                 "camera cannot change in current state",
             );
             return;
         }
-        crate::modhost::api::broker::mark_deferred_sent("camera");
+        crate::modhost::api::broker::mark_deferred_sent("set_camera");
         if let Some(mode) = req.mode {
             let rc = _play.race_cams.as_ref().and_then(|t| {
                 crate::camstyle::race_camera(

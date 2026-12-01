@@ -11,7 +11,7 @@ not an inferred equipped set. All Lua indices are zero based, including bare
 hands last. Empty saved sets remain empty slots, as in the native menu.
 
 (2026-11-30: this page is the history of the first design. The API was reshaped into the eqoa/1 style: the read is
-`eqoa.weapon_sets.get()` and the switch is `eqoa.actions.weapon_set(set)`; indices count from 1, bare hands is 5;
+`eqoa.weapon_sets.get()` and the switch is `eqoa.actions.use_weapon_set(set)`; indices count from 1, bare hands is 5;
 the CamelCase `eqoa.WeaponSets` table described here is gone. See EQOA-API-SPEC.md, "Weapon sets".)
 
 The old `eqoa.WeaponSets` provided `IsAvailable()`, `GetCount()`, `GetSelected()`, `GetIcon(i)`, `GetBadge(i)`,

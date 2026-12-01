@@ -528,7 +528,7 @@ fn camera_third_and_first_person_and_tick_coalescing() {
 
 #[test]
 fn windows_modes_dialogs_hints_and_outside_world() {
-    // Outside world: mode == "none", native_mode == 0, busy == false
+    // Outside world: mode == "none", game_mode == 0, busy == false
     let mut p = super::super::tests::play();
     p.session.self_id = None;
     CORE.with(|c| *c.borrow_mut() = Core::default());
@@ -536,7 +536,7 @@ fn windows_modes_dialogs_hints_and_outside_world() {
     h.execute(
         r#"
         local w, err = eqoa.windows.get()
-        assert(err == nil and w.mode == 'none' and w.native_mode == 0 and w.busy == false)
+        assert(err == nil and w.mode == 'none' and w.game_mode == 0 and w.busy == false)
         assert(w.start_menu_open == false and w.any_window_open == false and w.active == nil and #w.windows == 0)
         assert(eqoa.windows.find('start_menu') == nil)
         assert(eqoa.windows.format_hint('triangle', 'Exit') == '|tExit')
@@ -577,7 +577,7 @@ fn windows_modes_dialogs_hints_and_outside_world() {
         wlog = {}
         eqoa.events.on('windows.changed', function(e) wlog[#wlog + 1] = e.data end)
         local g = eqoa.windows.get()
-        assert(g.mode == 'normal' and g.native_mode == 0 and g.busy == false and not g.start_menu_open and not g.any_window_open)
+        assert(g.mode == 'normal' and g.game_mode == 0 and g.busy == false and not g.start_menu_open and not g.any_window_open)
         "#,
     )
     .unwrap();
@@ -589,14 +589,14 @@ fn windows_modes_dialogs_hints_and_outside_world() {
         r#"
         assert(#wlog == 1)
         local g = eqoa.windows.get()
-        assert(g.mode == 'start_menu' and g.native_mode == 13 and g.busy == true and g.start_menu_open == true and g.any_window_open == true)
+        assert(g.mode == 'start_menu' and g.game_mode == 13 and g.busy == true and g.start_menu_open == true and g.any_window_open == true)
         local sm = eqoa.windows.find('start_menu')
         assert(sm ~= nil and sm.focused == true and #sm.hints == 2)
         -- rows/selected_row/scroll_top: only a window with a native list; tabs/tab: only a tabbed one; dialog: only a dialog
         fields('windows.Window', sm, 'rows selected_row scroll_top tabs tab dialog')
         fields('windows.ButtonHint', sm.hints[1])
         saved_wref = sm.ref
-        local resolved, rerr = eqoa.windows.get_window(saved_wref)
+        local resolved, rerr = eqoa.windows.window(saved_wref)
         assert(rerr == nil and resolved.kind == 'start_menu')
         wlog = {}
         "#,
@@ -607,13 +607,13 @@ fn windows_modes_dialogs_hints_and_outside_world() {
         p.mode = mode;
         frame(&p, Some(&w), &h);
         h.execute(&format!(
-            "local g = eqoa.windows.get(); assert(g.mode == '{name}' and g.native_mode == {mode} and g.busy == true and g.windows[1].kind == '{name}')"
+            "local g = eqoa.windows.get(); assert(g.mode == '{name}' and g.game_mode == {mode} and g.busy == true and g.windows[1].kind == '{name}')"
         ))
         .unwrap();
     }
     h.execute(
         r#"
-        local stale, serr = eqoa.windows.get_window(saved_wref)
+        local stale, serr = eqoa.windows.window(saved_wref)
         assert(stale == nil and serr.code == 'stale_handle')
         "#,
     )
@@ -675,7 +675,7 @@ fn windows_modes_dialogs_hints_and_outside_world() {
     h.execute(
         r#"
         local g = eqoa.windows.get()
-        assert(g.mode == 'normal' and g.native_mode == 0 and g.busy == true and g.any_window_open == true)
+        assert(g.mode == 'normal' and g.game_mode == 0 and g.busy == true and g.any_window_open == true)
         local mw = eqoa.windows.find('map')
         assert(mw ~= nil and mw.focused == true and g.active == mw.ref)
         wlog = {}

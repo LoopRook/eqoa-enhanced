@@ -322,13 +322,13 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     )?;
     bind(
         lua,
-        "input",
-        "minimap_wheel",
+        "map",
+        "zoom_minimap",
         lua.create_function(|lua, n: f32| {
             if !n.is_finite() || n.abs() > 20.0 {
                 return error(
                     lua,
-                    "eqoa.input.minimap_wheel",
+                    "eqoa.map.zoom_minimap",
                     "invalid_argument",
                     "wheel steps must be finite and at most 20",
                 );
@@ -336,7 +336,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
             if !CORE.with(|c| c.borrow().view.in_world) {
                 return error(
                     lua,
-                    "eqoa.input.minimap_wheel",
+                    "eqoa.map.zoom_minimap",
                     "not_in_world",
                     "enter a loaded world first",
                 );
@@ -495,7 +495,7 @@ mod tests {
         position([50.0, 60.0], true, (640, 448));
         CORE.with(|c| c.borrow_mut().frame += 2);
         assert!(!claimed());
-        h.execute("assert(eqoa.input.minimap_wheel(1))").unwrap();
+        h.execute("assert(eqoa.map.zoom_minimap(1))").unwrap();
         assert_eq!(take_wheel(), 1.0);
         assert_eq!(take_wheel(), 0.0);
         release_vm(crate::modhost::api::events::bus(&h.lua).borrow().vm);

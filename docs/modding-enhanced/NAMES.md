@@ -18,4 +18,4 @@ side is up, as in plain play. The Stats Box example uses it. The shared host kno
 `"stats_box"` is an unknown piece (`false`). Test for the build before relying on it.
 
 The CamelCase `WeaponSets` table was reshaped before the final freeze into `eqoa.weapon_sets.get()` and
-`eqoa.actions.weapon_set`, which are in the shared pages; its old names are gone with no alias.
+`eqoa.actions.use_weapon_set`, which are in the shared pages; its old names are gone with no alias.

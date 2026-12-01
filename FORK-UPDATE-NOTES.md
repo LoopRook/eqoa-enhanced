@@ -24,9 +24,30 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 - **`eqoa.WeaponSets` is gone; there is `eqoa.weapon_sets.get()` instead.** It returns `{selected, sets}`, `sets` the five
   slots (four saved sets and bare hands) as `{index, name, ui_icon, badge, empty}`, counted from 1; it answers
-  `unsupported` on a server with no weapon sets. Switching is `eqoa.actions.weapon_set(set)` (1 to 5, or `"bare_hands"`).
+  `unsupported` on a server with no weapon sets. Switching is `eqoa.actions.use_weapon_set(set)` (1 to 5, or `"bare_hands"`).
   The old CamelCase calls (`IsAvailable`, `GetCount`, `GetSelected`, `GetIcon`, `GetBadge`, `GetName`, `IsEmpty`, `Use`,
   counted from 0) have no alias. No mod that shipped with the client used them.
+
+### Renamed and removed names, for mod authors
+
+One block for the clean-up of `eqoa/1` before it is offered upstream. Nothing keeps the old names: a mod that calls one
+gets `unknown_symbol` and must change the call. The bundled mods are already changed.
+
+- **Renamed functions:** `eqoa.actions.weapon_set` is `eqoa.actions.use_weapon_set`; `eqoa.actions.prepare_weapon_set` is
+  `eqoa.actions.save_weapon_set`; `eqoa.actions.camera` is `eqoa.actions.set_camera`; `eqoa.chat.get_channel` is
+  `eqoa.chat.channel`; `eqoa.combat.get_counters` is `eqoa.combat.counters`; `eqoa.windows.get_window` is
+  `eqoa.windows.window`; `eqoa.files.save_json_async` is `eqoa.files.save_json`; `eqoa.input.minimap_wheel` is
+  `eqoa.map.zoom_minimap`. The capability names in `mod.json` follow (`eqoa.actions.use_weapon_set`, and so on). A batch
+  step of the weapon-set action is `{kind = "use_weapon_set"}`, and an `action.result` for the camera has `kind = "set_camera"`.
+- **Renamed fields:** `eqoa.windows.get().native_mode` is `game_mode`; `StartEntry.native` is `game`.
+- **Renamed types:** `SevenStats` is `BaseStats`; `ReadyCheckData` is `ReadyCheck`; `LootRollData` is `LootRolls`; the
+  link of a `chat_entry` session is `EntryLink` (the link of a received line stays `ChatLink`); `eqoa.group.get().raid`
+  rows are `eqoa.raid.RaidMember` (their `group`, `merc`, `leader`, `helper` and `assist` are nil there).
+- **Removed:** `eqoa.actions.target_target` (use `assist`, the same action), `eqoa.actions.chat(text)` (use `chat_line` or
+  `command`; a batch `{kind = "chat"}` step stays), `eqoa.windows.open("summary")` (use `eqoa.actions.open_window("summary")`),
+  `eqoa.gems` (a mod that wants the table carries it), `eqoa.math.is_bit_zero` (use `bit.band(v, m) == 0`) and the event
+  `hud.piece_requested` (nothing listened to it; the game's Stat Window key and `/stats` do nothing while a mod holds the
+  window, as before).
 
 ### FrontiersForge UIs and add-ons retired
 

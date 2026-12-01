@@ -1272,10 +1272,10 @@ fn assert_mod_click(id: &str, option: &str, frame_rect: [f32; 4], vertical: &str
             .io_mut()
             .add_mouse_button_event(dear_imgui_rs::MouseButton::Left, false);
         run(&mut context);
-        let request = crate::modhost::api::actions::take_action_requests();
+        crate::modhost::api::actions::take_action_requests();
         assert!(
             if summary {
-                request.summary
+                crate::modhost::api::broker::queued_kinds_for_test() == vec!["open_window"]
             } else {
                 crate::modhost::api::broker::queued_kinds_for_test() == vec!["assist"]
             },
@@ -1338,7 +1338,7 @@ fn capabilities_and_stats_records_match_public_contract() {
     });
     let host = Host::new().unwrap();
     host.execute(r#"
-        for _,name in ipairs({'eqoa.player.stats','eqoa.hud.frame','eqoa.hud.layout','eqoa.hud.visible','eqoa.input.bind','eqoa.options.toggle','eqoa.actions.assist','eqoa.actions.target_target','eqoa.windows.open','eqoa.binds.get'}) do
+        for _,name in ipairs({'eqoa.player.stats','eqoa.hud.frame','eqoa.hud.layout','eqoa.hud.visible','eqoa.input.bind','eqoa.options.toggle','eqoa.actions.assist','eqoa.actions.open_window','eqoa.binds.get'}) do
             assert(eqoa.capabilities.has(name),name)
         end
         local s=eqoa.player.stats()

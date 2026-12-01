@@ -10,7 +10,6 @@ pub(crate) mod window_conflict;
 pub(crate) mod raid;
 pub(crate) mod change_events;
 pub(crate) mod chat_out;
-pub(crate) mod gems;
 pub(crate) mod guides;
 pub(crate) mod map_views;
 pub(crate) mod map_terrain;
@@ -802,15 +801,14 @@ pub(crate) fn bind(lua: &Lua, module: &str, name: &str, function: Function) -> R
                     | "eqoa.player.get"
                     | "eqoa.player.stats"
                     | "eqoa.actions.assist"
-                    | "eqoa.actions.target_target"
                     | "eqoa.target.get"
                     | "eqoa.group.get"
                     | "eqoa.entities.list"
                     | "eqoa.abilities.list"
                     | "eqoa.hotbar.list"
                     | "eqoa.effects.list"
-                    | "eqoa.chat.get_channel"
-                    | "eqoa.combat.get_counters"
+                    | "eqoa.chat.channel"
+                    | "eqoa.combat.counters"
                     | "eqoa.input.get"
                     | "eqoa.fonts.default"
                     | "eqoa.settings.load"
@@ -881,10 +879,10 @@ fn register_descriptor(lua: &Lua, module: &str, name: &str) {
 /// The table is what a manifest's capability is checked against (`registers`).
 pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("abilities", "list get find in_range", 2),
-("actions", "assist target_target", 3),
+("actions", "assist", 3),
 (
     "actions",
-    "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot weapon_set prepare_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money chat command autorun follow stop camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
+    "status cancel batch stop_batch batch_status target cycle_target interact attack cast use_hotbar use_item equip swap_items quick_slot use_weapon_set save_weapon_set assign_ability unmemorize_ability unmemorize_all arrange_ability open_loot talk loot loot_all buy sell bank_move bank_money command autorun follow stop set_camera open_window close_window select_row activate_row dialog_answer input_text drop_quest mastery_share mastery_browse mastery_buy mastery_refund menu_command",
     6,
 ),
 (
@@ -896,19 +894,18 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("binds", "get register", 3),
 ("camera", "get compass", 6),
 ("capabilities", "get list has", 2),
-("chat", "history get_channel channel_name", 2),
+("chat", "history channel channel_name", 2),
 ("client", "get display", 2),
-("combat", "get_counters", 2),
+("combat", "counters", 2),
 ("cooldowns", "get", 2),
 ("effects", "list", 2),
 ("entities", "list get find named distance", 2),
 ("entities", "pick_dot dots", 4),
 ("events", "on off once after", 2),
 ("files", "read write remove", 2),
-("files", "load_json save_json_async import export", 4),
+("files", "load_json save_json import export", 4),
 ("files", "list", 7),
 ("fonts", "load default release", 2),
-("gems", "get is_gem format", 5),
 ("group", "get", 2),
 ("hotbar", "list", 2),
 ("weapon_sets", "get", 8),
@@ -918,7 +915,7 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("icons", "class disposition", 6),
 ("input", "get claim release capture_text rotate_dpad", 2),
 ("input", "bind", 3),
-("input", "pointer claim_pointer minimap_wheel", 4),
+("input", "pointer claim_pointer", 4),
 ("inventory", "get", 5),
 (
     "items",
@@ -927,14 +924,14 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ),
 ("log", "write", 2),
 ("loot", "get", 5),
-("map", "get open markers view set_guide clear_guide", 4),
+("map", "get open markers view set_guide clear_guide zoom_minimap", 4),
 ("map", "set_waypoint clear_waypoint", 7),
 ("map", "terrain", 8),
 ("mastery", "get skills selected", 6),
 ("mods", "send", 4),
 (
     "math",
-    "bearing degrees radians normalize signed_angle facing is_bit_zero",
+    "bearing degrees radians normalize signed_angle facing",
     2,
 ),
 ("merchant", "get price", 5),
@@ -949,10 +946,9 @@ pub(crate) const NAMES: &[(&str, &str, u8)] = &[
 ("target", "get", 2),
 ("text", "localized", 2),
 ("textures", "load rgba release", 2),
-("windows", "open", 3),
 (
     "windows",
-    "get find get_window format_hint parse_hint takeover release taken",
+    "get find window format_hint parse_hint takeover release taken",
     6,
 ),
 // Last so that no older module takes its round from these
@@ -1281,17 +1277,17 @@ pub(in crate::modhost) fn nested_type(path: &str, key: &str) -> Option<&'static 
     match (path, key) {
         ("eqoa.player.Player", "hp" | "power") => Some("eqoa.player.Vital"),
         ("eqoa.player.Player", "attributes") => Some("eqoa.player.Attributes"),
-        ("eqoa.player.Attributes", "base" | "total") => Some("eqoa.player.SevenStats"),
+        ("eqoa.player.Attributes", "base" | "total") => Some("eqoa.player.BaseStats"),
         ("eqoa.player.Player", "resists") => Some("eqoa.player.Resists"),
         ("eqoa.player.Player", "location") => Some("eqoa.player.Location"),
         ("eqoa.player.Player", "mastery") => Some("eqoa.mastery.Mastery"),
         (_, "position" | "actor_position" | "velocity") => Some("eqoa.Vec3"),
         ("eqoa.map.MapState", "search_anchor") => Some("eqoa.hud.Rect"),
         ("eqoa.group.Group", "members") => Some("eqoa.group.Member"),
-        ("eqoa.group.Group", "raid") => Some("eqoa.group.RaidMember"),
+        ("eqoa.group.Group", "raid") => Some("eqoa.raid.RaidMember"),
         ("eqoa.group.Group", "invites") => Some("eqoa.group.Invite"),
         ("eqoa.quests.QuestGoals", "goals") => Some("eqoa.quests.QuestGoal"),
-        ("eqoa.player.Training", "caps") => Some("eqoa.player.SevenStats"),
+        ("eqoa.player.Training", "caps") => Some("eqoa.player.BaseStats"),
         ("eqoa.factions.FactionPage", "entries") => Some("eqoa.factions.Faction"),
         ("eqoa.combat.CombatRecord", "rows") => Some("eqoa.combat.CombatRow"),
         ("eqoa.target.TargetInfo", "consider") => Some("eqoa.target.Consider"),
@@ -1305,9 +1301,9 @@ pub(in crate::modhost) fn nested_type(path: &str, key: &str) -> Option<&'static 
         ("eqoa.raid.RaidState", "members") => Some("eqoa.raid.RaidMember"),
         ("eqoa.raid.RaidState", "ready_check") => Some("eqoa.raid.ReadyCheckSession"),
         ("eqoa.raid.RaidState", "loot_rolls") => Some("eqoa.raid.LootRollSession"),
-        ("eqoa.raid.ReadyCheckSession", "data") => Some("eqoa.raid.ReadyCheckData"),
-        ("eqoa.raid.LootRollSession", "data") => Some("eqoa.raid.LootRollData"),
-        ("eqoa.raid.LootRollData", "rolls") => Some("eqoa.raid.LootRollItem"),
+        ("eqoa.raid.ReadyCheckSession", "data") => Some("eqoa.raid.ReadyCheck"),
+        ("eqoa.raid.LootRollSession", "data") => Some("eqoa.raid.LootRolls"),
+        ("eqoa.raid.LootRolls", "rolls") => Some("eqoa.raid.LootRollItem"),
         ("eqoa.items.ContainerView", "tabs") => Some("eqoa.items.Tab"),
         ("eqoa.items.MerchantState", "options") => Some("eqoa.items.MerchantOption"),
         ("eqoa.items.Item", "stats") => Some("eqoa.items.ItemStat"),
@@ -1317,7 +1313,7 @@ pub(in crate::modhost) fn nested_type(path: &str, key: &str) -> Option<&'static 
         ("eqoa.windows.Session", "data") => Some("eqoa.windows.SessionData"),
         ("eqoa.windows.SessionData", "entries") => Some("eqoa.windows.StartEntry"),
         ("eqoa.windows.StartEntry", "entries") => Some("eqoa.windows.StartEntry"),
-        ("eqoa.windows.SessionData", "links") => Some("eqoa.windows.ChatLink"),
+        ("eqoa.windows.SessionData", "links") => Some("eqoa.windows.EntryLink"),
         ("eqoa.windows.SessionData", "offer") => Some("eqoa.windows.LinkOffer"),
         ("eqoa.windows.SessionData", "talked_to") => Some("eqoa.windows.TalkedTo"),
         ("eqoa.windows.SessionData", "inventory") => Some("eqoa.merc.Inventory"),
@@ -1426,7 +1422,7 @@ fn install_fields(lua: &Lua) {
         ("eqoa.player.Vital", "current maximum base"),
         ("eqoa.player.Attributes", "base total"),
         (
-            "eqoa.player.SevenStats",
+            "eqoa.player.BaseStats",
             "strength stamina agility dexterity wisdom intelligence charisma",
         ),
         (
@@ -1458,10 +1454,6 @@ fn install_fields(lua: &Lua) {
         (
             "eqoa.group.Member",
             "entity id name active hp_fraction power position world_id",
-        ),
-        (
-            "eqoa.group.RaidMember",
-            "id name hp_fraction power_fraction",
         ),
         ("eqoa.group.Invite", "id name"),
         (

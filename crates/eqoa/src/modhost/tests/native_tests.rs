@@ -39,10 +39,6 @@ pub(crate) const FRAME_EVENTS: &[&str] = &["buffs.changed", "cast.started", "cas
 /// Events, driven in `a11_play_tests::the_reads_say_what_the_windows_hold`.
 pub(crate) const A11_EVENTS: &[&str] = &["merc.changed", "dye.changed", "fishing.changed"];
 
-/// The player's key for a HUD piece a mod holds hidden, driven in `world_overlay_tests`'
-/// `stat_window_the_games_key_is_told_to_the_holder_only` and by a stats window mod's own tests.
-pub(crate) const HUD_EVENTS: &[&str] = &["hud.piece_requested"];
-
 /// The change events of the systems that were poll-only (`change_events`), driven in `change_events_tests`.
 pub(crate) const CHANGE_EVENTS: &[&str] = &["craft.changed", "mail.changed", "auction.changed", "raid.changed", "factions.changed"];
 
@@ -256,7 +252,6 @@ fn supported_event_inventory_has_fixture_coverage() {
         .chain(A7_EVENTS)
         .chain(A9_EVENTS)
         .chain(A11_EVENTS)
-        .chain(HUD_EVENTS)
         .chain(CHANGE_EVENTS)
         .copied()
         .chain(["loot.changed", "merchant.changed"])
@@ -915,9 +910,9 @@ fn actions_assist_and_summary_api() {
         r#"
         local ok, err = eqoa.actions.assist()
         assert(ok == nil and err.code == 'not_in_world', "assist not in world without gesture")
-        local ok2, err2 = eqoa.windows.open("summary")
+        local ok2, err2 = eqoa.actions.open_window("summary")
         assert(ok2 == nil and err2.code == 'not_in_world', "summary not in world")
-        local ok3, err3 = eqoa.windows.open("unsupported_window")
+        local ok3, err3 = eqoa.actions.open_window("unsupported_window")
         assert(ok3 == nil and err3.code == 'invalid_argument', "unsupported window")
         eqoa.input.bind({ id = "assist_go", label = "Assist Go", default_key = "9" }, function()
             last_req, last_err = eqoa.actions.assist()
@@ -958,14 +953,15 @@ fn actions_assist_and_summary_api() {
 
     h.execute(
         r#"
-        local ok, err = eqoa.windows.open("summary")
-        assert(ok == true and err == nil, "summary succeeded")
+        local ok, err = eqoa.actions.open_window("summary")
+        assert(ok ~= nil and err == nil, "summary queued")
     "#,
     )
     .unwrap();
+    assert_eq!(crate::modhost::api::broker::queued_kinds_for_test(), vec!["open_window"]);
+    crate::modhost::api::broker::reset_all_for_test();
     let reqs2 = crate::modhost::api::actions::take_action_requests();
     assert!(!reqs2.assist, "assist must not be requested");
-    assert!(reqs2.summary, "summary must be requested");
     crate::modhost::controls::reset_in_memory();
 }
 

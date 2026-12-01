@@ -210,7 +210,7 @@ fn the_weapon_set_action_passes_the_weapon_set_gate() {
     package(&temp.0, "no_list", json!({}));
     let no_list = one(&temp.0);
     for (caps, expected) in [
-        (Some(&["eqoa.actions.weapon_set"][..]), "ok"),
+        (Some(&["eqoa.actions.use_weapon_set"][..]), "ok"),
         (Some(&["eqoa.actions.*"][..]), "ok"),
         (Some(&["eqoa.actions.chat"][..]), "permission_denied"),
         (None, "not_declared"),
@@ -224,7 +224,7 @@ fn the_weapon_set_action_passes_the_weapon_set_gate() {
         };
         host.snapshot.set(weapon_set_snapshot());
         host.execute(
-            "local req, err = eqoa.actions.weapon_set(2); result = req and 'ok' or (err and err.code) or tostring(req)",
+            "local req, err = eqoa.actions.use_weapon_set(2); result = req and 'ok' or (err and err.code) or tostring(req)",
         )
         .unwrap();
         let result: String = host.lua.globals().get("result").unwrap();

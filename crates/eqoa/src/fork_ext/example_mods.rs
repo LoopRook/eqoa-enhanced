@@ -2,7 +2,7 @@
 //! The mods kept as examples for mod authors in `docs/modding-enhanced/examples/` (not shipped, not installed): their files for
 //! the tests that drive them as a player's own mod would run. The Stats Box left the bundle on 2026-11-27 (the game's
 //! own Stat Window is the one players use); the API it uses (`eqoa.hud.hide/show/visible("stat_window")`,
-//! `hud.piece_requested`, `eqoa.actions.toggle_stats_box`, `eqoa.player.stats`, ...) is still `eqoa/1`'s, and these
+//! `eqoa.actions.toggle_stats_box`, `eqoa.player.stats`, ...) is still `eqoa/1`'s, and these
 //! tests keep proving it with the mod itself.
 use crate::fork_ext::bundled::BundledFile;
 

@@ -336,8 +336,8 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         // with no diagnostic (rule: a declared field is never `unknown_symbol`).
         ("eqoa.windows.SessionData", SESSION_DATA_ALL),
         ("eqoa.windows.TalkedTo", "id name"),
-        ("eqoa.windows.StartEntry", "text enabled command native entries"),
-        ("eqoa.windows.ChatLink", "start len list key name"),
+        ("eqoa.windows.StartEntry", "text enabled command game entries"),
+        ("eqoa.windows.EntryLink", "start len list key name"),
         ("eqoa.windows.LinkOffer", "seq name list key"),
         ("eqoa.chat.ChatLink", "start len name id"),
     ] {

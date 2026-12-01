@@ -456,14 +456,14 @@ fn install_fields(lua: &Lua) {
             "kind origin revision data",
         ),
         (
-            "eqoa.raid.ReadyCheckData",
+            "eqoa.raid.ReadyCheck",
             "id asker seconds_remaining duration deadline_ms choices",
         ),
         (
             "eqoa.raid.LootRollSession",
             "kind origin revision data",
         ),
-        ("eqoa.raid.LootRollData", "rolls"),
+        ("eqoa.raid.LootRolls", "rolls"),
         (
             "eqoa.raid.LootRollItem",
             "id item_name item_id icon may_need choices seconds_remaining duration deadline_ms",

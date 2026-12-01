@@ -740,7 +740,7 @@ pub(crate) fn windows_json(play: &Play) -> Json {
     let busy = (play.mode != 0 && play.mode != 38) || start_menu_open || any_window_open;
     json!({
         "mode": mode_name(play.mode),
-        "native_mode": play.mode,
+        "game_mode": play.mode,
         "busy": busy,
         "start_menu_open": start_menu_open,
         "any_window_open": any_window_open,

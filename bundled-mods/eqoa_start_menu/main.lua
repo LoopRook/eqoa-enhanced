@@ -120,7 +120,7 @@ end
 
 local function native_command(list)
     for _, e in ipairs(list or {}) do
-        if e.native and e.command then return e.command end
+        if e.game and e.command then return e.command end
         local found = e.entries and native_command(e.entries)
         if found then return found end
     end
