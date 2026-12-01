@@ -1,5 +1,6 @@
 //! Managed desired visibility is separate from the standalone effective registry.
 use crate::modhost::ui::claims::{self, HealthBarClaimsRegistry, HealthSnapshot, InstanceToken};
+#[cfg(test)]
 use crate::modhost::vm::host::Host;
 use std::{
     cell::{Cell, RefCell},

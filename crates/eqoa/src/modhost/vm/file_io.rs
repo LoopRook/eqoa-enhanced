@@ -4,10 +4,11 @@
 use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::vm::host::Host;
 use mlua::{Result, UserData, UserDataMethods, Value};
+#[cfg(not(windows))]
+use std::io::Read;
 use std::{
     cell::RefCell,
     fs,
-    io::Read,
     path::{Path, PathBuf},
     rc::Rc,
 };
@@ -124,7 +125,7 @@ impl UserData for TextFile {
         });
         m.add_function(
             "write",
-            |_, (ud, values): (mlua::AnyUserData, mlua::Variadic<mlua::String>)| {
+            |_, (ud, values): (mlua::AnyUserData, mlua::Variadic<mlua::LuaString>)| {
                 {
                     let file = ud.borrow::<TextFile>()?;
                     let mut state = file.0.borrow_mut();

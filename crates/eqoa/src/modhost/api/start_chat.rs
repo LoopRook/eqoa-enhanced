@@ -11,7 +11,9 @@ use crate::modhost::api::broker::{ActionKind, enqueue_lua_with_grant};
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::{bind, describe, error, record};
 use crate::modhost::api::items::resolve_item_handle;
-use mlua::{Lua, Result, Value};
+#[cfg(test)]
+use mlua::Lua;
+use mlua::{Result, Value};
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 

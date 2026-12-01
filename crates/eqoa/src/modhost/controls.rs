@@ -1,6 +1,8 @@
 //! Mod-owned keybinds on the Controls page and binds file serialization.
 use crate::bindpage::Column;
-use crate::binds::{self, Binds, Input, Moved, ROWS, row_named};
+use crate::binds::{self, Binds, Input, Moved, ROWS};
+#[cfg(test)]
+use crate::binds::row_named;
 use crate::pointer::{Hits, rows_rect};
 use crate::settings::{read_config, write_config};
 use std::cell::RefCell;

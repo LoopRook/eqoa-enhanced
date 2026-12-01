@@ -1,6 +1,8 @@
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::{bind, bind_fn, error, record};
-use crate::modhost::api::base::{Spec, number, uint, vec3};
+#[cfg(test)]
+use crate::modhost::api::base::number;
+use crate::modhost::api::base::{Spec, uint, vec3};
 use crate::modhost::api::core::{CORE, View};
 use mlua::{AnyUserData, Lua, MetaMethod, Result, Table, UserData, UserDataMethods, Value};
 use serde_json::{Value as Json, json};
@@ -687,13 +689,13 @@ fn install_math(lua: &Lua) -> Result<()> {
         },
     )?;
     let parse_anchor_vert = |t: &Spec| -> Result<(render::ui::Anchor, render::ui::Vertical)> {
-        let anchor_s: Option<mlua::String> = t.fget("anchor")?;
+        let anchor_s: Option<mlua::LuaString> = t.fget("anchor")?;
         let anchor = match anchor_s.as_ref().map(|s| s.as_bytes()).as_deref() {
             Some(b"right") => render::ui::Anchor::Right,
             Some(b"center") => render::ui::Anchor::Middle,
             _ => render::ui::Anchor::Left,
         };
-        let vert_s: Option<mlua::String> = t.fget("vertical")?;
+        let vert_s: Option<mlua::LuaString> = t.fget("vertical")?;
         let vertical = match vert_s.as_ref().map(|s| s.as_bytes()).as_deref() {
             Some(b"bottom") => render::ui::Vertical::Bottom,
             Some(b"center") => render::ui::Vertical::Middle,
@@ -739,7 +741,7 @@ fn install_math(lua: &Lua) -> Result<()> {
                 None if has_cell => 0.0,
                 None => return error(lua, "eqoa.hud.text", "invalid_argument", "y required"),
             };
-            let text: mlua::String = match t.fget::<mlua::String>("text") {
+            let text: mlua::LuaString = match t.fget::<mlua::LuaString>("text") {
                 Ok(v) => v,
                 Err(_) => {
                     return error(lua, "eqoa.hud.text", "invalid_argument", "text required");
@@ -753,7 +755,7 @@ fn install_math(lua: &Lua) -> Result<()> {
                 _ => [1.0, 1.0, 1.0, 1.0],
             };
             let scale: f32 = t.fget::<Option<f32>>("scale")?.unwrap_or(1.0);
-            let align_str: Option<mlua::String> = t.fget("align")?;
+            let align_str: Option<mlua::LuaString> = t.fget("align")?;
             let align = match align_str.as_ref().map(|s| s.as_bytes()).as_deref() {
                 Some(b"center") => crate::modhost::ui::hud_layer::TextAlign::Center,
                 Some(b"right") => crate::modhost::ui::hud_layer::TextAlign::Right,

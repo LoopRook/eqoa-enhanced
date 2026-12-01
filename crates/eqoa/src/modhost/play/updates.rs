@@ -283,7 +283,7 @@ fn patch_entity(c: &mut Core, slot: usize, entity: Option<EntityData>) {
         drop(timed);
         c.emit(name, data);
     }
-    let timed = crate::modhost::perf::section("patch.group");
+    let _timed = crate::modhost::perf::section("patch.group");
     // the group only moves when the entity is one of its members: no copy of it otherwise
     let member = c.view.group["members"]
         .as_array()

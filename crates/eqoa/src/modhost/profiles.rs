@@ -629,7 +629,7 @@ impl Store {
         }
         self.copy_unassigned(character, &name).map(|n| (n, true))
     }
-    pub fn catalog(
+    pub(in crate::modhost) fn catalog(
         &self,
         active: &str,
         character: Option<&Character>,

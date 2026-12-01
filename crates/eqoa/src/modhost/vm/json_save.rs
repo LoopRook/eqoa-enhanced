@@ -416,7 +416,7 @@ fn snapshot(value: Value) -> std::result::Result<Json, String> {
             }
         })
     }
-    let v = visit(value, 0, &mut 2_000_000, &mut CAP, &mut Vec::new())?;
+    let v = visit(value, 0, &mut 2_000_000, &mut { CAP }, &mut Vec::new())?;
     if !v.is_object() && !v.is_array() {
         return Err("JSON root must be an object or array".into());
     }

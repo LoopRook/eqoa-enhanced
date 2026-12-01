@@ -24,7 +24,9 @@ use crate::modhost::api::dialog_sessions::{self, Item};
 use crate::modhost::api::items::is_handle_fresh;
 use crate::modhost::api::window_sessions;
 use crate::modhost::api::window_takeover::{self, TakeoverKind};
-use net::mercwin::{CARRIED, HEIRLOOM, OPEN, SLOTS, STOCK, USE, WORN};
+#[cfg(test)]
+use net::mercwin::OPEN;
+use net::mercwin::{CARRIED, HEIRLOOM, SLOTS, STOCK, USE, WORN};
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 
@@ -371,7 +373,7 @@ fn resume_merc(play: &mut Play) {
     if waits.is_empty() {
         return;
     }
-    let (items, spells) = (crate::play::mercplay::ITEMS_MODE, crate::play::mercplay::SPELLS_MODE);
+    let (items, _spells) = (crate::play::mercplay::ITEMS_MODE, crate::play::mercplay::SPELLS_MODE);
     let mut keep: Vec<(i32, bool)> = Vec::new();
     let mut opened = false;
     for (mode, bypass) in waits {

@@ -8,7 +8,9 @@ use crate::modhost::api::{bind, describe, error, record, require_capability, ses
 use crate::modhost::api::core::CORE;
 use crate::modhost::api::items::{LootItemIdentity, ResolvedItemSpec, item_identity_of, resolve_item_handle};
 use mlua::{AnyUserData, Lua, MetaMethod, Result, UserData, UserDataMethods, Value};
-use serde_json::{Value as Json, json};
+#[cfg(test)]
+use serde_json::json;
+use serde_json::Value as Json;
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, VecDeque},

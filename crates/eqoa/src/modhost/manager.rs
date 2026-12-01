@@ -55,6 +55,7 @@ const MAX_INSTANCES: usize = 256;
 const MAX_DIAGNOSTICS: usize = 128;
 #[path = "manager_profiles.rs"]
 mod named;
+#[cfg(test)]
 pub(crate) use named::ProfileAction;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

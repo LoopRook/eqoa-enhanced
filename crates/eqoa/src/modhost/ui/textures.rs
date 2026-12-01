@@ -4,7 +4,9 @@ use dear_imgui_rs::sys;
 use dear_imgui_wgpu::{ExternalTextureId, WgpuRenderer};
 use mlua::{AnyUserData, Lua, Result, Table, UserData, Value};
 use render::wgpu;
-use std::{cell::RefCell, collections::HashMap, fs, io::Read, path::PathBuf, rc::Rc};
+#[cfg(not(windows))]
+use std::io::Read;
+use std::{cell::RefCell, collections::HashMap, fs, path::PathBuf, rc::Rc};
 
 #[derive(Clone, Copy, Debug)]
 pub struct TexturesBudget {
