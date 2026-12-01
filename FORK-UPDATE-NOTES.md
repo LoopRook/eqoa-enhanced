@@ -7,7 +7,7 @@ Upstream changes remain in UPDATE-NOTES.md.
 ### One name for ImGui, for mod authors
 
 - **ImGui is `eqoa.imgui` only.** The global `ImGui` is gone, and the bare globals `ImGuiWindowFlags` and `ImGuiCond` are now
-  `eqoa.imgui.WindowFlags` and `eqoa.imgui.Cond`; a draw list's methods are listed as `eqoa.imgui.DrawList.<Name>`. The mods
+  `eqoa.imgui.WindowFlags` and `eqoa.imgui.Cond`; the other enum globals moved the same way (`ImGuiCol` is `eqoa.imgui.Col`, and so on), `ImVec2.new` and `ImVec4.new` are `eqoa.imgui.vec2` and `eqoa.imgui.vec4`, and a draw list's methods are listed as `eqoa.imgui.DrawList.<Name>`. The mods
   that ship with the client are updated; a mod of your own: replace `ImGui.` with `eqoa.imgui.` (or `local ui = eqoa.imgui`).
 
 ### Chat history and the Stats Box action, for mod authors

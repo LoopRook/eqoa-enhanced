@@ -233,27 +233,23 @@ impl Bridge {
         let lua = &host.lua;
         let frame = Rc::new(RefCell::new(Frame::default()));
         let imgui = lua.create_table()?;
-        let vec2 = lua.create_table()?;
-        vec2.set(
-            "new",
+        imgui.set(
+            "vec2",
             lua.create_function(|_, (x, y): (Option<f32>, Option<f32>)| {
                 Ok(Vec2(finite(x.unwrap_or(0.0))?, finite(y.unwrap_or(0.0))?))
             })?,
         )?;
-        lua.globals().set("ImVec2", vec2)?;
-        let vec4 = lua.create_table()?;
-        vec4.set(
-            "new",
+        imgui.set(
+            "vec4",
             lua.create_function(|lua, args: mlua::MultiValue| match args.len() {
                 0 => Ok(Vec4(0.0, 0.0, 0.0, 0.0)),
                 4 => {
                     let (x, y, z, w): (f32, f32, f32, f32) = lua.unpack_multi(args)?;
                     Ok(Vec4(finite(x)?, finite(y)?, finite(z)?, finite(w)?))
                 }
-                _ => Err(mlua::Error::runtime("ImVec4.new requires 0 or 4 arguments")),
+                _ => Err(mlua::Error::runtime("eqoa.imgui.vec4 requires 0 or 4 arguments")),
             })?,
         )?;
-        lua.globals().set("ImVec4", vec4)?;
         let f = frame.clone();
         imgui.set(
             "GetDisplaySize",
@@ -785,7 +781,7 @@ impl Bridge {
             "EnterReturnsTrue",
             sys::ImGuiInputTextFlags_EnterReturnsTrue,
         )?;
-        lua.globals().set("ImGuiInputTextFlags", flags)?;
+        imgui.set("InputTextFlags", flags)?;
         let colors = lua.create_table()?;
         for (name, col) in [
             ("Text", sys::ImGuiCol_Text),
@@ -833,7 +829,7 @@ impl Bridge {
         ] {
             colors.set(name, col as i32)?;
         }
-        lua.globals().set("ImGuiCol", colors)?;
+        imgui.set("Col", colors)?;
 
         let conds = lua.create_table()?;
         for (name, cond) in [
@@ -1001,10 +997,10 @@ mod tests {
         let script = host.compile(r#"
             local w,h = eqoa.imgui.GetDisplaySize(); assert(w==800 and h==600)
             dl = eqoa.imgui.GetBackgroundDrawList()
-            dl:AddLine(ImVec2.new(0,0),ImVec2.new(w,h),eqoa.imgui.GetColorU32(1,0,0,1),2)
+            dl:AddLine(eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(w,h),eqoa.imgui.GetColorU32(1,0,0,1),2)
             assert(eqoa.imgui.Begin('test',true,eqoa.imgui.WindowFlags.NoTitleBar))
             local n,changed = eqoa.imgui.SliderInt('n',12,0,20); assert(n==12 and type(changed)=='boolean')
-            local text,entered = eqoa.imgui.InputText('text','hello',ImGuiInputTextFlags.EnterReturnsTrue)
+            local text,entered = eqoa.imgui.InputText('text','hello',eqoa.imgui.InputTextFlags.EnterReturnsTrue)
             assert(text=='hello' and type(entered)=='boolean')
             local color,edited = eqoa.imgui.ColorEdit4('color',{1,0,0,1}); assert(color[1]==1 and type(edited)=='boolean')
             eqoa.imgui.End()
@@ -1014,7 +1010,7 @@ mod tests {
         drop(context.render_legacy());
         assert!(unsafe { (*sys::igGetDrawData()).TotalVtxCount } > 0);
         let stale = host
-            .compile("dl:AddLine(ImVec2.new(0,0),ImVec2.new(1,1),0,1)")
+            .compile("dl:AddLine(eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(1,1),0,1)")
             .unwrap();
         assert!(host.run(&stale).is_err());
         context.frame();
@@ -1025,7 +1021,7 @@ mod tests {
                 .to_string()
                 .contains("expired")
         );
-        let broken = host.compile("eqoa.imgui.Begin('broken'); eqoa.imgui.PushStyleColor(ImGuiCol.Text,1,0,0,1); error('controlled')").unwrap();
+        let broken = host.compile("eqoa.imgui.Begin('broken'); eqoa.imgui.PushStyleColor(eqoa.imgui.Col.Text,1,0,0,1); error('controlled')").unwrap();
         assert!(bridge.invoke(|| host.run(&broken)).is_err());
         let survivor = Host::new().unwrap();
         let survivor_bridge = Bridge::install(&survivor).unwrap();
@@ -1056,10 +1052,10 @@ mod tests {
         let script = host
             .compile(
                 r#"
-            local v0 = ImVec4.new()
+            local v0 = eqoa.imgui.vec4()
             assert(v0.x == 0.0 and v0.y == 0.0 and v0.z == 0.0 and v0.w == 0.0)
             -- Use exact dyadic fractions (powers of two) to prevent f32/f64 rounding disparity
-            local v4 = ImVec4.new(0.125, 0.25, 0.375, 0.5)
+            local v4 = eqoa.imgui.vec4(0.125, 0.25, 0.375, 0.5)
             assert(v4.x == 0.125 and v4.y == 0.25 and v4.z == 0.375 and v4.w == 0.5)
             v4.x = 0.875
             assert(v4.x == 0.875)
@@ -1071,26 +1067,26 @@ mod tests {
         drop(context.render_legacy());
 
         // Negative control: ImVec4 partial argument constructor (2 args) rejected by Host/Rust without pcall
-        let bad_partial = host.compile("ImVec4.new(1.0, 2.0)").unwrap();
+        let bad_partial = host.compile("eqoa.imgui.vec4(1.0, 2.0)").unwrap();
         context.frame();
         let err = bridge.invoke(|| host.run(&bad_partial)).unwrap_err();
         assert!(err.to_string().contains("0 or 4 arguments"));
 
         // Frame recovery: verify active frame still functions after partial-constructor error
         let recover1 = host
-            .compile("assert(ImVec4.new(1, 2, 3, 4).w == 4)")
+            .compile("assert(eqoa.imgui.vec4(1, 2, 3, 4).w == 4)")
             .unwrap();
         bridge.invoke(|| host.run(&recover1)).unwrap();
         drop(context.render_legacy());
 
         // Negative control: Non-finite setter rejected by Host/Rust without pcall
-        let bad_nan = host.compile("local v = ImVec4.new(); v.y = 0/0").unwrap();
+        let bad_nan = host.compile("local v = eqoa.imgui.vec4(); v.y = 0/0").unwrap();
         context.frame();
         let err = bridge.invoke(|| host.run(&bad_nan)).unwrap_err();
         assert!(err.to_string().contains("non-finite"));
 
         // Frame recovery
-        let recover2 = host.compile("assert(ImVec4.new().x == 0)").unwrap();
+        let recover2 = host.compile("assert(eqoa.imgui.vec4().x == 0)").unwrap();
         bridge.invoke(|| host.run(&recover2)).unwrap();
         drop(context.render_legacy());
 
@@ -1310,19 +1306,19 @@ mod tests {
 
             -- Image B: 6 arguments (top-right UV crop with 0.5 green tint)
             img_b_x, img_b_y = eqoa.imgui.GetCursorScreenPos()
-            local size = ImVec2.new(32, 32)
-            local uv0_b = ImVec2.new(0.5, 0.0)
-            local uv1_b = ImVec2.new(1.0, 0.5)
-            local tint_b = ImVec4.new(1.0, 0.5, 1.0, 1.0)
-            local bg_b = ImVec4.new(0.0, 0.0, 0.0, 0.0)
+            local size = eqoa.imgui.vec2(32, 32)
+            local uv0_b = eqoa.imgui.vec2(0.5, 0.0)
+            local uv1_b = eqoa.imgui.vec2(1.0, 0.5)
+            local tint_b = eqoa.imgui.vec4(1.0, 0.5, 1.0, 1.0)
+            local bg_b = eqoa.imgui.vec4(0.0, 0.0, 0.0, 0.0)
             eqoa.imgui.Image(tex, size, uv0_b, uv1_b, tint_b, bg_b)
 
             -- Image C: 6 arguments (bottom-right transparent UV crop with opaque blue border/background)
             img_c_x, img_c_y = eqoa.imgui.GetCursorScreenPos()
-            local uv0_c = ImVec2.new(0.5, 0.5)
-            local uv1_c = ImVec2.new(1.0, 1.0)
-            local tint_c = ImVec4.new(1.0, 1.0, 1.0, 1.0)
-            local bg_c = ImVec4.new(0.0, 0.0, 1.0, 1.0)
+            local uv0_c = eqoa.imgui.vec2(0.5, 0.5)
+            local uv1_c = eqoa.imgui.vec2(1.0, 1.0)
+            local tint_c = eqoa.imgui.vec4(1.0, 1.0, 1.0, 1.0)
+            local bg_c = eqoa.imgui.vec4(0.0, 0.0, 1.0, 1.0)
             eqoa.imgui.Image(tex, size, uv0_c, uv1_c, tint_c, bg_c)
             eqoa.imgui.End()
         "#).unwrap();
@@ -1472,7 +1468,7 @@ mod tests {
 
         // 3. Invalid handle type (passing ImVec2 instead of texture Handle)
         let invalid_type = host
-            .compile("eqoa.imgui.Image(ImVec2.new(10, 10), 16, 16)")
+            .compile("eqoa.imgui.Image(eqoa.imgui.vec2(10, 10), 16, 16)")
             .unwrap();
         let err = bridge.invoke(|| host.run(&invalid_type)).unwrap_err();
         assert!(err.to_string().contains("userdata") || err.to_string().contains("Handle"));

@@ -11,7 +11,7 @@ fn host_review_color_flags_accept_legacy_unused_bits() {
 #[test]
 fn host_review_rounded_flags_translate_legacy_closed() {
     modern_script(
-        "eqoa.imgui.Begin('flags');local d=eqoa.imgui.GetWindowDrawList();local a,b=ImVec2.new(0,0),ImVec2.new(40,40);d:AddImageRounded(test_tex,a,b,a,b,-1,5,48+1);assert(not pcall(function() d:AddImageRounded(test_tex,a,b,a,b,-1,5,2) end));eqoa.imgui.End()",
+        "eqoa.imgui.Begin('flags');local d=eqoa.imgui.GetWindowDrawList();local a,b=eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(40,40);d:AddImageRounded(test_tex,a,b,a,b,-1,5,48+1);assert(not pcall(function() d:AddImageRounded(test_tex,a,b,a,b,-1,5,2) end));eqoa.imgui.End()",
     );
 }
 
@@ -77,7 +77,7 @@ fn host_modern_rounded_image_geometry_budget_and_epoch() {
         )
         .unwrap();
     context.frame();
-    bridge.invoke(|| host.execute("local a,b=ImVec2.new(0,0),ImVec2.new(40,40);saved=eqoa.imgui.GetBackgroundDrawList();saved:AddImageRounded(test_tex,a,b,a,b,-1,20,0)")).unwrap();
+    bridge.invoke(|| host.execute("local a,b=eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(40,40);saved=eqoa.imgui.GetBackgroundDrawList();saved:AddImageRounded(test_tex,a,b,a,b,-1,20,0)")).unwrap();
     let charged = bridge.frame.borrow().geometry;
     assert!(charged > 4 * 24);
     let native = unsafe { sys::igGetBackgroundDrawList(std::ptr::null_mut()) };
@@ -85,13 +85,13 @@ fn host_modern_rounded_image_geometry_budget_and_epoch() {
         unsafe { (*native).VtxBuffer.Size } > 4,
         "rounded corners must tessellate"
     );
-    assert!(bridge.invoke(|| host.execute("local a,b=ImVec2.new(0,0),ImVec2.new(40,40);for i=1,4096 do saved:AddImageRounded(test_tex,a,b,a,b,-1,2000) end")).unwrap_err().to_string().contains("geometry budget"));
+    assert!(bridge.invoke(|| host.execute("local a,b=eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(40,40);for i=1,4096 do saved:AddImageRounded(test_tex,a,b,a,b,-1,2000) end")).unwrap_err().to_string().contains("geometry budget"));
     drop(context.render_legacy());
     context.frame();
     assert!(
         bridge
             .invoke(|| host
-                .execute("local p=ImVec2.new();saved:AddImageRounded(test_tex,p,p,p,p,-1,5)"))
+                .execute("local p=eqoa.imgui.vec2();saved:AddImageRounded(test_tex,p,p,p,p,-1,5)"))
             .unwrap_err()
             .to_string()
             .contains("expired")
@@ -109,7 +109,7 @@ fn host_modern_group_bounds_and_indent_roundtrip() {
 #[test]
 fn host_modern_rounded_image_validates_handle_and_draws() {
     modern_script(
-        "eqoa.imgui.Begin('image');local d=eqoa.imgui.GetWindowDrawList();local a,b=ImVec2.new(0,0),ImVec2.new(40,40);assert(not pcall(function() d:AddImageRounded(nil,a,b,a,b,-1,5) end));d:AddImageRounded(test_tex,a,b,ImVec2.new(0,0),ImVec2.new(1,1),-1,5);eqoa.imgui.End()",
+        "eqoa.imgui.Begin('image');local d=eqoa.imgui.GetWindowDrawList();local a,b=eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(40,40);assert(not pcall(function() d:AddImageRounded(nil,a,b,a,b,-1,5) end));d:AddImageRounded(test_tex,a,b,eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(1,1),-1,5);eqoa.imgui.End()",
     );
 }
 
@@ -190,14 +190,14 @@ fn host_bridge_next_common_widget_defaults_returns_and_native_scopes() {
         eqoa.imgui.TextWrapped('wrap %d');eqoa.imgui.TextUnformatted('raw %s')
         eqoa.imgui.PushTextWrapPos();eqoa.imgui.TextWrapped('bounded');eqoa.imgui.PopTextWrapPos()
         eqoa.imgui.Separator();eqoa.imgui.Dummy(4,4)
-        eqoa.imgui.PushStyleColor(ImGuiCol.PlotHistogram,0,1,0,1)
+        eqoa.imgui.PushStyleColor(eqoa.imgui.Col.PlotHistogram,0,1,0,1)
         eqoa.imgui.ProgressBar(0.5);eqoa.imgui.ProgressBar(-0.4*eqoa.imgui.GetTime(),80,12,'50% %n');eqoa.imgui.PopStyleColor()
         assert(type(eqoa.imgui.IsItemHovered())=='boolean' and type(eqoa.imgui.IsItemActive())=='boolean')
         eqoa.imgui.SetTooltip('literal %n');eqoa.imgui.SetKeyboardFocusHere(0)
-        local open,draw=eqoa.imgui.CollapsingHeader('header',true,ImGuiTreeNodeFlags.DefaultOpen)
+        local open,draw=eqoa.imgui.CollapsingHeader('header',true,eqoa.imgui.TreeNodeFlags.DefaultOpen)
         assert(open==true and type(draw)=='boolean')
         assert(type(eqoa.imgui.CollapsingHeader('header flags',0))=='boolean')
-        assert(type(eqoa.imgui.BeginChild('child',100,50,ImGuiChildFlags.Border))=='boolean')
+        assert(type(eqoa.imgui.BeginChild('child',100,50,eqoa.imgui.ChildFlags.Border))=='boolean')
         eqoa.imgui.Text('child body');eqoa.imgui.EndChild()
         if eqoa.imgui.BeginTabBar('tabs') then
             local open,draw=eqoa.imgui.BeginTabItem('tab',true);assert(open==true and type(draw)=='boolean')
@@ -249,7 +249,7 @@ fn host_bridge_next_mismatched_closed_unclosed_scopes_and_quotas_recover() {
         "eqoa.imgui.Begin('parent');eqoa.imgui.PushTextWrapPos();eqoa.imgui.End()",
         "eqoa.imgui.Begin('parent');assert(not eqoa.imgui.BeginMenu('disabled',false));eqoa.imgui.EndMenu()",
         "eqoa.imgui.Begin('parent');assert(not eqoa.imgui.TreeNode('closed node'));eqoa.imgui.TreePop()",
-        "eqoa.imgui.Begin('parent');eqoa.imgui.PushStyleColor(ImGuiCol.Text,1,0,0,1);eqoa.imgui.BeginChild('child',80,30);eqoa.imgui.PopStyleColor()",
+        "eqoa.imgui.Begin('parent');eqoa.imgui.PushStyleColor(eqoa.imgui.Col.Text,1,0,0,1);eqoa.imgui.BeginChild('child',80,30);eqoa.imgui.PopStyleColor()",
         "eqoa.imgui.Begin('parent');eqoa.imgui.PushTextWrapPos();eqoa.imgui.BeginChild('child',80,30);eqoa.imgui.PopTextWrapPos()",
         "eqoa.imgui.Begin('parent');eqoa.imgui.InputInt('bad',0,1,100,4194304)", // callback flag with no callback must never reach native
         "eqoa.imgui.Begin('parent');eqoa.imgui.Combo('huge',0,{},257)",
@@ -263,7 +263,7 @@ fn host_bridge_next_mismatched_closed_unclosed_scopes_and_quotas_recover() {
             // selection. Warm this item immediately before its mismatched End.
             for _ in 0..2 {
                 context.frame();
-                bridge.invoke(|| host.execute("eqoa.imgui.SetNextWindowSize(400,300,eqoa.imgui.Cond.Always);eqoa.imgui.Begin('parent');if eqoa.imgui.BeginTabBar('bar') then local o,d=eqoa.imgui.BeginTabItem('item',true,ImGuiTabItemFlags.SetSelected);if d then eqoa.imgui.EndTabItem() end;eqoa.imgui.EndTabBar() end;eqoa.imgui.End()")).unwrap();
+                bridge.invoke(|| host.execute("eqoa.imgui.SetNextWindowSize(400,300,eqoa.imgui.Cond.Always);eqoa.imgui.Begin('parent');if eqoa.imgui.BeginTabBar('bar') then local o,d=eqoa.imgui.BeginTabItem('item',true,eqoa.imgui.TabItemFlags.SetSelected);if d then eqoa.imgui.EndTabItem() end;eqoa.imgui.EndTabBar() end;eqoa.imgui.End()")).unwrap();
                 drop(context.render_legacy());
             }
         }
@@ -452,11 +452,11 @@ fn host_bridge_next_scope_failure_unwinds_before_healthy_neighbor_gpu_readback()
     let victim_bridge = Bridge::install(&victim).unwrap();
     let neighbor = Host::new().unwrap();
     let neighbor_bridge = Bridge::install(&neighbor).unwrap();
-    let good=neighbor.compile("eqoa.imgui.GetBackgroundDrawList():AddLine(ImVec2.new(0,40),ImVec2.new(256,40),eqoa.imgui.GetColorU32(0,1,0,1),6);eqoa.imgui.Begin('neighbor');eqoa.imgui.Text('healthy');eqoa.imgui.End()").unwrap();
+    let good=neighbor.compile("eqoa.imgui.GetBackgroundDrawList():AddLine(eqoa.imgui.vec2(0,40),eqoa.imgui.vec2(256,40),eqoa.imgui.GetColorU32(0,1,0,1),6);eqoa.imgui.Begin('neighbor');eqoa.imgui.Text('healthy');eqoa.imgui.End()").unwrap();
     for source in [
         "eqoa.imgui.Begin('victim');eqoa.imgui.BeginChild('child',80,60);eqoa.imgui.PushTextWrapPos();error('controlled child')",
-        "eqoa.imgui.Begin('victim');if eqoa.imgui.BeginTabBar('bar') then local o,d=eqoa.imgui.BeginTabItem('item',true);if d then eqoa.imgui.PushStyleColor(ImGuiCol.Text,1,0,0,1);error('controlled tab') end end",
-        "eqoa.imgui.Begin('victim');eqoa.imgui.PushStyleColor(ImGuiCol.Text,1,0,0,1);eqoa.imgui.BeginChild('child',80,60);eqoa.imgui.PopStyleColor()",
+        "eqoa.imgui.Begin('victim');if eqoa.imgui.BeginTabBar('bar') then local o,d=eqoa.imgui.BeginTabItem('item',true);if d then eqoa.imgui.PushStyleColor(eqoa.imgui.Col.Text,1,0,0,1);error('controlled tab') end end",
+        "eqoa.imgui.Begin('victim');eqoa.imgui.PushStyleColor(eqoa.imgui.Col.Text,1,0,0,1);eqoa.imgui.BeginChild('child',80,60);eqoa.imgui.PopStyleColor()",
         "eqoa.imgui.Begin('victim');assert(not eqoa.imgui.BeginMenu('disabled',false));eqoa.imgui.EndMenu()",
     ] {
         context.io_mut().set_display_size([256., 192.]);
@@ -548,9 +548,9 @@ fn host_bridge_chat_widgets_and_stack_unwinding() {
     context.frame();
     let script = host.compile(r#"
         assert(eqoa.imgui.Cond.FirstUseEver == 4, 'eqoa.imgui.Cond.FirstUseEver missing')
-        assert(ImGuiCol.FrameBg ~= nil, 'ImGuiCol.FrameBg missing')
-        assert(ImGuiCol.FrameBgHovered ~= nil, 'ImGuiCol.FrameBgHovered missing')
-        assert(ImGuiCol.Tab ~= nil, 'ImGuiCol.Tab missing')
+        assert(eqoa.imgui.Col.FrameBg ~= nil, 'eqoa.imgui.Col.FrameBg missing')
+        assert(eqoa.imgui.Col.FrameBgHovered ~= nil, 'eqoa.imgui.Col.FrameBgHovered missing')
+        assert(eqoa.imgui.Col.Tab ~= nil, 'eqoa.imgui.Col.Tab missing')
 
         eqoa.imgui.SetNextWindowPos(10, 20, eqoa.imgui.Cond.Always)
         eqoa.imgui.SetNextWindowSize(300, 200, eqoa.imgui.Cond.Always)
@@ -580,7 +580,7 @@ fn host_bridge_chat_widgets_and_stack_unwinding() {
         local btn = eqoa.imgui.InvisibleButton('inv_btn', 50, 20)
         assert(type(btn) == 'boolean')
 
-        local txt, entered = eqoa.imgui.InputTextWithHint('##hint_test', 'type here', 'hello', ImGuiInputTextFlags.EnterReturnsTrue)
+        local txt, entered = eqoa.imgui.InputTextWithHint('##hint_test', 'type here', 'hello', eqoa.imgui.InputTextFlags.EnterReturnsTrue)
         assert(txt == 'hello', 'InputTextWithHint returns current text')
         assert(type(entered) == 'boolean')
 
@@ -591,8 +591,8 @@ fn host_bridge_chat_widgets_and_stack_unwinding() {
         eqoa.imgui.PopID()
 
         -- PushStyleColor and multi-pop
-        eqoa.imgui.PushStyleColor(ImGuiCol.Text, 1.0, 0.0, 0.0, 1.0)
-        eqoa.imgui.PushStyleColor(ImGuiCol.WindowBg, 0.0, 1.0, 0.0, 1.0)
+        eqoa.imgui.PushStyleColor(eqoa.imgui.Col.Text, 1.0, 0.0, 0.0, 1.0)
+        eqoa.imgui.PushStyleColor(eqoa.imgui.Col.WindowBg, 0.0, 1.0, 0.0, 1.0)
         eqoa.imgui.PopStyleColor(2)
 
         -- Selectable

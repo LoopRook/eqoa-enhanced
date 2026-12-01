@@ -266,7 +266,7 @@ local function draw_trade(t)
         -- the bags: Offer (left-click) offers one, All the whole stack; a right-click on a row offers one too. All of
         -- these are this window's own, so the window in front takes the click wherever other mod windows overlap
         ui.Text("Your items (right-click a row, or Offer)")
-        if ui.BeginChild("##bags", 0, 110, ImGuiChildFlags.Border) then
+        if ui.BeginChild("##bags", 0, 110, eqoa.imgui.ChildFlags.Border) then
             local shown_rows = 0
             for _, b in ipairs(t.bags or {}) do
                 if b.can_offer then

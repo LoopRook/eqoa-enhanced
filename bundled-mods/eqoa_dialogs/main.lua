@@ -401,7 +401,7 @@ end
 -- The drawing kit: a layer over the whole display, drawn in HUD frame pixels.
 local function kit(f, k, dw, dh, x0, y0)
     local dl = ui.GetWindowDrawList()
-    local function at(x, y) return ImVec2.new(x0 + x * k, y0 + y * k) end
+    local function at(x, y) return eqoa.imgui.vec2(x0 + x * k, y0 + y * k) end
     local col = {
         text = ui.GetColorU32(.91, .91, .91, 1), muted = ui.GetColorU32(.6, .6, .6, 1),
         surface = ui.GetColorU32(.067, .067, .067, .96), raised = ui.GetColorU32(.11, .11, .11, 1),

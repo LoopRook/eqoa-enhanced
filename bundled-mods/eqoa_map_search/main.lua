@@ -111,7 +111,7 @@ local function draw()
     if font then ui.PushFont(font) end
     ui.SetWindowFontScale(k*12/13) -- the native font's 12 frame pixels, from the 13 pixel face
     local dl=ui.GetWindowDrawList()
-    local v=ImVec2.new
+    local v=eqoa.imgui.vec2
     local c={text=ui.GetColorU32(.91,.91,.91,1),muted=ui.GetColorU32(.6,.6,.6,1),surface=ui.GetColorU32(.067,.067,.067,1),raised=ui.GetColorU32(.102,.102,.102,1),border=ui.GetColorU32(.2,.2,.2,1),red=ui.GetColorU32(.843,.098,.129,1),selected=ui.GetColorU32(.17,.067,.08,1)}
     local function fill(x,y,w,h,color) dl:AddRectFilled(v(x,y),v(x+w,y+h),color) end
     local function text(x,y,value,color,maxw)

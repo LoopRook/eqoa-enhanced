@@ -710,7 +710,7 @@ eqoa.events.on("render", function()
         state.rect = { x = x0, y = y0, w = W * k, h = Ht * k }
     end
     layout()
-    local function at(x, y) return ImVec2.new(x0 + x * k, y0 + y * k) end
+    local function at(x, y) return eqoa.imgui.vec2(x0 + x * k, y0 + y * k) end
 
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
@@ -987,8 +987,8 @@ eqoa.events.on("render", function()
         local mw, mh = 104 * k, (#rows * LINE + 4) * k
         local mx = clamp(m.x, 0, math.max(0, dw - mw))
         local my = clamp(m.y, 0, math.max(0, dh - mh))
-        dl:AddRectFilled(ImVec2.new(mx, my), ImVec2.new(mx + mw, my + mh), c.raised)
-        dl:AddRect(ImVec2.new(mx, my), ImVec2.new(mx + mw, my + mh), c.white)
+        dl:AddRectFilled(eqoa.imgui.vec2(mx, my), eqoa.imgui.vec2(mx + mw, my + mh), c.raised)
+        dl:AddRect(eqoa.imgui.vec2(mx, my), eqoa.imgui.vec2(mx + mw, my + mh), c.white)
         for i, r in ipairs(rows) do
             local ry = my + (2 + (i - 1) * LINE) * k
             local label = (r.check ~= nil and (r.check and "[x] " or "[ ] ") or "") .. r.label
@@ -997,7 +997,7 @@ eqoa.events.on("render", function()
                 state.menu_cuts = state.menu_cuts + 1
             end
             local color = r.header and c.muted or (r.enabled and c.white or c.muted)
-            dl:AddText(ImVec2.new(mx + 5 * k, ry), color, label)
+            dl:AddText(eqoa.imgui.vec2(mx + 5 * k, ry), color, label)
             state.menu_hits[#state.menu_hits + 1] = { x = mx, y = ry, w = mw, h = LINE * k, run = r.enabled and r.run or nil,
                 id = "menu:" .. r.label, enabled = r.enabled, check = r.check }
         end

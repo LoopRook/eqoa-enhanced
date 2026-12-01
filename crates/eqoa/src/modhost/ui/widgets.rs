@@ -1209,15 +1209,15 @@ pub(super) fn install(lua: &Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>) -> R
     for &(name, value) in WINDOWS {
         windows.set(name, value)?;
     }
-    let colors: Table = lua.globals().get("ImGuiCol")?;
+    let colors: Table = imgui.get("Col")?;
     colors.set("PlotHistogram", sys::ImGuiCol_PlotHistogram)?;
     for (name, entries) in [
         (
-            "ImGuiChildFlags",
+            "ChildFlags",
             vec![("None", 0), ("Border", sys::ImGuiChildFlags_Borders)],
         ),
         (
-            "ImGuiTreeNodeFlags",
+            "TreeNodeFlags",
             vec![
                 ("None", 0),
                 ("DefaultOpen", sys::ImGuiTreeNodeFlags_DefaultOpen),
@@ -1226,7 +1226,7 @@ pub(super) fn install(lua: &Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>) -> R
             ],
         ),
         (
-            "ImGuiTabBarFlags",
+            "TabBarFlags",
             vec![
                 ("None", 0),
                 ("Reorderable", sys::ImGuiTabBarFlags_Reorderable),
@@ -1234,14 +1234,14 @@ pub(super) fn install(lua: &Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>) -> R
             ],
         ),
         (
-            "ImGuiTabItemFlags",
+            "TabItemFlags",
             vec![
                 ("None", 0),
                 ("SetSelected", sys::ImGuiTabItemFlags_SetSelected),
             ],
         ),
         (
-            "ImGuiHoveredFlags",
+            "HoveredFlags",
             vec![
                 ("None", 0),
                 (
@@ -1255,7 +1255,7 @@ pub(super) fn install(lua: &Lua, imgui: &Table, frame: &Rc<RefCell<Frame>>) -> R
         for (key, value) in entries {
             table.set(key, value)?;
         }
-        lua.globals().set(name, table)?;
+        imgui.set(name, table)?;
     }
     Ok(())
 }

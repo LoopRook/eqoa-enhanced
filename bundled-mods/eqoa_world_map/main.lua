@@ -813,7 +813,7 @@ function draw(e)
     state.line_h = lh
     local function tw(value) return (ui.CalcTextSize(value)) end
     local dl = ui.GetWindowDrawList()
-    local V = ImVec2.new
+    local V = eqoa.imgui.vec2
     -- a press that took the title strip, the grip or the map, followed to its release
     local d = state.drag
     if d then

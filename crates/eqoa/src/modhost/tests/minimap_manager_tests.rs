@@ -1711,7 +1711,7 @@ fn window_over_minimap_body() {
                 ui.SetNextWindowPos(x0, y0, eqoa.imgui.Cond.Always)
                 ui.SetNextWindowSize(w, h, eqoa.imgui.Cond.Always)
                 ui.Begin('owner1127h_window', nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoSavedSettings)
-                ui.GetWindowDrawList():AddRectFilled(ImVec2.new(x0, y0), ImVec2.new(x0 + w, y0 + h), ui.GetColorU32(0, 0, 1, 1))
+                ui.GetWindowDrawList():AddRectFilled(eqoa.imgui.vec2(x0, y0), eqoa.imgui.vec2(x0 + w, y0 + h), ui.GetColorU32(0, 0, 1, 1))
                 ui.End()
             end)"#,
         )

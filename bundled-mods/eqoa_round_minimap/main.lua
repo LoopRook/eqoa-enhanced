@@ -313,7 +313,7 @@ local function draw()
     ui.Begin("eqoa_round_minimap_layer", nil, flags)
     picture()
     local dl = ui.GetWindowDrawList()
-    local v = ImVec2.new
+    local v = eqoa.imgui.vec2
     dl:AddCircle(v(g.cx, g.cy), g.r + 1.5 * g.k, ui.GetColorU32(0.2, 0.2, 0.2, 1), 96, 3 * g.k)
     if world then waypoint_arrows(g, ui, dl, v, world) end
     round_minimap.card = card

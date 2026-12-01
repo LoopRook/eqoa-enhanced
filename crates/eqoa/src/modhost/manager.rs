@@ -1684,7 +1684,7 @@ mod tests {
                 eqoa.imgui.Image(texture,64,64)
                 eqoa.imgui.End()
             else
-                eqoa.imgui.GetBackgroundDrawList():AddLine(ImVec2.new(0,16),ImVec2.new(256,16),eqoa.imgui.GetColorU32(0,1,0,1),8)
+                eqoa.imgui.GetBackgroundDrawList():AddLine(eqoa.imgui.vec2(0,16),eqoa.imgui.vec2(256,16),eqoa.imgui.GetColorU32(0,1,0,1),8)
             end
         "#);
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));

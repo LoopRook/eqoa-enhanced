@@ -494,7 +494,7 @@ Input events:
 
 ### Drawing: ImGui is the API
 
-Mods draw windows and shapes with [Dear ImGui](https://github.com/ocornut/imgui) through `eqoa.imgui`. Drawing is legal only inside a `render` or `settings.render` handler (or, in frame mode, the entry). Positions and sizes are window pixels; `eqoa.client.display()` gives the size. The functions keep ImGui's own names, argument order, overloads, enum numbers and return order as the common Dear ImGui Lua binding has them; `ImVec2.new(x, y)` and `ImVec4.new(x, y, z, w)` make vectors, and `eqoa.imgui.vec2(x, y)` and `eqoa.imgui.vec4(x, y, z, w)` are the same constructors.
+Mods draw windows and shapes with [Dear ImGui](https://github.com/ocornut/imgui) through `eqoa.imgui`. Drawing is legal only inside a `render` or `settings.render` handler (or, in frame mode, the entry). Positions and sizes are window pixels; `eqoa.client.display()` gives the size. The functions keep ImGui's own names, argument order, overloads, enum numbers and return order as the common Dear ImGui Lua binding has them; `eqoa.imgui.vec2(x, y)` and `eqoa.imgui.vec4(x, y, z, w)` make the vectors. Beside `WindowFlags` and `Cond` (below), `eqoa.imgui` holds the enum tables `Col`, `InputTextFlags`, `ChildFlags`, `TreeNodeFlags`, `TabBarFlags`, `TabItemFlags` and `HoveredFlags`; no mod needs a global of its own for any of them.
 
 The bridge is a fixed set of functions, not all of Dear ImGui. These are supported:
 

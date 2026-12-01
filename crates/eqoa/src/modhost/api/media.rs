@@ -11,12 +11,6 @@ pub(crate) fn honours(capability: &str) -> bool {
 pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
     let root: Table = lua.named_registry_value("eqoa_root")?;
     root.set("imgui", imgui.clone())?;
-    for name in ["vec2", "vec4"] {
-        let constructor: Table =
-            lua.globals()
-                .get(if name == "vec2" { "ImVec2" } else { "ImVec4" })?;
-        imgui.set(name, constructor.get::<Function>("new")?)?;
-    }
     for pair in imgui.clone().pairs::<String, Value>() {
         let (name, v) = pair?;
         if v.is_function() {

@@ -198,7 +198,7 @@ function draw()
     local c = state.c
     local x0 = math.max(0, math.min(dw - W * k, f.offset_x + (640 - W) / 2 * f.scale_x))
     local y0 = math.max(0, math.min(dh - H * k, f.offset_y + (448 - H) / 2 * f.scale_y))
-    local function at(x, y) return ImVec2.new(x0 + x * k, y0 + y * k) end
+    local function at(x, y) return eqoa.imgui.vec2(x0 + x * k, y0 + y * k) end
     state.rect = { x = x0, y = y0, w = W * k, h = H * k }
     if state.typing then eqoa.input.capture_text(true) end
 

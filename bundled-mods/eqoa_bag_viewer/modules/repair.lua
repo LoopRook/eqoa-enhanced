@@ -249,7 +249,7 @@ local function draw_panel(s)
             ui.TextWrapped("Nothing needs repair.")
         else
             -- every damaged item, scrolling past eight rows
-            if ui.BeginChild("##rep_rows", 0, math.min(#list, 8) * 24 + 8, ImGuiChildFlags.Border) then
+            if ui.BeginChild("##rep_rows", 0, math.min(#list, 8) * 24 + 8, eqoa.imgui.ChildFlags.Border) then
                 for _, it in ipairs(list) do
                     ui.Text(string.format("%s  %d", short(it.name, 20), it.cost))
                     ui.SameLine()

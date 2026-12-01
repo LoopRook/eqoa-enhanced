@@ -91,12 +91,21 @@ fn case_9_draw_list_methods_are_described_from_their_registration() {
     drop(context.render_legacy());
 }
 
-/// The ImGui bridge has one name: the globals `ImGui`, `ImGuiWindowFlags` and `ImGuiCond` do not exist, and the
-/// flag tables and the draw-list names are under `eqoa.imgui`.
+/// The ImGui bridge has one name: the old globals (`ImGui`, `ImGuiWindowFlags`, `ImGuiCond`, `ImGuiCol`, `ImVec2`, ...) do not exist, and the
+/// enum tables and the draw-list names are under `eqoa.imgui`.
 const ONE_IMGUI_NAME: &str = r#"
     assert(ImGui == nil, 'global ImGui')
     assert(ImGuiWindowFlags == nil, 'global ImGuiWindowFlags')
     assert(ImGuiCond == nil, 'global ImGuiCond')
+    for _, g in ipairs({'ImGuiCol', 'ImGuiInputTextFlags', 'ImGuiChildFlags', 'ImGuiTreeNodeFlags', 'ImGuiTabBarFlags',
+        'ImGuiTabItemFlags', 'ImGuiHoveredFlags', 'ImVec2', 'ImVec4', 'ImDrawList'}) do
+        assert(_G[g] == nil, 'global ' .. g)
+    end
+    for _, n in ipairs({'Col', 'InputTextFlags', 'ChildFlags', 'TreeNodeFlags', 'TabBarFlags', 'TabItemFlags', 'HoveredFlags'}) do
+        assert(type(eqoa.imgui[n]) == 'table', n)
+    end
+    assert(eqoa.imgui.Col.Text ~= nil and eqoa.imgui.Col.PlotHistogram ~= nil)
+    assert(getmetatable(eqoa.imgui.vec2(1, 2)) ~= nil or type(eqoa.imgui.vec2(1, 2)) == 'userdata')
     assert(type(eqoa.imgui.Begin) == 'function')
     assert(type(eqoa.imgui.WindowFlags) == 'table' and eqoa.imgui.WindowFlags.NoTitleBar ~= nil)
     assert(type(eqoa.imgui.Cond) == 'table' and eqoa.imgui.Cond.Always ~= nil)
@@ -114,7 +123,7 @@ fn imgui_is_reached_only_through_eqoa_imgui() {
     let _bridge = crate::modhost::ui::imgui::Bridge::install(&host).unwrap();
     host.execute(ONE_IMGUI_NAME).unwrap();
     // the control: the old shape (the globals installed beside `eqoa.imgui`) fails the same check
-    host.execute("ImGui = eqoa.imgui; ImGuiWindowFlags = eqoa.imgui.WindowFlags; ImGuiCond = eqoa.imgui.Cond").unwrap();
+    host.execute("ImVec2 = {}; ImGuiCol = eqoa.imgui.Col; ImGui = eqoa.imgui; ImGuiWindowFlags = eqoa.imgui.WindowFlags; ImGuiCond = eqoa.imgui.Cond").unwrap();
     assert!(host.execute(ONE_IMGUI_NAME).is_err(), "the check must fail when the old globals exist");
 }
 

@@ -1932,7 +1932,7 @@ mod tests {
             frames=(frames or 0)+1
             SERVICES.test_hold_health('runtime recovery')
             if frames>=2 then
-                eqoa.imgui.GetBackgroundDrawList():AddLine(ImVec2.new(128,0),ImVec2.new(128,192),eqoa.imgui.GetColorU32(0,1,0,1),4)
+                eqoa.imgui.GetBackgroundDrawList():AddLine(eqoa.imgui.vec2(128,0),eqoa.imgui.vec2(128,192),eqoa.imgui.GetColorU32(0,1,0,1),4)
             end
             SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=frames} end)
         "#);
@@ -2097,7 +2097,7 @@ mod tests {
         root.native(r#"
             local w,h=eqoa.imgui.GetDisplaySize()
             assert(w==256 and h==192,'overlay dimensions must be final physical client area')
-            eqoa.imgui.GetBackgroundDrawList():AddLine(ImVec2.new(w/2,0),ImVec2.new(w/2,h),eqoa.imgui.GetColorU32(0,1,0,1),4)
+            eqoa.imgui.GetBackgroundDrawList():AddLine(eqoa.imgui.vec2(w/2,0),eqoa.imgui.vec2(w/2,h),eqoa.imgui.GetColorU32(0,1,0,1),4)
             if not registered then
                 registered=true
                 SERVICES.register_callback(SERVICES.callback_type.Settings,function() settings=(settings or 0)+1;eqoa.imgui.Text('settings body') end)

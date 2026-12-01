@@ -13,7 +13,7 @@ fn host_recovery_caught_error_keeps_addon_running_and_warns_once() {
         if real_error then error('uncaught real error') end
         assert(not pcall(function()
             eqoa.imgui.Begin('caught window')
-            eqoa.imgui.PushStyleColor(ImGuiCol.Text,1,0,0,1)
+            eqoa.imgui.PushStyleColor(eqoa.imgui.Col.Text,1,0,0,1)
             error('caught before End')
         end))
     "#,

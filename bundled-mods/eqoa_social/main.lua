@@ -245,7 +245,7 @@ local function draw_friends_tab()
 
     local sel = nil
     local list_h = state.tell_target and 135 or 195
-    if ui.BeginChild("##friends_list", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##friends_list", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         if #sorted == 0 then
             ui.TextDisabled("No friends on your list.")
         else
@@ -301,7 +301,7 @@ local function draw_ignore_tab()
     end
 
     local sel = nil
-    if ui.BeginChild("##ignore_list", 0, 195, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##ignore_list", 0, 195, eqoa.imgui.ChildFlags.Border) then
         if #state.ignored == 0 then
             ui.TextDisabled("Your ignore list is empty.")
         else
@@ -390,7 +390,7 @@ local function draw_guild_tab()
 
     local sel = nil
     local list_h = state.tell_target and 95 or 140
-    if ui.BeginChild("##guild_roster", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##guild_roster", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         for _, m in ipairs(sorted) do
             local is_sel = state.sel_guild == m.id
             if is_sel then sel = m end
@@ -467,7 +467,7 @@ local function draw_who_tab()
 
     local sel = nil
     local list_h = state.tell_target and 130 or 190
-    if ui.BeginChild("##who_list", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##who_list", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         if #shown == 0 then
             ui.TextDisabled((w and w.received and w.received > 0) and "No matching players." or "Click Refresh Who to list online players.")
         else
@@ -553,7 +553,7 @@ local function draw_lfg_tab()
     local entries = l.entries or {}
     local sel = nil
     local list_h = state.tell_target and 115 or 170
-    if ui.BeginChild("##lfg_list", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##lfg_list", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         if #entries == 0 then
             ui.TextWrapped(social_lfg_empty_note(l.busy, state.lfg_count, state.lfg_kind))
         else

@@ -16,7 +16,7 @@ fn host_drawlist_handles_reject_ended_child_reopened_window_and_previous_frame()
     let mut c = context();
     let h = Host::new().unwrap();
     let b = Bridge::install(&h).unwrap();
-    let line = "saved:AddLine(ImVec2.new(0,0),ImVec2.new(5,5),-1)";
+    let line = "saved:AddLine(eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(5,5),-1)";
     for (setup, finish) in [
         (
             "eqoa.imgui.Begin('a');saved=eqoa.imgui.GetWindowDrawList();eqoa.imgui.End()",
@@ -79,7 +79,7 @@ fn host_drawlist_rejects_foreign_context_and_callback_window_handles_before_ffi(
     second.frame();
     assert!(
         b.invoke(|| h.execute(
-            "eqoa.imgui.Begin('a');saved:AddRectFilled(ImVec2.new(1,1),ImVec2.new(5,5),-1);eqoa.imgui.End()"
+            "eqoa.imgui.Begin('a');saved:AddRectFilled(eqoa.imgui.vec2(1,1),eqoa.imgui.vec2(5,5),-1);eqoa.imgui.End()"
         ))
         .is_err()
     );
@@ -93,7 +93,7 @@ fn host_drawlist_geometry_budget_is_shared_across_invocations_in_one_frame() {
     let b = Bridge::install(&h).unwrap();
     c.frame();
     // Each 512-segment outlined primitive reserves 12 index units per point.
-    let batch = "local d=eqoa.imgui.GetBackgroundDrawList();for i=1,25 do d:AddCircle(ImVec2.new(30,30),20,-1,512,2) end";
+    let batch = "local d=eqoa.imgui.GetBackgroundDrawList();for i=1,25 do d:AddCircle(eqoa.imgui.vec2(30,30),20,-1,512,2) end";
     b.invoke(|| h.execute(batch)).unwrap();
     let err = b.invoke(|| h.execute(batch)).unwrap_err();
     assert!(err.to_string().contains("geometry budget"));
@@ -111,10 +111,10 @@ fn host_drawlist_one_hundred_realistic_auto_balls_fit_but_large_geometry_is_boun
     c.frame();
     // Unchanged uihost_example PopulateBalls uses radius10..20 and its
     // settings permit100 balls. Exercise the worst radius of that real range.
-    b.invoke(||h.execute("local d=eqoa.imgui.GetBackgroundDrawList();for i=1,100 do d:AddCircleFilled(ImVec2.new(80,80),20,-1) end")).unwrap();
+    b.invoke(||h.execute("local d=eqoa.imgui.GetBackgroundDrawList();for i=1,100 do d:AddCircleFilled(eqoa.imgui.vec2(80,80),20,-1) end")).unwrap();
     drop(c.render_legacy());
     c.frame();
-    let err=b.invoke(||h.execute("local d=eqoa.imgui.GetBackgroundDrawList();for i=1,100 do d:AddCircleFilled(ImVec2.new(80,80),4096,-1) end")).unwrap_err();
+    let err=b.invoke(||h.execute("local d=eqoa.imgui.GetBackgroundDrawList();for i=1,100 do d:AddCircleFilled(eqoa.imgui.vec2(80,80),4096,-1) end")).unwrap_err();
     assert!(err.to_string().contains("geometry budget"));
     drop(c.render_legacy());
 }
@@ -138,7 +138,7 @@ fn host_drawlist_argument_bounds_and_signed_packed_colors() {
         c.frame();
         assert!(
             b.invoke(|| h.execute(&format!(
-                "local d=eqoa.imgui.GetBackgroundDrawList();local v=ImVec2.new(10,10);{args}"
+                "local d=eqoa.imgui.GetBackgroundDrawList();local v=eqoa.imgui.vec2(10,10);{args}"
             )))
             .is_err(),
             "{args}"
@@ -146,7 +146,7 @@ fn host_drawlist_argument_bounds_and_signed_packed_colors() {
         drop(c.render_legacy());
     }
     c.frame();
-    b.invoke(||h.execute("local d=eqoa.imgui.GetBackgroundDrawList();local v=ImVec2.new(10,10);d:AddRectFilled(v,ImVec2.new(20,20),-16776961);d:AddCircle(v,2,4294967295);d:AddNgonFilled(v,2,-1,3)")).unwrap();
+    b.invoke(||h.execute("local d=eqoa.imgui.GetBackgroundDrawList();local v=eqoa.imgui.vec2(10,10);d:AddRectFilled(v,eqoa.imgui.vec2(20,20),-16776961);d:AddCircle(v,2,4294967295);d:AddNgonFilled(v,2,-1,3)")).unwrap();
     drop(c.render_legacy());
 }
 
@@ -164,7 +164,7 @@ fn host_drawlist_callback_scope_destroyed_userdata_and_context_mismatch() {
     }
     let acquired = b.invoke(|| h.execute("saved=eqoa.imgui.GetWindowDrawList()"));
     let reused = if acquired.is_ok() {
-        b.invoke(|| h.execute("saved:AddCircleFilled(ImVec2.new(10,10),3,-1)"))
+        b.invoke(|| h.execute("saved:AddCircleFilled(eqoa.imgui.vec2(10,10),3,-1)"))
     } else {
         Err(mlua::Error::runtime("getter unavailable"))
     };
@@ -180,7 +180,7 @@ fn host_drawlist_callback_scope_destroyed_userdata_and_context_mismatch() {
         unsafe {
             sys::igSetCurrentContext(std::ptr::null_mut());
         }
-        let result = h.execute("saved:AddLine(ImVec2.new(0,0),ImVec2.new(5,5),-1)");
+        let result = h.execute("saved:AddLine(eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(5,5),-1)");
         unsafe {
             sys::igSetCurrentContext(owned);
         }
@@ -194,7 +194,7 @@ fn host_drawlist_callback_scope_destroyed_userdata_and_context_mismatch() {
         .destroy()
         .unwrap();
     assert!(
-        b.invoke(|| h.execute("saved:AddLine(ImVec2.new(0,0),ImVec2.new(5,5),-1)"))
+        b.invoke(|| h.execute("saved:AddLine(eqoa.imgui.vec2(0,0),eqoa.imgui.vec2(5,5),-1)"))
             .is_err()
     );
     drop(c.render_legacy());
@@ -324,7 +324,7 @@ fn host_drawlist_all_shape_families_have_distinct_fill_outline_exterior_gpu() {
             b.invoke(|| {
                 h.execute(
                     r#"
-        local d=eqoa.imgui.GetBackgroundDrawList();local v=ImVec2.new;local r=-16776961
+        local d=eqoa.imgui.GetBackgroundDrawList();local v=eqoa.imgui.vec2;local r=-16776961
         d:AddRect(v(10,10),v(42,42),r,0,0,4)
         d:AddRectFilled(v(10,60),v(42,92),r)
         d:AddCircle(v(80,26),16,r,64,4);d:AddCircleFilled(v(80,76),16,r,64)
@@ -378,7 +378,7 @@ fn host_drawlist_child_clip_differs_from_background_gpu() {
             eqoa.imgui.Begin('clip',true,eqoa.imgui.WindowFlags.NoDecoration)
             eqoa.imgui.BeginChild('clipchild',80,60)
             local x,y=eqoa.imgui.GetCursorScreenPos();clipx=x;clipy=y
-            local v=ImVec2.new
+            local v=eqoa.imgui.vec2
             eqoa.imgui.GetWindowDrawList():AddRectFilled(v(x,y),v(x+120,y+15),-16776961)
             eqoa.imgui.GetBackgroundDrawList():AddRectFilled(v(230,y),v(245,y+15),-16776961)
             eqoa.imgui.EndChild();eqoa.imgui.End()
@@ -407,9 +407,9 @@ fn host_drawlist_child_clip_differs_from_background_gpu() {
 fn host_drawlist_failed_owner_unwinds_and_healthy_neighbor_gpu_survives() {
     gpu_case(
         |h, b, n, nb| {
-            assert!(b.invoke(||h.execute("eqoa.imgui.Begin('bad');eqoa.imgui.BeginChild('c',60,30);local d=eqoa.imgui.GetWindowDrawList();eqoa.imgui.EndChild();d:AddCircleFilled(ImVec2.new(10,10),5,-1);eqoa.imgui.End()")).is_err());
+            assert!(b.invoke(||h.execute("eqoa.imgui.Begin('bad');eqoa.imgui.BeginChild('c',60,30);local d=eqoa.imgui.GetWindowDrawList();eqoa.imgui.EndChild();d:AddCircleFilled(eqoa.imgui.vec2(10,10),5,-1);eqoa.imgui.End()")).is_err());
             assert!(b.frame.borrow().stack.is_empty());
-            nb.invoke(||n.execute("eqoa.imgui.GetBackgroundDrawList():AddRectFilled(ImVec2.new(230,160),ImVec2.new(250,180),-16711936)")).unwrap();
+            nb.invoke(||n.execute("eqoa.imgui.GetBackgroundDrawList():AddRectFilled(eqoa.imgui.vec2(230,160),eqoa.imgui.vec2(250,180),-16711936)")).unwrap();
         },
         |p, _| {
             let v = pixel(p, 240, 170);
