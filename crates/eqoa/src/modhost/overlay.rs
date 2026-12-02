@@ -1365,26 +1365,28 @@ mod tests {
         // show up as a second save in the old state's final document).
         root.native(
             r#"
-            frames=(frames or 0)+1
-            if not registered then
-                registered=true
-                option='default'
-                saves=0
-                held=assert(eqoa.map.view{})
-                assert(eqoa.input.claim_pointer{x=1,y=1,width=10,height=10})
-                assert(eqoa.map.set_guide{world_id=0,entity_id=2002})
-                eqoa.events.on('disabling',function()
-                    assert(eqoa.files.save_json('journal.json',{stage=42,payload=string.rep('x',14*1024*1024-128)}))
-                end)
-                SERVICES.register_callback(SERVICES.callback_type.Load,function(t)
-                    if t and t.option then option=t.option end
-                end)
-                SERVICES.register_callback(SERVICES.callback_type.Save,function()
-                    saves=saves+1
-                    return {option=option,saves=saves}
-                end)
-            end
-            if frames==3 then option='changed' end
+            frames=0
+            option='default'
+            saves=0
+            eqoa.events.on('disabling',function()
+                assert(eqoa.files.save_json('journal.json',{stage=42,payload=string.rep('x',14*1024*1024-128)}))
+            end)
+            SERVICES.register_callback(SERVICES.callback_type.Load,function(t)
+                if t and t.option then option=t.option end
+            end)
+            SERVICES.register_callback(SERVICES.callback_type.Save,function()
+                saves=saves+1
+                return {option=option,saves=saves}
+            end)
+            eqoa.events.on('render', function()
+                frames=frames+1
+                if frames==1 then
+                    held=assert(eqoa.map.view{})
+                    assert(eqoa.input.claim_pointer{x=1,y=1,width=10,height=10})
+                    assert(eqoa.map.set_guide{world_id=0,entity_id=2002})
+                end
+                if frames==3 then option='changed' end
+            end)
         "#,
         );
         let manifest = root.0.join("a/mod.json");
@@ -2095,14 +2097,13 @@ mod tests {
         let root = Scratch::new();
         let config = Scratch::new();
         root.native(r#"
-            local w,h=eqoa.imgui.GetDisplaySize()
-            assert(w==256 and h==192,'overlay dimensions must be final physical client area')
-            eqoa.imgui.GetBackgroundDrawList():AddLine(eqoa.imgui.vec2(w/2,0),eqoa.imgui.vec2(w/2,h),eqoa.imgui.GetColorU32(0,1,0,1),4)
-            if not registered then
-                registered=true
-                SERVICES.register_callback(SERVICES.callback_type.Settings,function() settings=(settings or 0)+1;eqoa.imgui.Text('settings body') end)
-                SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=settings or 0} end)
-            end
+            SERVICES.register_callback(SERVICES.callback_type.Settings,function() settings=(settings or 0)+1;eqoa.imgui.Text('settings body') end)
+            SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=settings or 0} end)
+            eqoa.events.on('render', function()
+                local w,h=eqoa.imgui.GetDisplaySize()
+                assert(w==256 and h==192,'overlay dimensions must be final physical client area')
+                eqoa.imgui.GetBackgroundDrawList():AddLine(eqoa.imgui.vec2(w/2,0),eqoa.imgui.vec2(w/2,h),eqoa.imgui.GetColorU32(0,1,0,1),4)
+            end)
         "#);
         let instance = wgpu::Instance::default();
         let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
@@ -2428,11 +2429,14 @@ mod tests {
 
         let root = Scratch::new();
         let config = Scratch::new();
-        let ini_file = config.0.join("addons").join("imgui.ini");
-        assert!(!ini_file.exists());
+        // the Default profile holds a saved layout (nothing older is imported)
         let legacy_ini = "[Window][ChatWindow]\nPos=33,44\nSize=80,80\nCollapsed=0\n\n";
-        fs::create_dir_all(ini_file.parent().unwrap()).unwrap();
-        fs::write(&ini_file, legacy_ini).unwrap();
+        {
+            let store = crate::modhost::profiles::Store::new(Some(config.0.clone()));
+            let mut doc = store.ensure_default(&[]).unwrap();
+            doc.layout = legacy_ini.into();
+            store.write("Default", &doc).unwrap();
+        }
 
         let paths = Paths::select(root.0.clone(), None, Some(config.0.clone()));
 
@@ -2464,11 +2468,6 @@ mod tests {
                 .build(|| {});
         });
         runtime.shutdown();
-        assert_eq!(
-            fs::read_to_string(&ini_file).unwrap(),
-            legacy_ini,
-            "Legacy ini is a read-only migration input"
-        );
         let ini_text = crate::modhost::profiles::Store::new(Some(config.0.clone()))
             .read("Default")
             .unwrap()
@@ -2524,7 +2523,7 @@ mod tests {
         runtime_missing.shutdown();
         assert_eq!(observed_pos, [15.0, 25.0]);
 
-        // Tolerating corrupt ini file
+        // An older client's layout file is not read, so a corrupt one is of no concern
         let corrupt_config = Scratch::new();
         let corrupt_ini = corrupt_config.0.join("addons").join("imgui.ini");
         fs::create_dir_all(corrupt_ini.parent().unwrap()).unwrap();
@@ -2552,12 +2551,11 @@ mod tests {
             b"INVALID GARBAGE ::: [[[ == \x00\xFF\xFE\xFD"
         );
         assert!(
-            !corrupt_config
-                .0
-                .join("addons/profiles/Default.json")
-                .exists(),
-            "failed migration must not create an empty Default"
+            corrupt_config.0.join("addons/profiles/Default.json").exists(),
+            "an older layout file is not read, whatever it holds: the Default is made as usual"
         );
+        let layout = crate::modhost::profiles::Store::new(Some(corrupt_config.0.clone())).read("Default").unwrap().layout;
+        assert!(layout.contains("[Window][CorruptTest]") && !layout.contains("GARBAGE"), "it carries the session's windows, nothing of the older file: {layout}");
 
         // EQOA_CONFIG redirection
         let custom_config = Scratch::new();

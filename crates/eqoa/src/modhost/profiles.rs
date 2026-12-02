@@ -1012,13 +1012,14 @@ Pos=1,2
     fn mod_profiles_a_new_default_starts_each_mod_as_its_manifest_says() {
         let scratch = Scratch::new();
         let store = Store::new(Some(scratch.0.clone()));
-        let doc = store.ensure_default(&[("on_mod".to_string(), true), ("off_mod".to_string(), false)]).unwrap();
-        assert_eq!(doc.enabled.get("on_mod"), Some(&true));
-        assert_eq!(doc.enabled.get("off_mod"), Some(&false));
+        let (on, off, new) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
+        let doc = store.ensure_default(&[(on.clone(), true), (off.clone(), false)]).unwrap();
+        assert_eq!(doc.enabled.get(&on), Some(&true));
+        assert_eq!(doc.enabled.get(&off), Some(&false));
         // control: it is made once; another list afterwards changes nothing
-        let again = store.ensure_default(&[("new_mod".to_string(), true)]).unwrap();
+        let again = store.ensure_default(&[(new.clone(), true)]).unwrap();
         assert_eq!(again, doc);
-        assert!(again.enabled.get("new_mod").is_none());
+        assert!(again.enabled.get(&new).is_none());
     }
     #[test]
     fn mod_profiles_concurrent_creation_keeps_the_winners_saved_default() {
