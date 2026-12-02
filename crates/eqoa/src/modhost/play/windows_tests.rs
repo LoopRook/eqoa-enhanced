@@ -543,7 +543,7 @@ fn pass_waits_for_plain_play_and_is_refused_over_a_game_window() {
     assert_eq!(p.mode, 11);
 }
 
-// ---- (review findings 3, 4 and 5) ----
+// ---- the window the mod holds, its pad and its keys ----
 
 #[test]
 fn fix1_leaving_the_world_ends_every_mod_window_the_question_and_the_controller() {

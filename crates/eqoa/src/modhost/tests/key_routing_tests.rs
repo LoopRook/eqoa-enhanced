@@ -364,7 +364,7 @@ fn typing_in_chat_suppresses_the_binding() {
     hits(&host, 1);
 }
 
-// ---- (review of aa4fe9ba) ---------------------------------------------------
+// ---- more cases of the key rules ---------------------------------------------------
 //
 // These go through `Runtime::scripted_key`, the same `route_key` -> `route_mod_key` path a
 // window key takes in `Runtime::event`, with the modifiers the window last said. The App's

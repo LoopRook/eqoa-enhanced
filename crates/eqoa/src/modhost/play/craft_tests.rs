@@ -304,7 +304,7 @@ fn the_tray_keeps_the_games_limits_and_a_fill_is_all_or_nothing() {
     let (mut p, host) = rig();
     open(&mut p, &host, "experiment");
     host.execute("c = assert(eqoa.craft.get()); assert(#c.items == 3, 'components only'); iron, pine, silk = c.items[1], c.items[2], c.items[3]").unwrap();
-    // P1 (integration review): a row's id is the spec's `Id`, a decimal string, as `Item.id` is (control: it was a Lua
+    // A row's id is the spec's `Id`, a decimal string, as `Item.id` is (control: it was a Lua
     // number before the fix, so `type` was 'number' and a number id is refused below)
     host.execute("assert(type(iron.id) == 'string' and iron.id == tostring(tonumber(iron.id)), tostring(iron.id))").unwrap();
     let (ok, c, _) = act(&mut p, &host, "return eqoa.actions.craft_tray_add({slot = iron.slot, id = tonumber(iron.id)})");

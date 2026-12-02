@@ -210,7 +210,7 @@ fn quest_journal_opens_on_shift_j_draws_and_closes_every_way_it_should() {
     run("eqoa_quest_journal", "j", "shift+j", "quest_log");
 }
 
-// ---- (review findings 1 and 2) ----
+// ---- two more window cases ----
 
 /// A one-file mod in a scratch folder, with the capabilities it declares.
 fn scratch_addon(name: &str, caps: &[&str], source: &str) -> (DiscoveredAddon, PathBuf) {

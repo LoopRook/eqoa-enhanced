@@ -331,7 +331,7 @@ pub(crate) fn dispatch(play: &mut Play, action: &FrameAction) -> DispatchOutcome
             }
             PENDING_JUMP.with(|p| p.set(true));
             // `requested`: handed to the walk. Not `asked`, which means a client question is up (wait for
-            // `confirm.closed`); no question is asked for a jump (integration review P3)
+            // `confirm.closed`); no question is asked for a jump
             DispatchOutcome::Completed {
                 detail: Some(json!({"requested": true, "confirmed": false})),
             }

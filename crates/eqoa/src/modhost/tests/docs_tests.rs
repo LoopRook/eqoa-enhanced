@@ -722,7 +722,7 @@ fn docs_a_wrong_or_unbacked_tested_limit_is_caught() {
     assert!(limit_problems(&stray).iter().any(|p| p.contains("outside the limits table")));
 }
 
-/// Integration review P1: every item-definition and ability id is the spec's `Id`, a decimal string, in
+/// Every item-definition and ability id is the spec's `Id`, a decimal string, in
 /// every round. Each field of the surface file named `id` or `*_id` is classified here, once: as an `Id` (with the
 /// words the spec must use for it) or as a whole number, with the kind of number it is. A new id field fails the
 /// check until someone decides which it is, so a round cannot hand an item or ability id over as a Lua number

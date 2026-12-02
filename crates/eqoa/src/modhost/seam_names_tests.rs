@@ -228,6 +228,10 @@ fn host_line_names_the_project(line: &str) -> bool {
     if ["wereoxxs", "arpg", "avoids' modern", "avoid's modern", "stats box"].iter().any(|n| low.contains(n)) {
         return true;
     }
+    // a retired UI pack named as a subject (`Avoids passes ...`); the verb is lower case
+    if line.split(|c: char| !c.is_ascii_alphabetic()).any(|w| w == "Avoids") {
+        return true;
+    }
     if has_round_label(&low) {
         return true;
     }
@@ -271,7 +275,27 @@ fn comment_names_the_projects_history(comment: &str) -> bool {
     let date = b.windows(10).any(|w| {
         w[..2] == *b"20" && w[2].is_ascii_digit() && w[3].is_ascii_digit() && w[4] == b'-' && w[5].is_ascii_digit() && w[6].is_ascii_digit() && w[7] == b'-' && w[8].is_ascii_digit() && w[9].is_ascii_digit()
     });
-    round || date || comment.contains("docs/plans") || comment.contains("-seams.md")
+    round || date || names_a_review(comment) || comment.contains("docs/plans") || comment.contains("-seams.md")
+}
+
+/// Whether the comment `low` (lowercase) carries a label of a review or a work batch: `batch 8`, `batch 8 review h1`,
+/// `integration review p2`, `the second review`, `review of <something>`, `review findings`, `review point 3`, `(review ...)`,
+/// `review h1`. The plain word (`a review tool`, `previews`) is not one.
+fn names_a_review(low: &str) -> bool {
+    let b = low.as_bytes();
+    let after = |i: usize| low.get(i..).unwrap_or("");
+    low.match_indices("batch ").any(|(i, _)| b.get(i + 6).is_some_and(u8::is_ascii_digit))
+        || low.match_indices("review").any(|(i, _)| {
+            let before_ok = i == 0 || !b[i - 1].is_ascii_alphabetic();
+            let rest = after(i + 6);
+            let label = rest.starts_with(" of ")
+                || rest.starts_with(" finding")
+                || rest.starts_with(" point")
+                || rest.starts_with(" round")
+                || (rest.starts_with(' ') && matches!(rest.as_bytes().get(1), Some(b'h' | b'm' | b'l' | b'p')) && rest.as_bytes().get(2).is_some_and(u8::is_ascii_digit));
+            let named_before = low[..i].ends_with("integration ") || low[..i].ends_with("second ") || low[..i].ends_with("first ") || low[..i].ends_with("third ") || low[..i].ends_with('(');
+            before_ok && (label || named_before)
+        })
 }
 
 fn host_lines_naming_the_project(source: &str) -> Vec<(usize, String)> {
@@ -359,6 +383,15 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "/// R~ound A5: the character window's contract",
         "// r~ound 7H of the build",
         "// the fix r~ound 4 change",
+        "    // ---- batch 8 review H1: the keys follow the bindings",
+        "/// Integration review P2: one situation, one code",
+        "/// M3 (second review of batch 8): a save is queued",
+        "// ---- (review of aa4fe9ba) ----",
+        "// ---- review findings on the by-id open ----",
+        "// ---- the second review (N1 to N3) ----",
+        "/// Review point 3: the tab menu holds Escape",
+        "// P1 (integration review): a row's id",
+        "// A~voids passes string.format(\"%d%%\", n)",
         "// a b~uild round 7c label",
         "// r~ound7c: what it does",
         "    eprintln!(\"SKIP r~ound7c single-item sell: no GPU adapter\");",
@@ -383,6 +416,9 @@ fn the_host_scan_catches_the_projects_names_and_leaves_the_words_of_the_code() {
         "    let date = \"2~026-11-24 10:00 PST\";",
         "/// Agr~ound A1 is not a label",
         "// a round of the camera's easing",
+        "// a code review tool; it previews the batch and reviews nothing",
+        "// the loop avoids a copy; Avoidance is the old word",
+        "// a batch of draw calls; batch size is 8",
         "// the background draw list; rounded corners",
         "// the ground 7 tiles away",
         "    fn round7a_files_list_overlay_and_bounds() { // a test's own name is the code's",

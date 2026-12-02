@@ -266,7 +266,7 @@ fn covers_of(world: i32, extent: [f32; 4]) -> Vec<[f32; 4]> {
     crate::map::hidden::covers(world, extent).collect()
 }
 
-/// Review of sync (M1): the mod's terrain picture covers Night Chain 4 as the game's map does
+/// The mod's terrain picture covers Night Chain 4 as the game's map does
 /// (`crate::map::hidden`, read from it, not copied): in the overview, and in a view at the tile zoom with the
 /// isle's tiles under it; a view away from it, and another world, get none. Negative control: the same plan
 /// with no covers handed to it (as before the fix) has the isle's floor and nothing over it.

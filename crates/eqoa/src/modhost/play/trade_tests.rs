@@ -1231,7 +1231,7 @@ fn the_wagers_partner_accept_is_told_and_a_held_trade_handed_back_takes_the_acce
     assert_eq!(sub_msgs(&p, 1), 0, "the trade itself is not cancelled");
 }
 
-// ---- the second review (N1 to N3, the cheap LOWs) ----
+// ---- smaller cases of the trade window ----
 
 #[test]
 fn n1_a_second_trade_starts_with_nothing_accepted_whatever_the_last_one_left() {

@@ -1,4 +1,4 @@
-//! Integration review P2: one situation, one error code, across the rounds. Each test pins one row of
+//! One situation, one error code, whichever part of the API answers. Each test pins one row of
 //! the spec's section 1 table ("Which code for which situation") in at least two rounds, so a round that answers the
 //! same situation with another code fails here.
 //!
@@ -117,7 +117,7 @@ fn codes_a_game_window_in_the_way_is_not_ready() {
     assert_eq!(code(as_vm(|| super::mail_auction::dispatch(&mut p, &A10Action::AuctionMyLots))), "unsupported");
 }
 
-/// Row "a bad argument": `invalid_argument`. Here the integration review's P1: an item or ability id is the `Id` string
+/// Row "a bad argument": `invalid_argument`. Here an item or ability id is the `Id` string
 /// the reads give, so a Lua number is a wrong type in every round, as it is for the abilities lookup (0.7.0).
 #[test]
 fn codes_bad_argument_a_number_for_an_id_is_invalid_argument() {

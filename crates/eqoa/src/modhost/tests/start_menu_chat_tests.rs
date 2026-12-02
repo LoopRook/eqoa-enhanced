@@ -1305,7 +1305,7 @@ fn ctrl_v(host: &Host) {
     paste_key(false);
 }
 
-/// Review of owner-1126c, point 1: the clipboard's text reaches only the one mod whose text entry had the keyboard when the
+/// The clipboard's text reaches only the one mod whose text entry had the keyboard when the
 /// paste key was pressed. Another mod that listens to `input.key` is told of the key (as it is of every typed key) but never
 /// of the text. Negative control: with the text told to every mod (`emit` for `emit_to`) the listener hears it.
 #[test]

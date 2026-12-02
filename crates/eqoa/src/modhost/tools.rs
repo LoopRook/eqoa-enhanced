@@ -628,7 +628,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-
     #[cfg(windows)]
     fn support_table_matches_the_running_client() {
         const REGENERATE: &str = "Rebuild eqoa, then run: eqoa mod-api --format md --out docs/modding/SUPPORT-TABLE.md AND eqoa mod-api --format json --out docs/modding/eqoa-1-surface.json";

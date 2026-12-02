@@ -1,4 +1,4 @@
-//! Each review finding reproduced by a test before its fix.
+//! Each takeover case that once went wrong, reproduced by a test.
 use crate::modhost::vm::discovery::{DiscoveredAddon, discover};
 use crate::modhost::vm::host::{Host, Snapshot};
 use serde_json::json;
