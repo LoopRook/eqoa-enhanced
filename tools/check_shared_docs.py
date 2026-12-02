@@ -11,6 +11,7 @@ docs/modding-enhanced/. Checked in every text file under the root:
     FrontiersForge, UiForge, Wereoxxs;
   * a development-round label (round 8, Round A2, round A11);
   * a version of the form 0.N.N;
+  * an address of ours is allowed only as the exact one in `ALLOWED_URLS` (the example mods);
   * a relative markdown link that leaves the root or points at a file that does not exist.
 
 Exit 0 when clean, 1 with one line per finding. Run by tools/preflight.py once the lead wires it in.
@@ -30,6 +31,8 @@ ROUND = re.compile(r"(?i)\bround ?A?[0-9]+")
 HISTORY = re.compile(r"(?i)\b(this build|an? (earlier|older) (client|build)|before this was settled|in a release)\b|(?<!& )\baddons?\b")
 VERSION = re.compile(r"(?<![\d.])0\.\d+\.\d+(?![\d.])")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
+# The one address of ours the pages may name (the example mods); its text holds words the word check refuses elsewhere.
+ALLOWED_URLS = ("https://github.com/LoopRook/eqoa-enhanced-suite",)
 
 
 def findings(root):
@@ -39,7 +42,10 @@ def findings(root):
         rel = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         for n, line in enumerate(text.splitlines(), 1):
-            for m in WORDS.finditer(line):
+            checked = line
+            for url in ALLOWED_URLS:
+                checked = checked.replace(url, "<allowed address>")
+            for m in WORDS.finditer(checked):
                 out.append(f"{rel}:{n}: word '{m.group(0)}'")
             for m in HISTORY.finditer(line):
                 out.append(f"{rel}:{n}: history or vocabulary '{m.group(0)}'")

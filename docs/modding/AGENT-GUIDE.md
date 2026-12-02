@@ -6,7 +6,7 @@ One page for an AI agent. The requester describes what they want to see in the g
 
 1. Restate the brief as what the player will see, in five lines or fewer. Wait for the requester's yes if the
    mod adds a window or changes the HUD.
-2. Pick the closest published mod from the mods repository and read its `main.lua`.
+2. Find the closest mod and read its `main.lua`. [Example mods](https://github.com/LoopRook/eqoa-enhanced-suite) written against this API: examples of it in use, not finished products.
 3. List the API areas you need and look each up in [EQOA-API-SPEC.md](EQOA-API-SPEC.md). Then check the
    generated [SUPPORT-TABLE.md](SUPPORT-TABLE.md) (or ask the running client with
    `eqoa.capabilities.get(path)`). Treat `unknown` as "cannot be built"; tell the requester

@@ -265,11 +265,11 @@ Things to know:
 - A mod can never send a bug report or type a password.
 - To work at a merchant, banker or corpse without the game's window appearing, see "Taking over a
   window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map);
-  the bag viewer in the mods repository does it.
+  the bag viewer among the example mods (section 11) does it.
 
 ## 11. Where to go next
 
-- The published mods repository: mods to read and copy. Start with the hearts example.
+- [Example mods](https://github.com/LoopRook/eqoa-enhanced-suite) written against this API: examples of it in use, not finished products. Read and copy them; start with the hearts example.
 - [EQOA-API-SPEC.md](EQOA-API-SPEC.md): the reference.
 - [VERSIONING.md](VERSIONING.md): what will never change under `eqoa/1`.
 - Test in the live game. A mod that loads without warnings is a good start, not proof that it works.
