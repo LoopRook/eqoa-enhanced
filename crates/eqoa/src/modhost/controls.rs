@@ -1519,7 +1519,7 @@ mod tests {
         reset_in_memory();
     }
 
-    // ---- batch 8 review H1: the mods' keys follow the game's bindings as they change -----------------------------
+    // ---- the mods' keys follow the game's bindings as they change -----------------------------
 
     /// Binds as the Controls and Macros pages leave them: the player's edit, then `set_binds` (no hook of ours runs).
     fn edit_game(f: impl FnOnce(&mut Binds)) {

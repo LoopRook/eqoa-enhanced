@@ -1,4 +1,4 @@
-//! Fixes after the review of the upstream sync of (upstream's PC interface and HUD Scale): a chat a mod
+//! What a change of upstream's (its PC interface and HUD Scale) needed: a chat a mod
 //! hides, the loot-roll strips a mod holds, and the HUD numbers' places at a HUD Scale. Every test runs both
 //! interfaces (PC and Controller) where the fix touches input or layout, and says what its negative control is.
 use super::*;
@@ -222,7 +222,7 @@ fn sync_m1_the_pet_panel_is_at_its_pc_place_in_the_pc_interface() {
     interface(false);
 }
 
-// ---- Fixes after the review of the upstream sync of ----
+// ---- what a change of upstream's needed ----
 
 /// The window points on a coarse grid where the chat's scroll bar takes a press (`Play::bar_press`), each let go.
 fn bar_hits(p: &mut Play, size: (u32, u32)) -> Vec<[f32; 2]> {
@@ -325,7 +325,7 @@ fn compass_patches(p: &mut Play) -> Option<Vec<(u32, Option<[f32; 3]>)>> {
     Some(crate::hud::modhud::PATCHES_DRAWN.with(|d| d.borrow().clone()).expect("the HUD frame was drawn"))
 }
 
-/// Review of sync upstream's bug at both plotting sites: a roster member that no Channel 0x40 record has
+/// Upstream's bug at both plotting sites: a roster member that no Channel 0x40 record has
 /// placed (zero world and place), and one a later record left out (inactive, its old place kept), is not plotted on
 /// the compass: it is not a patch pointing at (0, 0, 0) or at where the groupmate once was. Control: the member the
 /// record names is plotted at its place. Negative control: without `m.active` in `draw_hud`'s patch place, the

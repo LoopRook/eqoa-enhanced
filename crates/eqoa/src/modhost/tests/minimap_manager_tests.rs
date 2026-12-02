@@ -949,7 +949,7 @@ fn stats_box_leaves_the_games_stat_window_key_and_command_body() {
         // the mod's own key is an extra: unbound until the player binds it
         assert!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").unwrap_or_default().is_empty(), "{note}: the extra key is unbound by default");
         // "Use the game's windows": the game's window and key are the game's again, and the box is left alone
-        // with the box open BEFORE the switch (review point 4): the box stands down, the game's window is the game's,
+        // with the box open BEFORE the switch: the box stands down, the game's window is the game's,
         // and the box comes back as it was when the switch goes off
         let standing_down = || stats.load("return stats_box.standing_down").eval::<bool>().unwrap();
         let drawing = || stats.load("return stats_box.shown == true").eval::<bool>().unwrap();

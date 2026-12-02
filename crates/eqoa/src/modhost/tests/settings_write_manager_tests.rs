@@ -752,7 +752,7 @@ fn option_write_reaches_settings_load_in_legacy_storage_and_leaves_named_profile
     crate::modhost::ui::toggles::reset_in_memory();
 }
 
-/// M3 (second review of batch 8): in legacy storage a mod's save is queued on the background writer; another
+/// In legacy storage a mod's save is queued on the background writer; another
 /// mod's option toggle bumps the generation, and the next frame reloads every mod's settings from the disk. The
 /// reload waited for nothing, so the mod that had just saved got its older file (none) back in memory. Now the
 /// queued write reaches the disk first. Control (run red): without the waits, `eqoa.settings.load()` gives 'none'.

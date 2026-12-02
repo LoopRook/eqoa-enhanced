@@ -2111,7 +2111,7 @@ mod mods {
         w.data
     }
 
-    /// Batch 8 review M1: ordering by High bid puts a lot with no bid last, ascending and descending (the README's rule).
+    /// Ordering by High bid puts a lot with no bid last, ascending and descending (the README's rule).
     #[test]
     fn batch8_m1_auction_high_bid_order_keeps_lots_without_a_bid_last_both_ways() {
         let mut r = auction_rig_mod();
@@ -2131,7 +2131,7 @@ mod mods {
         assert_eq!(shown(&r), "501,503,502,504", "High bid descending, the lots with no bid still last");
     }
 
-    /// Batch 8 review H3: with a Type picker open, a click on the upper part of its first row ("Any type") chooses that
+    /// With a Type picker open, a click on the upper part of its first row ("Any type") chooses that
     /// option and orders nothing, though a column title lies under that spot; with no picker open the title still orders.
     #[test]
     fn batch8_h3_auction_picker_row_over_a_column_title_takes_the_click() {

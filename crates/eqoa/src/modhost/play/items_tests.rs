@@ -4913,7 +4913,7 @@ fn autoloot_loot_changed_says_who_closed_the_window() {
     bid_reset();
 }
 
-// ---- review findings on the by-id open -------------------------------------------
+// ---- the by-id open -------------------------------------------
 
 /// HIGH 1: a zone change forgets a by-id request still waiting for its answer (the player's own open in the new zone
 /// must not confirm the method), and a disconnect (another server may answer differently) forgets the chosen method.

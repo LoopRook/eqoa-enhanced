@@ -313,7 +313,7 @@ fn keys_window_rect(name: &str) -> [f32; 4] {
     }
 }
 
-/// L3 and review point 4, on the real route: Social opened with its own key (Shift+F), its "add a friend" box given the
+/// On the real route: Social opened with its own key (Shift+F), its "add a friend" box given the
 /// keyboard by ImGui itself (Tab into the window's text field, as the player's click would), the Dialogs box up beside it.
 /// Typing for more than a second keeps the keyboard (the hold is asked every frame): a "2" typed after that second is the
 /// box's, not the dialog's answer. Escape then leaves the box (ImGui lets go of the field, the mod lets go of the
@@ -558,7 +558,7 @@ fn one_press_stats_box_body() {
     crate::settings::testing::reset(false);
 }
 
-// ---- review of the branch: points 1, 2, 3, 5 and 8 ------------------------------------------------------
+// ---- Escape claims, pointer claims and the tab menu ------------------------------------------------------
 
 /// A scratch window mod: claims Escape when it opens (`open()`), closes on Escape and releases it, and draws a plain ImGui
 /// window (no `claim_pointer`) at `x, y`. `fail` makes its Escape handler throw ("key") or its drawing throw ("render").
@@ -600,7 +600,7 @@ fn keys_open(m: &Mod) {
     m.host.execute("open_window()").unwrap();
 }
 
-/// Review point 1: a window mod whose Escape handler fails (or whose drawing fails) cannot keep Escape. Its claim ends and the
+/// A window mod whose Escape handler fails (or whose drawing fails) cannot keep Escape. Its claim ends and the
 /// window before it holds Escape: one Escape (the one the failed handler did not act on) is lost, and the next closes the
 /// window behind. A claim of a mod that does not listen to `input.key` at all never holds Escape. The player is never left
 /// with an Escape that nothing acts on and that does not reach the game.
@@ -647,7 +647,7 @@ fn keys_runtime_reopen_spellbook(back: &Mod, context: &mut Context) {
     assert!(ws::get(back.vm, "spellbook").is_some(), "control: the Spellbook is up again");
 }
 
-/// Review points 5 and 8: one claim of Escape per mod. A mod that asks again while it holds one gets the same claim back
+/// One claim of Escape per mod. A mod that asks again while it holds one gets the same claim back
 /// (equal tokens; one release ends it), its place in the line unchanged (a claim made every frame does not jump in front of
 /// a window opened later); and a window that claims Escape without `suppress` in front of one that asked for it does not
 /// let Escape through to the game.
@@ -675,7 +675,7 @@ fn one_press_review_5_one_escape_claim_per_mod_and_escape_kept_from_the_game_whi
     assert!(!keys_escape(&mut rt, &mods, &mut context), "control: the game's");
 }
 
-/// Review point 2: a click on a mod's plain ImGui window (no `claim_pointer`: a third-party mod's, or Social's) gives that
+/// A click on a mod's plain ImGui window (no `claim_pointer`: a third-party mod's, or Social's) gives that
 /// window Escape, as a click on a claimed window does. The plain window is opened first, the Spellbook over it; the click
 /// lands on the plain window where the Spellbook does not cover it; Escape then closes the plain window and not the
 /// Spellbook.
@@ -701,7 +701,7 @@ fn one_press_review_2_a_click_on_a_plain_imgui_window_gives_its_mod_escape() {
     assert!(ws::get(back.vm, "spellbook").is_some(), "and not the Spellbook");
 }
 
-/// Review point 2 with the bundled Social (a real ImGui window): Social, then the Spellbook; a click on Social; Escape closes
+/// A click, with the bundled Social (a real ImGui window): Social, then the Spellbook; a click on Social; Escape closes
 /// Social, the Spellbook stays. Control: without the click, Escape closes the Spellbook (opened last).
 #[test]
 fn one_press_review_2_a_click_on_social_gives_it_escape() {
@@ -734,7 +734,7 @@ fn one_press_review_2_a_click_on_social_gives_it_escape() {
     }
 }
 
-/// Review point 3: the Chat mod's tab menu (a right click on a tab) holds Escape while it is up: with the Spellbook open
+/// The Chat mod's tab menu (a right click on a tab) holds Escape while it is up: with the Spellbook open
 /// behind, one Escape closes the menu only; the next closes the Spellbook; the next is the game's.
 /// Negative control: before, the menu held nothing: the first Escape closed the Spellbook and left the menu up.
 #[test]
