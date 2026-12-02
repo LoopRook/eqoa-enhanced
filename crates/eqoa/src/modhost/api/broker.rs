@@ -3829,6 +3829,8 @@ fn parse_batch_spec(
 
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
+    // sending a chat line needs this capability (`chat_line`, a window's text box); there is no function of the name
+    crate::modhost::api::describe_manifest(lua, "eqoa.actions.chat");
     describe(
         lua,
         "eqoa.actions.RequestId",

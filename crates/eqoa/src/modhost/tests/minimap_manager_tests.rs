@@ -1570,7 +1570,7 @@ fn give_key(row: usize, key: &str, pc: bool) -> Option<String> {
 }
 
 /// The stats window mod's keys (it is an example mod, not shipped). With the mod on, the game's Stat
-/// Window key (F4) and the mod's own key (once the player gives it one) each open and close the mod's box once, the game's window
+/// Window key (F4) does nothing while the mod holds the window; the mod's own key (once the player gives it one) opens and closes the mod's box once, the game's window
 /// and the player's own Stat Window setting are never touched, and the two rows hold
 /// different keys (F1 and F4) as the player gave them; giving one row the other's key is the Controls page's rule for two rows
 /// (the keys swap, a row left with no key says so), and each row then still does its own thing. With the mod off the game's key
@@ -1594,28 +1594,29 @@ fn stats_box_keys_body() {
         let only_box = Pressed { mod_box: true, game_window: false, controls: false };
         let key_of = |row: usize| crate::settings::binds().profile_key(row, pc).map(str::to_string);
         assert_eq!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").as_deref(), Some(""), "{note}: the mod's own key is unbound by default");
-        // the mod on, its own key unbound: the game's key (F4) works the box, and F1 is still the Controls page's
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: F4 flips the box");
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: and again");
+        // the mod on, its own key unbound: the game's key (F4) does nothing while the mod holds the Stat Window, and F1 is still the Controls page's
+        let nothing = Pressed { mod_box: false, game_window: false, controls: false };
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: F4 does nothing while a mod holds the window");
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: and again");
         assert_eq!(probe.press(&mut rm, "f1", pc), Pressed { mod_box: false, game_window: false, controls: true }, "{note}: F1 is Controls'");
         // the player gives the mod's row F1 (Controls' key): Controls is left with none, and the page says so
         let said = give_key(mod_row, "f1", pc).unwrap_or_default();
         assert!(said.contains("Toggle Stats: F1") && said.contains("Controls has no key now"), "{note}: {said}");
         assert_eq!((key_of(stat).as_deref(), key_of(controls).as_deref()), (Some("f4"), Some("")), "{note}: the rows hold F4 and nothing");
         assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: the mod's F1 flips the box once");
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: the game's F4 flips the box once, with the mod's row on F1");
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: the game's F4 does nothing, with the mod's row on F1");
         // the mod's row given the game's key swaps (the page's rule): the Stat Window row takes F1, each key still flips the box once
         let said = give_key(mod_row, "f4", pc).unwrap_or_default();
         assert!(said.contains("Toggle Stats: F4") && said.contains("Stat Window: F1"), "{note}: the swap is said: {said}");
         assert_eq!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").as_deref(), Some("f4"));
         assert_eq!(key_of(stat).as_deref(), Some("f1"));
         assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: F4, now the mod's row's");
-        assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: F1, now the Stat Window row's, asks the box through the game's key");
+        assert_eq!(probe.press(&mut rm, "f1", pc), nothing, "{note}: F1, now the Stat Window row's, does nothing while a mod holds the window");
         // and the other way: the Stat Window row given F4 back swaps again; the mod's row has F1
         let said = give_key(stat, "f4", pc).unwrap_or_default();
         assert!(said.contains("Stat Window: F4") && said.contains("Toggle Stats: F1"), "{note}: {said}");
         assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: the mod's F1");
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: the game's F4");
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: the game's F4");
         // the mod off: F4 is the game's (it turns the game's own window), and the mod's F1 does nothing at all
         rm.manager.queue(Command::Enable("eqoa_stats_box".into(), false));
         rm.frames(4);
@@ -1628,7 +1629,7 @@ fn stats_box_keys_body() {
 }
 
 /// Every "stats window shown" was followed at once by "stats window hidden": one press of the mod's key ran
-/// `toggle_stats_box` twice. One press of the mod's key, and one press of the game's Stat Window key, flips the box exactly once,
+/// `toggle_stats_box` twice. One press of the mod's key flips the box exactly once (the game's Stat Window key does nothing),
 /// also after the mod was rebuilt (reloaded, disabled and enabled again) as entering the world or loading a profile does it.
 #[test]
 fn one_press_flips_the_stats_box_once_also_after_the_mod_was_rebuilt() {
@@ -1652,7 +1653,7 @@ fn one_press_body() {
         for round in 0..4 {
             // the mod's key, then the game's Stat Window key (F4): each flips the box once
             assert_eq!(probe.press(&mut rm, "f1", pc).mod_box, true, "{note}: round {round}: one press of F1 changes the box once");
-            assert_eq!(probe.press(&mut rm, "f4", pc).mod_box, true, "{note}: round {round}: one press of F4 changes the box once");
+            assert_eq!(probe.press(&mut rm, "f4", pc).mod_box, false, "{note}: round {round}: the game's key changes nothing while the mod holds the window");
             // the mod rebuilt: reloaded, or turned off and on
             if round % 2 == 0 {
                 rm.manager.queue(Command::Reload("eqoa_stats_box".into()));

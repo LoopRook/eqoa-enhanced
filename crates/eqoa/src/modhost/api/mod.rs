@@ -208,6 +208,9 @@ pub(crate) fn manifest_names(lua: &Lua) -> BTreeSet<String> {
 
 /// Records that this host has the name `path`.
 pub(crate) fn describe(lua: &Lua, path: &str) {
+    // a name that has a real binding is no longer a refusal
+    #[cfg(test)]
+    DECLARED_REFUSALS.with(|d| d.borrow_mut().remove(path));
     session(lua).borrow_mut().describe(path);
 }
 pub(in crate::modhost) fn bind_compat(

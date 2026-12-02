@@ -1294,8 +1294,8 @@ mod tests {
         }
         fn native(&self, source: &str) {
             fs::create_dir(self.0.join("a")).unwrap();
-            fs::write(self.0.join("a/main.lua"), source).unwrap();
-            fs::write(self.0.join("a/mod.json"),r#"{"schema_version":1,"api":"eqoa/1","id":"a","name":"a","entry":"main.lua","enabled":true}"#).unwrap();
+            fs::write(self.0.join("a/main.lua"), crate::modhost::fixture::per_frame_main(source)).unwrap();
+            fs::write(self.0.join("a/mod.json"),r#"{"schema_version":1,"api":"eqoa/1","id":"a","name":"a","entry":"main.lua","enabled":true,"capabilities":["eqoa.events.on"]}"#).unwrap();
         }
     }
     impl Drop for Scratch {
@@ -1390,7 +1390,7 @@ mod tests {
         let manifest = root.0.join("a/mod.json");
         let mut meta: serde_json::Value =
             serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
-        meta["capabilities"] = serde_json::json!(["large_data"]);
+        meta["capabilities"] = serde_json::json!(["large_data", "eqoa.events.on"]);
         fs::write(&manifest, serde_json::to_vec(&meta).unwrap()).unwrap();
         let paths = Paths::select(root.0.clone(), None, Some(config.0.clone()));
         let discovered = discover(&root.0).addons.remove(0);

@@ -1330,7 +1330,6 @@ mod tests {
         // a `manifest.json` is no manifest: the folder is listed as not a mod
         fs::remove_file(pkg.join("mod.json")).unwrap();
         fs::write(pkg.join("manifest.json"), base.to_string()).unwrap();
-        crate::modhost::fixture::eqoa1(&temp.path());
         let found = discover(temp.path());
         assert!(found.addons.is_empty(), "manifest.json is not read");
         assert!(found.diagnostics.iter().any(|d| d.message == LEGACY_STYLE_REASON), "{:?}", found.diagnostics);

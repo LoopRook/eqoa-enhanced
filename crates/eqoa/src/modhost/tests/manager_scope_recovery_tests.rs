@@ -59,11 +59,30 @@ fn host_recovery_caught_error_keeps_addon_running_and_warns_once() {
         .set("real_error", true)
         .unwrap();
     gpu.frame(&mut manager);
-    assert_eq!(
-        manager.entries[0].status,
-        Status::Failed,
-        "an escaping Lua error must remain fatal"
+    // an error that escapes a mod's frame code (its render handler) is the handler's: the mod keeps running and the
+    // error is a diagnostic of the mod (a mod's entry runs once; an error there is fatal, below)
+    assert_eq!(manager.entries[0].status, Status::Enabled, "{:?}", manager.diagnostics());
+    assert!(
+        manager.diagnostics().iter().any(|d| d.message.contains("uncaught real error")),
+        "the escaping error is reported: {:?}",
+        manager.diagnostics()
     );
+}
+
+#[test]
+fn an_error_that_escapes_a_mods_entry_is_fatal() {
+    let Some(mut gpu) = Gpu::new() else {
+        return;
+    };
+    let root = Scratch::new();
+    root.package("entry_fault", true, "eqoa.events.on('render', function() end)
+error('entry fault')");
+    root.package("steady", true, "eqoa.events.on('render', function() end)");
+    let mut manager = gpu.manager(&root.0, None);
+    gpu.frame(&mut manager);
+    let failed = |id: &str| manager.entries.iter().find(|e| e.metadata.id == id).unwrap().status == Status::Failed;
+    assert!(failed("entry_fault"), "an escaping Lua error in the entry is fatal");
+    assert!(!failed("steady"), "control: the other mod is not touched");
 }
 
 #[test]

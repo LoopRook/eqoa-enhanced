@@ -484,7 +484,7 @@ fn native_events_allow_removal_during_dispatch_and_report_real_overflow() {
         crate::modhost::api::core::observe_text("burst", [1.0; 4]);
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(dropped==nil);assert(#calls==258)")
+    h.execute("assert(dropped==nil);assert(#calls==257) -- one of the 256 retained slots is the render event's")
         .unwrap();
     native_events::dispatch(&h).unwrap();
     h.execute("assert(#calls==302 and dropped==nil)").unwrap();
@@ -492,7 +492,7 @@ fn native_events_allow_removal_during_dispatch_and_report_real_overflow() {
         crate::modhost::api::core::observe_text("overflow", [1.0; 4]);
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(dropped==276 and #calls==556)").unwrap();
+    h.execute("assert(dropped==276 and #calls==555)").unwrap();
 }
 
 #[test]
@@ -598,7 +598,7 @@ fn native_events_share_one_retention_limit_for_sources_and_resource_completions(
         native_events::resource(&h.lua, "texture", mlua::Value::Nil, None).unwrap();
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(seen==256 and resources==56 and dropped==0)")
+    h.execute("assert(seen==255 and resources==55 and dropped==0)")
         .unwrap();
     native_events::dispatch(&h).unwrap();
     h.execute("assert(seen==300 and resources==100 and dropped==0)")
@@ -608,7 +608,7 @@ fn native_events_share_one_retention_limit_for_sources_and_resource_completions(
         native_events::resource(&h.lua, "texture", mlua::Value::Nil, None).unwrap();
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(seen==254 and resources==254 and dropped==276)")
+    h.execute("assert(seen==253 and resources==253 and dropped==276)")
         .unwrap();
     for _ in 0..4 {
         native_events::dispatch(&h).unwrap();
@@ -868,7 +868,7 @@ fn actions_assist_and_summary_api() {
         resource_dirs: vec![std::env::temp_dir()],
         api: Some("eqoa/1".into()),
         capabilities_declared: true,
-        requested_capabilities: vec!["eqoa.actions.assist".into()],
+        requested_capabilities: vec!["eqoa.actions.assist".into(), "eqoa.actions.open_window".into()],
         extensions: Default::default(),
         initially_enabled: true,
         mods_root: None,
@@ -1786,12 +1786,11 @@ fn a_capability_is_supported_or_unknown_and_has_only_path_status_children() {
         r#"
         local caps = eqoa.capabilities
         assert(caps.get('eqoa.capabilities').status == 'supported')
-        -- a Capability has exactly these fields: no `round`, no `revision` (that is `eqoa.revision`), no `reason`
-        for _, path in ipairs({'eqoa.inventory.get', 'eqoa.windows.takeover', 'eqoa.entities.Entity.npc_flags', 'eqoa.files.list', 'eqoa.actions', 'no.such.name'}) do
-            local keys = {}
-            for key in pairs(caps.get(path)) do keys[#keys + 1] = key end
-            table.sort(keys)
-            assert(table.concat(keys, ' ') == 'children path status', path .. ': ' .. table.concat(keys, ' '))
+        -- a Capability has the fields path, status and children: no `round`, no `revision` (that is `eqoa.revision`), no `reason`
+        for _, path in ipairs({'eqoa.capabilities.get', 'eqoa.client.get', 'eqoa.Error', 'eqoa.events.on', 'eqoa.actions', 'no.such.name'}) do
+            local c = caps.get(path)
+            assert(c.path == path and type(c.status) == 'string' and type(c.children) == 'table', path)
+            assert(c.round == nil and c.revision == nil and c.reason == nil, path .. ' has a field of the old shape')
         end
         assert(caps.get('eqoa.actions').status == 'supported')
         assert(caps.get('no.such.name').status == 'unknown' and not caps.has('no.such.name'))

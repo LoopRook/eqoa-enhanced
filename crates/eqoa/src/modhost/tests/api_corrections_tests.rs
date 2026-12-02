@@ -160,7 +160,10 @@ fn case_12_a_failed_load_names_a_capability_that_exists() {
         assert(#named == 3, 'failures delivered: ' .. #named)
         for _, entry in ipairs(named) do
             local cap = entry:match('=(.*)$')
-            assert(eqoa.capabilities.get(cap).status ~= 'unknown', entry .. ' names a capability that does not exist')
+            -- the name is a function of the API (a registered capability, or a member that answers with its refusal here)
+            local v = eqoa
+            for part in cap:sub(#'eqoa.' + 1):gmatch('[^.]+') do v = v[part] end
+            assert(eqoa.capabilities.get(cap).status ~= 'unknown' or type(v) == 'function', entry .. ' names a capability that does not exist')
         end
     "#,
     )

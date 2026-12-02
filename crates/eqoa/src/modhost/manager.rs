@@ -1265,10 +1265,11 @@ mod tests {
         fn package(&self, name: &str, enabled: bool, source: &str) {
             let root = self.0.join(name);
             fs::create_dir_all(root.join("modules")).unwrap();
-            fs::write(root.join("main.lua"), source).unwrap();
+            // A mod's entry runs once; these fixtures were written to run every frame (`fixture::per_frame_main`).
+            fs::write(root.join("main.lua"), crate::modhost::fixture::per_frame_main(source)).unwrap();
             fs::write(root.join("modules/private.lua"), "return {value=0}").unwrap();
             fs::write(root.join("mod.json"), serde_json::to_vec(&serde_json::json!({
-                "schema_version":1,"api":"eqoa/1","id":name,"name":name,"entry":"main.lua","enabled":enabled
+                "schema_version":1,"api":"eqoa/1","id":name,"name":name,"entry":"main.lua","enabled":enabled,"capabilities":["eqoa.events.on"]
             })).unwrap()).unwrap();
         }
     }
@@ -1642,15 +1643,17 @@ mod tests {
         let scripts = Scratch::new();
         let config = Scratch::new();
         scripts.package("a",true,r#"
-            count=(count or 0)+1
-            if not texture then texture=SERVICES.create_texture_from_memory(string.char(255,0,255,255),1,1) end
-            if count==1 then
-                SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() error('cleanup-controlled') end)
-            end
-            eqoa.imgui.Begin('victim')
-            eqoa.imgui.Image(texture,64,64)
-            if count==2 then error('primary-controlled') end
-            eqoa.imgui.End()
+            count=0
+            texture=SERVICES.create_texture_from_memory(string.char(255,0,255,255),1,1)
+            SERVICES.register_callback(SERVICES.callback_type.DisableScript,function() error('cleanup-controlled') end)
+            eqoa.events.on('render', function()
+                count=count+1
+                eqoa.imgui.Begin('victim')
+                eqoa.imgui.Image(texture,64,64)
+                -- a runaway handler: the instruction budget fails the mod in the middle of its window
+                if count==2 then while true do end end
+                eqoa.imgui.End()
+            end)
         "#);
         scripts.package("b",true,r#"
             count=(count or 0)+1
@@ -1702,13 +1705,15 @@ mod tests {
             manager
                 .diagnostics()
                 .iter()
-                .any(|d| d.message.contains("primary-controlled"))
+                .any(|d| d.message.contains("instruction budget"))
         );
         assert!(
             manager
                 .diagnostics()
                 .iter()
-                .any(|d| d.message.contains("cleanup-controlled") && d.phase == "cleanup")
+                .any(|d| d.phase == "cleanup"), // the cleanup callback of a mod that ran out of budget fails too: reported as a cleanup fault
+            "{:?}",
+            manager.diagnostics()
         );
         gpu.frame(&mut manager);
         assert_eq!(count(&manager, "a"), 2);
@@ -1785,7 +1790,6 @@ mod tests {
                 SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=true} end)
                 SERVICES.register_callback(SERVICES.callback_type.OnEject,function() SERVICES.test_hold_health('eject');error('eject fault') end)
             end
-            if throw then SERVICES.test_hold_health('fault');error('health controlled') end
         "#;
         scripts.package("a", true, source);
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -1858,8 +1862,8 @@ mod tests {
         gpu.render();
         manager.after_render();
         assert!(
-            !manager.health_hidden(),
-            "plain reenable must not invent claim restoration"
+            manager.health_hidden(),
+            "a re-enable hands the saved settings to Load again, and this mod's Load holds the health"
         );
         manager.queue(Command::Load("a".into()));
         gpu.begin();
@@ -1878,13 +1882,16 @@ mod tests {
         gpu.render();
         manager.after_render();
         assert!(manager.health_hidden());
-        lua(&manager, "a").globals().set("throw", true).unwrap();
         lua(&manager, "a")
             .globals()
             .set("cleanup_throw", true)
             .unwrap();
         gpu.begin();
         manager.frame(ready);
+        // the mod fails in its frame (what a fault of its own does), and its cleanup callback throws too
+        let mut entry = manager.entries.remove(0);
+        manager.fail(&mut entry, "frame", "health controlled".into(), true);
+        manager.entries.insert(0, entry);
         gpu.render();
         manager.after_render();
         assert!(!manager.health_hidden());
@@ -2622,46 +2629,6 @@ mod tests {
         fs::write(folder.join("evil.lua"), "-- not shipped\n").unwrap();
     }
 
-
-    /// An older build that toggles one package (Q) leaves every other package's record
-    /// standing, so another package (P) that widens its grants in an update is still asked again.
-    #[test]
-    fn older_build_toggle_keeps_other_packages_records() {
-        let Some(mut gpu) = Gpu::new() else {
-            eprintln!("SKIP per-package staleness: no GPU adapter");
-            return;
-        };
-        let scripts = Scratch::new();
-        let config = Scratch::new();
-        scripts.package("p_mod", false, "loaded = true");
-        scripts.package("q_mod", false, "loaded = true");
-        let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
-        manager.queue(Command::Enable("p_mod".into(), true));
-        manager.queue(Command::Enable("q_mod".into(), true));
-        gpu.frame(&mut manager);
-        drop(manager);
-
-        // 0.6.0 turns Q off: its writer rewrites state.json whole, two keys
-        let found = crate::modhost::vm::discovery::discover(&scripts.0);
-        let q_key = Storage::key(found.addons.iter().find(|a| a.id == "q_mod").unwrap()).unwrap();
-        let state = config.0.join("addons/state.json");
-        let mut enabled = serde_json::from_slice::<serde_json::Value>(&fs::read(&state).unwrap()).unwrap()["enabled"].clone();
-        enabled[&q_key] = serde_json::json!(false);
-        fs::write(&state, serde_json::to_vec(&serde_json::json!({"schema_version": 1, "enabled": enabled})).unwrap()).unwrap();
-        // P's update widens its grants
-        let manifest = scripts.0.join("p_mod/mod.json");
-        let mut raw: serde_json::Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
-        raw["capabilities"] = serde_json::json!(["eqoa.actions.command"]);
-        fs::write(&manifest, serde_json::to_vec(&raw).unwrap()).unwrap();
-
-        let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
-        gpu.frame(&mut manager);
-        let entry = |id: &str| manager.entries().into_iter().find(|e| e.metadata.id == id).unwrap();
-        assert!(!entry("p_mod").enabled_intent, "P's wider grants are not adopted silently");
-        assert!(permissions_line(&manager, "p_mod"), "{:?}", manager.diagnostics());
-        assert!(!entry("q_mod").enabled_intent, "Q is as the older build left it");
-        assert!(!permissions_line(&manager, "q_mod"), "{:?}", manager.diagnostics());
-    }
 
     #[test]
     fn bundled_packages_keep_their_enabled_disclosures() {

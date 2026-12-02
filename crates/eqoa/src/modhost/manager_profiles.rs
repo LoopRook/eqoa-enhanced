@@ -99,7 +99,8 @@ pub(crate) fn class_default_button_label(character: Option<&Character>) -> Strin
 impl Manager {
     pub fn enable_profiles(&mut self, config: Option<PathBuf>) {
         let store = Store::new(config);
-        let (data, writable) = match store.ensure_default().and_then(|data| {
+        let seed: Vec<(String, bool)> = self.entries.iter().map(|e| (e.key.clone(), e.metadata.initially_enabled)).collect();
+        let (data, writable) = match store.ensure_default(&seed).and_then(|data| {
             store.seed_roles()?;
             Ok(data)
         }) {

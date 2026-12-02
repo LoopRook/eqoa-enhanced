@@ -52,3 +52,18 @@ pub(crate) fn eqoa1(root: &Path) {
         }
     }
 }
+
+/// A fixture mod's `main.lua` for a script written to run once per frame (a mod's entry runs once now): its body runs in each
+/// render. A body that registers a callback (`SERVICES.register_callback`, `eqoa.settings.on_save`) also runs at the entry,
+/// where the manager delivers the load, and that run replaces the first render's. A script that registers its own handlers
+/// (`eqoa.events.on(`) is a mod of the once-only kind already and is left as it is. The manifest needs the `eqoa.events.on`
+/// capability.
+pub(crate) fn per_frame_main(source: &str) -> String {
+    if source.contains("eqoa.events.on(") {
+        source.to_string()
+    } else if source.contains("register_callback") || source.contains("settings.on_") {
+        format!("local function body()\n{source}\nend\nbody()\nlocal first = true\neqoa.events.on('render', function() if first then first = false return end body() end)")
+    } else {
+        format!("eqoa.events.on('render', function()\n{source}\nend)")
+    }
+}

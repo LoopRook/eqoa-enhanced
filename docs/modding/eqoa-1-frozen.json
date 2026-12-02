@@ -111,6 +111,7 @@
   "eqoa.actions.buy",
   "eqoa.actions.cancel",
   "eqoa.actions.cast",
+  "eqoa.actions.chat",
   "eqoa.actions.chat_line",
   "eqoa.actions.close_window",
   "eqoa.actions.command",

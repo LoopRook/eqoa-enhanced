@@ -384,9 +384,10 @@ impl Store {
         self.read(name)?;
         fs::remove_file(path).map_err(|_| "Cannot delete mod profile".into())
     }
-    /// The Default profile: read when it is there, else made empty, once. Nothing older is imported. The whole
+    /// The Default profile: read when it is there, else made once with `seed` (each mod's key and whether its manifest
+    /// starts it on), so a mod of the player's own starts as its manifest says. Nothing older is imported. The whole
     /// check-and-create is serialized across clients by a lock file; the OS releases the lock even if the client exits.
-    pub fn ensure_default(&self) -> Result<Document, String> {
+    pub fn ensure_default(&self, seed: &[(String, bool)]) -> Result<Document, String> {
         let path = self.path(DEFAULT)?;
         if path.exists() {
             return self.read(DEFAULT);
@@ -414,7 +415,10 @@ impl Store {
         if self.root()?.join(".created").exists() {
             return Err("Default is missing; restore it or save a new profile".into());
         }
-        let doc = Document::empty();
+        let mut doc = Document::empty();
+        for (key, on) in seed {
+            doc.enabled.insert(key.clone(), *on);
+        }
         self.write(DEFAULT, &doc)?;
         crate::modhost::vm::storage::atomic_replace(&self.root()?.join(".created"), b"1")
             .map_err(|_| "Cannot mark the Default profile as created")?;
@@ -743,6 +747,7 @@ fn write_json(path: &Path, value: &Json) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modhost::vm::storage::Storage;
     use std::fs;
     struct Scratch(PathBuf);
     impl Scratch {
@@ -870,14 +875,14 @@ Pos=1,2
         fs::write(&path, b"null").unwrap();
         assert!(
             store
-                .ensure_default()
+                .ensure_default(&[])
                 .is_ok()
         );
         let default = store.path(DEFAULT).unwrap();
         fs::write(&default, b"broken").unwrap();
         assert!(
             store
-                .ensure_default()
+                .ensure_default(&[])
                 .is_err()
         );
         assert_eq!(fs::read(default).unwrap(), b"broken");
@@ -989,7 +994,7 @@ Pos=1,2
 Pos=10,20
 ").unwrap();
         let store = Store::new(Some(scratch.0.clone()));
-        let doc = store.ensure_default().unwrap();
+        let doc = store.ensure_default(&[]).unwrap();
         assert_eq!(doc, Document::empty(), "nothing is imported from the older files");
         assert!(older.profile_path(&key).unwrap().is_file() && ini.is_file());
         assert!(store.path(DEFAULT).unwrap().is_file(), "the Default is written");
@@ -999,7 +1004,21 @@ Pos=10,20
 Pos=1,2
 ".into();
         store.write(DEFAULT, &saved).unwrap();
-        assert_eq!(store.ensure_default().unwrap(), saved);
+        assert_eq!(store.ensure_default(&[]).unwrap(), saved);
+    }
+    /// A Default made the first time starts each mod as its manifest says (a mod of the player's own with `"enabled": true`
+    /// is on); a Default that exists is read as it is, whatever mods are found later.
+    #[test]
+    fn mod_profiles_a_new_default_starts_each_mod_as_its_manifest_says() {
+        let scratch = Scratch::new();
+        let store = Store::new(Some(scratch.0.clone()));
+        let doc = store.ensure_default(&[("on_mod".to_string(), true), ("off_mod".to_string(), false)]).unwrap();
+        assert_eq!(doc.enabled.get("on_mod"), Some(&true));
+        assert_eq!(doc.enabled.get("off_mod"), Some(&false));
+        // control: it is made once; another list afterwards changes nothing
+        let again = store.ensure_default(&[("new_mod".to_string(), true)]).unwrap();
+        assert_eq!(again, doc);
+        assert!(again.enabled.get("new_mod").is_none());
     }
     #[test]
     fn mod_profiles_concurrent_creation_keeps_the_winners_saved_default() {
@@ -1017,7 +1036,7 @@ Pos=1,2
             .unwrap();
         lock.try_lock().unwrap();
         assert!(
-            second.ensure_default().is_err(),
+            second.ensure_default(&[]).is_err(),
             "a second creation must wait for the winner"
         );
         assert!(!first.path(DEFAULT).unwrap().exists());
@@ -1026,7 +1045,7 @@ Pos=1,2
         first.write(DEFAULT, &saved).unwrap();
         let bytes = fs::read(first.path(DEFAULT).unwrap()).unwrap();
         drop(lock);
-        assert_eq!(second.ensure_default().unwrap(), saved);
+        assert_eq!(second.ensure_default(&[]).unwrap(), saved);
         assert_eq!(fs::read(first.path(DEFAULT).unwrap()).unwrap(), bytes);
     }
     #[test]
