@@ -85,12 +85,11 @@ fn frame(mods: &[&Mod], context: &mut Context) -> String {
     let mut hovered = String::new();
     crate::modhost::overlay::with_question_on_top(ui, || {
         for m in mods {
-            m.bridge
-                .invoke(|| {
-                    native_events::dispatch(&m.host)?;
-                    native_events::render(&m.host)
-                })
-                .unwrap();
+            // a mod whose drawing faults is reported as failed to the manager; here the frame goes on
+            let _ = m.bridge.invoke(|| {
+                native_events::dispatch(&m.host)?;
+                native_events::render(&m.host)
+            });
         }
         hovered = hovered_window();
     });

@@ -355,12 +355,15 @@ fn fix1_a_mod_that_errors_in_render_or_windows_key_loses_the_controller_and_its_
         assert_eq!(r.buttons, 0, "{event}: the mod holds the controller until it fails");
         // that press was told to the mod as windows.key (its handler fails); the render handler fails on this frame
         context.frame();
-        bridge
-            .invoke(|| {
-                native_events::dispatch(&host)?;
-                native_events::render(&host)
-            })
-            .unwrap();
+        let result = bridge.invoke(|| {
+            native_events::dispatch(&host)?;
+            native_events::render(&host)
+        });
+        if event == "render" {
+            assert!(result.is_err(), "a fault of the render handler is reported, so the manager fails the mod");
+        } else {
+            result.unwrap();
+        }
         drop(context.render_legacy());
         assert!(ws::get(vm, "inventory").is_none(), "{event}: its window session ended with the error");
         let mut r = Report { buttons: bit::CROSS | bit::UP | bit::TRIANGLE, ..Default::default() };
