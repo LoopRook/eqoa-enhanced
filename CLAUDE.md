@@ -30,6 +30,40 @@ Report results in a player's terms, with what was tested and what was not.
    results arrive.
 4. Check `git status`, the branch, and `git worktree list` before touching anything.
 
+## Multi-agent rules
+
+### Shared build slot
+
+Only one agent may run cargo (check/build/test/clippy) at a time. Before any cargo command, confirm
+the lead has granted you the build slot. Release it immediately when you finish, and tell the lead
+you released it. `python tools/preflight.py --fast` needs no slot. The guard hook
+(`.claude/hooks/eqoa_guard.py`) blocks a direct cargo command while another process holds
+`~/Paseo/cargo-build.lock`, and runs `preflight --fast` before every `git commit` (it blocks a
+failing commit; `EQOA_PREFLIGHT_SKIP=<reason>` in the command is for a commit the lead says must land
+red, and the report says so). The hook binds Claude agents only; other providers' workers follow
+`Worker_Rules.md`.
+
+### Scope discipline
+
+- If asked for a report, diagnosis or read-only work, do not write code changes.
+- If a branch is parked, ignore queued messages about that branch that predate the park. Confirm
+  with the lead before resuming.
+- If an upstream PR cut needs a behaviour change, stop and ask before making it. Neutral cuts only.
+- If an API addition is not in the brief, stop and ask the lead. Small additive `eqoa/1` names that
+  an approved feature needs are the lead's call (owner, 2026-11-27); anything else needs the
+  owner's approval first.
+
+### Runtime bugs: evidence before code reading
+
+For a bug the owner saw in play, first list what would tell a code regression from a character or
+session state (does a relog fix it? another character? the build before?). Ask for those log lines or
+that check, or reproduce it with a scripted scene, before tracing code. Each hypothesis cites file:line.
+
+### Skills
+
+`/deliver` is the builder's checklist from finished code to a reported, CI-green SHA. `/lead-handoff`
+is the outgoing lead's brief and re-routing of every builder to the new lead.
+
 ## Branches and worktrees
 
 | Branch | Role | Who moves it |
@@ -107,6 +141,42 @@ section there before changing a ported system (anything under `crates/vi`, `ee`,
   logs SKIP and returns Ok proved nothing; count skips in the report.
 - Never commit game data, disc images, decrypted modules, server patches, credentials, or anything
   under `run/` or `Testing Resources/`.
+
+## Testing & CI
+
+### Definition of done for builders
+
+1. Run the relevant tests locally before committing, and `python tools/preflight.py` (full with the
+   slot, `--fast` without) before every runners' push.
+2. Every new test needs a red control: show it fails without the fix.
+3. Push the branch to the CI runners (`python tools/ci_gates.py push <branch>`).
+4. Confirm the commit's own CI run is green before reporting done. Make sure you are watching the
+   CI job for the correct commit SHA. (Small Lua-only fixes the lead marks as such skip worker CI.)
+5. Rerun the full suite after any merge with develop.
+6. Known flakes (the auction-line timing test, the macOS audio timing test, the 1 ms upstream timing
+   test): note them in the report. Do not rerun them.
+
+## Rust / CI pitfalls
+
+### Generated files and cfg gotchas
+
+- If you change doc strings, API names or function signatures, regenerate the generated files before
+  committing; CI checks them. API: `eqoa.exe mod-api --format md --out docs/modding/SUPPORT-TABLE.md`,
+  `--format json --out docs/modding/eqoa-1-surface.json`, then `python tools/eqoa1_freeze.py update`
+  (docs/DEV-TOOLS.md). Bundled mods: `python tools/update_bundled_manifest.py`.
+- Check all three builds (`cargo check` non-test, `--tests`, wasm32); a full preflight runs them.
+- Never insert code between a `#[cfg(test)]` (or any attribute) and the item it applies to.
+- New aliases and types need the wasm cfg gates that match their neighbours.
+- Tests must not depend on path case (Linux CI is case-sensitive) and must not share global state
+  across parallel threads.
+
+## Tooling
+
+### Shell editing
+
+Prefer the Edit/Write tools over sed, heredocs or inline Python for code edits. When you need a
+script, write it to a file first and do not embed backticks or nested quotes in one-liners. Use the
+same temp directory from both bash and Python.
 
 ## Where upstream's rules give way to this fork
 
