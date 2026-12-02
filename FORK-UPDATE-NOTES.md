@@ -2,7 +2,7 @@
 
 Upstream changes remain in UPDATE-NOTES.md.
 
-## Unreleased
+## 2026-12-02 · Enhanced 0.8.0
 
 ### One name for ImGui, for mod authors
 
