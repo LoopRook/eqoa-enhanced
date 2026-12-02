@@ -317,8 +317,6 @@
   "eqoa.capabilities.Capability",
   "eqoa.capabilities.Capability.children",
   "eqoa.capabilities.Capability.path",
-  "eqoa.capabilities.Capability.reason",
-  "eqoa.capabilities.Capability.revision",
   "eqoa.capabilities.Capability.status",
   "eqoa.capabilities.get",
   "eqoa.capabilities.has",

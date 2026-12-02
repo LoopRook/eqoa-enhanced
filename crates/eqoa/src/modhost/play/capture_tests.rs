@@ -101,7 +101,8 @@ fn play_records_match_declared_fields() {
             fields('group.Group', g)
             -- entity: only a member in view; power: only after the server sent that member's power
             fields('group.Member', g.members[1], 'entity power')
-            fields('raid.RaidMember', g.raid[1])
+            -- group, merc, leader, helper, assist: only a member of `eqoa.raid.get().members` carries the raid's own roles
+            fields('raid.RaidMember', g.raid[1], 'group merc leader helper assist')
             fields('group.Invite', g.invites[1])
             local ability = eqoa.abilities.list()[1]
             -- spellbook_slot: only an ability placed in the spellbook

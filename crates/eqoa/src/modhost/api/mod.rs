@@ -1313,7 +1313,7 @@ fn install_fields(lua: &Lua) {
         ("eqoa.Color", "r g b a"),
         (
             "eqoa.capabilities.Capability",
-            "path status revision reason children",
+            "path status children",
         ),
         (
             "eqoa.client.Client",

@@ -1895,8 +1895,6 @@
       "children": [
         "eqoa.capabilities.Capability.children",
         "eqoa.capabilities.Capability.path",
-        "eqoa.capabilities.Capability.reason",
-        "eqoa.capabilities.Capability.revision",
         "eqoa.capabilities.Capability.status"
       ],
       "path": "eqoa.capabilities.Capability",
@@ -1910,16 +1908,6 @@
     {
       "children": [],
       "path": "eqoa.capabilities.Capability.path",
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.capabilities.Capability.reason",
-      "status": "supported"
-    },
-    {
-      "children": [],
-      "path": "eqoa.capabilities.Capability.revision",
       "status": "supported"
     },
     {

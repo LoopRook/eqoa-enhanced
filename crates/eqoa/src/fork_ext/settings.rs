@@ -411,7 +411,7 @@ mod tests {
         super::super::testing::reset(false);
     }
     #[test]
-    fn migration_moves_legacy_options_and_binds_into_mods_and_strips_files() {
+    fn migration_moves_legacy_options_into_mods_strips_client_opt_and_leaves_keys_alone() {
         super::super::testing::reset(false);
         crate::modhost::controls::reset_in_memory(); // the mod keys in memory are the process's: start from none
         // Stage legacy files: client.opt and keys.opt
@@ -562,8 +562,8 @@ mod tests {
         crate::modhost::controls::register("eqoa_stats_box", "toggle", "b", "Toggle Stats Box");
         assert_eq!(
             crate::modhost::controls::get_key("eqoa_stats_box", "toggle"),
-            Some("j".to_string()),
-            "rebound key survives restart"
+            Some("b".to_string()),
+            "an older `key.stats_box=j` line is not moved into the mod's key: the mod's default stays"
         );
 
         // 6. Explicit user choice subsequently made must be preserved across another run, even if legacy keys reappear

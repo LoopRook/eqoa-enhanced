@@ -966,8 +966,6 @@ Every name listed here is supported; a name that is not listed is unknown (`eqoa
 | `eqoa.capabilities.Capability` |
 | `eqoa.capabilities.Capability.children` |
 | `eqoa.capabilities.Capability.path` |
-| `eqoa.capabilities.Capability.reason` |
-| `eqoa.capabilities.Capability.revision` |
 | `eqoa.capabilities.Capability.status` |
 | `eqoa.casts.Cast` |
 | `eqoa.casts.Cast.caster` |
