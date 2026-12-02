@@ -33,6 +33,9 @@ FORK_NAMES = [
     "mlua",
     r"\blua\b",
 ]
+# The one address a PR's added lines may name although it holds a fork name (`enhanced`, `looprook`): the example mods.
+# A spec lists it in "allow_urls" to say it does; only this exact text is taken out of a line before the scan.
+ALLOWED_URLS = ("https://github.com/LoopRook/eqoa-enhanced-suite",)
 GAME_DATA_DIRS = ["run/", "Testing Resources/", "Testing_Resources/"]
 GAME_DATA_EXTS = {
     ".iso", ".bin", ".cue", ".img", ".mdf", ".nrg", ".elf", ".cdi", ".pak", ".esf", ".snd", ".hex",
@@ -123,7 +126,7 @@ def _norm(text):
     return re.sub(r"\s+", "", text)
 
 
-def check_diff(diff_text, allowed_files=None, allow_names=()):
+def check_diff(diff_text, allowed_files=None, allow_names=(), allow_urls=()):
     """Return a list of error strings; empty means the diff passes."""
     errors = []
     allowed_names = {n.lower() for n in allow_names}
@@ -157,8 +160,11 @@ def check_diff(diff_text, allowed_files=None, allow_names=()):
             for s, t in h["lines"]:
                 if s != "+":
                     continue
+                scanned = t
+                for url in allow_urls:
+                    scanned = scanned.replace(url, "")
                 for p in patterns:
-                    m = p.search(t)
+                    m = p.search(scanned)
                     if m:
                         errors.append(f"{path}:{n}: refused, fork name {m.group(0)!r} in added line: {t.strip()[:100]}")
                         break
@@ -180,7 +186,7 @@ def load_spec(path):
         raise Refusal(f"cannot read spec {p}: {e}")
     if not isinstance(spec, dict):
         raise Refusal(f"spec {p}: must be a JSON object")
-    known = {"message", "allowed_files", "checkout", "patches", "commits", "allow_names"}
+    known = {"message", "allowed_files", "checkout", "patches", "commits", "allow_names", "allow_urls"}
     extra = set(spec) - known
     if extra:
         raise Refusal(f"spec {p}: unknown key(s) {sorted(extra)}")
@@ -189,6 +195,9 @@ def load_spec(path):
         raise Refusal(f"spec {p}: 'allowed_files' must be a non-empty list of paths")
     if not isinstance(spec.get("message"), str) or not spec["message"].strip():
         raise Refusal(f"spec {p}: 'message' (the commit message) is required")
+    urls = spec.get("allow_urls", [])
+    if not isinstance(urls, list) or not set(urls) <= set(ALLOWED_URLS):
+        raise Refusal(f"spec {p}: 'allow_urls' may list only {list(ALLOWED_URLS)}")
     co = spec.get("checkout")
     if co is not None and not (isinstance(co, dict) and isinstance(co.get("ref"), str)
                                and isinstance(co.get("paths"), list)):
@@ -297,7 +306,7 @@ def _stage_and_commit(wt, spec, base):
         raise Refusal("the spec produced no change")
     git(["add", "--", *changed], wt)  # by name, never `add -A`
     diff = git(["diff", "--cached", "-U0", base], wt).stdout
-    errors = check_diff(diff, allowed, spec.get("allow_names", []))
+    errors = check_diff(diff, allowed, spec.get("allow_names", []), spec.get("allow_urls", []))
     if errors:
         raise Refusal("\n".join(errors))
     git(["commit", "-q", "-m", spec["message"]], wt)
@@ -310,7 +319,7 @@ def check(root, name, base=DEFAULT_BASE, spec_path=None):
     diff = git(["diff", "-U0", f"{base}...{branch}"], root).stdout
     if not diff.strip():
         raise Refusal(f"{branch} has no change against {base}")
-    return check_diff(diff, spec.get("allowed_files"), spec.get("allow_names", []))
+    return check_diff(diff, spec.get("allowed_files"), spec.get("allow_names", []), spec.get("allow_urls", []))
 
 
 def test_command():
