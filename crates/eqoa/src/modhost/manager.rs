@@ -1650,8 +1650,7 @@ mod tests {
                 count=count+1
                 eqoa.imgui.Begin('victim')
                 eqoa.imgui.Image(texture,64,64)
-                -- a runaway handler: the instruction budget fails the mod in the middle of its window
-                if count==2 then while true do end end
+                if count==2 then error('primary-controlled') end
                 eqoa.imgui.End()
             end)
         "#);
@@ -1705,13 +1704,13 @@ mod tests {
             manager
                 .diagnostics()
                 .iter()
-                .any(|d| d.message.contains("instruction budget"))
+                .any(|d| d.message.contains("primary-controlled"))
         );
         assert!(
             manager
                 .diagnostics()
                 .iter()
-                .any(|d| d.phase == "cleanup"), // the cleanup callback of a mod that ran out of budget fails too: reported as a cleanup fault
+                .any(|d| d.message.contains("cleanup-controlled") && d.phase == "cleanup"),
             "{:?}",
             manager.diagnostics()
         );
@@ -1790,6 +1789,7 @@ mod tests {
                 SERVICES.register_callback(SERVICES.callback_type.Save,function() return {[1]=true} end)
                 SERVICES.register_callback(SERVICES.callback_type.OnEject,function() SERVICES.test_hold_health('eject');error('eject fault') end)
             end
+            if throw then SERVICES.test_hold_health('fault');error('health controlled') end
         "#;
         scripts.package("a", true, source);
         let mut manager = gpu.manager(&scripts.0, Some(config.0.clone()));
@@ -1842,7 +1842,7 @@ mod tests {
             manager.health_hidden(),
             "failed compile keeps original claim"
         );
-        fs::write(scripts.0.join("a/main.lua"), source).unwrap();
+        fs::write(scripts.0.join("a/main.lua"), crate::modhost::fixture::per_frame_main(source)).unwrap();
         manager.queue(Command::Enable("a".into(), false));
         gpu.begin();
         manager.frame(ready);
@@ -1882,16 +1882,14 @@ mod tests {
         gpu.render();
         manager.after_render();
         assert!(manager.health_hidden());
+        // the mod's own code throws in its frame, and its cleanup callback throws too
+        lua(&manager, "a").globals().set("throw", true).unwrap();
         lua(&manager, "a")
             .globals()
             .set("cleanup_throw", true)
             .unwrap();
         gpu.begin();
         manager.frame(ready);
-        // the mod fails in its frame (what a fault of its own does), and its cleanup callback throws too
-        let mut entry = manager.entries.remove(0);
-        manager.fail(&mut entry, "frame", "health controlled".into(), true);
-        manager.entries.insert(0, entry);
         gpu.render();
         manager.after_render();
         assert!(!manager.health_hidden());

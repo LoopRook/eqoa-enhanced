@@ -813,6 +813,11 @@ fn deliver_data(
                 let vm = shared.borrow().vm;
                 crate::modhost::ui::input::escape_drop_vm(vm);
             }
+            // An error that escapes a mod's drawing code fails the mod, as an error in its entry does: the manager
+            // retires it, and with it every claim it held (the game's hidden HUD parts come back).
+            if e.name == "render" {
+                return Err(err);
+            }
         }
     }
     Ok(())

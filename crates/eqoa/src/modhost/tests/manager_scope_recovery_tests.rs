@@ -59,13 +59,10 @@ fn host_recovery_caught_error_keeps_addon_running_and_warns_once() {
         .set("real_error", true)
         .unwrap();
     gpu.frame(&mut manager);
-    // an error that escapes a mod's frame code (its render handler) is the handler's: the mod keeps running and the
-    // error is a diagnostic of the mod (a mod's entry runs once; an error there is fatal, below)
-    assert_eq!(manager.entries[0].status, Status::Enabled, "{:?}", manager.diagnostics());
-    assert!(
-        manager.diagnostics().iter().any(|d| d.message.contains("uncaught real error")),
-        "the escaping error is reported: {:?}",
-        manager.diagnostics()
+    assert_eq!(
+        manager.entries[0].status,
+        Status::Failed,
+        "an escaping Lua error must remain fatal"
     );
 }
 
@@ -191,4 +188,36 @@ fn failed_option_saves_reach_manager_and_error_log_without_changing_switch() {
     manager.shutdown();
     crate::modhost::ui::toggles::set_storage_root(None);
     crate::settings::testing::reset(false);
+}
+
+/// A mod hides the game's health bar and then throws in its render handler: it fails, and the game's bar is the game's
+/// again (every claim the mod held goes with it). Control: while the mod runs without a fault the bar stays hidden.
+#[test]
+fn a_mod_whose_render_handler_throws_gives_the_games_health_bar_back() {
+    let Some(mut gpu) = Gpu::new() else {
+        return;
+    };
+    let root = Scratch::new();
+    root.package("hider", true, "eqoa.events.on('render', function() if not held then held = true; SERVICES.test_hold_health('hider') end; if boom then error('render fault') end end)");
+    let mut manager = gpu.manager(&root.0, None);
+    let ready = Snapshot {
+        in_game: true,
+        health: crate::modhost::ui::claims::HealthSnapshot::new(true, 0, 100),
+        ..Default::default()
+    };
+    let mut frame = |manager: &mut Manager| {
+        gpu.begin();
+        manager.frame(ready);
+        gpu.render();
+        manager.after_render();
+    };
+    for _ in 0..3 {
+        frame(&mut manager);
+    }
+    assert_eq!(manager.entries[0].status, Status::Enabled, "{:?}", manager.diagnostics());
+    assert!(manager.health_hidden(), "control: the running mod holds the health bar hidden: {:?}", manager.diagnostics());
+    lua(&manager, "hider").globals().set("boom", true).unwrap();
+    frame(&mut manager);
+    assert_eq!(manager.entries[0].status, Status::Failed);
+    assert!(!manager.health_hidden(), "the failed mod's claim is gone: the game's health bar is back");
 }
