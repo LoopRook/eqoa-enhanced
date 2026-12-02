@@ -160,10 +160,10 @@ local function draw_prompt(t, d)
     end
     local dw = ui.GetDisplaySize()
     if dw <= 0 then return end
-    ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 64, ImGuiCond.FirstUseEver)
-    ui.SetNextWindowSize(PROMPT_W, 0, ImGuiCond.Always)
+    ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 64, eqoa.imgui.Cond.FirstUseEver)
+    ui.SetNextWindowSize(PROMPT_W, 0, eqoa.imgui.Cond.Always)
     if ui.Begin("Request##eqoa_trade_prompt", nil,
-        ImGuiWindowFlags.NoCollapse + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.AlwaysAutoResize) then
+        eqoa.imgui.WindowFlags.NoCollapse + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.AlwaysAutoResize) then
         if trade_req then
             ui.TextWrapped(short(t.partner.name, 24) .. " wants to trade with you.")
             ui.TextDisabled(string.format("Refused automatically in %d s", seconds(t.seconds_remaining)))
@@ -216,12 +216,12 @@ local function draw_trade(t)
     end
     local dw, dh = ui.GetDisplaySize()
     if dw <= 0 then return end
-    ui.SetNextWindowPos(math.max(0, (dw - WIN_W) * 0.5), math.max(0, dh * 0.2), ImGuiCond.FirstUseEver)
-    ui.SetNextWindowSize(WIN_W, 0, ImGuiCond.Always)
+    ui.SetNextWindowPos(math.max(0, (dw - WIN_W) * 0.5), math.max(0, dh * 0.2), eqoa.imgui.Cond.FirstUseEver)
+    ui.SetNextWindowSize(WIN_W, 0, eqoa.imgui.Cond.Always)
     local title = (t.kind == "duel" and "Duel wager with " or "Trade with ") .. short(t.partner.name, 20)
     local typing_now = T.force_typing == true
     if ui.Begin(title .. "##eqoa_trade_window", nil,
-        ImGuiWindowFlags.NoCollapse + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.AlwaysAutoResize) then
+        eqoa.imgui.WindowFlags.NoCollapse + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.AlwaysAutoResize) then
         -- the player's side
         ui.Text("You offer" .. (t.mine.accepted and "  (accepted)" or ""))
         if #t.mine.items == 0 then ui.TextDisabled("  nothing yet") end
@@ -266,7 +266,7 @@ local function draw_trade(t)
         -- the bags: Offer (left-click) offers one, All the whole stack; a right-click on a row offers one too. All of
         -- these are this window's own, so the window in front takes the click wherever other mod windows overlap
         ui.Text("Your items (right-click a row, or Offer)")
-        if ui.BeginChild("##bags", 0, 110, ImGuiChildFlags.Border) then
+        if ui.BeginChild("##bags", 0, 110, eqoa.imgui.ChildFlags.Border) then
             local shown_rows = 0
             for _, b in ipairs(t.bags or {}) do
                 if b.can_offer then
@@ -311,10 +311,10 @@ local function draw_notice()
     end
     local dw = ui.GetDisplaySize()
     if dw <= 0 then return end
-    ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 24, ImGuiCond.FirstUseEver)
-    ui.SetNextWindowSize(PROMPT_W, 0, ImGuiCond.Always)
+    ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 24, eqoa.imgui.Cond.FirstUseEver)
+    ui.SetNextWindowSize(PROMPT_W, 0, eqoa.imgui.Cond.Always)
     if ui.Begin("Trade##eqoa_trade_notice", nil,
-        ImGuiWindowFlags.NoCollapse + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.AlwaysAutoResize) then
+        eqoa.imgui.WindowFlags.NoCollapse + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.AlwaysAutoResize) then
         ui.TextWrapped(S.notice.text)
     end
     ui.End()

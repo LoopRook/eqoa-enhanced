@@ -820,7 +820,7 @@ fn a_save_followed_by_the_same_mods_toggle_keeps_both_on_disk() {
 }
 
 /// A mod like the chat: it keeps its window's size in a `local` of its entry, hands it to the manager with `on_save` and
-/// takes it back with `on_load`, and runs its entry once (`entryMode: once`).
+/// takes it back with `on_load`, and runs its entry once.
 fn once_mod(scripts: &Scratch, id: &str, source: &str) {
     let root = scripts.0.join(id);
     fs::create_dir_all(&root).unwrap();
@@ -828,8 +828,8 @@ fn once_mod(scripts: &Scratch, id: &str, source: &str) {
     fs::write(
         root.join("mod.json"),
         serde_json::to_vec(&serde_json::json!({
-            "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1", "id": id, "name": id, "entry": "main.lua",
-            "entryMode": "once", "enabled": true, "capabilities": ["eqoa.events.on"]
+            "schema_version": 1, "api": "eqoa/1", "id": id, "name": id, "entry": "main.lua",
+            "enabled": true, "capabilities": ["eqoa.events.on"]
         }))
         .unwrap(),
     )

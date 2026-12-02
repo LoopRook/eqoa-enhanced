@@ -8,7 +8,6 @@
 
   (a) the fork footprint (`check_fork_footprint.py --base <reviewed_base>`)
   (b) the bundled mods' manifest (`update_bundled_manifest.py --check`)
-  (c) the API tiers (`api_tiers.py --check`)
   (d) the names a host or pull-request line may not use (a Python copy of the seam-name tests, read from their words)
   (e) every test a workflow names (a filter, a `--skip`) exists in `crates/`
   (g) the shared mod documentation names no build (`check_shared_docs.py`)
@@ -312,10 +311,6 @@ def step_manifest() -> tuple[bool, str]:
     return run([PY, "-X", "utf8", "tools/update_bundled_manifest.py", "--check"])
 
 
-def step_tiers() -> tuple[bool, str]:
-    return run([PY, "-X", "utf8", "tools/api_tiers.py", "--check"])
-
-
 def step_shared_docs() -> tuple[bool, str]:
     return run([PY, "-X", "utf8", "tools/check_shared_docs.py"])
 
@@ -361,7 +356,6 @@ def step_cargo(args: list[str]) -> "callable":
 FAST_STEPS = [
     ("a footprint", step_footprint),
     ("b bundled manifest", step_manifest),
-    ("c api tiers", step_tiers),
     ("d fork names", step_names),
     ("e workflow test paths", step_workflow_tests),
     ("g shared docs", step_shared_docs),

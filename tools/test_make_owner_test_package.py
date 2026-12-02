@@ -503,7 +503,7 @@ class TestMakeOwnerTestPackage(unittest.TestCase):
         (config / "state.txt").write_text("state one\n", encoding="utf-8")
         (config / "session-first.eqrec").write_bytes(b"a recording")
         (config / "addons").mkdir()
-        (config / "addons" / "addons_error.log").write_text("mod broke\n", encoding="utf-8")
+        (config / "addons" / "mods_error.log").write_text("mod broke\n", encoding="utf-8")
 
         self._run_archive()
         (config / "eqoa.log").write_text("run two\n", encoding="utf-8")
@@ -518,7 +518,7 @@ class TestMakeOwnerTestPackage(unittest.TestCase):
             for r in runs if (r / "config" / "eqoa.log").exists()
         )
         self.assertEqual(texts, ["run one\n", "run two\n"])
-        self.assertTrue(any((r / "config" / "addons" / "addons_error.log").is_file() for r in runs))
+        self.assertTrue(any((r / "config" / "addons" / "mods_error.log").is_file() for r in runs))
         self.assertTrue(any((r / "config" / "state.txt").is_file() for r in runs))
         self.assertTrue(any((r / "config" / "session-first.eqrec").is_file() for r in runs))
         # credentials stay where they were and are never copied

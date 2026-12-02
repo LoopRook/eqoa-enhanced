@@ -104,7 +104,7 @@ local function record(e, frame)
 end
 local function save(force)
     if protected or not ready or merge_job or (not force and revision == saved_revision) then return end
-    local request, err = eqoa.files.save_json_async("journal.json", records)
+    local request, err = eqoa.files.save_json("journal.json", records)
     if request then saving = {id=request, revision=revision};first_dirty=nil else notify((force and "Export: " or "Journal save: ") .. (err and err.message or "snapshot unavailable")) end
     return request
 end

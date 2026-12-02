@@ -79,8 +79,8 @@ fn play_records_match_declared_fields() {
             fields('player.Vital', p.hp)
             fields('player.Vital', p.power)
             fields('player.Attributes', p.attributes)
-            fields('player.SevenStats', p.attributes.base)
-            fields('player.SevenStats', p.attributes.total)
+            fields('player.BaseStats', p.attributes.base)
+            fields('player.BaseStats', p.attributes.total)
             fields('player.Resists', p.resists)
             local stats = eqoa.player.stats()
             -- figures: only once the server has sent the Stat Window's figures
@@ -101,7 +101,8 @@ fn play_records_match_declared_fields() {
             fields('group.Group', g)
             -- entity: only a member in view; power: only after the server sent that member's power
             fields('group.Member', g.members[1], 'entity power')
-            fields('group.RaidMember', g.raid[1])
+            -- group, merc, leader, helper, assist: only a member of `eqoa.raid.get().members` carries the raid's own roles
+            fields('raid.RaidMember', g.raid[1], 'group merc leader helper assist')
             fields('group.Invite', g.invites[1])
             local ability = eqoa.abilities.list()[1]
             -- spellbook_slot: only an ability placed in the spellbook
@@ -131,7 +132,7 @@ fn play_records_match_declared_fields() {
             fields('quests.Quest', eqoa.quests.list()[1])
             -- active: only while a window is focused
             fields('windows.Windows', eqoa.windows.get(), 'active')
-            fields('combat.Counters', eqoa.combat.get_counters())
+            fields('combat.Counters', eqoa.combat.counters())
             fields('hud.Frame', eqoa.hud.frame())
             local layout = eqoa.hud.layout()
             -- the other pieces: each only while the game draws it
@@ -150,10 +151,9 @@ fn play_records_match_declared_fields() {
             fields('map.Waypoint', map.waypoint, 'label owner')
             -- level_min/level_max: only a camp; label: only a community or waypoint mark; step: only a quest mark
             fields('map.Marker', eqoa.map.markers(map.world_id)[1], 'level_min level_max label step')
-            local _, err = eqoa.actions.move()
+            local _, err = eqoa.actions.status(1)
             fields('Error', err)
-            -- reason: only a capability described with one
-            fields('capabilities.Capability', eqoa.capabilities.get('eqoa.api'), 'reason')
+            fields('capabilities.Capability', eqoa.capabilities.get('eqoa.api'))
         "#).unwrap();
     });
 }
@@ -881,7 +881,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     }
     p.mode = 13;
     eprintln!(
-        "PERF zero-addons menu_frame_us={:.3} allocs/menu_frame={:.1} bytes/menu_frame={:.1}",
+        "PERF zero-mods menu_frame_us={:.3} allocs/menu_frame={:.1} bytes/menu_frame={:.1}",
         menu_time.as_secs_f64() * 1e6 / 300.,
         menu_allocs as f64 / 300.,
         menu_bytes as f64 / 300.
@@ -903,7 +903,7 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
         }
     });
     eprintln!(
-        "PERF zero-addons frame_us={:.3} allocs/frame={:.1} bytes/frame={:.1}; event_us={:.3} allocs/event={:.1} bytes/event={:.1}; chat_us={:.3} allocs/chat={:.1} bytes/chat={:.1}",
+        "PERF zero-mods frame_us={:.3} allocs/frame={:.1} bytes/frame={:.1}; event_us={:.3} allocs/event={:.1} bytes/event={:.1}; chat_us={:.3} allocs/chat={:.1} bytes/chat={:.1}",
         frame_time.as_secs_f64() * 1e6 / 300.,
         frame_allocs as f64 / 300.,
         frame_bytes as f64 / 300.,
@@ -929,17 +929,17 @@ fn performance_busy_world_zero_addons_frame_and_packet_allocation_bound() {
     crate::modhost::controls::reset_in_memory();
     input::set_modifiers((false, false, false));
     eprintln!(
-        "PERF zero-addons key_us={:.3} allocs/key={:.1} bytes/key={:.1}",
+        "PERF zero-mods key_us={:.3} allocs/key={:.1} bytes/key={:.1}",
         key_time.as_secs_f64() * 1e6 / 1200.,
         key_allocs as f64 / 1200.,
         key_bytes as f64 / 1200.
     );
-    assert_eq!(key_allocs, 0, "zero-addon key allocations");
-    assert_eq!(menu_allocs, 0, "zero-addon menu allocations");
-    assert_eq!(box_allocs, 0, "zero-addon request box allocations");
-    assert_eq!(frame_allocs, 0, "zero-addon frame allocations");
-    assert_eq!(event_allocs, 0, "zero-addon entity packet allocations");
-    assert_eq!(chat_allocs, 0, "zero-addon chat allocations");
+    assert_eq!(key_allocs, 0, "zero-mod key allocations");
+    assert_eq!(menu_allocs, 0, "zero-mod menu allocations");
+    assert_eq!(box_allocs, 0, "zero-mod request box allocations");
+    assert_eq!(frame_allocs, 0, "zero-mod frame allocations");
+    assert_eq!(event_allocs, 0, "zero-mod entity packet allocations");
+    assert_eq!(chat_allocs, 0, "zero-mod chat allocations");
     assert_eq!(
         super::capture::take_view_builds(),
         0,
@@ -1721,7 +1721,6 @@ fn player_numeric_hp_uses_native_gauge_byte_not_exact_stat_ratio() {
     begin_iteration(&mut p, false);
     let host = Host::new().unwrap();
     native::session(&host.lua).borrow_mut().addon = "eqoa_hud_numbers".into();
-    native_events::bus(&host.lua).borrow_mut().once_mode = true;
     host.execute(include_str!("../../../../../bundled-mods/eqoa_hud_numbers/main.lua"))
     .unwrap();
     hud_layer::clear_all();
@@ -1765,7 +1764,6 @@ fn tot_mod_follows_the_targets_native_channels_including_the_player() {
     options::reset_in_memory();
     let host = Host::new().unwrap();
     native::session(&host.lua).borrow_mut().addon = "eqoa_target_of_target".into();
-    native_events::bus(&host.lua).borrow_mut().once_mode = true;
     host.execute(include_str!("../../../../../bundled-mods/eqoa_target_of_target/main.lua"))
     .unwrap();
     let render = |p: &mut Play| {
@@ -2242,7 +2240,7 @@ fn non_item_chat_command_windows_weapon_sets_and_spellbook() {
     host.execute(
         r#"
         -- Verify capabilities & non-yet reasons
-        local cam = eqoa.capabilities.get("eqoa.actions.camera")
+        local cam = eqoa.capabilities.get("eqoa.actions.set_camera")
         assert(cam and cam.status == "supported")
         local drop_q = eqoa.capabilities.get("eqoa.actions.drop_quest")
         assert(drop_q and drop_q.status == "supported") -- it asks the player first
@@ -2274,14 +2272,14 @@ fn non_item_chat_command_windows_weapon_sets_and_spellbook() {
     };
 
     // Synthetic report guard via chat and command -> refused permission_denied
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.chat('/bug fake') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.batch({{kind='chat', text='/bug fake'}}) end");
     host.execute("assert(last_req == nil and last_err.code == 'permission_denied')").unwrap();
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.chat('/tell Alice #bug') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.batch({{kind='chat', text='/tell Alice #bug'}}) end");
     host.execute("assert(last_req == nil and last_err.code == 'permission_denied')").unwrap();
     run_lua(&mut p, "next_fn = function() return eqoa.actions.command('bug') end");
     host.execute("assert(last_req == nil and last_err.code == 'permission_denied')").unwrap();
     let sends_before = p.session.sends_lost;
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.chat('/say hello world') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.batch({{kind='chat', text='/say hello world'}}) end");
     assert!(p.session.sends_lost > sends_before);
 
     // open_window("summary") opens mode 12, then refuses second window while mode != 0
@@ -2294,10 +2292,10 @@ fn non_item_chat_command_windows_weapon_sets_and_spellbook() {
     assert_eq!(p.mode, 5);
     p.mode = 0;
 
-    // weapon_set(1) selects set 0; prepare_weapon_set without equipped weapon refuses
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.weapon_set(1) end");
+    // use_weapon_set(1) selects set 0; save_weapon_set without equipped weapon refuses
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.use_weapon_set(1) end");
     assert_eq!(p.hud_menus.menus[3].sel, 0);
-    run_lua(&mut p, "next_fn = function() return eqoa.actions.prepare_weapon_set(1, 'Main') end");
+    run_lua(&mut p, "next_fn = function() return eqoa.actions.save_weapon_set(1, 'Main') end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
 
     // assign_ability, unmemorize_ability, unmemorize_all, arrange_ability -> server replies
@@ -2602,7 +2600,7 @@ fn addon_input_and_render_continue_over_map_but_not_chat_or_search() {
     p.map.open = true;
     assert!(
         crate::modhost::is_plain_play(Some(&mut p)),
-        "open map permits addon key/text route"
+        "open map permits mod key/text route"
     );
     assert!(p.map.open, "eligibility must not close native map");
     p.search.open = true;
@@ -2611,13 +2609,12 @@ fn addon_input_and_render_continue_over_map_but_not_chat_or_search() {
     p.mode = 2;
     assert!(
         !crate::modhost::is_plain_play(Some(&mut p)),
-        "chat mode blocks addon input"
+        "chat mode blocks mod input"
     );
     p.mode = 0;
     let h = Host::new().unwrap();
     let view = p.native_view(None);
     CORE.with(|c| c.borrow_mut().publish(view));
-    native_events::bus(&h.lua).borrow_mut().once_mode = true;
     h.execute("rendered=0;assert(eqoa.events.on('render',function() rendered=rendered+1 end));assert(eqoa.input.capture_text(true))").unwrap();
     native_events::render(&h).unwrap();
     h.execute("assert(rendered==1);assert(eqoa.input.capture_text(false))")
@@ -2759,7 +2756,7 @@ fn play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
     let walker = Play::ui_walker();
     crate::modhost::api::core::manager_demand(false);
     crate::modhost::api::core::fixture_demand(false);
-    assert!(!crate::modhost::api::core::capture_requested(), "no addon wants the capture");
+    assert!(!crate::modhost::api::core::capture_requested(), "no mod wants the capture");
     let me = walker.cam.walk.phys.position;
     for i in 0..200u32 {
         let a = i as f32 * 2.4;
@@ -2782,7 +2779,7 @@ fn play_phase_hooks_do_nothing_when_no_addon_is_enabled() {
         for _ in 0..n {
             f();
         }
-        eprintln!("R4P play hook (addons off) {label}: {:.4} ms/frame", t.elapsed().as_secs_f64() * 1e3 / n as f64);
+        eprintln!("R4P play hook (mods off) {label}: {:.4} ms/frame", t.elapsed().as_secs_f64() * 1e3 / n as f64);
     };
     time("host_snapshot", &mut || {
         let s = p.host_snapshot(Some(&walker));
@@ -3574,7 +3571,7 @@ fn ui_fixture_projects_native_state_and_invalidates_cached_values() {
     assert!(!p.host_snapshot(None).in_game);
 }
 
-/// The weapon-set action (`eqoa.actions.weapon_set`, spec section 8) sends what the game's own switch sends, through the
+/// The weapon-set action (`eqoa.actions.use_weapon_set`, spec section 8) sends what the game's own switch sends, through the
 /// broker, and refuses as the spec says. (This was `eqoa.WeaponSets.Use` before the reshape; the same assertions.)
 /// Negative controls: a set the server has not filled, a window up, a server without weapon sets and a number outside
 /// 1..5 each send nothing.
@@ -3621,7 +3618,7 @@ fn weapon_set_action_sends_what_the_games_own_switch_sends() {
     };
 
     // set 2 (the game's slot 1): the bytes and the menu's selection are the native switch's
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(2) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(2) end");
     assert_eq!(addon.session.record, native.session.record);
     assert_eq!(addon.session.record.as_ref().unwrap()[0].1, [0x22, 0, 1]);
     assert_eq!(addon.hud_menus.menus[3].sel, 1);
@@ -3632,27 +3629,27 @@ fn weapon_set_action_sends_what_the_games_own_switch_sends() {
     let sends = addon.session.record.as_ref().unwrap().len();
     // numbers outside 1..5 are refused before anything is sent
     for n in ["0", "6", "-1"] {
-        run_lua(&mut addon, &format!("next_fn = function() return eqoa.actions.weapon_set({n}) end"));
+        run_lua(&mut addon, &format!("next_fn = function() return eqoa.actions.use_weapon_set({n}) end"));
         host.execute("assert(last_req == nil and (last_err.code == 'invalid_argument' or last_err.code == 'out_of_range'), last_err and last_err.code)").unwrap();
     }
     // a set the server has not filled: not_ready, nothing sent
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(3) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(3) end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
     // a game window up: not_ready
     addon.mode = 34;
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(2) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(2) end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'not_ready')").unwrap();
     addon.mode = 38;
     // bare hands, by number and by name
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(5) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(5) end");
     host.execute("assert(results[#results].ok == true)").unwrap();
     assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 1);
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set('bare_hands') end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set('bare_hands') end");
     host.execute("assert(results[#results].ok == true)").unwrap();
     assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 2);
     // a server without weapon sets: unsupported
     addon.gear.on = false;
-    run_lua(&mut addon, "next_fn = function() return eqoa.actions.weapon_set(5) end");
+    run_lua(&mut addon, "next_fn = function() return eqoa.actions.use_weapon_set(5) end");
     host.execute("assert(results[#results].ok == false and results[#results].code == 'unsupported')").unwrap();
     assert_eq!(addon.session.record.as_ref().unwrap().len(), sends + 2, "nothing sent");
     CORE.with(|c| c.borrow_mut().view.in_world = false);

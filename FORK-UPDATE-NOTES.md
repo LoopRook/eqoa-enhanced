@@ -4,6 +4,50 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 ## Unreleased
 
+### One name for ImGui, for mod authors
+
+- **ImGui is `eqoa.imgui` only.** The global `ImGui` is gone, and the bare globals `ImGuiWindowFlags` and `ImGuiCond` are now
+  `eqoa.imgui.WindowFlags` and `eqoa.imgui.Cond`; the other enum globals moved the same way (`ImGuiCol` is `eqoa.imgui.Col`; the input-text, child, tree-node, tab-bar, tab-item and hovered flags are `eqoa.imgui.InputTextFlags`, `ChildFlags`, `TreeNodeFlags`, `TabBarFlags`, `TabItemFlags` and `HoveredFlags`), `ImVec2.new` and `ImVec4.new` are `eqoa.imgui.vec2` and `eqoa.imgui.vec4`, and a draw list's methods are listed as `eqoa.imgui.DrawList.<Name>`. The mods
+  that ship with the client are updated; a mod of your own: replace `ImGui.` with `eqoa.imgui.` (or `local ui = eqoa.imgui`).
+
+### The manifest, for mod authors
+
+- **`mod.json` has three changes; update your mod's manifest.** `schemaVersion` is now `schema_version`; the `runtime` key is gone
+  (every mod is Lua); the `entryMode` key is gone (a mod's entry always runs once: register handlers and draw in a `render`
+  handler, as the reference says). A manifest that still has one of the old keys is refused with a line in Mods & Addons saying
+  what to do. The file must be named `mod.json`: `manifest.json` is no longer read. All the mods that ship with the client are
+  updated; a mod of yours that has `"entryMode": "once"` only has to delete the line.
+- Error texts say "mod" where they said "addon", and no longer say "spike"; the diagnostic log of the mods folder is
+  `mods_error.log` (it was `addons_error.log`), and a mod's lines in `eqoa.log` start with `mod <id>:` (they started with `addon <id>:`).
+
+### What starts fresh, for players
+
+- **Files an earlier client wrote for the mods are not read any more; they start fresh.** If you last played a build from
+  before the profiles, or any build that wrote the older version key, then after this update: which mods you had turned on
+  (`state.json`), your mod profiles (their saved mod settings and window layout) and which profile each character uses
+  start fresh, as on a new install: every mod starts as its own manifest says (the mods that ship with the client that
+  are on by default are on, and so is a mod of yours that says `"enabled": true`; any other is off until you turn it on in
+  Mods & Addons), and your settings come back as you set them. Settings a mod
+  saved in the older per-mod files are not imported into the Default profile, and the window layout file of the older
+  client (`imgui.ini`) is not either.
+- **Mod key bindings kept in the game's own `keys.opt` are not moved to `mod-keys.opt` any more** (the Map Search keys of
+  the older builds): bind them again in Controls. A key you saved for a mod stays exactly as saved: the client no longer
+  moves a saved F10 or F4 back to a default.
+- Nothing you saved under the present version key is touched.
+
+### Capability record and statuses simplified, for mod authors
+
+- **A `Capability` is `{path, status, children}`.** `round` and the per-name `revision` are removed (use `eqoa.revision` for the
+  API as a whole), and so is `reason`. `status` is `"supported"` or `"unknown"`: a name this client does not have has no row, and
+  `capabilities.get` says `unknown` for it. The statuses `partial`, `not_yet` and `unsupported` are no longer capability statuses
+  (`unsupported` and `not_yet` stay as error codes of a call). No mod that shipped with the client read the removed fields.
+- **Names that were listed only to say they are absent are gone:** `eqoa.actions.move`, `look`, `buttons`, `eqoa.map.images`,
+  `eqoa.map.load_image`, `eqoa.fonts.game`, `eqoa.textures.formats.png/.rgba/.jpeg`, `ffi`, the 19 ImGui names that were refused,
+  and the record fields `Error.retry_after`, `ChatMessage.channel_code/outgoing`, `HotbarSlot.command/icon`,
+  `SurfaceInfo.source_format` and `BatchResult.detail` (with the batch events' `detail`). No alias.
+- **The proven/provisional tiers are gone** (`PROVISIONAL.md`, `eqoa-1-tiers.json`, `eqoa-1-corrections.json`): every name has one status.
+- The support table lists names only; manifest capabilities (`eqoa.map.waypoint`, `eqoa.actions.chat`: names a mod lists in `mod.json`, with nothing to call) have their own section.
+
 ### Chat history and the Stats Box action, for mod authors
 
 - **`eqoa.ChatHistory()` is retired; listen to the `chat.history_scroll` event.** The event is the host's now (the same in
@@ -18,9 +62,30 @@ Upstream changes remain in UPDATE-NOTES.md.
 
 - **`eqoa.WeaponSets` is gone; there is `eqoa.weapon_sets.get()` instead.** It returns `{selected, sets}`, `sets` the five
   slots (four saved sets and bare hands) as `{index, name, ui_icon, badge, empty}`, counted from 1; it answers
-  `unsupported` on a server with no weapon sets. Switching is `eqoa.actions.weapon_set(set)` (1 to 5, or `"bare_hands"`).
+  `unsupported` on a server with no weapon sets. Switching is `eqoa.actions.use_weapon_set(set)` (1 to 5, or `"bare_hands"`).
   The old CamelCase calls (`IsAvailable`, `GetCount`, `GetSelected`, `GetIcon`, `GetBadge`, `GetName`, `IsEmpty`, `Use`,
   counted from 0) have no alias. No mod that shipped with the client used them.
+
+### Renamed and removed names, for mod authors
+
+One block for the clean-up of `eqoa/1` before it is offered upstream. Nothing keeps the old names: a mod that calls one
+gets `unknown_symbol` and must change the call. The bundled mods are already changed.
+
+- **Renamed functions:** `eqoa.actions.weapon_set` is `eqoa.actions.use_weapon_set`; `eqoa.actions.prepare_weapon_set` is
+  `eqoa.actions.save_weapon_set`; `eqoa.actions.camera` is `eqoa.actions.set_camera`; `eqoa.chat.get_channel` is
+  `eqoa.chat.channel`; `eqoa.combat.get_counters` is `eqoa.combat.counters`; `eqoa.windows.get_window` is
+  `eqoa.windows.window`; `eqoa.files.save_json_async` is `eqoa.files.save_json`; `eqoa.input.minimap_wheel` is
+  `eqoa.map.zoom_minimap`. The capability names in `mod.json` follow (`eqoa.actions.use_weapon_set`, and so on). A batch
+  step of the weapon-set action is `{kind = "use_weapon_set"}`, and an `action.result` for the camera has `kind = "set_camera"`.
+- **Renamed fields:** `eqoa.windows.get().native_mode` is `game_mode`; `StartEntry.native` is `game`.
+- **Renamed types:** `SevenStats` is `BaseStats`; `ReadyCheckData` is `ReadyCheck`; `LootRollData` is `LootRolls`; the
+  link of a `chat_entry` session is `EntryLink` (the link of a received line stays `ChatLink`); `eqoa.group.get().raid`
+  rows are `eqoa.raid.RaidMember` (their `group`, `merc`, `leader`, `helper` and `assist` are nil there).
+- **Removed:** `eqoa.actions.target_target` (use `assist`, the same action), `eqoa.actions.chat(text)` (use `chat_line` or
+  `command`; a batch `{kind = "chat"}` step stays), `eqoa.windows.open("summary")` (use `eqoa.actions.open_window("summary")`),
+  `eqoa.gems` (a mod that wants the table carries it), `eqoa.math.is_bit_zero` (use `bit.band(v, m) == 0`) and the event
+  `hud.piece_requested` (nothing listened to it; the game's Stat Window key and `/stats` do nothing while a mod holds the
+  window, as before).
 
 ### FrontiersForge UIs and add-ons retired
 

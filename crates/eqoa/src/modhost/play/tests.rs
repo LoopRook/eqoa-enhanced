@@ -755,7 +755,7 @@
         );
         assert!(
             p.host_snapshot(None).start_menu,
-            "the full-screen map must pause addons like a menu"
+            "the full-screen map must pause mods like a menu"
         );
         p.map.open = false;
 
@@ -823,7 +823,7 @@
             let snap = p.host_snapshot(None);
             assert!(
                 snap.start_menu,
-                "mode {mode} ({name}) must report start_menu == true so addons pause"
+                "mode {mode} ({name}) must report start_menu == true so mods pause"
             );
             assert_eq!(
                 snap.ui_mode, expected_ui_mode,
@@ -972,7 +972,7 @@
         // In mode 33 with chat claimed, the minimap stays up too.
         assert!(
             p.minimap_up(),
-            "minimap must stay up in mode 33 when chat window is claimed by an addon"
+            "minimap must stay up in mode 33 when chat window is claimed by a mod"
         );
 
         // Negative controls:

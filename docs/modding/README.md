@@ -1,6 +1,6 @@
 # Modding the client
 
-The client runs native Lua mods through the `eqoa` API (`eqoa/1`). Start here.
+The client runs Lua mods through the `eqoa` API (`eqoa/1`). Start here.
 
 | Page | Read it for |
 |---|---|
@@ -16,6 +16,4 @@ a test keeps it, the reference and the examples in step with the code. If a page
 ever disagree, the client's own answer wins: ask it with `eqoa.capabilities.get(path)`.
 
 `eqoa/1` is a stable candidate; final when the upstream client takes it. The guard is on and no breaking
-changes are expected. From the final freeze it only grows ([VERSIONING.md](VERSIONING.md)). Names that no
-published mod uses yet are marked provisional ([PROVISIONAL.md](PROVISIONAL.md)): they may still be
-corrected after the freeze, with an entry in the update notes.
+changes are expected. From the final freeze it only grows ([VERSIONING.md](VERSIONING.md)).

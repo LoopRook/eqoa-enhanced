@@ -745,8 +745,8 @@ function draw(e)
     state.rect, state.area = rect, area
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    ui.Begin("eqoa_world_map_layer", nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoMove
-        + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs)
+    ui.Begin("eqoa_world_map_layer", nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoMove
+        + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs)
     -- the window is the map's whatever else happens this frame: clicks on it never reach the game. Claimed inside the
     -- ImGui window being built, which is what puts it in the window order (the front one is the one that is clicked).
     eqoa.input.claim_pointer({ x = rect.x, y = rect.y, width = rect.w, height = rect.h })
@@ -813,7 +813,7 @@ function draw(e)
     state.line_h = lh
     local function tw(value) return (ui.CalcTextSize(value)) end
     local dl = ui.GetWindowDrawList()
-    local V = ImVec2.new
+    local V = eqoa.imgui.vec2
     -- a press that took the title strip, the grip or the map, followed to its release
     local d = state.drag
     if d then

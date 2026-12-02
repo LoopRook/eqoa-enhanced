@@ -670,7 +670,7 @@ function T.draw(g)
             or (g.pad_on and T.pad_list and T.scroll + i == T.pad_row)
         if hot then fill(x + 2, ry, w - 4, ROW, c.menu_hl) end
         if e.texture then
-            g.dl:AddImage(e.texture, g.at(x + 4, ry + 1), g.at(x + 19, ry + 16), ImVec2.new(0, 0), ImVec2.new(1, 1),
+            g.dl:AddImage(e.texture, g.at(x + 4, ry + 1), g.at(x + 19, ry + 16), eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(1, 1),
                 cannot and c.dim_icon or c.white)
         end
         local right = mode == "merchant" and (e.price and B.tunar(e.price) or "?") or ((it.quantity or 1) > 1 and ("x" .. it.quantity) or "")

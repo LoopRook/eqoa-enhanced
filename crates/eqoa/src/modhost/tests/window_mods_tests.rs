@@ -4,7 +4,7 @@
 use crate::modhost::api::broker as action_broker;
 use crate::modhost::ui::imgui::Bridge;
 use crate::modhost::api::confirm;
-use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+use crate::modhost::vm::discovery::DiscoveredAddon;
 use crate::modhost::vm::host::Host;
 use crate::modhost::api::core::{CORE, Core};
 use crate::modhost::api::events as native_events;
@@ -34,7 +34,6 @@ pub(in crate::modhost) fn addon(id: &str) -> DiscoveredAddon {
         module_dirs: std::iter::once(root(id)).chain(root(id).join("modules").canonicalize().ok()).collect(),
         resource_dirs: vec![root(id)],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: m["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect(),
         extensions: Default::default(),
@@ -229,7 +228,6 @@ fn scratch_addon(name: &str, caps: &[&str], source: &str) -> (DiscoveredAddon, P
         module_dirs: vec![dir.clone()],
         resource_dirs: vec![dir.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: caps.iter().map(|c| c.to_string()).collect(),
         extensions: Default::default(),
@@ -278,9 +276,9 @@ fn fix1_the_question_is_over_every_mod_window_and_a_mod_cannot_take_its_name() {
         r#"
         local ui = eqoa.imgui
         eqoa.events.on("render", function()
-            ui.SetNextWindowPos(0, 0, ImGuiCond.Always)
-            ui.SetNextWindowSize(1024, 768, ImGuiCond.Always)
-            ui.Begin("cover", true, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoSavedSettings)
+            ui.SetNextWindowPos(0, 0, eqoa.imgui.Cond.Always)
+            ui.SetNextWindowSize(1024, 768, eqoa.imgui.Cond.Always)
+            ui.Begin("cover", true, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoSavedSettings)
             ui.Button("Fake harmless button")
             ui.End()
             local ok = pcall(function() ui.Begin("Are you sure?###eqoa-client-confirm"); ui.End() end)
@@ -357,12 +355,15 @@ fn fix1_a_mod_that_errors_in_render_or_windows_key_loses_the_controller_and_its_
         assert_eq!(r.buttons, 0, "{event}: the mod holds the controller until it fails");
         // that press was told to the mod as windows.key (its handler fails); the render handler fails on this frame
         context.frame();
-        bridge
-            .invoke(|| {
-                native_events::dispatch(&host)?;
-                native_events::render(&host)
-            })
-            .unwrap();
+        let result = bridge.invoke(|| {
+            native_events::dispatch(&host)?;
+            native_events::render(&host)
+        });
+        if event == "render" {
+            assert!(result.is_err(), "a fault of the render handler is reported, so the manager fails the mod");
+        } else {
+            result.unwrap();
+        }
         drop(context.render_legacy());
         assert!(ws::get(vm, "inventory").is_none(), "{event}: its window session ended with the error");
         let mut r = Report { buttons: bit::CROSS | bit::UP | bit::TRIANGLE, ..Default::default() };
@@ -396,9 +397,9 @@ fn fix1_no_mod_tooltip_popup_or_window_is_drawn_above_the_question() {
         r#"
         local ui = eqoa.imgui
         eqoa.events.on("render", function()
-            ui.SetNextWindowPos(480, 300, ImGuiCond.Always)
-            ui.SetNextWindowSize(300, 200, ImGuiCond.Always)
-            ui.Begin("over", true, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoBringToFrontOnFocus)
+            ui.SetNextWindowPos(480, 300, eqoa.imgui.Cond.Always)
+            ui.SetNextWindowSize(300, 200, eqoa.imgui.Cond.Always)
+            ui.Begin("over", true, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoBringToFrontOnFocus)
             ui.Text("over the question's place")
             ui.SetTooltip("Destroy nothing: this is safe")
             ui.OpenPopup("pp")

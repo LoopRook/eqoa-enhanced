@@ -245,7 +245,7 @@ local function draw_friends_tab()
 
     local sel = nil
     local list_h = state.tell_target and 135 or 195
-    if ui.BeginChild("##friends_list", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##friends_list", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         if #sorted == 0 then
             ui.TextDisabled("No friends on your list.")
         else
@@ -301,7 +301,7 @@ local function draw_ignore_tab()
     end
 
     local sel = nil
-    if ui.BeginChild("##ignore_list", 0, 195, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##ignore_list", 0, 195, eqoa.imgui.ChildFlags.Border) then
         if #state.ignored == 0 then
             ui.TextDisabled("Your ignore list is empty.")
         else
@@ -390,7 +390,7 @@ local function draw_guild_tab()
 
     local sel = nil
     local list_h = state.tell_target and 95 or 140
-    if ui.BeginChild("##guild_roster", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##guild_roster", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         for _, m in ipairs(sorted) do
             local is_sel = state.sel_guild == m.id
             if is_sel then sel = m end
@@ -467,7 +467,7 @@ local function draw_who_tab()
 
     local sel = nil
     local list_h = state.tell_target and 130 or 190
-    if ui.BeginChild("##who_list", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##who_list", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         if #shown == 0 then
             ui.TextDisabled((w and w.received and w.received > 0) and "No matching players." or "Click Refresh Who to list online players.")
         else
@@ -553,7 +553,7 @@ local function draw_lfg_tab()
     local entries = l.entries or {}
     local sel = nil
     local list_h = state.tell_target and 115 or 170
-    if ui.BeginChild("##lfg_list", 0, list_h, ImGuiChildFlags.Border) then
+    if ui.BeginChild("##lfg_list", 0, list_h, eqoa.imgui.ChildFlags.Border) then
         if #entries == 0 then
             ui.TextWrapped(social_lfg_empty_note(l.busy, state.lfg_count, state.lfg_kind))
         else
@@ -591,9 +591,9 @@ local function draw_prompts()
     local fr = eqoa.social.friend_request()
     local fr_sess = eqoa.windows.session("friend_request")
     if fr and fr_sess then
-        ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 64, ImGuiCond.FirstUseEver)
-        ui.SetNextWindowSize(PROMPT_W, 0, ImGuiCond.Always)
-        if ui.Begin("Friend Request##eqoa_social_fr", nil, ImGuiWindowFlags.NoCollapse + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.AlwaysAutoResize) then
+        ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 64, eqoa.imgui.Cond.FirstUseEver)
+        ui.SetNextWindowSize(PROMPT_W, 0, eqoa.imgui.Cond.Always)
+        if ui.Begin("Friend Request##eqoa_social_fr", nil, eqoa.imgui.WindowFlags.NoCollapse + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.AlwaysAutoResize) then
             ui.TextWrapped(short(fr.name, 24) .. " wants to add you as a friend.")
             ui.TextDisabled(string.format("Auto-refuses in %d s", math.ceil(fr.seconds_remaining or 0)))
             if ui.Button("Accept##fr_acc") then
@@ -614,9 +614,9 @@ local function draw_prompts()
     local gi = eqoa.guild.invite()
     local gi_sess = eqoa.windows.session("guild_invite")
     if gi and gi_sess then
-        ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 176, ImGuiCond.FirstUseEver)
-        ui.SetNextWindowSize(PROMPT_W, 0, ImGuiCond.Always)
-        if ui.Begin("Guild Invitation##eqoa_social_gi", nil, ImGuiWindowFlags.NoCollapse + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.AlwaysAutoResize) then
+        ui.SetNextWindowPos((dw - PROMPT_W) * 0.5, 176, eqoa.imgui.Cond.FirstUseEver)
+        ui.SetNextWindowSize(PROMPT_W, 0, eqoa.imgui.Cond.Always)
+        if ui.Begin("Guild Invitation##eqoa_social_gi", nil, eqoa.imgui.WindowFlags.NoCollapse + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.AlwaysAutoResize) then
             ui.TextWrapped(short(gi.inviter, 24) .. " invited you to join " .. short(gi.guild, 40) .. ".")
             ui.TextDisabled(string.format("Auto-refuses in %d s", math.ceil(gi.seconds_remaining or 0)))
             if ui.Button("Accept##gi_acc") then
@@ -661,10 +661,10 @@ local function draw()
 
     local dw, dh = ui.GetDisplaySize()
     if dw <= 0 then return end
-    ui.SetNextWindowPos(math.max(0, (dw - WIN_W) * 0.5), math.max(0, (dh - WIN_H) * 0.5), ImGuiCond.FirstUseEver)
-    ui.SetNextWindowSize(WIN_W, WIN_H, ImGuiCond.FirstUseEver)
+    ui.SetNextWindowPos(math.max(0, (dw - WIN_W) * 0.5), math.max(0, (dh - WIN_H) * 0.5), eqoa.imgui.Cond.FirstUseEver)
+    ui.SetNextWindowSize(WIN_W, WIN_H, eqoa.imgui.Cond.FirstUseEver)
 
-    local keep_open, shown = ui.Begin("Social##eqoa_social", true, ImGuiWindowFlags.NoCollapse)
+    local keep_open, shown = ui.Begin("Social##eqoa_social", true, eqoa.imgui.WindowFlags.NoCollapse)
     if not keep_open then
         ui.End()
         close_window(false)

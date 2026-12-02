@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_stats_box",
   "name": "EQOA Stats Box",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": true,
   "replaces": [
     "hud.stat_window"
@@ -23,7 +21,7 @@
     "eqoa.text.localized",
     "eqoa.options.toggle",
     "eqoa.options.get",
-    "eqoa.windows.open",
+    "eqoa.actions.open_window",
     "eqoa.log.write",
     "eqoa.events.on",
     "eqoa.imgui"

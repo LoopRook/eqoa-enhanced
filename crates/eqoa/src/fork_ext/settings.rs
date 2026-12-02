@@ -111,10 +111,27 @@ const TOGGLE_KEYS: &[(&str, &str, &str)] = &[
     ("hud_numbers", "eqoa_hud_numbers", "hud_numbers"),
 ];
 
+/// A saved key that stands for one of the mods' toggles: `table` lists the keys the build knows (key, the mod's package,
+/// the toggle's id). An `on` or `off` value becomes that toggle's saved value unless one is already stored for it;
+/// anything else, or a key the table does not list, is left alone.
+#[cfg(desktop)]
+fn toggle_key(table: &[(&str, &str, &str)], key: &str, value: &str) {
+    let on = match value {
+        "on" => true,
+        "off" => false,
+        _ => return,
+    };
+    if let Some((_, addon, id)) = table.iter().find(|(k, _, _)| *k == key) {
+        if crate::modhost::ui::toggles::load_persisted_toggle(addon, id).is_none() {
+            crate::modhost::ui::toggles::set_toggle(addon, id, on);
+        }
+    }
+}
+
 pub(super) fn parse(c: &mut ClientOptions, key: &str, value: &str) {
     host::parse(c, key, value);
     #[cfg(desktop)]
-    host::toggle_key(TOGGLE_KEYS, key, value);
+    toggle_key(TOGGLE_KEYS, key, value);
     #[cfg(not(desktop))]
     {
         let _ = (key, value);
@@ -189,10 +206,6 @@ pub fn migrate_configs() {
             }
         }
 
-        // Mod keys have their own store, so native Controls saves cannot erase them.
-        if let Err(error) = crate::modhost::controls::migrate_legacy_keys() {
-            eprintln!("settings: mod key migration: {error}");
-        }
         // (No Controls row is made here for an old Stats Box key: the mod left the bundle on 2026-11-27, and a saved
         // `mod.eqoa_stats_box.toggle` line stays in mod-keys.opt unused, holding no key.)
     }
@@ -398,7 +411,7 @@ mod tests {
         super::super::testing::reset(false);
     }
     #[test]
-    fn migration_moves_legacy_options_and_binds_into_mods_and_strips_files() {
+    fn migration_moves_legacy_options_into_mods_strips_client_opt_and_leaves_keys_alone() {
         super::super::testing::reset(false);
         crate::modhost::controls::reset_in_memory(); // the mod keys in memory are the process's: start from none
         // Stage legacy files: client.opt and keys.opt
@@ -458,10 +471,6 @@ mod tests {
             Some(false)
         );
 
-        // 2. The old Stats Box key is carried into mod-keys.opt (step 4), but no Controls row is made for it: the mod is
-        //    not shipped any more, so no dead "Toggle Stats Box" row appears
-        assert_eq!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle"), None, "no Controls row for a mod that is not there");
-
         // 3. client.opt is stripped of legacy keys
         let kept_client =
             String::from_utf8(super::super::testing::kept("client.opt").unwrap()).unwrap();
@@ -480,23 +489,10 @@ mod tests {
         assert!(kept_client.contains("lod=on\n"));
         assert!(kept_client.contains("brightness=5\n"));
 
-        // 4. keys.opt keeps native rows; mod-keys.opt owns mod bindings
+        // 4. keys.opt is not touched here: the game's own rows stay, and an older `key.stats_box` line is not moved
         let kept_keys =
             String::from_utf8(super::super::testing::kept("keys.opt").unwrap()).unwrap();
-        assert!(
-            !kept_keys.contains("key.stats_box="),
-            "key.stats_box must be stripped from keys.opt: {kept_keys}"
-        );
-        assert!(
-            String::from_utf8(super::super::testing::kept("mod-keys.opt").unwrap())
-                .unwrap()
-                .contains("mod.eqoa_stats_box.toggle=j"),
-            "mod bind must be present in mod-keys.opt"
-        );
-        assert!(
-            kept_keys.contains("key.attack=q"),
-            "unrelated keys must be preserved: {kept_keys}"
-        );
+        assert!(kept_keys.contains("key.attack=q") && kept_keys.contains("key.stats_box=j"), "{kept_keys}");
 
         // 5. Simulate restart: wipe in-memory state, run second start, and verify mods see persisted values from disk
         crate::modhost::ui::toggles::reset_in_memory();
@@ -566,8 +562,8 @@ mod tests {
         crate::modhost::controls::register("eqoa_stats_box", "toggle", "b", "Toggle Stats Box");
         assert_eq!(
             crate::modhost::controls::get_key("eqoa_stats_box", "toggle"),
-            Some("j".to_string()),
-            "rebound key survives restart"
+            Some("b".to_string()),
+            "an older `key.stats_box=j` line is not moved into the mod's key: the mod's default stays"
         );
 
         // 6. Explicit user choice subsequently made must be preserved across another run, even if legacy keys reappear

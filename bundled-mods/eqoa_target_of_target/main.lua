@@ -57,8 +57,8 @@ eqoa.events.on("render", function()
         eqoa.imgui.SetNextWindowPos(sx, sy)
         eqoa.imgui.SetNextWindowSize(sw, sh)
         if eqoa.imgui.Begin("eqoa_target_of_target_click", nil,
-            ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoMove
-                + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings) then
+            eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoMove
+                + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar + eqoa.imgui.WindowFlags.NoSavedSettings) then
             eqoa.imgui.SetCursorScreenPos(sx, sy)
             if eqoa.imgui.InvisibleButton("tot_button", sw, sh) then
                 eqoa.actions.assist()

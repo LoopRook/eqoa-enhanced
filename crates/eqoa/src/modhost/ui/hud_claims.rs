@@ -96,28 +96,9 @@ impl HudClaimsRegistry {
 }
 
 thread_local! {
-    /// Each running mod's VM with the instance its hide claims are kept under and the registry they are in, so an event
-    /// meant for the mod that holds a piece (`hud.piece_requested`) finds it. Entries of a mod that is gone are dropped
+    /// Each running mod's VM with the instance its hide claims are kept under and the registry they are in. Entries of a mod that is gone are dropped
     /// on the next look.
     pub(in crate::modhost::ui) static HOLDERS: RefCell<Vec<(u64, InstanceToken, std::rc::Weak<RefCell<HudClaimsRegistry>>)>> = const { RefCell::new(Vec::new()) };
-}
-
-/// Does the mod running as VM `vm` hold a hide claim on the HUD element `element` right now (the claim `hidden_by` lists)?
-pub(crate) fn vm_holds(vm: u64, element: &str) -> bool {
-    HOLDERS.with(|h| {
-        let mut h = h.borrow_mut();
-        h.retain(|(_, _, registry)| registry.strong_count() > 0);
-        h.iter().filter(|(v, _, _)| *v == vm).any(|(_, token, registry)| {
-            registry.upgrade().is_some_and(|r| {
-                native_leaves(element).is_some_and(|leaves| {
-                    let r = r.borrow();
-                    leaves.iter().any(|leaf| {
-                        r.claims.get(*leaf).and_then(|instances| instances.get(token)).is_some_and(|set| !set.is_empty())
-                    })
-                })
-            })
-        })
-    })
 }
 
 pub(in crate::modhost::ui) struct Intent {
@@ -568,7 +549,6 @@ mod tests {
             module_dirs: vec![],
             resource_dirs: vec![],
             api: None,
-            entry_mode: Default::default(),
             capabilities_declared: true,
             requested_capabilities: vec![],
             extensions: Default::default(),

@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_quest_journal",
   "name": "EQOA Quest Journal",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": false,
   "provides": [
     "Quest Journal window (Shift+J)"

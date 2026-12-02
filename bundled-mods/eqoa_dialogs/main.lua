@@ -401,7 +401,7 @@ end
 -- The drawing kit: a layer over the whole display, drawn in HUD frame pixels.
 local function kit(f, k, dw, dh, x0, y0)
     local dl = ui.GetWindowDrawList()
-    local function at(x, y) return ImVec2.new(x0 + x * k, y0 + y * k) end
+    local function at(x, y) return eqoa.imgui.vec2(x0 + x * k, y0 + y * k) end
     local col = {
         text = ui.GetColorU32(.91, .91, .91, 1), muted = ui.GetColorU32(.6, .6, .6, 1),
         surface = ui.GetColorU32(.067, .067, .067, .96), raised = ui.GetColorU32(.11, .11, .11, 1),
@@ -620,9 +620,9 @@ eqoa.events.on("render", function()
     if k <= 0 or dw <= 0 then return end
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    ui.Begin("eqoa_dialogs_layer", nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground
-        + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar
-        + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs)
+    ui.Begin("eqoa_dialogs_layer", nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground
+        + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar
+        + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs)
     ui.SetWindowFontScale(k * 11 / 13)
     local below = 0
     if dialog then

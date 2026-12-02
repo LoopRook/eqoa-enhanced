@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_target_of_target",
   "name": "EQOA Target of Target",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": true,
   "capabilities": [
     "eqoa.target.get",

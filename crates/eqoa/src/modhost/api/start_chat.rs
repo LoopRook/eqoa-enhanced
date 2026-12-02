@@ -17,7 +17,6 @@ use mlua::{Result, Value};
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 
-const ROUND: u8 = 8;
 
 /// The game's edit box holds a line shorter than this (`open_edit(.., 128, ..)`); a longer one is dropped silently by
 /// `chat_line`, so the action refuses it instead.
@@ -336,14 +335,14 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         // with no diagnostic (rule: a declared field is never `unknown_symbol`).
         ("eqoa.windows.SessionData", SESSION_DATA_ALL),
         ("eqoa.windows.TalkedTo", "id name"),
-        ("eqoa.windows.StartEntry", "text enabled command native entries"),
-        ("eqoa.windows.ChatLink", "start len list key name"),
+        ("eqoa.windows.StartEntry", "text enabled command game entries"),
+        ("eqoa.windows.EntryLink", "start len list key name"),
         ("eqoa.windows.LinkOffer", "seq name list key"),
         ("eqoa.chat.ChatLink", "start len name id"),
     ] {
-        describe(lua, path, "supported", Some(ROUND), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 

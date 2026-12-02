@@ -25,20 +25,17 @@ The quickest start is to copy [`template/`](template/) into `mods`, rename the f
 
 ```json
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "my_health",
   "name": "My Health",
-  "entry": "main.lua",
-  "entryMode": "once"
+  "entry": "main.lua"
 }
 ```
 
 - `id` is the mod's identity (letters, digits, `_`, `.`, `-`). Make it unique and never change it: saved
   settings and private files are kept under it.
-- `entryMode: "once"` means `main.lua` runs once when the mod is enabled and registers handlers. Use it.
-  (Without it the file runs every frame, a mode kept for older code.)
+- `main.lua` runs once when the mod is enabled and registers handlers; it draws in a `render` handler.
 - Other fields (`capabilities`, `replaces`, `shares`, `commands`, `permissions`, `enabled`) are in
   [the reference, section 2](EQOA-API-SPEC.md#2-packages-versions-capabilities-and-diagnostics).
 
@@ -58,8 +55,7 @@ eqoa.events.on("render", function()
 end)
 ```
 
-Draw only inside a `render` handler. Drawing is done with ImGui (`eqoa.imgui` is the same object as the
-global `ImGui`).
+Draw only inside a `render` handler. Drawing is done with ImGui (`eqoa.imgui`).
 
 ## 4. Turning it on, reloading, finding errors
 
@@ -73,7 +69,7 @@ When something is wrong:
 
 - The mod's entry shows `[Warnings: N]` and the messages are listed at the bottom of the window. A mod
   whose code raised an error shows **Failed — reload to retry**.
-- The same messages are written to `addons_error.log` in the `mods` folder.
+- The same messages are written to `mods_error.log` in the `mods` folder.
 - A manifest the client cannot accept (a missing field, a bad `id`) is reported there too, and the mod
   does not appear in the list.
 - Misspelt API names are reported, not ignored: reading a name the API does not have (say `gett`
@@ -129,8 +125,8 @@ if eqoa.capabilities.has("eqoa.effects.list") then
     -- nil with err.code == "unavailable" means the server has not sent the effects yet
 end
 
-local c = eqoa.capabilities.get("eqoa.actions.move")
--- c.status is "supported", "partial", "not_yet", "unsupported" or "unknown"; c.reason says why
+local c = eqoa.capabilities.get("eqoa.actions.cast")
+-- c.status is "supported" or "unknown" (a name this client does not have)
 ```
 
 `supported` means the function works, not that there is data right now. `eqoa.revision` (1 today) rises
@@ -223,13 +219,11 @@ things are needed:
 
 ```json
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "my_helper",
   "name": "My Helper",
   "entry": "main.lua",
-  "entryMode": "once",
   "capabilities": ["eqoa.actions.use_item", "eqoa.actions.chat"]
 }
 ```
@@ -266,8 +260,8 @@ end)
 Things to know:
 
 - Actions work only in the game world, and most need the character alive with no game window up.
-- `eqoa.actions.destroy` does not exist for mods (`unsupported`); held movement and camera controls
-  (`move`, `look`, `buttons`) are not built yet (`not_yet`).
+- `eqoa.actions.destroy` asks the player first (the game's own question); `autorun`, `follow` and `jump` exist, but there is
+  no action that walks or turns the character, steers the camera stick or finds a path.
 - A mod can never send a bug report or type a password.
 - To work at a merchant, banker or corpse without the game's window appearing, see "Taking over a
   window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map);

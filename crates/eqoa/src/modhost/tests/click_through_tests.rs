@@ -43,7 +43,6 @@ impl Mod {
             module_dirs: vec![dir.clone()],
             resource_dirs: vec![dir.clone()],
             api: Some("eqoa/1".into()),
-            entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: ["eqoa.events.on", "eqoa.imgui", "eqoa.input.pointer", "eqoa.input.claim_pointer"]
                 .iter()
@@ -86,12 +85,11 @@ fn frame(mods: &[&Mod], context: &mut Context) -> String {
     let mut hovered = String::new();
     crate::modhost::overlay::with_question_on_top(ui, || {
         for m in mods {
-            m.bridge
-                .invoke(|| {
-                    native_events::dispatch(&m.host)?;
-                    native_events::render(&m.host)
-                })
-                .unwrap();
+            // a mod whose drawing faults is reported as failed to the manager; here the frame goes on
+            let _ = m.bridge.invoke(|| {
+                native_events::dispatch(&m.host)?;
+                native_events::render(&m.host)
+            });
         }
         hovered = hovered_window();
     });
@@ -302,9 +300,9 @@ const IMGUI_WINDOW: &str = r#"
     local ui = eqoa.imgui
     wx, wy, ww, wh = 20, 20, 200, 200
     eqoa.events.on("render", function()
-        ui.SetNextWindowPos(wx, wy, ImGuiCond.Always)
-        ui.SetNextWindowSize(ww, wh, ImGuiCond.Always)
-        ui.Begin("click_through_imgui_window", true, ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize)
+        ui.SetNextWindowPos(wx, wy, eqoa.imgui.Cond.Always)
+        ui.SetNextWindowSize(ww, wh, eqoa.imgui.Cond.Always)
+        ui.Begin("click_through_imgui_window", true, eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize)
         hovered = ui.IsWindowHovered()
         ui.Button("hold")
         ui.End()

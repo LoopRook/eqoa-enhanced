@@ -207,8 +207,8 @@ impl ActionKind {
             Self::Follow { .. } => "follow",
             Self::Stop => "stop",
             Self::OpenWindow { .. } => "open_window",
-            Self::WeaponSet { .. } => "weapon_set",
-            Self::PrepareWeaponSet { .. } => "prepare_weapon_set",
+            Self::WeaponSet { .. } => "use_weapon_set",
+            Self::PrepareWeaponSet { .. } => "save_weapon_set",
             Self::AssignAbility { .. } => "assign_ability",
             Self::UnmemorizeAbility { .. } => "unmemorize_ability",
             Self::UnmemorizeAll => "unmemorize_all",
@@ -223,7 +223,7 @@ impl ActionKind {
             Self::Sell { .. } => "sell",
             Self::BankMove { .. } => "bank_move",
             Self::BankMoney { .. } => "bank_money",
-            Self::Camera { .. } => "camera",
+            Self::Camera { .. } => "set_camera",
             Self::DropQuest { .. } => "drop_quest",
             Self::MasteryShare { .. } => "mastery_share",
             Self::MasteryBrowse { .. } => "mastery_browse",
@@ -483,7 +483,6 @@ pub(crate) struct BatchResultRecord {
     pub queued_tick: u64,
     pub completed_tick: Option<u64>,
     pub failed_step: Option<usize>,
-    pub detail: Option<Json>,
 }
 
 #[derive(Clone, Debug)]
@@ -583,7 +582,6 @@ impl VmBroker {
             queued_tick: batch.queued_tick,
             completed_tick: Some(now_tick),
             failed_step,
-            detail: None,
         };
         self.upsert_batch_retained(rec.clone());
         if emit_event {
@@ -614,7 +612,6 @@ impl VmBroker {
             queued_tick: batch.queued_tick,
             completed_tick: None,
             failed_step: None,
-            detail: None,
         };
         self.upsert_batch_retained(rec.clone());
         self.pending_batch_events.push_back((false, rec));
@@ -841,7 +838,7 @@ impl BrokerState {
             .get(&vm)
             .is_some_and(|v| v.active_batch.is_some())
         {
-            return Err(("busy", "a batch is already running for this addon".into()));
+            return Err(("busy", "a batch is already running for this mod".into()));
         }
         let inferred_window = require_window.or_else(|| {
             if steps
@@ -925,7 +922,6 @@ impl BrokerState {
             queued_tick: now_tick,
             completed_tick: None,
             failed_step: None,
-            detail: None,
         });
         Ok(BatchId { vm, id })
     }
@@ -3144,7 +3140,6 @@ pub(crate) const BATCH_RESULT_KEYS: &[&str] = &[
     "queued_tick",
     "completed_tick",
     "failed_step",
-    "detail",
 ];
 
 fn batch_result_raw_table(lua: &Lua, rec: &BatchResultRecord) -> Result<mlua::Table> {
@@ -3175,12 +3170,6 @@ fn batch_result_raw_table(lua: &Lua, rec: &BatchResultRecord) -> Result<mlua::Ta
     }
     if let Some(failed_step) = rec.failed_step {
         tbl.raw_set("failed_step", failed_step)?;
-    }
-    if let Some(detail) = &rec.detail {
-        tbl.raw_set(
-            "detail",
-            record(lua, "eqoa.actions.BatchResult.detail", detail)?,
-        )?;
     }
     Ok(tbl)
 }
@@ -3540,7 +3529,7 @@ fn parse_batch_step(raw: Value) -> std::result::Result<ActionKind, (&'static str
         .trim()
         .to_ascii_lowercase();
     match kind.as_str() {
-        "assist" | "target_target" => Ok(ActionKind::Assist),
+        "assist" => Ok(ActionKind::Assist),
         "interact" => Ok(ActionKind::Interact),
         "open_loot" => Ok(ActionKind::OpenLoot {
             entity_id: parse_entity_id(step_field(&t, "entity_id", Some(1)))?,
@@ -3780,7 +3769,7 @@ fn parse_batch_step(raw: Value) -> std::result::Result<ActionKind, (&'static str
             step_field(&t, "ability", Some(1)),
             false,
         )?)),
-        "weapon_set" => Ok(ActionKind::WeaponSet {
+        "use_weapon_set" => Ok(ActionKind::WeaponSet {
             set: parse_weapon_set(step_field(&t, "set", Some(1)))?,
         }),
         other => Err((
@@ -3840,19 +3829,15 @@ fn parse_batch_spec(
 
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
+    // sending a chat line needs this capability (`chat_line`, a window's text box); there is no function of the name
+    crate::modhost::api::describe_manifest(lua, "eqoa.actions.chat");
     describe(
         lua,
         "eqoa.actions.RequestId",
-        "supported",
-        Some(6),
-        "opaque action request handle",
     );
     describe(
         lua,
         "eqoa.actions.ActionResult",
-        "supported",
-        Some(6),
-        "action status and result record",
     );
     for field in [
         "request_id",
@@ -3870,44 +3855,22 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         describe(
             lua,
             &format!("eqoa.actions.ActionResult.{field}"),
-            "supported",
-            Some(6),
-            "ActionResult field",
         );
     }
 
     describe(
         lua,
         "eqoa.actions.BatchId",
-        "supported",
-        Some(6),
-        "opaque action batch handle",
     );
     describe(
         lua,
         "eqoa.actions.BatchResult",
-        "supported",
-        Some(6),
-        "batch progress and completion record",
     );
     for field in BATCH_RESULT_KEYS {
         let path = format!("eqoa.actions.BatchResult.{field}");
-        match crate::modhost::api::unprojected_field("eqoa.actions.BatchResult", field) {
-            Some(reason) => describe(lua, &path, "unsupported", None, reason),
-            None => describe(lua, &path, "supported", Some(6), "BatchResult field"),
-        }
+        describe(lua, &path);
     }
 
-    for name in ["move", "look", "buttons"] {
-        crate::modhost::api::refuse_native(
-            lua,
-            "actions",
-            name,
-            "not_yet",
-            Some(6),
-            "continuous controls come after the upstream PR (a later API)",
-        )?;
-    }
     bind(
         lua,
         "actions",
@@ -3929,7 +3892,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                         lua,
                         "eqoa.actions.status",
                         "permission_denied",
-                        "batch handle belongs to another addon",
+                        "batch handle belongs to another mod",
                     );
                 }
                 return match BROKER.with(|b| b.borrow().batch_status(batch)) {
@@ -3960,7 +3923,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.actions.status",
                     "permission_denied",
-                    "request handle belongs to another addon",
+                    "request handle belongs to another mod",
                 );
             }
             match BROKER.with(|b| b.borrow().status(req)) {
@@ -4000,7 +3963,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                         lua,
                         "eqoa.actions.cancel",
                         "permission_denied",
-                        "batch handle belongs to another addon",
+                        "batch handle belongs to another mod",
                     );
                 }
                 return match BROKER.with(|b| b.borrow_mut().stop_batch(caller_vm, Some(batch.id))) {
@@ -4028,7 +3991,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.actions.cancel",
                     "permission_denied",
-                    "request handle belongs to another addon",
+                    "request handle belongs to another mod",
                 );
             }
             match BROKER.with(|b| b.borrow_mut().cancel(req)) {
@@ -4106,7 +4069,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                             lua,
                             "eqoa.actions.stop_batch",
                             "permission_denied",
-                            "batch handle belongs to another addon",
+                            "batch handle belongs to another mod",
                         );
                     }
                     Some(batch.id)
@@ -4155,7 +4118,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.actions.batch_status",
                     "permission_denied",
-                    "batch handle belongs to another addon",
+                    "batch handle belongs to another mod",
                 );
             }
             match BROKER.with(|b| b.borrow().batch_status(batch)) {
@@ -4174,7 +4137,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         })?,
     )?;
 
-    for action_name in ["assist", "target_target"] {
+    for action_name in ["assist"] {
         let sym = format!("eqoa.actions.{action_name}");
         bind(
             lua,
@@ -4189,9 +4152,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     bind(
         lua,
         "actions",
-        "camera",
+        "set_camera",
         lua.create_function(|lua, opts: Option<Value>| {
-            enqueue_lua_with(lua, "eqoa.actions.camera", || {
+            enqueue_lua_with(lua, "eqoa.actions.set_camera", || {
                 let Some(Value::Table(t)) = opts else {
                     return Err((
                         "invalid_argument",
@@ -4688,23 +4651,6 @@ fn install_non_item_actions(lua: &Lua) -> Result<()> {
     bind(
         lua,
         "actions",
-        "chat",
-        lua.create_function(|lua, (text, channel): (Value, Value)| {
-            if !channel.is_nil() {
-                return error(
-                    lua,
-                    "eqoa.actions.chat",
-                    "unsupported",
-                    "use eqoa.actions.command with the channel's slash command to select a channel",
-                );
-            }
-            enqueue_chat_line(lua, text, false)
-        })?,
-    )?;
-
-    bind(
-        lua,
-        "actions",
         "command",
         lua.create_function(|lua, cmd: Value| enqueue_chat_line(lua, cmd, true))?,
     )?;
@@ -4802,9 +4748,9 @@ fn install_non_item_actions(lua: &Lua) -> Result<()> {
     bind(
         lua,
         "actions",
-        "weapon_set",
+        "use_weapon_set",
         lua.create_function(|lua, set: Value| {
-            enqueue_lua_with(lua, "eqoa.actions.weapon_set", || {
+            enqueue_lua_with(lua, "eqoa.actions.use_weapon_set", || {
                 Ok(ActionKind::WeaponSet {
                     set: parse_weapon_set(set)?,
                 })
@@ -4815,9 +4761,9 @@ fn install_non_item_actions(lua: &Lua) -> Result<()> {
     bind(
         lua,
         "actions",
-        "prepare_weapon_set",
+        "save_weapon_set",
         lua.create_function(|lua, (set, name): (i64, String)| {
-            enqueue_lua_with(lua, "eqoa.actions.prepare_weapon_set", || {
+            enqueue_lua_with(lua, "eqoa.actions.save_weapon_set", || {
                 if !(1..=crate::gear::SETS as i64).contains(&set) {
                     return Err(("invalid_argument", "weapon set slot must be 1..=4".into()));
                 }
@@ -5053,7 +4999,6 @@ mod tests {
             module_dirs: vec![root.clone()],
             resource_dirs: vec![root],
             api: Some("eqoa/1".into()),
-            entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
             extensions: Default::default(),
@@ -5173,12 +5118,12 @@ mod tests {
         std::fs::write(mod_explicit.join("main.lua"), "").unwrap();
         std::fs::write(
             mod_no_caps.join("mod.json"),
-            r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"no_caps","name":"No Caps","entry":"main.lua","entryMode":"once"}"#,
+            r#"{"schema_version":1,"api":"eqoa/1","id":"no_caps","name":"No Caps","entry":"main.lua"}"#,
         )
         .unwrap();
         std::fs::write(
             mod_explicit.join("mod.json"),
-            r#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"explicit_caps","name":"Explicit Caps","entry":"main.lua","entryMode":"once","capabilities":["eqoa.actions.assist","eqoa.windows.takeover"]}"#,
+            r#"{"schema_version":1,"api":"eqoa/1","id":"explicit_caps","name":"Explicit Caps","entry":"main.lua","capabilities":["eqoa.actions.assist","eqoa.windows.takeover"]}"#,
         )
         .unwrap();
 
@@ -5586,20 +5531,18 @@ mod tests {
             "eqoa.actions.target",
             "eqoa.actions.cycle_target",
             "eqoa.actions.assist",
-            "eqoa.actions.target_target",
             "eqoa.actions.interact",
             "eqoa.actions.attack",
             "eqoa.actions.cast",
             "eqoa.actions.use_hotbar",
-            "eqoa.actions.chat",
             "eqoa.actions.command",
             "eqoa.actions.autorun",
             "eqoa.actions.follow",
             "eqoa.actions.stop",
-            "eqoa.actions.camera",
+            "eqoa.actions.set_camera",
             "eqoa.actions.open_window",
-            "eqoa.actions.weapon_set",
-            "eqoa.actions.prepare_weapon_set",
+            "eqoa.actions.use_weapon_set",
+            "eqoa.actions.save_weapon_set",
             "eqoa.actions.assign_ability",
             "eqoa.actions.unmemorize_ability",
             "eqoa.actions.unmemorize_all",
@@ -5639,17 +5582,20 @@ mod tests {
             .unwrap();
         // Destroy is supported (it asks the player first, `confirm.rs`)
         assert_eq!(destroy_status, "supported");
-        for not_yet in [
+        // Held movement, the camera stick and the controller buttons are not part of the API: unknown, and nothing to call.
+        for gone in [
             "eqoa.actions.move",
             "eqoa.actions.look",
             "eqoa.actions.buttons",
         ] {
             let status: String = host
                 .lua
-                .load(format!("return assert(eqoa.capabilities.get('{not_yet}')).status"))
+                .load(format!("return assert(eqoa.capabilities.get('{gone}')).status"))
                 .eval()
                 .unwrap();
-            assert_eq!(status, "not_yet", "{not_yet} must be not_yet");
+            assert_eq!(status, "unknown", "{gone} is not a name of the API");
+            let callable: bool = host.lua.load(format!("return rawget(eqoa.actions, '{}') ~= nil", &gone["eqoa.actions.".len()..])).eval().unwrap();
+            assert!(!callable, "{gone} has no function");
         }
         reset_all_for_test();
     }
@@ -5683,6 +5629,8 @@ mod tests {
                 .unwrap();
             assert_eq!(status, "supported", "{sym} must be supported");
         }
+        // a batch never fills detail: each step reports in its own action.result
+        assert!(!BATCH_RESULT_KEYS.contains(&"detail"));
         for field in BATCH_RESULT_KEYS {
             let sym = format!("eqoa.actions.BatchResult.{field}");
             let status: String = host
@@ -5690,9 +5638,7 @@ mod tests {
                 .load(format!("return assert(eqoa.capabilities.get('{sym}')).status"))
                 .eval()
                 .unwrap();
-            // a batch never fills detail: each step reports in its own action.result
-            let expected = if *field == "detail" { "unsupported" } else { "supported" };
-            assert_eq!(status, expected, "{sym} must be {expected}");
+            assert_eq!(status, "supported", "{sym} must be supported");
         }
 
         // Batch starts autonomously; 2nd batch while 1st runs -> busy; 3-step serial execution waits for server reply.

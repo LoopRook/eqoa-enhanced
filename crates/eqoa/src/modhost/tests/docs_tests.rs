@@ -240,8 +240,8 @@ fn example_package(root: &Path, source: &str) -> DiscoveredAddon {
     std::fs::write(
         package.join("mod.json"),
         serde_json::json!({
-            "schemaVersion": 1, "runtime": "lua", "api": "eqoa/1",
-            "id": "docs_example", "name": "Docs example", "entry": "main.lua", "entryMode": "once",
+            "schema_version": 1, "api": "eqoa/1",
+            "id": "docs_example", "name": "Docs example", "entry": "main.lua",
             "capabilities": ["eqoa.actions.*", "eqoa.windows.takeover", "eqoa.map.waypoint"]
         })
         .to_string(),
@@ -303,7 +303,7 @@ fn docs_getting_started_and_template_lua_runs_clean() {
         // every manifest the guide shows is one discovery accepts
         let manifests: Vec<_> = fenced(&guide, "json")
             .into_iter()
-            .filter(|(_, text)| text.contains("\"schemaVersion\""))
+            .filter(|(_, text)| text.contains("\"schema_version\""))
             .collect();
         assert!(!manifests.is_empty(), "GETTING-STARTED.md shows a mod.json");
         for (line, manifest) in manifests {
@@ -464,7 +464,7 @@ fn docs_spec_names_everything_the_surface_file_calls_supported() {
     let mut missing = Vec::new();
     let (mut functions, mut events, mut fields, mut imgui_names) = (0, 0, 0, 0);
     for (path, status) in &surface {
-        if status != "supported" && status != "partial" {
+        if status != "supported" {
             continue;
         }
         let Some(rest) = path.strip_prefix("eqoa.") else {
@@ -616,7 +616,7 @@ fn pins() -> Vec<Pin> {
         pin!(waits, "10 seconds", broker, "SERVER_TIMEOUT_TICKS: u64 = 300", broker, "broker_server_timeout_and_subsystem_locks"),
         pin!("Action results kept per mod", "256", broker, "MAX_RETAINED_RESULTS_PER_VM: usize = 256", broker, rates),
         pin!("A chat or command line", "128 UTF-16 units", broker, "encode_utf16().count() >= 128",
-            "modhost/play/window_quest_actions_tests.rs", "typed_chat_rejects_the_native_utf16_cutoff"),
+            "modhost/play/window_quest_actions_tests.rs", "batch_chat_rejects_the_utf16_cutoff"),
         pin!("A waypoint label", "128 bytes", "modhost/api/map_views.rs", "s.as_bytes().len() <= 128",
             "modhost/play/capture_tests.rs", "mod_moves_and_clears_the_players_own_waypoint"),
         pin!(events, "1,024", "modhost/api/events.rs", "b.pending.len() > 1024",
@@ -761,7 +761,7 @@ const ID_NUMBERS: &[(&str, &[&str])] = &[
             "eqoa.combat.CombatHit.defender_id", "eqoa.events.combat.hit.data.attacker_id",
             "eqoa.events.combat.hit.data.defender_id", "eqoa.events.guide.lost.data.entity_id",
             "eqoa.items.LootSource.entity_id", "eqoa.items.MerchantState.entity_id", "eqoa.items.MasterLootMember.id",
-            "eqoa.group.Invite.id", "eqoa.group.Member.id", "eqoa.group.RaidMember.id", "eqoa.group.RaidRole.id",
+            "eqoa.group.Invite.id", "eqoa.group.Member.id", "eqoa.group.RaidRole.id",
             "eqoa.raid.RaidMember.id", "eqoa.raid.RaidState.assist_id", "eqoa.raid.RaidState.helper_id",
             "eqoa.raid.RaidState.leader_id", "eqoa.trade.Partner.id", "eqoa.events.trade.request.data.id",
             "eqoa.duel.State.opponent_id", "eqoa.duel.Invite.id", "eqoa.guild.GuildMember.id",
@@ -796,7 +796,7 @@ const ID_NUMBERS: &[(&str, &[&str])] = &[
         "the key of an entry of a server's or the client's list (a mail, a mercenary's record, a roll, a ready check, a link, a question)",
         &[
             "eqoa.mail.Entry.id", "eqoa.mail.Message.id", "eqoa.merc.Record.id", "eqoa.raid.LootRollItem.id",
-            "eqoa.raid.ReadyCheckData.id", "eqoa.chat.ChatLink.id", "eqoa.windows.Confirm.id",
+            "eqoa.raid.ReadyCheck.id", "eqoa.chat.ChatLink.id", "eqoa.windows.Confirm.id",
             "eqoa.windows.SessionData.id",
         ],
     ),
@@ -879,8 +879,8 @@ fn in_frame(source: &str) -> mlua::Result<()> {
 fn docs_limit_imgui_scopes_are_64() {
     let nested = |pushes: usize| {
         in_frame(&format!(
-            "ImGui.Begin('scopes') for i = 1, {pushes} do ImGui.PushTextWrapPos() end \
-             for i = 1, {pushes} do ImGui.PopTextWrapPos() end ImGui.End()"
+            "eqoa.imgui.Begin('scopes') for i = 1, {pushes} do eqoa.imgui.PushTextWrapPos() end \
+             for i = 1, {pushes} do eqoa.imgui.PopTextWrapPos() end eqoa.imgui.End()"
         ))
     };
     nested(63).expect("a window and 63 pushes are 64 open scopes");
@@ -891,7 +891,7 @@ fn docs_limit_imgui_scopes_are_64() {
 /// One run of a mod's handlers may make 131,072 ImGui calls; the next call is refused.
 #[test]
 fn docs_limit_imgui_calls_are_131072_a_run() {
-    in_frame("for i = 1, 131072 do ImGui.GetTime() end").expect("131,072 calls fit");
-    let error = in_frame("for i = 1, 131073 do ImGui.GetTime() end").expect_err("one call more is refused").to_string();
+    in_frame("for i = 1, 131072 do eqoa.imgui.GetTime() end").expect("131,072 calls fit");
+    let error = in_frame("for i = 1, 131073 do eqoa.imgui.GetTime() end").expect_err("one call more is refused").to_string();
     assert!(error.contains("ImGui call budget exceeded: 131073 calls (limit: 131072)"), "{error}");
 }

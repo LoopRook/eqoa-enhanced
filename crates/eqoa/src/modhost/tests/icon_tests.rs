@@ -327,9 +327,9 @@ fn icon_cache_synthetic_surface_pixel_match() {
             &bridge,
             &host,
             r#"
-            local draw_list = ImGui.GetBackgroundDrawList()
-            local white = ImGui.GetColorU32(1, 1, 1, 1)
-            draw_list:AddImage(_G.test_tex, ImVec2.new(0, 0), ImVec2.new(22, 22), ImVec2.new(0, 0), ImVec2.new(1, 1), white)
+            local draw_list = eqoa.imgui.GetBackgroundDrawList()
+            local white = eqoa.imgui.GetColorU32(1, 1, 1, 1)
+            draw_list:AddImage(_G.test_tex, eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(22, 22), eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(1, 1), white)
             "#,
             10,
             10,
@@ -564,9 +564,9 @@ fn icon_cache_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
             &bridge,
             &host,
             r#"
-            local draw_list = ImGui.GetBackgroundDrawList()
-            local white = ImGui.GetColorU32(1, 1, 1, 1)
-            draw_list:AddImage(_G.h1, ImVec2.new(0, 0), ImVec2.new(10, 10), ImVec2.new(0, 0), ImVec2.new(1, 1), white)
+            local draw_list = eqoa.imgui.GetBackgroundDrawList()
+            local white = eqoa.imgui.GetColorU32(1, 1, 1, 1)
+            draw_list:AddImage(_G.h1, eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(10, 10), eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(1, 1), white)
             "#,
             5,
             5,
@@ -583,9 +583,9 @@ fn icon_cache_held_handle_survives_eviction_pressure_and_f9_draws_valid_pixels()
             &bridge,
             &host,
             r#"
-            local draw_list = ImGui.GetBackgroundDrawList()
-            local white = ImGui.GetColorU32(1, 1, 1, 1)
-            draw_list:AddImage(_G.h1_new, ImVec2.new(0, 0), ImVec2.new(10, 10), ImVec2.new(0, 0), ImVec2.new(1, 1), white)
+            local draw_list = eqoa.imgui.GetBackgroundDrawList()
+            local white = eqoa.imgui.GetColorU32(1, 1, 1, 1)
+            draw_list:AddImage(_G.h1_new, eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(10, 10), eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(1, 1), white)
             "#,
             5,
             5,
@@ -645,9 +645,9 @@ fn icon_cache_disable_and_reenable_preserves_held_handle() {
             &bridge,
             &host,
             r#"
-            local draw_list = ImGui.GetBackgroundDrawList()
-            local white = ImGui.GetColorU32(1, 1, 1, 1)
-            draw_list:AddImage(_G.held_c, ImVec2.new(0, 0), ImVec2.new(10, 10), ImVec2.new(0, 0), ImVec2.new(1, 1), white)
+            local draw_list = eqoa.imgui.GetBackgroundDrawList()
+            local white = eqoa.imgui.GetColorU32(1, 1, 1, 1)
+            draw_list:AddImage(_G.held_c, eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(10, 10), eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(1, 1), white)
             "#,
             5,
             5,

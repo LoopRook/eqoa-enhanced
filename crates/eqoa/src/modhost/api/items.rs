@@ -687,13 +687,13 @@ fn constants(lua: &Lua, module: &str, name: &str, rows: &[(&str, i64)]) -> Resul
     let table = lua.create_table()?;
     for (key, id) in rows {
         table.raw_set(*key, *id)?;
-        describe(lua, &format!("eqoa.{module}.{name}.{key}"), "supported", Some(5), "");
+        describe(lua, &format!("eqoa.{module}.{name}.{key}"));
     }
     let modules: Table = lua.named_registry_value("eqoa_modules")?;
     modules
         .get::<Table>(module)?
         .set(name, guard(lua, table, &format!("eqoa.{module}.{name}"), None)?)?;
-    describe(lua, &format!("eqoa.{module}.{name}"), "supported", Some(5), "");
+    describe(lua, &format!("eqoa.{module}.{name}"));
     Ok(())
 }
 
@@ -738,11 +738,10 @@ fn install_fields(lua: &Lua) {
         ),
         ("eqoa.items.Tab", "index key label"),
         ("eqoa.items.MerchantOption", "key label selected"),
-        ("eqoa.gems.Gem", "type rarity stat"),
     ] {
-        describe(lua, path, "supported", Some(5), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(5), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
 }
@@ -939,6 +938,5 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     constants(lua, "items", "slots", &SLOTS)?;
     constants(lua, "items", "stats", &STATS)?;
     constants(lua, "items", "attack_types", &ATTACKS)?;
-    crate::modhost::api::gems::install(lua)?;
     Ok(())
 }

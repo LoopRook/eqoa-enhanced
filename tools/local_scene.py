@@ -176,9 +176,9 @@ def prepare_profile(config, host, scene, auto_loot=False):
         files.mkdir(parents=True)
         auto = f"auto:{CHARACTER}=non_junk\n" if auto_loot else ""
         (files / "junk.cfg").write_text(f"grey=0\n{auto}{JUNK_ID}\n", encoding="utf-8")
-    write_json(profiles / "Default.json", {"schemaVersion": 1, "enabled": enabled, "addons": {}, "layout": ""})
+    write_json(profiles / "Default.json", {"schema_version": 1, "enabled": enabled, "addons": {}, "layout": ""})
     write_json(profiles / "characters.json", {
-        "schemaVersion": 1, "characters": {host: {CHARACTER.lower(): "Default"}}, "classes": {},
+        "schema_version": 1, "characters": {host: {CHARACTER.lower(): "Default"}}, "classes": {},
     })
 
 

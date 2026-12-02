@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_trade",
   "name": "EQOA Trade",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": false,
   "provides": [
     "Trade and duel windows"

@@ -340,7 +340,7 @@ function draw()
     state.a = a
     local x0 = math.max(0, math.min(dw - W * k, f.offset_x + (640 - W) / 2 * f.scale_x))
     local y0 = math.max(0, math.min(dh - H * k, f.offset_y + (448 - H) / 2 * f.scale_y))
-    local function at(x, y) return ImVec2.new(x0 + x * k, y0 + y * k) end
+    local function at(x, y) return eqoa.imgui.vec2(x0 + x * k, y0 + y * k) end
     -- a press anywhere else (another mod's window, the other button) ends the typing: the capture is the player's
     local down = ui.IsMouseDown(0) or ui.IsMouseDown(1)
     if state.field and down and not state.was_down then
@@ -356,9 +356,9 @@ function draw()
 
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    ui.Begin("eqoa_auction_layer", nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground
-        + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar
-        + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs)
+    ui.Begin("eqoa_auction_layer", nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground
+        + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar
+        + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs)
     ui.SetWindowFontScale(k * 11 / 13)
     local dl = ui.GetWindowDrawList()
     local col = {

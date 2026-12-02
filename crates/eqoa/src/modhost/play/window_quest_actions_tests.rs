@@ -492,27 +492,10 @@ fn capabilities_are_supported_for_what_is_wired() {
             assert(c and c.status == "supported", n)
         end
         local b = eqoa.capabilities.get("eqoa.actions.buttons")
-        assert(b and b.status ~= "supported")
+        assert(b and b.status == "unknown")
         "#,
     )
     .unwrap();
-}
-
-#[test]
-fn typed_chat_checks_the_grant_for_the_final_line() {
-    let (mut p, chat) = rig_with_capabilities(&["eqoa.actions.chat"]);
-    gesture(&mut p, &chat, "return eqoa.actions.chat('/sit')");
-    expect_code(&chat, "permission_denied");
-    let sent = p.session.sends_lost;
-    gesture(&mut p, &chat, "return eqoa.actions.chat('hello')");
-    assert!(last_ok(&chat));
-    assert!(p.session.sends_lost > sent);
-
-    let (mut p, command) = rig_with_capabilities(&["eqoa.actions.command"]);
-    gesture(&mut p, &command, "return eqoa.actions.chat('hello')");
-    expect_code(&command, "permission_denied");
-    gesture(&mut p, &command, "return eqoa.actions.chat('/say hello')");
-    assert!(last_ok(&command));
 }
 
 #[test]
@@ -547,30 +530,17 @@ fn native_chat_editor_checks_the_submitted_lines_grant() {
 }
 
 #[test]
-fn typed_chat_rejects_the_native_utf16_cutoff() {
+fn batch_chat_rejects_the_utf16_cutoff() {
     let (mut p, host) = rig();
     let sent = p.session.sends_lost;
     for line in ["a".repeat(128), "😀".repeat(64)] {
         host.lua.globals().set("chat_line", line).unwrap();
-        gesture(&mut p, &host, "return eqoa.actions.chat(chat_line)");
+        gesture(&mut p, &host, "return eqoa.actions.batch({{kind='chat', text=chat_line}})");
         expect_code(&host, "invalid_argument");
         assert_eq!(p.session.sends_lost, sent);
     }
     host.lua.globals().set("chat_line", format!("{}a", "😀".repeat(63))).unwrap();
-    gesture(&mut p, &host, "return eqoa.actions.chat(chat_line)");
-    assert!(last_ok(&host));
-    assert!(p.session.sends_lost > sent);
-}
-
-#[test]
-fn typed_chat_refuses_explicit_channels() {
-    let (mut p, host) = rig();
-    let sent = p.session.sends_lost;
-    gesture(&mut p, &host, "return eqoa.actions.chat('hello', 'guild')");
-    expect_code(&host, "unsupported");
-    host.execute("assert(last_err.message:find('eqoa.actions.command', 1, true))").unwrap();
-    assert_eq!(p.session.sends_lost, sent);
-    gesture(&mut p, &host, "return eqoa.actions.chat('hello', nil)");
+    gesture(&mut p, &host, "return eqoa.actions.batch({{kind='chat', text=chat_line}})");
     assert!(last_ok(&host));
     assert!(p.session.sends_lost > sent);
 }

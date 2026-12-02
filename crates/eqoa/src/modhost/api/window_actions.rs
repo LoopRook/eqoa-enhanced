@@ -353,7 +353,7 @@ pub(crate) fn install(lua: &Lua) -> Result<()> {
             enqueue_lua_with(lua, "eqoa.actions.input_text", || {
                 let (win, w) = window(&r)?;
                 if w["dialog"]["kind"] != "input" {
-                    return Err(("unsupported", "window has no native edit field".into()));
+                    return Err(("unsupported", "window has no edit field".into()));
                 }
                 if w["dialog"]["password"].as_bool() != Some(false) {
                     return Err(("permission_denied", "password fields never take synthetic input".into()));

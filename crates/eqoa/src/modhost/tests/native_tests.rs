@@ -39,10 +39,6 @@ pub(crate) const FRAME_EVENTS: &[&str] = &["buffs.changed", "cast.started", "cas
 /// Events, driven in `a11_play_tests::the_reads_say_what_the_windows_hold`.
 pub(crate) const A11_EVENTS: &[&str] = &["merc.changed", "dye.changed", "fishing.changed"];
 
-/// The player's key for a HUD piece a mod holds hidden, driven in `world_overlay_tests`'
-/// `stat_window_the_games_key_is_told_to_the_holder_only` and by a stats window mod's own tests.
-pub(crate) const HUD_EVENTS: &[&str] = &["hud.piece_requested"];
-
 /// The change events of the systems that were poll-only (`change_events`), driven in `change_events_tests`.
 pub(crate) const CHANGE_EVENTS: &[&str] = &["craft.changed", "mail.changed", "auction.changed", "raid.changed", "factions.changed"];
 
@@ -256,7 +252,6 @@ fn supported_event_inventory_has_fixture_coverage() {
         .chain(A7_EVENTS)
         .chain(A9_EVENTS)
         .chain(A11_EVENTS)
-        .chain(HUD_EVENTS)
         .chain(CHANGE_EVENTS)
         .copied()
         .chain(["loot.changed", "merchant.changed"])
@@ -295,7 +290,7 @@ fn native_switch_releases_every_holder_and_prevents_reclaims() {
     // The switch governs full replacements only: the `all` claims go and cannot
     // be made again while it is on; a helper claim (`own`) stays and can still be made.
     let replacing = |caps: &[&str]| {
-        use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
+        use crate::modhost::vm::discovery::{DiscoveredAddon, Extensions};
         let root = std::env::temp_dir();
         Host::for_addon(&DiscoveredAddon {
             id: "switch_test".into(),
@@ -306,7 +301,6 @@ fn native_switch_releases_every_holder_and_prevents_reclaims() {
             module_dirs: vec![],
             resource_dirs: vec![],
             api: Some("eqoa/1".into()),
-            entry_mode: EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: caps.iter().map(|c| (*c).to_string()).collect(),
             extensions: Extensions {
@@ -360,7 +354,6 @@ fn host_service_events_reach_lua_from_their_producers() {
     };
 
     let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();
-    native_events::bus(&host.lua).borrow_mut().once_mode = true;
     native_core::CORE.with(|core| {
         let mut core = core.borrow_mut();
         *core = native_core::Core::default();
@@ -443,10 +436,9 @@ fn native_capabilities_are_probeable_and_stubs_diagnose_even_when_caught() {
         assert(eqoa.api == 'eqoa/1')
         assert(eqoa.capabilities.has('eqoa.capabilities.get'))
         assert(eqoa.capabilities.get('eqoa.camera.get').status == 'supported')
-        assert(eqoa.capabilities.get('eqoa.actions.move').status == 'not_yet')
+        assert(eqoa.capabilities.get('eqoa.actions.move').status == 'unknown')
         assert(eqoa.capabilities.get('eqoa.no_such_symbol').status == 'unknown')
-        local v,e = eqoa.actions.move()
-        assert(v == nil and e.code == 'not_yet')
+        assert(eqoa.actions.move == nil) -- not a name of the API: nil, with a diagnostic naming it
         local ok = pcall(function() return eqoa.player.misspelled end)
         assert(ok)
     "#,
@@ -492,7 +484,7 @@ fn native_events_allow_removal_during_dispatch_and_report_real_overflow() {
         crate::modhost::api::core::observe_text("burst", [1.0; 4]);
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(dropped==nil);assert(#calls==258)")
+    h.execute("assert(dropped==nil);assert(#calls==257) -- one of the 256 retained slots is the render event's")
         .unwrap();
     native_events::dispatch(&h).unwrap();
     h.execute("assert(#calls==302 and dropped==nil)").unwrap();
@@ -500,7 +492,7 @@ fn native_events_allow_removal_during_dispatch_and_report_real_overflow() {
         crate::modhost::api::core::observe_text("overflow", [1.0; 4]);
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(dropped==276 and #calls==556)").unwrap();
+    h.execute("assert(dropped==276 and #calls==555)").unwrap();
 }
 
 #[test]
@@ -583,7 +575,7 @@ fn native_storage_quota_combines_private_files_default_settings_and_named_profil
     store.write("First", &doc).unwrap();
     assert!(
         store.write("Second", &doc).is_err(),
-        "saved profiles must share the addon aggregate quota"
+        "saved profiles must share the mod aggregate quota"
     );
     assert!(
         crate::modhost::vm::sandbox::check_quota(&data, &data.join("new.bin"), 1).is_err(),
@@ -606,7 +598,7 @@ fn native_events_share_one_retention_limit_for_sources_and_resource_completions(
         native_events::resource(&h.lua, "texture", mlua::Value::Nil, None).unwrap();
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(seen==256 and resources==56 and dropped==0)")
+    h.execute("assert(seen==255 and resources==55 and dropped==0)")
         .unwrap();
     native_events::dispatch(&h).unwrap();
     h.execute("assert(seen==300 and resources==100 and dropped==0)")
@@ -616,7 +608,7 @@ fn native_events_share_one_retention_limit_for_sources_and_resource_completions(
         native_events::resource(&h.lua, "texture", mlua::Value::Nil, None).unwrap();
     }
     native_events::dispatch(&h).unwrap();
-    h.execute("assert(seen==254 and resources==254 and dropped==276)")
+    h.execute("assert(seen==253 and resources==253 and dropped==276)")
         .unwrap();
     for _ in 0..4 {
         native_events::dispatch(&h).unwrap();
@@ -875,9 +867,8 @@ fn actions_assist_and_summary_api() {
         module_dirs: vec![std::env::temp_dir()],
         resource_dirs: vec![std::env::temp_dir()],
         api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
         capabilities_declared: true,
-        requested_capabilities: vec!["eqoa.actions.assist".into()],
+        requested_capabilities: vec!["eqoa.actions.assist".into(), "eqoa.actions.open_window".into()],
         extensions: Default::default(),
         initially_enabled: true,
         mods_root: None,
@@ -893,7 +884,6 @@ fn actions_assist_and_summary_api() {
         module_dirs: vec![std::env::temp_dir()],
         resource_dirs: vec![std::env::temp_dir()],
         api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: Vec::new(),
         extensions: Default::default(),
@@ -915,9 +905,9 @@ fn actions_assist_and_summary_api() {
         r#"
         local ok, err = eqoa.actions.assist()
         assert(ok == nil and err.code == 'not_in_world', "assist not in world without gesture")
-        local ok2, err2 = eqoa.windows.open("summary")
+        local ok2, err2 = eqoa.actions.open_window("summary")
         assert(ok2 == nil and err2.code == 'not_in_world', "summary not in world")
-        local ok3, err3 = eqoa.windows.open("unsupported_window")
+        local ok3, err3 = eqoa.actions.open_window("unsupported_window")
         assert(ok3 == nil and err3.code == 'invalid_argument', "unsupported window")
         eqoa.input.bind({ id = "assist_go", label = "Assist Go", default_key = "9" }, function()
             last_req, last_err = eqoa.actions.assist()
@@ -958,14 +948,15 @@ fn actions_assist_and_summary_api() {
 
     h.execute(
         r#"
-        local ok, err = eqoa.windows.open("summary")
-        assert(ok == true and err == nil, "summary succeeded")
+        local ok, err = eqoa.actions.open_window("summary")
+        assert(ok ~= nil and err == nil, "summary queued")
     "#,
     )
     .unwrap();
+    assert_eq!(crate::modhost::api::broker::queued_kinds_for_test(), vec!["open_window"]);
+    crate::modhost::api::broker::reset_all_for_test();
     let reqs2 = crate::modhost::api::actions::take_action_requests();
     assert!(!reqs2.assist, "assist must not be requested");
-    assert!(reqs2.summary, "summary must be requested");
     crate::modhost::controls::reset_in_memory();
 }
 
@@ -1276,7 +1267,7 @@ fn hud_layer_draw_calls_and_queue() {
 
 // Package metadata supplies identity exactly as discovery does in production.
 fn option_test_host(id: &str) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     let root = std::env::temp_dir().join(format!("eqoa-option-test-mod-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("main.lua"), "-- fixture").unwrap();
@@ -1289,7 +1280,6 @@ fn option_test_host(id: &str) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: Vec::new(),
         extensions: Default::default(),
@@ -1790,32 +1780,33 @@ fn only_payload_free_events_can_have_a_nil_record() {
 }
 
 #[test]
-fn refusing_members_report_the_same_capability_as_their_call() {
+fn a_capability_is_supported_or_unknown_and_has_only_path_status_children() {
     let host = Host::new().unwrap();
     host.execute(
         r#"
         local caps = eqoa.capabilities
-        local result, err = eqoa.actions.move()
-        local d = caps.get('eqoa.actions.move')
-        assert(result == nil and d.status == err.code and d.reason == err.message)
-        assert(d.reason:find('upstream PR', 1, true), d.reason)
-        assert(caps.get('eqoa.actions').status == 'partial')
         assert(caps.get('eqoa.capabilities').status == 'supported')
-        assert(caps.get('eqoa.inventory.get').round == 5)
-        assert(caps.get('eqoa.windows.takeover').round == 6)
-        assert(caps.get('eqoa.entities.Entity.npc_flags').round == 6)
-        assert(caps.get('eqoa.files.list').round == 7)
+        -- a Capability has the fields path, status and children: no `round`, no `revision` (that is `eqoa.revision`), no `reason`
+        for _, path in ipairs({'eqoa.capabilities.get', 'eqoa.client.get', 'eqoa.Error', 'eqoa.events.on', 'eqoa.actions', 'no.such.name'}) do
+            local c = caps.get(path)
+            assert(c.path == path and type(c.status) == 'string' and type(c.children) == 'table', path)
+            assert(c.round == nil and c.revision == nil and c.reason == nil, path .. ' has a field of the old shape')
+        end
+        assert(caps.get('eqoa.actions').status == 'supported')
+        assert(caps.get('no.such.name').status == 'unknown' and not caps.has('no.such.name'))
+        assert(type(eqoa.revision) == 'number')
+        for _, row in ipairs(caps.list('')) do assert(row.status == 'supported', row.path) end
         assert(caps.get('eqoa.chat.ChatMessage.sender').status == 'supported')
         assert(caps.get('eqoa.events.chat.message.data.sender').status == 'supported')
-        assert(caps.get('eqoa.chat.ChatMessage.channel_code').status == 'unsupported')
-        assert(caps.get('eqoa.chat.ChatMessage.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.events.chat.message.data.outgoing').status == 'unsupported')
-        assert(caps.get('eqoa.hotbar.HotbarSlot.command').status == 'unsupported')
-        for _, row in ipairs(caps.list('')) do
-            if row.status == 'not_yet' then
-                assert(row.reason and (row.reason:find('plan', 1, true)
-                    or row.reason:find('upstream PR', 1, true)), row.path)
-            end
+        -- names that were once listed only to say they are absent are gone: unknown, not "unsupported"
+        for _, path in ipairs({
+            'eqoa.chat.ChatMessage.channel_code', 'eqoa.chat.ChatMessage.outgoing', 'eqoa.events.chat.message.data.outgoing',
+            'eqoa.hotbar.HotbarSlot.command', 'eqoa.hotbar.HotbarSlot.icon', 'eqoa.icons.SurfaceInfo.source_format',
+            'eqoa.Error.retry_after', 'eqoa.actions.BatchResult.detail', 'eqoa.events.batch.result.data.detail',
+            'eqoa.actions.move', 'eqoa.actions.look', 'eqoa.actions.buttons', 'eqoa.map.images', 'eqoa.map.load_image',
+            'eqoa.fonts.game', 'eqoa.textures.formats.jpeg', 'eqoa.textures.formats.png', 'ffi',
+        }) do
+            assert(caps.get(path).status == 'unknown', path)
         end
         "#,
     )

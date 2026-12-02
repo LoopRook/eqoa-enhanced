@@ -124,7 +124,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                 return error(lua, "eqoa.map.open", "unavailable", "Map is turned off");
             }
             if !crate::modhost::api::actions::queue_open_map() {
-                return error(lua, "eqoa.map.open", "busy", "native action queue is full");
+                return error(lua, "eqoa.map.open", "busy", "the action queue is full");
             }
             lua.pack_multi((true, Value::Nil))
         })?,
@@ -260,7 +260,7 @@ pub(crate) fn install(host: &Host) -> Result<()> {
                     lua,
                     "eqoa.entities.pick_dot",
                     "unavailable",
-                    "native minimap has not been prepared",
+                    "the game's minimap has not been prepared",
                 );
             };
             let mut best: Option<(u32, f32, f32, f32, f32, f32)> = None;
@@ -431,9 +431,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
     bind(
         lua,
         "chat",
-        "get_channel",
+        "channel",
         lua.create_function(|lua, ()| {
-            read(lua, "eqoa.chat.get_channel", "", |v| json!(v.channel))
+            read(lua, "eqoa.chat.channel", "", |v| json!(v.channel))
         })?,
     )?;
     bind(
@@ -586,50 +586,6 @@ fn install_math(lua: &Lua) -> Result<()> {
             read(lua, "eqoa.player.stats", "eqoa.player.Stats", |v| {
                 v.player_stats.clone().unwrap_or(Json::Null)
             })
-        })?,
-    )?;
-    bind(
-        lua,
-        "windows",
-        "open",
-        lua.create_function(|lua, name: Value| {
-            let Some(name) = name
-                .as_string()
-                .and_then(|s| s.to_str().ok().map(|s| s.to_string()))
-            else {
-                return error(
-                    lua,
-                    "eqoa.windows.open",
-                    "invalid_argument",
-                    "window name must be a string",
-                );
-            };
-            if name != "summary" {
-                return error(
-                    lua,
-                    "eqoa.windows.open",
-                    "invalid_argument",
-                    "unsupported window name",
-                );
-            }
-            let in_world = CORE.with(|c| c.borrow().view.in_world);
-            if !in_world {
-                return error(
-                    lua,
-                    "eqoa.windows.open",
-                    "not_in_world",
-                    "enter a loaded world first",
-                );
-            }
-            if !crate::modhost::api::actions::queue_open_summary() {
-                return error(
-                    lua,
-                    "eqoa.windows.open",
-                    "busy",
-                    "16 client window requests are already waiting",
-                );
-            }
-            lua.pack_multi((true, Value::Nil))
         })?,
     )?;
     bind(

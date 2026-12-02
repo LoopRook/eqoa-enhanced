@@ -1,12 +1,11 @@
 //! The game's weapon sets for a mod: `eqoa.weapon_sets.get()` (spec section 4, "Weapon sets"). It reads native menu 3 of
 //! the HUD (the five slots of `gear`: four saved sets and bare hands), not an inferred equipped/active weapon set.
-//! Switching is the broker's `eqoa.actions.weapon_set` (section 8), which sends what the game's own switch sends.
+//! Switching is the broker's `eqoa.actions.use_weapon_set` (section 8), which sends what the game's own switch sends.
 use crate::modhost::api::{bind, describe, error, record};
 use crate::modhost::vm::host::Host;
 use mlua::{MultiValue, Result, Value};
 use serde_json::json;
 
-pub(crate) const ROUND: u8 = 8;
 
 #[derive(Clone, Copy)]
 pub struct Slot {
@@ -112,9 +111,9 @@ pub fn install(host: &Host) -> Result<()> {
         ("eqoa.weapon_sets.WeaponSets", "selected sets"),
         ("eqoa.weapon_sets.WeaponSet", "index name ui_icon badge empty"),
     ] {
-        describe(lua, path, "supported", Some(ROUND), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(ROUND), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
     let state = host.snapshot.clone();

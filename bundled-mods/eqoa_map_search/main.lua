@@ -106,12 +106,12 @@ local function draw()
     s.panel_rect={x=px,y=py,w=pw,h=ph};s.button_rect={x=x,y=y,w=bw,h=20*k};s.scale=k
     s.list_rect={x=px+6*k,y=py+92*k,w=pw-12*k,h=rows*28*k}
     ui.SetNextWindowPos(0,0);ui.SetNextWindowSize(w,h)
-    local flags=ImGuiWindowFlags.NoTitleBar+ImGuiWindowFlags.NoBackground+ImGuiWindowFlags.NoMove+ImGuiWindowFlags.NoResize+ImGuiWindowFlags.NoScrollbar+ImGuiWindowFlags.NoSavedSettings+ImGuiWindowFlags.NoInputs
+    local flags=eqoa.imgui.WindowFlags.NoTitleBar+eqoa.imgui.WindowFlags.NoBackground+eqoa.imgui.WindowFlags.NoMove+eqoa.imgui.WindowFlags.NoResize+eqoa.imgui.WindowFlags.NoScrollbar+eqoa.imgui.WindowFlags.NoSavedSettings+eqoa.imgui.WindowFlags.NoInputs
     ui.Begin("eqoa_map_search_layer",nil,flags)
     if font then ui.PushFont(font) end
     ui.SetWindowFontScale(k*12/13) -- the native font's 12 frame pixels, from the 13 pixel face
     local dl=ui.GetWindowDrawList()
-    local v=ImVec2.new
+    local v=eqoa.imgui.vec2
     local c={text=ui.GetColorU32(.91,.91,.91,1),muted=ui.GetColorU32(.6,.6,.6,1),surface=ui.GetColorU32(.067,.067,.067,1),raised=ui.GetColorU32(.102,.102,.102,1),border=ui.GetColorU32(.2,.2,.2,1),red=ui.GetColorU32(.843,.098,.129,1),selected=ui.GetColorU32(.17,.067,.08,1)}
     local function fill(x,y,w,h,color) dl:AddRectFilled(v(x,y),v(x+w,y+h),color) end
     local function text(x,y,value,color,maxw)

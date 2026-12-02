@@ -13,7 +13,7 @@ fn render_again(gpu: &mut Gpu, map: &crate::map::Map) -> wgpu::Texture {
 }
 fn render_at(gpu: &mut Gpu, map: &crate::map::Map, size: (u32, u32)) -> wgpu::Texture {
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("native map + addons"),
+        label: Some("native map + mods"),
         size: wgpu::Extent3d {
             width: size.0,
             height: size.1,

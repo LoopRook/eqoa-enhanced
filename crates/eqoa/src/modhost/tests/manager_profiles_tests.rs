@@ -12,10 +12,10 @@ fn mod_profiles_two_characters_restore_save_state_and_layout_on_fresh_vms() {
         true,
         r#"
         value=value or 0
-        frames=(frames or 0)+1
+        frames=0
         SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
         SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)
-        ImGui.Begin('Orb');ImGui.End()
+        eqoa.events.on('render', function() frames=frames+1; eqoa.imgui.Begin('Orb');eqoa.imgui.End() end)
     "#,
     );
     let addon = crate::modhost::vm::discovery::discover(&root.0).addons.remove(0);
@@ -245,7 +245,7 @@ fn mod_profiles_two_clients_save_only_their_own_active_bundle() {
             .profile_path(&key)
             .unwrap()
             .exists(),
-        "named clients must not write legacy per-addon Save files"
+        "named clients must not write legacy per-mod Save files"
     );
     a.shutdown();
     a.flush_profile(&mut gpu.context, true);
@@ -305,39 +305,6 @@ fn mod_profiles_failed_load_keeps_active_and_can_escape_damaged_default() {
 }
 
 #[test]
-fn mod_profiles_failed_migration_cannot_create_empty_default_on_shutdown() {
-    use crate::modhost::profiles::Store;
-    let Some(mut gpu) = Gpu::new() else {
-        return;
-    };
-    let root = Scratch::new();
-    let config = Scratch::new();
-    root.package("a", true, "");
-    fs::create_dir_all(config.0.join("addons")).unwrap();
-    let old = config.0.join("addons/state.json");
-    fs::write(&old, b"unreadable-legacy-state").unwrap();
-    let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
-    manager.enable_profiles(Some(config.0.clone()));
-    manager.profile_boundary(&mut gpu.context, None, "server.example");
-    manager.shutdown();
-    manager.flush_profile(&mut gpu.context, true);
-    let store = Store::new(Some(config.0.clone()));
-    assert!(
-        !store.path("Default").unwrap().exists(),
-        "failed migration must remain retryable, never replaced by an empty Default"
-    );
-    assert_eq!(fs::read(&old).unwrap(), b"unreadable-legacy-state");
-    fs::write(&old, br#"{"schemaVersion":1,"enabled":{}}"#).unwrap();
-    let addons = crate::modhost::vm::discovery::discover(&root.0).addons;
-    assert!(
-        store
-            .migrate(&Storage::new(Some(config.0.clone())), &addons)
-            .is_ok(),
-        "repairing legacy input must allow migration on next launch"
-    );
-}
-
-#[test]
 fn mod_profiles_missing_window_layout_does_not_inherit_previous_geometry() {
     use crate::modhost::profiles::{Document, Store};
     let Some(mut gpu) = Gpu::new() else {
@@ -348,7 +315,7 @@ fn mod_profiles_missing_window_layout_does_not_inherit_previous_geometry() {
     root.package(
         "a",
         true,
-        "ImGui.SetNextWindowPos(40,50,4);ImGui.Begin('Orb');x,y=ImGui.GetWindowPos();ImGui.End()",
+        "eqoa.imgui.SetNextWindowPos(40,50,4);eqoa.imgui.Begin('Orb');x,y=eqoa.imgui.GetWindowPos();eqoa.imgui.End()",
     );
     let addon = crate::modhost::vm::discovery::discover(&root.0).addons.remove(0);
     let key = Storage::key(&addon).unwrap();
@@ -386,7 +353,7 @@ fn mod_profiles_disabled_windows_do_not_contaminate_saved_layout() {
     };
     let root = Scratch::new();
     let config = Scratch::new();
-    root.package("a",true,"ImGui.SetNextWindowPos(40,50,4);ImGui.SetNextWindowSize(70,60,4);ImGui.Begin('Orb');x,y=ImGui.GetWindowPos();ImGui.End()");
+    root.package("a",true,"eqoa.imgui.SetNextWindowPos(40,50,4);eqoa.imgui.SetNextWindowSize(70,60,4);eqoa.imgui.Begin('Orb');x,y=eqoa.imgui.GetWindowPos();eqoa.imgui.End()");
     let addon = crate::modhost::vm::discovery::discover(&root.0).addons.remove(0);
     let key = Storage::key(&addon).unwrap();
     let store = Store::new(Some(config.0.clone()));
@@ -546,13 +513,22 @@ fn mod_profiles_active_load_preserves_unsaved_session_until_explicit_revert() {
     };
     let root = Scratch::new();
     let config = Scratch::new();
-    fs::create_dir_all(config.0.join("addons")).unwrap();
-    fs::write(
-        config.0.join("addons/imgui.ini"),
-        "[Window][Orb]\nPos=11,22\nSize=80,80\nCollapsed=0\n\n",
-    )
-    .unwrap();
-    root.package("a", true, "value=value or 0; frames=(frames or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); ImGui.Begin('Orb');ImGui.End()");
+    root.package("a", true, "value=value or 0; frames=0; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); eqoa.events.on('render', function() frames=frames+1; eqoa.imgui.Begin('Orb');eqoa.imgui.End() end)");
+    // the Default profile holds the saved layout (nothing older is imported)
+    {
+        use crate::modhost::profiles::Store;
+        let addon = crate::modhost::vm::discovery::discover(&root.0).addons.remove(0);
+        let store = Store::new(Some(config.0.clone()));
+        let mut doc = store.ensure_default(&[]).unwrap();
+        doc.enabled.insert(Storage::key(&addon).unwrap(), true);
+        doc.layout = "[Window][Orb]
+Pos=11,22
+Size=80,80
+Collapsed=0
+
+".into();
+        store.write("Default", &doc).unwrap();
+    }
     let mut manager = gpu.manager(&root.0, Some(config.0.clone()));
     manager.enable_profiles(Some(config.0.clone()));
     manager.profile_boundary(&mut gpu.context, None, "server.example");
@@ -710,10 +686,10 @@ fn mod_profiles_logout_then_unassigned_character_previews_saved_role() {
         "a",
         true,
         r#"
-        value=value or 0; frames=(frames or 0)+1
+        value=value or 0; frames=0
         SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end)
         SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end)
-        ImGui.Begin('Orb'); ImGui.End()
+        eqoa.events.on('render', function() frames=frames+1; eqoa.imgui.Begin('Orb'); eqoa.imgui.End() end)
     "#,
     );
     root.package("extra", false, "");
@@ -788,7 +764,7 @@ fn mod_profiles_logout_then_unassigned_character_previews_saved_role() {
             .get::<i32>("frames")
             .unwrap(),
         1,
-        "old-character addon frames must pause at character select"
+        "old-character mod frames must pause at character select"
     );
     manager.profile_boundary(&mut gpu.context, Some(b), "server.example");
     assert_eq!(manager.profile_name(), Some("Melee"));
@@ -1514,7 +1490,7 @@ fn mod_profiles_role_setup_new_character_never_inherits_previous_live_state() {
     let root = Scratch::new();
     let config = Scratch::new();
     let store = Store::new(Some(config.0.clone()));
-    root.package("a",true,"value=0; transient=(transient or 0)+1; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end); ImGui.Begin('Orb');ImGui.End()");
+    root.package("a",true,"value=0; transient=0; SERVICES.register_callback(SERVICES.callback_type.Save,function() return {value=value} end); SERVICES.register_callback(SERVICES.callback_type.Load,function(s) value=s.value end); eqoa.events.on('render', function() transient=transient+1; eqoa.imgui.Begin('Orb');eqoa.imgui.End() end)");
     root.package("extra", false, "");
     let addons = crate::modhost::vm::discovery::discover(&root.0).addons;
     let key = Storage::key(addons.iter().find(|a| a.id == "a").unwrap()).unwrap();
@@ -1652,7 +1628,7 @@ fn mod_profiles_role_setup_waits_for_concurrent_role_seeding() {
 }
 
 /// The real 0.4 -> 0.5 update: the player's profile store (Default, the seeded
-/// roles, `.migrated` and `.roles-v1`) was made when only the older bundled UIs
+/// roles, `.created` and `.roles-v1`) was made when only the older bundled UIs
 /// existed, so it has no key for the mods that shipped later.
 #[test]
 fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
@@ -1673,7 +1649,7 @@ fn mod_profiles_update_enables_bundled_defaults_missing_from_an_older_store() {
         first.shutdown();
     }
     let dir = store.path("Default").unwrap().parent().unwrap().to_path_buf();
-    assert!(dir.join(".migrated").exists() && dir.join(".roles-v1").exists());
+    assert!(dir.join(".created").exists() && dir.join(".roles-v1").exists());
     assert!(store.path("Tank").unwrap().exists());
     assert!(
         !fs::read_to_string(store.path("Default").unwrap())

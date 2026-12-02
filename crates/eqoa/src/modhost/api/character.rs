@@ -16,7 +16,7 @@ use mlua::{Lua, Result, Value};
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 
-/// The seven trainable stats, in the game's order (`trainer.rs` `STATS`: ids 0 to 6) and as `SevenStats` names them.
+/// The seven trainable stats, in the game's order (`trainer.rs` `STATS`: ids 0 to 6) and as `BaseStats` names them.
 pub(crate) const STAT_NAMES: [&str; 7] = ["strength", "stamina", "agility", "dexterity", "wisdom", "intelligence", "charisma"];
 
 /// Most points one `train_stats` call may name for one stat (a sanity bound; the points the character has decide).
@@ -159,9 +159,9 @@ pub(crate) fn install(host: &Host) -> Result<()> {
         ("eqoa.combat.CombatRecord", "name rows"),
         ("eqoa.combat.CombatRow", "heading label value"),
     ] {
-        describe(lua, path, "supported", Some(8), "");
+        describe(lua, path);
         for field in fields.split_whitespace() {
-            describe(lua, &format!("{path}.{field}"), "supported", Some(8), "");
+            describe(lua, &format!("{path}.{field}"));
         }
     }
     bind(

@@ -904,62 +904,48 @@ fn round_minimap_follows_hud_scale_in_both_interfaces_body() {
 }
 
 /// The stats window mod (an example mod since ) replaces the game's Stat Window through the API: while
-/// it holds the window the game's window never shows (the box up or not), the game's own key and `/stats` open and close the box
-/// (`hud.piece_requested`), in both interfaces, and the player's own Stat Window setting is left untouched; with the mod off, or
-/// "Use the game's windows" on, they are the game's. A mod that does not hold the window is not told.
+/// it holds the window the game's window never shows (the box up or not), the game's own key and `/stats` do nothing to the
+/// window, the box or the player's own Stat Window setting, in both interfaces; with the mod off, or "Use the game's windows"
+/// on, they are the game's.
 #[test]
-fn stats_box_answers_the_games_stat_window_key_and_command() {
-    big_stack(stats_box_answers_the_games_stat_window_key_and_command_body)
+fn stats_box_leaves_the_games_stat_window_key_and_command_to_the_game() {
+    big_stack(stats_box_leaves_the_games_stat_window_key_and_command_body)
 }
-fn stats_box_answers_the_games_stat_window_key_and_command_body() {
+fn stats_box_leaves_the_games_stat_window_key_and_command_body() {
     use crate::settings;
     for pc in [true, false] {
         crate::modhost::ui::toggles::reset_in_memory();
         crate::modhost::controls::reset_in_memory();
         let Some(mut rm) = Rm::with(|p| p == "eqoa_stats_box" || p == "eqoa_round_minimap", 0) else {
-            eprintln!("SKIP stats_box_answers_the_games_stat_window_key_and_command: no GPU adapter");
+            eprintln!("SKIP stats_box_leaves_the_games_stat_window_key_and_command: no GPU adapter");
             return;
         };
         settings::set_ui_mode(pc).unwrap();
         let note = if pc { "PC interface" } else { "controller interface" };
         rm.frames(4);
         let stats = lua(&rm.manager, "eqoa_stats_box");
-        let other = lua(&rm.manager, "eqoa_round_minimap");
-        other.load("heard = 0; eqoa.events.on('hud.piece_requested', function() heard = heard + 1 end)").exec().unwrap();
         let shown = |s: &Lua| s.load("return eqoa.options.get('stats_box') == true").eval::<bool>().unwrap();
-        let heard = || other.load("return heard").eval::<i64>().unwrap();
         rm.frames(4);
         assert!(rm.manager.entries.iter().all(|e| e.status == Status::Enabled), "{:?}", rm.manager.diagnostics());
         // the window is held back with the box off, which is when the game's window used to come back
         assert!(!shown(&stats), "{note}: the box starts off");
         assert!(rm.manager.is_hud_element_hidden("stat_window"), "{note}: the game's Stat Window is held while the box is off");
         assert!(!crate::hud::modhud::stat_window_visible(), "{note}: and the game is told so");
-        // the game's key opens the box and closes it; the player's own Stat Window setting is not touched while the window is
-        // held (the spec's promise; until the client made the box's switch that setting, a special case now gone)
-        for (step, want) in [("F4", true), ("F4", false), ("F4", true)] {
+        // the game's key does nothing while the window is held: not to the box, not to the player's own Stat Window setting
+        // (the spec's promise)
+        for step in ["F4", "F4", "F4"] {
             rm.play.toggle_stat_window();
             rm.frames(3);
-            assert_eq!(shown(&stats), want, "{note}: {step} gives the box {want}");
+            assert!(!shown(&stats), "{note}: {step} leaves the box off");
             assert!(!settings::stat_window(), "{note}: the player's own Stat Window setting is left as it was (Off)");
             assert!(rm.manager.is_hud_element_hidden("stat_window"), "{note}: the game's window stays held");
         }
-        // /stats toggles; on and off say what they mean whichever way the box is
-        rm.play.chat_line("/stats");
-        rm.frames(3);
-        assert!(!shown(&stats), "{note}: /stats closes it");
-        rm.play.chat_line("/stats off");
-        rm.frames(3);
-        assert!(!shown(&stats), "{note}: /stats off leaves it closed");
-        rm.play.chat_line("/stats on");
-        rm.frames(3);
-        assert!(shown(&stats), "{note}: /stats on opens it");
-        rm.play.chat_line("/stats on");
-        rm.frames(3);
-        assert!(shown(&stats), "{note}: /stats on leaves it open");
-        rm.play.chat_line("/stats off");
-        rm.frames(3);
-        assert!(!shown(&stats), "{note}: /stats off closes it");
-        assert_eq!(heard(), 0, "{note}: a mod that does not hold the window is not told of the key");
+        // and so does `/stats`, with `on`, `off` or none
+        for line in ["/stats", "/stats on", "/stats off"] {
+            rm.play.chat_line(line);
+            rm.frames(3);
+            assert!(!shown(&stats) && !settings::stat_window(), "{note}: {line} does nothing while the window is held");
+        }
         // the mod's own key is an extra: unbound until the player binds it
         assert!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").unwrap_or_default().is_empty(), "{note}: the extra key is unbound by default");
         // "Use the game's windows": the game's window and key are the game's again, and the box is left alone
@@ -967,7 +953,7 @@ fn stats_box_answers_the_games_stat_window_key_and_command_body() {
         // and the box comes back as it was when the switch goes off
         let standing_down = || stats.load("return stats_box.standing_down").eval::<bool>().unwrap();
         let drawing = || stats.load("return stats_box.shown == true").eval::<bool>().unwrap();
-        rm.play.toggle_stat_window();
+        stats.load("eqoa.options.set('stats_box', true)").exec().unwrap();
         rm.frames(3);
         assert!(shown(&stats) && drawing() && !standing_down(), "{note}: the box is open and drawing");
         crate::modhost::api::window_takeover::set_use_game_windows(true);
@@ -988,7 +974,7 @@ fn stats_box_answers_the_games_stat_window_key_and_command_body() {
         assert!(!crate::hud::modhud::stat_window_visible(), "{note}: and the game's window is held again");
         rm.play.toggle_stat_window();
         rm.frames(3);
-        assert!(!shown(&stats) && !settings::stat_window(), "{note}: the key closes it again, the player's setting untouched");
+        assert!(shown(&stats) && !settings::stat_window(), "{note}: the key does nothing to the box again, the player's setting untouched");
         // the mod off: the game's key is the game's, as upstream
         rm.manager.queue(Command::Enable("eqoa_stats_box".into(), false));
         rm.frames(3);
@@ -1515,11 +1501,11 @@ fn addon_perf_line_splits_each_addons_lua_from_its_native_calls_body() {
     }
     let lines = crate::modhost::perf::take_report();
     let all = lines.join("\n");
-    assert!(lines[0].starts_with("addons: "), "{all}");
+    assert!(lines[0].starts_with("mods: "), "{all}");
     for id in ["eqoa_round_minimap", "eqoa_creature_journal"] {
         assert!(lines[0].contains(&format!("{id} ")), "{id} is named: {all}");
     }
-    assert!(lines.iter().any(|l| l.starts_with("addon-api: eqoa_round_minimap ")), "its native calls are named: {all}");
+    assert!(lines.iter().any(|l| l.starts_with("mod-api: eqoa_round_minimap ")), "its native calls are named: {all}");
     assert!(lines[0].contains("lua ") && lines[0].contains("api ") && lines[0].contains("bridge ") && lines[0].contains("imgui "), "{all}");
     assert!(lines.iter().any(|l| l.contains("hud.layout ")), "the minimap's layout call shows: {all}");
     // the mean is per frame: the numbers are plausible milliseconds, not totals
@@ -1584,7 +1570,7 @@ fn give_key(row: usize, key: &str, pc: bool) -> Option<String> {
 }
 
 /// The stats window mod's keys (it is an example mod, not shipped). With the mod on, the game's Stat
-/// Window key (F4) and the mod's own key (once the player gives it one) each open and close the mod's box once, the game's window
+/// Window key (F4) does nothing while the mod holds the window; the mod's own key (once the player gives it one) opens and closes the mod's box once, the game's window
 /// and the player's own Stat Window setting are never touched, and the two rows hold
 /// different keys (F1 and F4) as the player gave them; giving one row the other's key is the Controls page's rule for two rows
 /// (the keys swap, a row left with no key says so), and each row then still does its own thing. With the mod off the game's key
@@ -1608,28 +1594,29 @@ fn stats_box_keys_body() {
         let only_box = Pressed { mod_box: true, game_window: false, controls: false };
         let key_of = |row: usize| crate::settings::binds().profile_key(row, pc).map(str::to_string);
         assert_eq!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").as_deref(), Some(""), "{note}: the mod's own key is unbound by default");
-        // the mod on, its own key unbound: the game's key (F4) works the box, and F1 is still the Controls page's
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: F4 flips the box");
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: and again");
+        // the mod on, its own key unbound: the game's key (F4) does nothing while the mod holds the Stat Window, and F1 is still the Controls page's
+        let nothing = Pressed { mod_box: false, game_window: false, controls: false };
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: F4 does nothing while a mod holds the window");
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: and again");
         assert_eq!(probe.press(&mut rm, "f1", pc), Pressed { mod_box: false, game_window: false, controls: true }, "{note}: F1 is Controls'");
         // the player gives the mod's row F1 (Controls' key): Controls is left with none, and the page says so
         let said = give_key(mod_row, "f1", pc).unwrap_or_default();
         assert!(said.contains("Toggle Stats: F1") && said.contains("Controls has no key now"), "{note}: {said}");
         assert_eq!((key_of(stat).as_deref(), key_of(controls).as_deref()), (Some("f4"), Some("")), "{note}: the rows hold F4 and nothing");
         assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: the mod's F1 flips the box once");
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: the game's F4 flips the box once, with the mod's row on F1");
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: the game's F4 does nothing, with the mod's row on F1");
         // the mod's row given the game's key swaps (the page's rule): the Stat Window row takes F1, each key still flips the box once
         let said = give_key(mod_row, "f4", pc).unwrap_or_default();
         assert!(said.contains("Toggle Stats: F4") && said.contains("Stat Window: F1"), "{note}: the swap is said: {said}");
         assert_eq!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").as_deref(), Some("f4"));
         assert_eq!(key_of(stat).as_deref(), Some("f1"));
         assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: F4, now the mod's row's");
-        assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: F1, now the Stat Window row's, asks the box through the game's key");
+        assert_eq!(probe.press(&mut rm, "f1", pc), nothing, "{note}: F1, now the Stat Window row's, does nothing while a mod holds the window");
         // and the other way: the Stat Window row given F4 back swaps again; the mod's row has F1
         let said = give_key(stat, "f4", pc).unwrap_or_default();
         assert!(said.contains("Stat Window: F4") && said.contains("Toggle Stats: F1"), "{note}: {said}");
         assert_eq!(probe.press(&mut rm, "f1", pc), only_box, "{note}: the mod's F1");
-        assert_eq!(probe.press(&mut rm, "f4", pc), only_box, "{note}: the game's F4");
+        assert_eq!(probe.press(&mut rm, "f4", pc), nothing, "{note}: the game's F4");
         // the mod off: F4 is the game's (it turns the game's own window), and the mod's F1 does nothing at all
         rm.manager.queue(Command::Enable("eqoa_stats_box".into(), false));
         rm.frames(4);
@@ -1642,7 +1629,7 @@ fn stats_box_keys_body() {
 }
 
 /// Every "stats window shown" was followed at once by "stats window hidden": one press of the mod's key ran
-/// `toggle_stats_box` twice. One press of the mod's key, and one press of the game's Stat Window key, flips the box exactly once,
+/// `toggle_stats_box` twice. One press of the mod's key flips the box exactly once (the game's Stat Window key does nothing),
 /// also after the mod was rebuilt (reloaded, disabled and enabled again) as entering the world or loading a profile does it.
 #[test]
 fn one_press_flips_the_stats_box_once_also_after_the_mod_was_rebuilt() {
@@ -1666,7 +1653,7 @@ fn one_press_body() {
         for round in 0..4 {
             // the mod's key, then the game's Stat Window key (F4): each flips the box once
             assert_eq!(probe.press(&mut rm, "f1", pc).mod_box, true, "{note}: round {round}: one press of F1 changes the box once");
-            assert_eq!(probe.press(&mut rm, "f4", pc).mod_box, true, "{note}: round {round}: one press of F4 changes the box once");
+            assert_eq!(probe.press(&mut rm, "f4", pc).mod_box, false, "{note}: round {round}: the game's key changes nothing while the mod holds the window");
             // the mod rebuilt: reloaded, or turned off and on
             if round % 2 == 0 {
                 rm.manager.queue(Command::Reload("eqoa_stats_box".into()));
@@ -1708,10 +1695,10 @@ fn window_over_minimap_body() {
                 local ui, c = eqoa.imgui, round_minimap.circle
                 if not c or not round_minimap.shown then return end
                 local x0, y0, w, h = c.cx - c.r - 60, c.cy - 30, c.r + 60, 60
-                ui.SetNextWindowPos(x0, y0, ImGuiCond.Always)
-                ui.SetNextWindowSize(w, h, ImGuiCond.Always)
-                ui.Begin('owner1127h_window', nil, ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoSavedSettings)
-                ui.GetWindowDrawList():AddRectFilled(ImVec2.new(x0, y0), ImVec2.new(x0 + w, y0 + h), ui.GetColorU32(0, 0, 1, 1))
+                ui.SetNextWindowPos(x0, y0, eqoa.imgui.Cond.Always)
+                ui.SetNextWindowSize(w, h, eqoa.imgui.Cond.Always)
+                ui.Begin('owner1127h_window', nil, eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoSavedSettings)
+                ui.GetWindowDrawList():AddRectFilled(eqoa.imgui.vec2(x0, y0), eqoa.imgui.vec2(x0 + w, y0 + h), ui.GetColorU32(0, 0, 1, 1))
                 ui.End()
             end)"#,
         )

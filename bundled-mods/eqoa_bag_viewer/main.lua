@@ -479,14 +479,14 @@ function draw()
     -- centred in the HUD frame, and on screen wherever the window is sized
     local x0 = math.max(0, math.min(dw - W * k, f.offset_x + (640 - W) / 2 * f.scale_x))
     local y0 = math.max(0, math.min(dh - H * k, f.offset_y + (448 - H) / 2 * f.scale_y))
-    local function at(x, y) return ImVec2.new(x0 + x * k, y0 + y * k) end
+    local function at(x, y) return eqoa.imgui.vec2(x0 + x * k, y0 + y * k) end
     B.draws, B.rect = B.draws + 1, {x = x0, y = y0, w = W * k, h = H * k, k = k}
 
     ui.SetNextWindowPos(0, 0)
     ui.SetNextWindowSize(dw, dh)
-    local flags = ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoMove +
-        ImGuiWindowFlags.NoResize + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings +
-        ImGuiWindowFlags.NoInputs
+    local flags = eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoMove +
+        eqoa.imgui.WindowFlags.NoResize + eqoa.imgui.WindowFlags.NoScrollbar + eqoa.imgui.WindowFlags.NoSavedSettings +
+        eqoa.imgui.WindowFlags.NoInputs
     ui.Begin("eqoa_bag_viewer_layer", nil, flags)
     ui.SetWindowFontScale(k * 11 / 13)
     local dl = ui.GetWindowDrawList()
@@ -563,7 +563,7 @@ function draw()
             local it = entry.item
             if entry.texture then
                 dl:AddImage(entry.texture, at(sx + 2, sy + 2), at(sx + SLOT - 2, sy + SLOT - 2),
-                    ImVec2.new(0, 0), ImVec2.new(1, 1), B.icon_dimmed(entry, use_stamp) and c.dim_icon or c.white)
+                    eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(1, 1), B.icon_dimmed(entry, use_stamp) and c.dim_icon or c.white)
             else
                 text(sx + 14, sy + 11, it.name:sub(1, 1), c.muted)
             end
@@ -874,14 +874,14 @@ function draw()
         local cwk, chk = math.min(cw + 12 * k, 220 * k), (#lines * LINE + 8) * k
         local cx = math.max(0, math.min(dw - cwk, p.x + 14 * k > dw - cwk and p.x - 14 * k - cwk or p.x + 14 * k))
         local cy = math.max(0, math.min(dh - chk, p.y + 14 * k))
-        dl:AddRectFilled(ImVec2.new(cx, cy), ImVec2.new(cx + cwk, cy + chk), c.surface)
-        dl:AddRect(ImVec2.new(cx, cy), ImVec2.new(cx + cwk, cy + chk), c.red)
+        dl:AddRectFilled(eqoa.imgui.vec2(cx, cy), eqoa.imgui.vec2(cx + cwk, cy + chk), c.surface)
+        dl:AddRect(eqoa.imgui.vec2(cx, cy), eqoa.imgui.vec2(cx + cwk, cy + chk), c.red)
         for i, l in ipairs(lines) do
             local value = l[1]
             while #value > 0 and ui.CalcTextSize(value) > cwk - 8 * k do
                 value = value:match("^(.*)[%z\1-\127\194-\244][\128-\191]*$") or ""
             end
-            dl:AddText(ImVec2.new(cx + 6 * k, cy + 4 * k + (i - 1) * LINE * k), kinds[l[2]], value)
+            dl:AddText(eqoa.imgui.vec2(cx + 6 * k, cy + 4 * k + (i - 1) * LINE * k), kinds[l[2]], value)
         end
     end
     -- the listing form, over the window, when one is up

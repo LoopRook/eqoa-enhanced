@@ -140,7 +140,7 @@ fn bundled_update_rejects_corrupt_or_oversized_registry_without_writes() {
 #[test]
 fn a_retired_mods_unchanged_folder_is_taken_out_and_a_changed_or_own_one_is_kept() {
     let old: [(&str, &[u8]); 3] = [
-        ("eqoa_stats_box/mod.json", br#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"eqoa_stats_box","entry":"main.lua"}"#),
+        ("eqoa_stats_box/mod.json", br#"{"schema_version":1,"api":"eqoa/1","id":"eqoa_stats_box","entry":"main.lua"}"#),
         ("eqoa_stats_box/main.lua", b"-- an old client's Stats Box\n"),
         ("eqoa_stats_box/README.md", b"# Stats Box\n"),
     ];
@@ -211,7 +211,7 @@ fn every_shipped_version_of_a_retired_mod_is_in_the_bootstrap_list() {
 // ---- review round 1 (2026-11-27): what the player is told, and the install record, when a retired mod's folder goes ----
 
 const OLD_STATS_BOX: [(&str, &[u8]); 3] = [
-    ("eqoa_stats_box/mod.json", br#"{"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"eqoa_stats_box","entry":"main.lua"}"#),
+    ("eqoa_stats_box/mod.json", br#"{"schema_version":1,"api":"eqoa/1","id":"eqoa_stats_box","entry":"main.lua"}"#),
     ("eqoa_stats_box/main.lua", b"-- an old client's Stats Box\n"),
     ("eqoa_stats_box/README.md", b"# Stats Box\n"),
 ];

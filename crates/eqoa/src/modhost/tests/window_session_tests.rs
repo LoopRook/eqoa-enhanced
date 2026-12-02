@@ -361,7 +361,7 @@ fn mods_and_addons_says_what_a_mod_provides_before_it_is_enabled() {
     for (provides, ok) in [(json!(["Bags (B)"]), true), (json!(["line\nbreak"]), false), (json!([""]), false), (json!(["x".repeat(49)]), false)] {
         std::fs::write(
             temp.join("p/mod.json"),
-            json!({"schemaVersion":1,"runtime":"lua","api":"eqoa/1","id":"p","name":"p","entry":"main.lua","capabilities":[],"provides":provides}).to_string(),
+            json!({"schema_version":1,"api":"eqoa/1","id":"p","name":"p","entry":"main.lua","capabilities":[],"provides":provides}).to_string(),
         )
         .unwrap();
         let found = crate::modhost::vm::discovery::discover(&temp);

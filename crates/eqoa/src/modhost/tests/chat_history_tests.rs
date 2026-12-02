@@ -16,7 +16,7 @@ fn lua_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Lua source without comments or strings, so only real `ImGui.Name(` calls
+/// Lua source without comments or strings, so only real `eqoa.imgui.Name(` calls
 /// are seen.
 fn lua_code(source: &str) -> String {
     let mut out = String::with_capacity(source.len());
@@ -81,8 +81,8 @@ fn imgui_calls(source: &str) -> Vec<String> {
     let code = lua_code(source);
     let mut names = Vec::new();
     let mut at = 0;
-    while let Some(pos) = code[at..].find("ImGui.") {
-        let start = at + pos + "ImGui.".len();
+    while let Some(pos) = code[at..].find("eqoa.imgui.") {
+        let start = at + pos + "eqoa.imgui.".len();
         let rest = &code[start..];
         let len = rest
             .chars()
@@ -104,7 +104,7 @@ fn imgui_calls(source: &str) -> Vec<String> {
 fn bundled_lua_calls_only_imgui_symbols_the_real_bridge_exposes() {
     let host = Host::new().unwrap();
     let _bridge = crate::modhost::ui::imgui::Bridge::install(&host).unwrap();
-    let imgui: mlua::Table = host.lua.globals().get("ImGui").unwrap();
+    let imgui: mlua::Table = host.lua.globals().get::<mlua::Table>("eqoa").unwrap().get("imgui").unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bundled-mods");
     let mut files = Vec::new();
     lua_files(&root, &mut files);
@@ -120,7 +120,7 @@ fn bundled_lua_calls_only_imgui_symbols_the_real_bridge_exposes() {
                 .unwrap()
                 .is_none()
             {
-                missing.push(format!("{}: ImGui.{}", file.display(), name));
+                missing.push(format!("{}: eqoa.imgui.{}", file.display(), name));
             }
         }
     }

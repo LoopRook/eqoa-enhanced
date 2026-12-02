@@ -628,7 +628,7 @@ fn imgui_window_flags_and_conditions_are_the_ones_the_spec_lists() {
         for (i, kind) in pairs {
             let (name, value) = (cells[*i].trim_matches('`'), cells[i + 1]);
             if let Ok(value) = value.parse::<i64>() {
-                in_spec.insert(format!("{}.{name}", if *kind == "flags" { "ImGuiWindowFlags" } else { "ImGuiCond" }), value);
+                in_spec.insert(format!("{}.{name}", if *kind == "flags" { "eqoa.imgui.WindowFlags" } else { "eqoa.imgui.Cond" }), value);
             }
         }
     }
@@ -637,8 +637,8 @@ fn imgui_window_flags_and_conditions_are_the_ones_the_spec_lists() {
         .load(
             r#"
             local out = {}
-            for _, g in ipairs({'ImGuiWindowFlags', 'ImGuiCond'}) do
-                for k, v in pairs(_G[g]) do out[#out + 1] = g .. '.' .. k .. '=' .. v end
+            for _, g in ipairs({'WindowFlags', 'Cond'}) do
+                for k, v in pairs(eqoa.imgui[g]) do out[#out + 1] = 'eqoa.imgui.' .. g .. '.' .. k .. '=' .. v end
             end
             return out
             "#,
@@ -656,7 +656,7 @@ fn imgui_window_flags_and_conditions_are_the_ones_the_spec_lists() {
     // each is a supported capability, so the support table and the frozen record name it
     h.execute(
         r#"
-        for _, name in ipairs({'ImGuiWindowFlags.NoTitleBar', 'ImGuiWindowFlags.NoInputs', 'ImGuiCond.Always', 'ImGuiCond.FirstUseEver'}) do
+        for _, name in ipairs({'eqoa.imgui.WindowFlags.NoTitleBar', 'eqoa.imgui.WindowFlags.NoInputs', 'eqoa.imgui.Cond.Always', 'eqoa.imgui.Cond.FirstUseEver'}) do
             assert(eqoa.capabilities.get(name).status == 'supported', name)
         end
         "#,

@@ -115,23 +115,23 @@ local function icon_strip(own)
         ui.SetCursorScreenPos(cx, cy)
         local clicked = ui.InvisibleButton("##buff" .. b.index, S, cell_h)
         local hovered = ui.IsItemHovered()
-        dl:AddRectFilled(ImVec2.new(cx, cy), ImVec2.new(cx + S, cy + S), col.face)
+        dl:AddRectFilled(eqoa.imgui.vec2(cx, cy), eqoa.imgui.vec2(cx + S, cy + S), col.face)
         local tex = icon_texture(b.icon)
         local letters
         if tex then
-            dl:AddImage(tex, ImVec2.new(cx + 1, cy + 1), ImVec2.new(cx + S - 1, cy + S - 1), ImVec2.new(0, 0), ImVec2.new(1, 1), col.white)
+            dl:AddImage(tex, eqoa.imgui.vec2(cx + 1, cy + 1), eqoa.imgui.vec2(cx + S - 1, cy + S - 1), eqoa.imgui.vec2(0, 0), eqoa.imgui.vec2(1, 1), col.white)
         else
             -- no icon: the first letters of the name, in the framed square
             letters = first_letters(b.name)
             local lw = ui.CalcTextSize(letters)
-            dl:AddText(ImVec2.new(cx + (S - lw) / 2, cy + (S - lh) / 2), col.text, letters)
+            dl:AddText(eqoa.imgui.vec2(cx + (S - lw) / 2, cy + (S - lh) / 2), col.text, letters)
         end
-        dl:AddRect(ImVec2.new(cx, cy), ImVec2.new(cx + S, cy + S), (b.removable and col.good) or col.edge)
+        dl:AddRect(eqoa.imgui.vec2(cx, cy), eqoa.imgui.vec2(cx + S, cy + S), (b.removable and col.good) or col.edge)
         local t = short_clock(b.time_left)
         if t ~= "" then
             local tw = ui.CalcTextSize(t)
             local soon = b.time_left ~= nil and b.time_left <= 10
-            dl:AddText(ImVec2.new(cx + (S - tw) / 2, cy + S + 1), soon and col.soon or col.text, t)
+            dl:AddText(eqoa.imgui.vec2(cx + (S - tw) / 2, cy + S + 1), soon and col.soon or col.text, t)
         end
         frames_probe.cells[#frames_probe.cells + 1] = { name = b.name, time = t, x = cx, y = cy, w = S, h = cell_h,
             icon = tex ~= nil, letters = letters, removable = b.removable == true, hovered = hovered }

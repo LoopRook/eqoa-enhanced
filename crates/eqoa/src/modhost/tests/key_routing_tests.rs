@@ -1564,28 +1564,31 @@ fn mgr1_a_saved_key_a_game_control_has_is_marked_and_does_nothing() {
     assert!(!press_for_manager_with(&mut rt, SHIFT, &f(10), true), "the game's control wins at press time");
 }
 
-/// A player whose saved key is the old default F10, which the game now has (Settings),
-/// moves to Shift+F10; one who chose another key keeps it, and so does one who has moved Settings off F10.
+/// A saved key stays exactly as saved: a player whose saved key is F10, which the game has (Settings), keeps it (the
+/// Controls page marks it and it does nothing at press time, as for any key the game has); the client moves no saved key.
 #[test]
-fn mgr1_a_saved_old_default_f10_moves_to_shift_f10_because_f10_is_the_games_now() {
+fn mgr1_a_saved_f10_stays_as_saved_though_f10_is_the_games() {
     mgr_reset();
     assert!(settings::binds().row_on("f10").is_some(), "control: F10 is a game control (Settings)");
-    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::MANAGER_ADDON).as_bytes());
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10
+", bindpage::MANAGER_ADDON).as_bytes());
     bindpage::register_manager_row();
-    assert_eq!(mgr_key(), "shift+f10", "the saved F10 went back to the default");
-    assert!(!String::from_utf8_lossy(&testing::kept(MOD_KEYS).unwrap_or_default()).contains("mods_addons=f10"));
+    assert_eq!(mgr_key(), "f10", "the saved F10 stays");
+    assert!(String::from_utf8_lossy(&testing::kept(MOD_KEYS).unwrap_or_default()).contains("mods_addons=f10"), "and the file is untouched");
     // another key the player chose stays
     mgr_reset();
-    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f8\n", bindpage::MANAGER_ADDON).as_bytes());
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f8
+", bindpage::MANAGER_ADDON).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "f8");
-    // F10 given up by the game (Settings moved to a key nobody had): the player's F10 is his
+    // with the game's Settings off F10 the saved F10 is the player's own and stays too
     mgr_reset();
     let settings_row = row_named("settings").unwrap();
     let mut game = settings::binds();
     game.bind_key(settings_row, "ctrl+f10");
     settings::set_binds(game);
-    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10\n", bindpage::MANAGER_ADDON).as_bytes());
+    testing::put(MOD_KEYS, format!("mod.{}.mods_addons=f10
+", bindpage::MANAGER_ADDON).as_bytes());
     bindpage::register_manager_row();
     assert_eq!(mgr_key(), "f10", "F10 is free of the game: kept");
 }

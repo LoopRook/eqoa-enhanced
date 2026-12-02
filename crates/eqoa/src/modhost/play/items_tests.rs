@@ -238,7 +238,6 @@ fn item_records_and_window_events_use_projected_native_state() {
             -- name: the stat's name comes from the disc's word table
             fields('items.ItemStat', sword.stats[1], 'name')
             fields('items.CanUse', eqoa.items.can_use(sword.ref, 0, 0, 50))
-            fields('gems.Gem', eqoa.gems.get('Moonstone'))
             -- name: the slot's name comes from the disc's word table
             fields('items.SlotInfo', eqoa.items.slot_info(sword.wear_slot), 'name')
             seen = {}
@@ -699,26 +698,6 @@ fn pure_item_helpers_use_the_native_rules() {
 }
 
 #[test]
-fn gems_use_the_shipped_lookup() {
-    let h = Host::new().unwrap();
-    h.execute(
-        r#"
-        local g = assert(eqoa.gems.get('Achroite')); assert(g.type == 'Armorsmithing/Tailoring' and g.rarity == 'Common' and g.stat == 'AR')
-        assert(eqoa.gems.is_gem('Moonstone') == true and eqoa.gems.is_gem('moonstone') == false and eqoa.gems.is_gem('Rock') == false)
-        local v, e = eqoa.gems.get('Rock'); assert(v == nil and e == nil)
-        assert(eqoa.gems.get('Takish Ivory').stat == 'DEX, AGI')
-        assert(eqoa.gems.format('Moonstone', 3) == 'Moonstone x3 (Weaponsmithing, Common, INT)')
-        assert(eqoa.gems.format('Rock', 2) == 'Rock x2')
-        assert(eqoa.gems.format('Moonstone', 3, function(n, a) return a .. ' ' .. n end) == '3 Moonstone (Weaponsmithing, Common, INT)')
-        local v, e = eqoa.gems.format('Moonstone', 1, function() error('boom') end); assert(v == nil and e.code == 'failed')
-        local v, e = eqoa.gems.format('Moonstone', -1); assert(v == nil and e.code == 'invalid_argument')
-        local v, e = eqoa.gems.get(5); assert(v == nil and e.code == 'invalid_argument')
-        "#,
-    )
-    .unwrap();
-}
-
-#[test]
 fn capabilities_list_every_new_function_and_say_what_is_missing() {
     let h = Host::new().unwrap();
     h.execute(
@@ -726,7 +705,7 @@ fn capabilities_list_every_new_function_and_say_what_is_missing() {
         for _, p in ipairs({'eqoa.inventory.get', 'eqoa.bank.get', 'eqoa.loot.get', 'eqoa.merchant.get', 'eqoa.merchant.price',
             'eqoa.items.get', 'eqoa.items.can_use', 'eqoa.items.stat', 'eqoa.items.slot_info', 'eqoa.items.attack_name',
             'eqoa.items.stat_name', 'eqoa.items.slots', 'eqoa.items.stats', 'eqoa.items.attack_types',
-            'eqoa.gems.get', 'eqoa.gems.is_gem', 'eqoa.gems.format', 'eqoa.events.inventory.changed'}) do
+            'eqoa.events.inventory.changed'}) do
           local c = eqoa.capabilities.get(p)
           if p:find('^eqoa.events') then assert(c.status == 'supported' or c.status == 'unknown', p) else assert(c.status == 'supported', p .. ' ' .. tostring(c.status)) end
         end
@@ -770,7 +749,7 @@ fn no_addon_means_no_item_copies_and_no_events() {
         }
         end_game_event(&p, capture);
     }
-    assert_eq!(crate::modhost::api::core::deferred_len(), 0, "nothing was copied for an addon");
+    assert_eq!(crate::modhost::api::core::deferred_len(), 0, "nothing was copied for a mod");
     CORE.with(|c| {
         let c = c.borrow();
         assert_eq!(c.seq, before_seq, "no event was made");
@@ -2140,11 +2119,11 @@ fn transactions_route_through_native_consumers_and_camera_hook() {
     );
     key_tick(
         &mut p,
-        "next_fn = function() return eqoa.actions.camera({ mode = 3, heading = 1.25, pitch = 9.0, distance = 999.0 }) end",
+        "next_fn = function() return eqoa.actions.set_camera({ mode = 3, heading = 1.25, pitch = 9.0, distance = 999.0 }) end",
     );
     super::super::apply_camera(&mut p, &mut walker);
     native_events::dispatch(&host).unwrap();
-    host.execute("assert(results[#results].ok == true and results[#results].kind == 'camera')").unwrap();
+    host.execute("assert(results[#results].ok == true and results[#results].kind == 'set_camera')").unwrap();
     assert_eq!(walker.cam.camera_mode, 3);
     assert!((walker.cam.cur.orbit.y.0 - walker.cam.walk.max_pitch.0).abs() < 1e-4);
     assert!((walker.cam.cur.dist.0 - walker.cam.max_orbit_distance.0).abs() < 1e-4);
@@ -2761,7 +2740,7 @@ impl vi::ui::Raster for CountingRaster {
 #[test]
 fn window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
     use crate::modhost::api::broker as action_broker;
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
     let mk_addon = |id: &str, caps: &[&str]| {
@@ -2775,7 +2754,6 @@ fn window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
             module_dirs: vec![root.clone()],
             resource_dirs: vec![root],
             api: Some("eqoa/1".into()),
-            entry_mode: EntryMode::Once,
             capabilities_declared: true,
             requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
             extensions: Default::default(),
@@ -3025,7 +3003,7 @@ fn window_takeover_keeps_mode_zero_draws_nothing_and_auto_releases() {
 #[test]
 fn open_loot_talk_npc_flags_and_strict_target_guards() {
     use crate::modhost::api::broker as action_broker;
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     use crate::modhost::api::events as native_events;
     use crate::modhost::api::window_takeover;
     let root = std::env::temp_dir();
@@ -3038,7 +3016,6 @@ fn open_loot_talk_npc_flags_and_strict_target_guards() {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: vec!["eqoa.actions.*".into(), "eqoa.windows.takeover".into()],
         extensions: Default::default(),
@@ -3243,7 +3220,7 @@ fn zero_addon_zero_takeover_probes() {
     assert_eq!(
         window_takeover::take_state_borrows_for_test(),
         0,
-        "zero-addon path must perform zero takeover TLS state borrows"
+        "zero-mod path must perform zero takeover TLS state borrows"
     );
     window_takeover::reset_all_for_test();
     action_broker::reset_all_for_test();
@@ -3346,7 +3323,7 @@ fn loot_release_clears_corpse_visibility_and_master_loot() {
 #[test]
 fn window_takeover_scopes_own_and_all() {
     use crate::modhost::api::broker as action_broker;
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     use crate::modhost::api::window_takeover;
     action_broker::reset_all_for_test();
     window_takeover::reset_all_for_test();
@@ -3361,7 +3338,6 @@ fn window_takeover_scopes_own_and_all() {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: vec!["eqoa.windows.takeover".into(), "eqoa.actions.*".into()],
         extensions: crate::modhost::vm::discovery::Extensions {
@@ -3580,7 +3556,7 @@ fn own_again(kind: crate::modhost::api::window_takeover::TakeoverKind) {
 }
 
 fn host_again(caps: &[&str]) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode};
+    use crate::modhost::vm::discovery::DiscoveredAddon;
     let root = std::env::temp_dir();
     Host::for_addon(&DiscoveredAddon {
         id: "r65fix_mod".into(),
@@ -3591,7 +3567,6 @@ fn host_again(caps: &[&str]) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
         extensions: Default::default(),
@@ -4388,7 +4363,7 @@ fn player_talk_to_the_mods_hidden_merchant_shows_the_window() {
 /// A mod that declares full replacements of the corpse, merchant and bank windows (`replaces`), so it may
 /// claim them with `scope = "all"`.
 fn all_host(caps: &[&str]) -> Host {
-    use crate::modhost::vm::discovery::{DiscoveredAddon, EntryMode, Extensions};
+    use crate::modhost::vm::discovery::{DiscoveredAddon, Extensions};
     let root = std::env::temp_dir();
     Host::for_addon(&DiscoveredAddon {
         id: "r65fix_mod".into(),
@@ -4399,7 +4374,6 @@ fn all_host(caps: &[&str]) -> Host {
         module_dirs: vec![root.clone()],
         resource_dirs: vec![root.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
         extensions: Extensions {

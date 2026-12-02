@@ -54,8 +54,7 @@ pub const PACKAGES: &[&str] = &[
 /// profile that still has the mod on loads nothing and the game works as without it, and it is taken off the record. A
 /// folder with any file the player changed or added is the player's own mod now: kept, said once, taken off the record;
 /// so is a copy the player makes later (it is never on the record), and one the bundler never installed. A removal the
-/// system refuses is said with its reason and tried again at the next start. `tools/api_tiers.py` reads this list: an
-/// example in `docs/modding-enhanced/examples/` proves `eqoa/1` names only if it is one of these.
+/// system refuses is said with its reason and tried again at the next start.
 ///
 /// The three FrontiersForge UIs (Wereoxxs UI, ARPG UI, Avoids' Modern UI) joined the list on 2026-11-28 (the client
 /// runs `eqoa/1` mods only). Their shipped hashes stay in `bundled_shipped_hashes.txt` so an untouched copy is
@@ -823,7 +822,7 @@ fn bootstrap_hashes(path: &str) -> BTreeSet<String> {
 /// location `<install_root>/<package>` (where `install_bundled_mods` writes; the manager scans the same
 /// folder); (b) the files under it, at any depth, are exactly the files this build embeds for the package,
 /// none extra and none missing, each byte for byte this build's; (c) the manifest discovery reads there
-/// (`manifest.json` before `mod.json`) and the entry it chose are among them. Anything else is not.
+/// (`mod.json`) and the entry it chose are among them. Anything else is not.
 pub fn is_shipped_package(package: &str, root: &Path, install_root: &Path, entry: &Path) -> bool {
     #[cfg(unix)]
     crate::modhost::vm::rooted::register_root(install_root);
@@ -854,9 +853,9 @@ pub fn is_shipped_package(package: &str, root: &Path, install_root: &Path, entry
     {
         return false;
     }
-    let manifest = ["manifest.json", "mod.json"].into_iter().find(|name| root.join(name).is_file());
+    let has_manifest = root.join("mod.json").is_file();
     let entry = entry.canonicalize().ok().and_then(|entry| relative(&root, &entry));
-    manifest.is_none_or(|name| shipped.contains_key(name))
+    (!has_manifest || shipped.contains_key("mod.json"))
         && entry.is_some_and(|rel| shipped.contains_key(rel.as_str()))
 }
 

@@ -92,7 +92,6 @@ fn keys_scratch(name: &str, source: &str, more: &[&str]) -> Mod {
         module_dirs: vec![dir.clone()],
         resource_dirs: vec![dir.clone()],
         api: Some("eqoa/1".into()),
-        entry_mode: crate::modhost::vm::discovery::EntryMode::Once,
         capabilities_declared: true,
         requested_capabilities: ["eqoa.events.on", "eqoa.input.claim", "eqoa.input.capture_text"]
             .iter()
@@ -469,8 +468,8 @@ fn keys_hud_mod(
 /// (`Runtime::scripted_key` -> `route_key` -> `input.key` -> the mod's binding; the game's side as the viewer does it:
 /// `KeyEdge`, then `Play::toggle_stat_window` for a key sent on as F4), PC interface, the game's Stat Window setting On, the
 /// mod's own key given F1 on Controls (Controls is left with none): one press of F1 flips the box exactly once, one press of
-/// F4 flips it exactly once, a held key's repeats do not flip it again, and a second mod (a binding with F1 as its default, a
-/// `hud.piece_requested` listener) is never fired or told. "Exactly once" is read twice: from the box's switch, and from the
+/// F4 does nothing (the held window's key), a held key's repeats do not flip it again, and a second mod (a binding with F1 as its
+/// default) is never fired. "Exactly once" is read twice: from the box's switch, and from the
 /// mod's own log, which writes one "stats window mod: <who> asked" line per flip (so two flips on one press are seen as two lines).
 /// Control: the same F1 with the mod's key unbound does nothing to the box.
 #[test]
@@ -537,24 +536,23 @@ fn one_press_stats_box_body() {
     let (mut capture, mut note, mut cues) = (Some(crate::bindpage::Column::Keyboard), None, Vec::new());
     assert!(crate::modhost::controls::capture_key(&mut capture, &mut note, crate::binds::ROWS.len(), "f1", &mut cues), "{note:?}");
     assert_eq!(crate::modhost::controls::get_key("eqoa_stats_box", "toggle").as_deref(), Some("f1"));
-    // a second mod: a binding that would like F1, and a listener for the game's Stat Window key
+    // a second mod: a binding that would like F1
     let other = keys_scratch(
         "keys-stats-other",
-        "fired, told = 0, 0\n\
-         eqoa.input.bind({id = 'other', label = 'Other', default_key = 'f1'}, function() fired = fired + 1 end)\n\
-         eqoa.events.on('hud.piece_requested', function() told = told + 1 end)\n",
+        "fired = 0\n\
+         eqoa.input.bind({id = 'other', label = 'Other', default_key = 'f1'}, function() fired = fired + 1 end)\n",
         &["eqoa.input.bind"],
     );
     let mods = [&stats, &other];
     frames(&mods, &mut context, 2);
     for round in 0..2 {
         assert_eq!(press("f1", 0, &mods, &mut context), (true, false), "round {round}: one press of F1 flips the box once");
-        assert_eq!(press("f4", 0, &mods, &mut context), (true, false), "round {round}: one press of F4 flips the box once");
+        assert_eq!(press("f4", 0, &mods, &mut context), (false, false), "round {round}: F4 does nothing to the held window and the box");
         assert_eq!(press("f1", 3, &mods, &mut context), (true, false), "round {round}: F1 held (3 repeats) flips it once");
-        assert_eq!(press("f4", 3, &mods, &mut context), (true, false), "round {round}: F4 held (3 repeats) flips it once");
+        assert_eq!(press("f4", 3, &mods, &mut context), (false, false), "round {round}: F4 held (3 repeats) does nothing either");
     }
-    let (fired, told): (i64, i64) = other.host.lua.load("return fired, told").eval().unwrap();
-    assert_eq!((fired, told), (0, 0), "the second mod's binding never fired and it was never told of the Stat Window key");
+    let fired: i64 = other.host.lua.load("return fired").eval().unwrap();
+    assert_eq!(fired, 0, "the second mod's binding never fired");
     let logs: Vec<String> = stats.host.drain_logs().unwrap().into_iter().filter(|l| !l.contains("[info]")).collect();
     assert!(logs.is_empty(), "{logs:?}");
     crate::settings::testing::reset(false);
@@ -572,8 +570,8 @@ fn keys_window_mod(name: &str, x: f32, y: f32, fail: &str) -> Mod {
          eqoa.events.on('render', function()\n\
            if not open then return end\n\
            if '{fail}' == 'render' then error('drawing failed') end\n\
-           ui.SetNextWindowPos({x}, {y}, ImGuiCond.Always)\n\
-           ui.SetNextWindowSize(180, 120, ImGuiCond.Always)\n\
+           ui.SetNextWindowPos({x}, {y}, eqoa.imgui.Cond.Always)\n\
+           ui.SetNextWindowSize(180, 120, eqoa.imgui.Cond.Always)\n\
            ui.Begin('Plain##{name}', true, 0)\n\
            ui.End()\n\
          end)\n\
