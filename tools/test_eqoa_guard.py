@@ -63,7 +63,7 @@ class CommitPattern(unittest.TestCase):
         self.assertEqual(guard.target_dir('cd other && git commit -m x', str(base)), base / "other")
         self.assertEqual(guard.target_dir('git commit -m x', str(base)), base)
         if sys.platform == "win32":
-            self.assertEqual(guard.target_dir('cd "/c/Users/x y" && git commit', str(base)), Path("C:/Users/x y"))
+            self.assertEqual(guard.target_dir('cd "/d/work/x y" && git commit', str(base)), Path("D:/work/x y"))
 
 
 class CommitPreflight(unittest.TestCase):
