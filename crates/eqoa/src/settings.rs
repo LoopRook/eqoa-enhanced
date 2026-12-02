@@ -1233,6 +1233,10 @@ pub struct ClientOptions {
     /// `numcolor::DEFAULTS`), so only a merc's numbers change until one is
     /// chosen.
     pub number_colors: [crate::numcolor::Choice; crate::numcolor::ROWS],
+    /// The floating numbers' sizes (`numsize`; Heirloom petition 3807, jibrish,
+    /// 2026-12-01: damage and healing, "both outbound and inbound"), in percent
+    /// of the game's, in `numsize::ROWS`' order. 100 by default.
+    pub number_sizes: [u8; crate::numsize::ROWS],
     /// DPS Meter (`dpsmeter`; the server owner's of 2026-11-10: "lets add dps
     /// meters, will work solo, group, raid"): the HUD's damage meter of the
     /// player's group, where the server keeps one (go-eqoa-server's offer,
@@ -1297,6 +1301,9 @@ pub struct ClientOptions {
     pub inventory_bags: bool,
     /// Bag Sort: the order the Bags grid lays the pack out in (`bags::Sort`).
     pub bag_sort: crate::bags::Sort,
+    /// Bank Sort (petition 3843): the order the bank's Bags grid lays the
+    /// bank out in (`bank::Sort`), turned by its own Sort button.
+    pub bank_sort: crate::bank::Sort,
     /// Compare Gear (petition 3118): an equippable item beside what it would
     /// replace (`compare`): in the Bags grid only (the default), with the
     /// Retail List too, or never.
@@ -1461,6 +1468,12 @@ pub struct ClientOptions {
     /// Interface. Three tiers since a GM's petition 1625: Off,
     /// Medium (only racial slurs) and High (every word, the old On).
     pub profanity_filter: Profanity,
+    /// Mercenary Numbers (jibrish, 2026-11-28: a toggle "to display mercenary
+    /// damage and healing numbers on your screen or not"): the floating
+    /// numbers mercenaries make; off, they are not drawn and nothing else
+    /// changes (the DPS meter, the fight). Options > Game, under Damage
+    /// Numbers, on a server with mercenaries. On by default.
+    pub merc_numbers: bool,
     /// Map (the user, 2026-11-09: "also add the map and quest helper we had
     /// in a former update"; on by default): the client's own map (M, the
     /// compass's click, `map`), the minimap, the waypoints on the compass and
@@ -1917,6 +1930,7 @@ impl Default for ClientOptions {
             raid_mercs: false,
             loading_tips: true,
             number_colors: crate::numcolor::DEFAULTS,
+            number_sizes: [crate::numsize::GAME; crate::numsize::ROWS],
             dps_meter: false,
             dps_view: crate::dpsmeter::View::Fight,
             dps_columns: crate::dpsmeter::Columns::Dps,
@@ -1932,6 +1946,7 @@ impl Default for ClientOptions {
             mouseover_cast: MouseoverCast::Off,
             inventory_bags: false,
             bag_sort: crate::bags::Sort::Pack,
+            bank_sort: crate::bank::Sort::Bank,
             compare_gear: CompareGear::Bags,
             weapon_swap_back: false,
             auto_loot: false,
@@ -1965,6 +1980,7 @@ impl Default for ClientOptions {
             shared_shortcuts: false,
             auto_save: false,
             profanity_filter: Profanity::High,
+            merc_numbers: true,
             map: true,
             minimap: true,
             map_here: false,
@@ -2157,6 +2173,12 @@ impl ClientOptions {
                 s.push_str(&format!("number_color.{key}={}\n", crate::numcolor::paint(c).map_or("default", |p| p.key)));
             }
         }
+        // the numbers' sizes only where one is not the game's
+        for (key, &n) in crate::numsize::KEYS.iter().zip(&self.number_sizes) {
+            if n != crate::numsize::GAME {
+                s.push_str(&format!("number_size.{key}={n}\n"));
+            }
+        }
         // the DPS Meter only when on, what it shows only when Overall
         if self.dps_meter {
             s.push_str("dps_meter=on\n");
@@ -2203,6 +2225,9 @@ impl ClientOptions {
         }
         if self.bag_sort != crate::bags::Sort::Pack {
             s.push_str(&format!("bag_sort={}\n", self.bag_sort.key()));
+        }
+        if self.bank_sort != crate::bank::Sort::Bank {
+            s.push_str(&format!("bank_sort={}\n", self.bank_sort.key()));
         }
         match self.compare_gear {
             CompareGear::Bags => {}
@@ -2312,6 +2337,10 @@ impl ClientOptions {
         // the Profanity Filter only when not High
         if self.profanity_filter != Profanity::High {
             s.push_str(&format!("profanity_filter={}\n", self.profanity_filter.key()));
+        }
+        // Mercenary Numbers only when off
+        if !self.merc_numbers {
+            s.push_str("merc_numbers=off\n");
         }
         // the map's and the quests' only when off
         for (on, key) in [
@@ -2618,6 +2647,7 @@ impl ClientOptions {
                 ("inventory_style", "bags") => c.inventory_bags = true,
                 ("inventory_style", "list") => c.inventory_bags = false,
                 ("bag_sort", v) if crate::bags::Sort::from_key(v).is_some() => c.bag_sort = crate::bags::Sort::from_key(v).unwrap_or_default(),
+                ("bank_sort", v) if crate::bank::Sort::from_key(v).is_some() => c.bank_sort = crate::bank::Sort::from_key(v).unwrap_or_default(),
                 ("compare_gear", "bags") => c.compare_gear = CompareGear::Bags,
                 ("compare_gear", "always") => c.compare_gear = CompareGear::Always,
                 ("compare_gear", "off") => c.compare_gear = CompareGear::Off,
@@ -2706,6 +2736,8 @@ impl ClientOptions {
                         c.profanity_filter = p;
                     }
                 }
+                ("merc_numbers", "on") => c.merc_numbers = true,
+                ("merc_numbers", "off") => c.merc_numbers = false,
                 ("map", "on") => c.map = true,
                 ("map", "off") => c.map = false,
                 ("minimap", "on") => c.minimap = true,
@@ -2869,6 +2901,12 @@ impl ClientOptions {
                     let row = crate::numcolor::KEYS.iter().position(|&r| r == &k["number_color.".len()..]);
                     if let (Some(row), Some(choice)) = (row, crate::numcolor::from_key(v)) {
                         c.number_colors[row] = choice;
+                    }
+                }
+                (k, v) if k.starts_with("number_size.") => {
+                    let row = crate::numsize::KEYS.iter().position(|&r| r == &k["number_size.".len()..]);
+                    if let (Some(row), Some(n)) = (row, crate::numsize::from_key(v)) {
+                        c.number_sizes[row] = n;
                     }
                 }
                 (k, v) if k.starts_with("controller.") => {
@@ -3606,6 +3644,18 @@ pub fn set_bag_sort(sort: crate::bags::Sort) -> Result<(), String> {
     save_client()
 }
 
+/// Bank Sort now (petition 3843).
+pub fn bank_sort() -> crate::bank::Sort {
+    client().bank_sort
+}
+
+/// Bank Sort turned and kept (the bank's Sort button, or its ○), as Bag
+/// Sort is.
+pub fn set_bank_sort(sort: crate::bank::Sort) -> Result<(), String> {
+    set_client(ClientOptions { bank_sort: sort, ..client() });
+    save_client()
+}
+
 /// Whether the comparison is drawn in the view shown (`bags` the grid's):
 /// never on an [OG] account's.
 pub fn compare_gear(bags: bool) -> bool {
@@ -3745,6 +3795,11 @@ pub fn number_colors() -> [crate::numcolor::Choice; crate::numcolor::ROWS] {
     client().number_colors
 }
 
+/// The floating numbers' sizes now, in percent (`numsize`).
+pub fn number_sizes() -> [u8; crate::numsize::ROWS] {
+    client().number_sizes
+}
+
 /// The DPS Meter (`dpsmeter`).
 pub fn dps_meter() -> bool {
     client().dps_meter
@@ -3838,6 +3893,11 @@ pub fn utility_layout() -> crate::hudmenu::UtilityLayout {
 /// Profanity Filter (Options > Interface).
 pub fn profanity_filter() -> Profanity {
     client().profanity_filter
+}
+
+/// Mercenary Numbers (Options > Game): mercenaries' floating numbers drawn.
+pub fn merc_numbers() -> bool {
+    client().merc_numbers
 }
 
 /// Map Pointer: what the player's dart on the minimap and the map turns
@@ -5565,8 +5625,14 @@ mod tests {
                 assert_eq!((back.inventory_bags, back.bag_sort, back.compare_gear), (true, sort, compare));
             }
         }
-        let odd = ClientOptions::from_text("inventory_style=heap\nbag_sort=size\ncompare_gear=maybe\n");
+        let odd = ClientOptions::from_text("inventory_style=heap\nbag_sort=size\ncompare_gear=maybe\nbank_sort=size\n");
         assert!(!odd.inventory_bags && odd.bag_sort == crate::bags::Sort::Pack && odd.compare_gear == CompareGear::Bags);
+        // Bank Sort (petition 3843): Bank Order by default and not written,
+        // each other written and read back, an unknown word the default
+        assert!(d.bank_sort == crate::bank::Sort::Bank && !text.contains("bank_sort") && odd.bank_sort == crate::bank::Sort::Bank);
+        for sort in crate::bank::Sort::ALL {
+            assert_eq!(ClientOptions::from_text(&ClientOptions { bank_sort: sort, ..d }.to_text()).bank_sort, sort);
+        }
         assert_eq!(CompareGear::Off.step(1), CompareGear::Bags);
         assert_eq!(CompareGear::Bags.step(-1), CompareGear::Off);
         testing::reset(false);
@@ -5741,6 +5807,18 @@ mod tests {
         assert!(!ClientOptions::from_text("pet_effects=off").pet_effects);
         assert!(ClientOptions::from_text("pet_effects=on").pet_effects);
         assert!(ClientOptions::from_text("pet_effects=maybe").pet_effects, "the default");
+    }
+
+    /// Mercenary Numbers: on by default and written only when off.
+    #[test]
+    fn mercenary_numbers_are_kept_only_when_off() {
+        assert!(ClientOptions::default().merc_numbers, "on by default");
+        assert!(!ClientOptions::default().to_text().contains("merc_numbers"));
+        let text = ClientOptions { merc_numbers: false, ..Default::default() }.to_text();
+        assert!(text.contains("merc_numbers=off\n"), "{text}");
+        assert!(!ClientOptions::from_text(&text).merc_numbers, "read back");
+        assert!(ClientOptions::from_text("merc_numbers=on").merc_numbers);
+        assert!(ClientOptions::from_text("merc_numbers=maybe").merc_numbers, "the default");
     }
 
     /// Profanity Filter: on by default (the game's at every login) and
@@ -6002,6 +6080,23 @@ mod tests {
         let text = m.to_text();
         assert!(text.contains("number_color.merc_damage=default\n") && text.contains("number_color.merc_heals=green\n"), "{text}");
         assert_eq!(ClientOptions::from_text(&text).number_colors, m.number_colors, "read back");
+    }
+
+    /// The numbers' sizes: 100 by default and written not at all; one changed
+    /// is one line by its row's key and reads back to itself, nothing else
+    /// changed; a row or size not understood is 100 (the control).
+    #[test]
+    fn number_sizes_are_kept_only_when_changed() {
+        let d = ClientOptions::default();
+        assert_eq!(d.number_sizes, [100; 4]);
+        assert!(!d.to_text().contains("number_size"));
+        let c = ClientOptions { number_sizes: [50, 100, 150, 200], ..d };
+        let text = c.to_text();
+        assert!(text.contains("number_size.dealt=50\nnumber_size.healing_done=150\nnumber_size.healing_taken=200\n"), "{text}");
+        assert_eq!(text.matches("number_size.").count(), 3, "{text}");
+        assert_eq!(ClientOptions::from_text(&text), c, "read back, and nothing else changed");
+        let odd = ClientOptions::from_text("number_size.dealt=49\nnumber_size.taken=300\nnumber_size.elbows=150\nnumber_size.healing_done=105\nnumber_size.healing_taken=big");
+        assert_eq!(odd, d);
     }
 
     /// Map Pointer: Facing by default and then written nothing; Camera

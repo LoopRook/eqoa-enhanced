@@ -2,7 +2,7 @@
 //! servers before this one, on a server that has the board (go-eqoa-server's
 //! offer, `net::session::OP_MEMORY_BOARD`). The client's own: the game has no such
 //! list. The board's box (Find old friends) has the server send the whole list
-//! and open the window; registering is the box's.
+//! and open the window; registering has a form of its own (`memoryform`).
 //!
 //! It is the who list (`wholist`): its ten rows and their scrolling (`scroll`,
 //! `step`), its headings that sort, its popup (`OptionList`). The columns are the
@@ -425,8 +425,9 @@ impl BoardWnd {
         self.window.draw(vui, r);
         let width = self.window.size[0];
         self.window.draw_frame_vscroll(vui, r, 30, 1, width - 65, 10, t);
-        // each of the game's own servers fits whole
-        let x = [50, 165, 300, 475, width - 40];
+        // each of the game's own servers fits whole, and a character of the other
+        // server, "s." before it, most often
+        let x = [50, 160, 280, 455, width - 40];
         for (k, c) in Column::ALL.into_iter().enumerate() {
             self.window.text_box(vui, r, &wide(c.title()), x[k], 0, x[k + 1] - x[k], 1, UI_COLORS[(c == self.sort[0]) as usize], 0);
             self.hits.push(rows_rect(&self.window, vui, r, x[k], 0, x[k + 1] - x[k], 1), HEADING - k as i32);
