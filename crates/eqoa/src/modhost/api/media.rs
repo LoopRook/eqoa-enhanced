@@ -20,7 +20,7 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
     describe(lua, "eqoa.imgui");
     // The enum tables mods pass to `eqoa.imgui.Begin` and `eqoa.imgui.SetNext...`: each name a table holds is a supported
     // member (read from the tables the bridge installed, so the contract names what exists). Values are ImGui's own numbers.
-    for enum_name in ["WindowFlags", "Cond"] {
+    for enum_name in ["WindowFlags", "Cond", "Col", "InputTextFlags", "ChildFlags", "TreeNodeFlags", "TabBarFlags", "TabItemFlags", "HoveredFlags"] {
         if let Ok(values) = imgui.get::<Table>(enum_name) {
             for pair in values.pairs::<String, Value>() {
                 let (name, v) = pair?;

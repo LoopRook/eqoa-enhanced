@@ -25,6 +25,9 @@ class SharedDocs(unittest.TestCase):
     def test_each_planted_word_fails_and_the_control_does_not(self):
         for word in ("EQOA Enhanced", "LoopRook", "the bundled mods", "bundled-mods/", "a Fork of it", "forkhud", "FORK-UPDATE-NOTES.md", "FrontiersForge", "frontiers_forge.x", "UiForge", "arpg_ui", "avoids_modern_ui", "Wereoxxs", "eqoa.ChatHistory()", "eqoa.actions.toggle_stats_box", "hud.visible('stats_box')", "*Provisional.* A name"):
             self.assertTrue(self.found({"A.md": f"text {word} text"}), word)
+        for line in ("This build can replace it", "an earlier client read it", "Before this was settled it differed", "then the lower addon id", "none of that was in a release"):
+            self.assertTrue(self.found({"A.md": line}), line)
+        self.assertEqual(self.found({"A.md": "Open Mods & Addons, then the mod's Settings; a build number is fine"}), [], "control: the window's name and a neutral use of build")
         self.assertEqual(self.found({"A.md": "text about a fortress, the zone Forkwatch and a reinforcement"}), [])
         self.assertEqual(self.found({"A.md": "the HUD piece `plain_play` and boxes of stats"}), [], "control: a neutral piece name")
 

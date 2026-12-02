@@ -26,6 +26,8 @@ WORDS = re.compile(
     r"|uiforge|arpg_ui|avoids_modern_ui|wereoxxs|chathistory|toggle_stats_box|stats_box|provisional)\b"
 )
 ROUND = re.compile(r"(?i)\bround ?A?[0-9]+")
+# our history and our vocabulary: a pre-release past, "this build", "addon" (a mod is a mod; the window's name "Mods & Addons" is left)
+HISTORY = re.compile(r"(?i)\b(this build|an? (earlier|older) (client|build)|before this was settled|in a release)\b|(?<!& )\baddons?\b")
 VERSION = re.compile(r"(?<![\d.])0\.\d+\.\d+(?![\d.])")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
@@ -39,6 +41,8 @@ def findings(root):
         for n, line in enumerate(text.splitlines(), 1):
             for m in WORDS.finditer(line):
                 out.append(f"{rel}:{n}: word '{m.group(0)}'")
+            for m in HISTORY.finditer(line):
+                out.append(f"{rel}:{n}: history or vocabulary '{m.group(0)}'")
             for m in ROUND.finditer(line):
                 out.append(f"{rel}:{n}: process label '{m.group(0)}'")
             for m in VERSION.finditer(line):

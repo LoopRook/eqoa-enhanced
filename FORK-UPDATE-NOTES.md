@@ -7,7 +7,7 @@ Upstream changes remain in UPDATE-NOTES.md.
 ### One name for ImGui, for mod authors
 
 - **ImGui is `eqoa.imgui` only.** The global `ImGui` is gone, and the bare globals `ImGuiWindowFlags` and `ImGuiCond` are now
-  `eqoa.imgui.WindowFlags` and `eqoa.imgui.Cond`; the other enum globals moved the same way (`ImGuiCol` is `eqoa.imgui.Col`, and so on), `ImVec2.new` and `ImVec4.new` are `eqoa.imgui.vec2` and `eqoa.imgui.vec4`, and a draw list's methods are listed as `eqoa.imgui.DrawList.<Name>`. The mods
+  `eqoa.imgui.WindowFlags` and `eqoa.imgui.Cond`; the other enum globals moved the same way (`ImGuiCol` is `eqoa.imgui.Col`; the input-text, child, tree-node, tab-bar, tab-item and hovered flags are `eqoa.imgui.InputTextFlags`, `ChildFlags`, `TreeNodeFlags`, `TabBarFlags`, `TabItemFlags` and `HoveredFlags`), `ImVec2.new` and `ImVec4.new` are `eqoa.imgui.vec2` and `eqoa.imgui.vec4`, and a draw list's methods are listed as `eqoa.imgui.DrawList.<Name>`. The mods
   that ship with the client are updated; a mod of your own: replace `ImGui.` with `eqoa.imgui.` (or `local ui = eqoa.imgui`).
 
 ### The manifest, for mod authors
@@ -18,14 +18,16 @@ Upstream changes remain in UPDATE-NOTES.md.
   what to do. The file must be named `mod.json`: `manifest.json` is no longer read. All the mods that ship with the client are
   updated; a mod of yours that has `"entryMode": "once"` only has to delete the line.
 - Error texts say "mod" where they said "addon", and no longer say "spike"; the diagnostic log of the mods folder is
-  `mods_error.log` (it was `addons_error.log`).
+  `mods_error.log` (it was `addons_error.log`), and a mod's lines in `eqoa.log` start with `mod <id>:` (they started with `addon <id>:`).
 
 ### What starts fresh, for players
 
 - **Files an earlier client wrote for the mods are not read any more; they start fresh.** If you last played a build from
   before the profiles, or any build that wrote the older version key, then after this update: which mods you had turned on
   (`state.json`), your mod profiles (their saved mod settings and window layout) and which profile each character uses
-  start empty. Turn your mods on again once (Mods & Addons), and your settings come back as you set them. Settings a mod
+  start fresh, as on a new install: every mod starts as its own manifest says (the mods that ship with the client that
+  are on by default are on, and so is a mod of yours that says `"enabled": true`; any other is off until you turn it on in
+  Mods & Addons), and your settings come back as you set them. Settings a mod
   saved in the older per-mod files are not imported into the Default profile, and the window layout file of the older
   client (`imgui.ini`) is not either.
 - **Mod key bindings kept in the game's own `keys.opt` are not moved to `mod-keys.opt` any more** (the Map Search keys of
@@ -44,7 +46,7 @@ Upstream changes remain in UPDATE-NOTES.md.
   and the record fields `Error.retry_after`, `ChatMessage.channel_code/outgoing`, `HotbarSlot.command/icon`,
   `SurfaceInfo.source_format` and `BatchResult.detail` (with the batch events' `detail`). No alias.
 - **The proven/provisional tiers are gone** (`PROVISIONAL.md`, `eqoa-1-tiers.json`, `eqoa-1-corrections.json`): every name has one status.
-- The support table lists names only; manifest capabilities (`eqoa.map.waypoint`) have their own section.
+- The support table lists names only; manifest capabilities (`eqoa.map.waypoint`, `eqoa.actions.chat`: names a mod lists in `mod.json`, with nothing to call) have their own section.
 
 ### Chat history and the Stats Box action, for mod authors
 

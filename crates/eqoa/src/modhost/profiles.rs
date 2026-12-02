@@ -113,6 +113,14 @@ fn device_name(name: &str) -> bool {
             .is_some_and(|n| n.len() == 1 && matches!(n.as_bytes()[0], b'1'..=b'9'))
     })
 }
+/// Whether `path` is a profile or assignments file an earlier client wrote: its version key is `schemaVersion`.
+fn is_earlier_client_file(path: &Path) -> bool {
+    read_json(path)
+        .ok()
+        .flatten()
+        .is_some_and(|json| json.get("schemaVersion").is_some() && json.get("schema_version").is_none())
+}
+
 fn key_ok(key: &str) -> bool {
     key.len() == 64
         && key
@@ -389,7 +397,8 @@ impl Store {
     /// check-and-create is serialized across clients by a lock file; the OS releases the lock even if the client exits.
     pub fn ensure_default(&self, seed: &[(String, bool)]) -> Result<Document, String> {
         let path = self.path(DEFAULT)?;
-        if path.exists() {
+        // a Default an earlier client wrote (its version key was `schemaVersion`) is made again, as for a new install
+        if path.exists() && !is_earlier_client_file(&path) {
             return self.read(DEFAULT);
         }
         let root = self.root()?;
@@ -409,10 +418,10 @@ impl Store {
         }
         // Another client may have created it and saved changes since our first check. Only the lock winner may create
         // the missing Default.
-        if path.exists() {
+        if path.exists() && !is_earlier_client_file(&path) {
             return self.read(DEFAULT);
         }
-        if self.root()?.join(".created").exists() {
+        if !path.exists() && self.root()?.join(".created").exists() {
             return Err("Default is missing; restore it or save a new profile".into());
         }
         let mut doc = Document::empty();
@@ -1020,6 +1029,24 @@ Pos=1,2
         let again = store.ensure_default(&[(new.clone(), true)]).unwrap();
         assert_eq!(again, doc);
         assert!(again.enabled.get(&new).is_none());
+    }
+    /// An upgrading player's Default (an earlier client's file) is made again exactly as a new install's: each discovered
+    /// mod starts as its manifest says. Control: a Default of this client's own version is read as it is.
+    #[test]
+    fn mod_profiles_an_earlier_clients_default_is_seeded_like_a_new_install() {
+        let scratch = Scratch::new();
+        let store = Store::new(Some(scratch.0.clone()));
+        let (on, off) = ("a".repeat(64), "b".repeat(64));
+        let seed = [(on.clone(), true), (off.clone(), false)];
+        fs::create_dir_all(store.path(DEFAULT).unwrap().parent().unwrap()).unwrap();
+        fs::write(store.path(DEFAULT).unwrap(), br#"{"schemaVersion":1,"enabled":{},"addons":{},"layout":"old"}"#).unwrap();
+        let doc = store.ensure_default(&seed).unwrap();
+        assert_eq!(doc.enabled.get(&on), Some(&true));
+        assert_eq!(doc.enabled.get(&off), Some(&false));
+        assert!(doc.layout.is_empty(), "nothing of the earlier file is kept");
+        // control: now it is this client's own file, and another seed changes nothing
+        let again = store.ensure_default(&[("c".repeat(64), true)]).unwrap();
+        assert_eq!(again, doc);
     }
     #[test]
     fn mod_profiles_concurrent_creation_keeps_the_winners_saved_default() {

@@ -275,23 +275,6 @@ fn install_event_fields(lua: &mlua::Lua) {
     crate::modhost::api::describe(lua, "eqoa.events.loot.changed.data.closed_by");
 }
 
-fn event_round(name: &str) -> u8 {
-    match name {
-        "player.stats_changed" => 3,
-        "map.changed" | "shared.changed" | "mod.command" | "guide.lost" | "pointer.pressed"
-        | "pointer.wheel" => 4,
-        "inventory.changed" | "bank.changed" | "loot.changed" | "merchant.changed" => 5,
-        "action.result" | "batch.progress" | "batch.result" | "quests.changed"
-        | "camera.changed" | "windows.changed" | "mastery.changed" => 6,
-        "buffs.changed" | "cast.started" | "cast.ended" | "quests.goals_changed" | "windows.session"
-        | "windows.key" | "confirm.closed" | "friends.changed" | "ignored.changed" | "guild.changed"
-        | "who.result" | "lfg.result" | "lfg.changed" | "trade.request" | "trade.changed" | "trade.accepted"
-        | "trade.closed" | "duel.changed" | "blacksmith.changed" | "merc.changed" | "dye.changed"
-        | "fishing.changed" | "craft.changed" | "mail.changed" | "auction.changed" | "raid.changed"
-        | "factions.changed" => 8,
-        _ => 2,
-    }
-}
 pub(crate) fn install(host: &Host) -> Result<()> {
     let lua = &host.lua;
     let vm = NEXT_VM.with(|id| {

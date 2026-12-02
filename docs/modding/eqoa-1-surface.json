@@ -6694,6 +6694,226 @@
     },
     {
       "children": [],
+      "path": "eqoa.imgui.ChildFlags.Border",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.ChildFlags.None",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.Border",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.BorderShadow",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.Button",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ButtonActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ButtonHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.CheckMark",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ChildBg",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.FrameBg",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.FrameBgActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.FrameBgHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.Header",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.HeaderActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.HeaderHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.MenuBarBg",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.PlotHistogram",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.PlotHistogramHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.PlotLines",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.PlotLinesHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.PopupBg",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ResizeGrip",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ResizeGripActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ResizeGripHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ScrollbarBg",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ScrollbarGrab",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ScrollbarGrabActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.ScrollbarGrabHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.Separator",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.SeparatorActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.SeparatorHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.SliderGrab",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.SliderGrabActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.Tab",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TabDimmed",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TabDimmedSelected",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TabHovered",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TabSelected",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.Text",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TextDisabled",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TitleBg",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TitleBgActive",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.TitleBgCollapsed",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.Col.WindowBg",
+      "status": "supported"
+    },
+    {
+      "children": [],
       "path": "eqoa.imgui.CollapsingHeader",
       "status": "supported"
     },
@@ -6939,6 +7159,16 @@
     },
     {
       "children": [],
+      "path": "eqoa.imgui.HoveredFlags.AllowWhenDisabled",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.HoveredFlags.None",
+      "status": "supported"
+    },
+    {
+      "children": [],
       "path": "eqoa.imgui.Image",
       "status": "supported"
     },
@@ -6955,6 +7185,11 @@
     {
       "children": [],
       "path": "eqoa.imgui.InputText",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.InputTextFlags.EnterReturnsTrue",
       "status": "supported"
     },
     {
@@ -7159,6 +7394,31 @@
     },
     {
       "children": [],
+      "path": "eqoa.imgui.TabBarFlags.AutoSelectNewTabs",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TabBarFlags.None",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TabBarFlags.Reorderable",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TabItemFlags.None",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TabItemFlags.SetSelected",
+      "status": "supported"
+    },
+    {
+      "children": [],
       "path": "eqoa.imgui.Text",
       "status": "supported"
     },
@@ -7185,6 +7445,26 @@
     {
       "children": [],
       "path": "eqoa.imgui.TreeNode",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TreeNodeFlags.CollapsingHeader",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TreeNodeFlags.DefaultOpen",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TreeNodeFlags.Leaf",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.imgui.TreeNodeFlags.None",
       "status": "supported"
     },
     {

@@ -110,6 +110,11 @@ const ONE_IMGUI_NAME: &str = r#"
     assert(type(eqoa.imgui.Cond) == 'table' and eqoa.imgui.Cond.Always ~= nil)
     assert(eqoa.capabilities.get('eqoa.imgui.WindowFlags.NoTitleBar').status == 'supported')
     assert(eqoa.capabilities.get('eqoa.imgui.Cond.Always').status == 'supported')
+    -- every table of ImGui's numbers a mod reads is a name of the API
+    for _, path in ipairs({'eqoa.imgui.Col.Text', 'eqoa.imgui.InputTextFlags.EnterReturnsTrue', 'eqoa.imgui.ChildFlags.Border',
+        'eqoa.imgui.TreeNodeFlags.DefaultOpen', 'eqoa.imgui.TabBarFlags.None', 'eqoa.imgui.TabItemFlags.None', 'eqoa.imgui.HoveredFlags.None'}) do
+        assert(eqoa.capabilities.get(path).status == 'supported', path)
+    end
     assert(eqoa.capabilities.get('eqoa.imgui.DrawList.AddLine').status == 'supported')
     assert(eqoa.capabilities.get('ImGui.Begin').status == 'unknown')
     assert(eqoa.capabilities.get('ImGuiWindowFlags.NoTitleBar').status == 'unknown')

@@ -260,8 +260,8 @@ end)
 Things to know:
 
 - Actions work only in the game world, and most need the character alive with no game window up.
-- `eqoa.actions.destroy` does not exist for mods (`unsupported`); there is no
-  action that moves the character or the camera stick.
+- `eqoa.actions.destroy` asks the player first (the game's own question); `autorun`, `follow` and `jump` exist, but there is
+  no action that walks or turns the character, steers the camera stick or finds a path.
 - A mod can never send a bug report or type a password.
 - To work at a merchant, banker or corpse without the game's window appearing, see "Taking over a
   window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map);

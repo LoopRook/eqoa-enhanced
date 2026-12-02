@@ -18,7 +18,7 @@ For a mod that declares `"api": "eqoa/1"`, once frozen, none of these change:
   there");
 - the order events arrive in, and how long a reference (handle) stays valid;
 - the default of an optional argument;
-- the numbers of existing enums (the one exception: `eqoa.imgui.WindowFlags` and `eqoa.imgui.Cond` freeze their names only; their integers are whatever the client's Dear ImGui uses, may change with an ImGui update, and a mod must use the names, never literal numbers).
+- the numbers of existing enums (the one exception: the tables of ImGui's own numbers, `eqoa.imgui.WindowFlags`, `Cond`, `Col`, `InputTextFlags`, `ChildFlags`, `TreeNodeFlags`, `TabBarFlags`, `TabItemFlags` and `HoveredFlags`, freeze their names only; their integers are whatever the client's Dear ImGui uses, may change with an ImGui update, and a mod must use the names, never literal numbers).
 
 ## What may be added (and does not break you)
 
