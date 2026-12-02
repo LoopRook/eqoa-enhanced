@@ -182,8 +182,22 @@ end
 -- the last UTF-8 character, to cut
 local utf8_last = "^(.*)[%z" .. string.char(1) .. "-" .. string.char(127, 194) .. "-" .. string.char(244) .. "][" .. string.char(128) .. "-" .. string.char(191) .. "]*$"
 
+-- The card's text follows the World Map mod's size rule (the text is 11 base pixels times the client's UI scale, as the Auction
+-- and Bag Viewer windows draw theirs); the World Map's own "Text size" choice is that mod's setting and is not readable from
+-- here, so it is the UI scale alone. The default font is 13 pixels, so the window's font scale is 11 * scale / 13.
+local TEXT_BASE = 11
+local function card_font_scale()
+    local f = eqoa.hud.frame()
+    local k = f and math.min(f.scale_x or 1, f.scale_y or 1) or 1
+    if not (k > 0) then k = 1 end
+    return TEXT_BASE * k / 13
+end
+
 local function draw_card(ui, dl, v, g, c, win_w, win_h)
     if font then ui.PushFont(font) end
+    local fscale = card_font_scale()
+    ui.SetWindowFontScale(fscale)
+    round_minimap.card_font_scale = fscale -- read by its tests
     local most = 260 * g.k
     local lines = {}
     for _, l in ipairs(c.lines) do
@@ -223,11 +237,33 @@ local function draw_card(ui, dl, v, g, c, win_w, win_h)
         local _, th = ui.CalcTextSize(l[1])
         yy = yy + th + 2
     end
+    ui.SetWindowFontScale(1)
     if font then ui.PopFont() end
+end
+
+-- The minimap steps aside while a full map is up: the game's own (`eqoa.map.get().open`), or a mod's map window. A mod's map
+-- cannot be read from here (a window session is its holder's), so the contract is the hide claim: any mod other than this one
+-- that is hiding the minimap (the World Map mod does while its window is open) takes the whole minimap away, picture, ring,
+-- dots, arrow, hover and its claims on the pointer and the wheel; it comes back when that claim is released.
+local function map_window_up()
+    local m = eqoa.map.get()
+    if m and m.open == true then return true end
+    for _, id in ipairs(eqoa.hud.hidden_by("minimap") or {}) do
+        if id ~= "eqoa_round_minimap" then return true end
+    end
+    return false
 end
 
 local function draw()
     if not ensure() then return end
+    if map_window_up() then
+        shown = false
+        card = nil
+        round_minimap.shown, round_minimap.card, round_minimap.card_rect, round_minimap.arrows = false, nil, nil, {}
+        round_minimap.suppressed = true
+        return
+    end
+    round_minimap.suppressed = false
     local info = view.texture
     shown = info ~= nil
     round_minimap.shown, round_minimap.card, round_minimap.card_rect, round_minimap.arrows = shown, nil, nil, {}
@@ -235,20 +271,27 @@ local function draw()
     local lay = eqoa.hud.layout().minimap
     local g = geometry(lay)
     view_x, view_y = lay.x, lay.y
-    -- upstream's picture without its square frame, cut to the circle
+    -- upstream's picture without its square frame, cut to the circle. The layout's frame_* numbers are the piece as drawn
+    -- (moved, and grown by HUD Scale about its corner on either interface), so the border and the picture grow with them:
+    -- fs and fy are how many frame pixels the piece draws one of upstream's, across and down (both 1 at HUD Scale 100%).
+    -- The circle must be square, so its size is the smaller of the two.
+    local fs, fy = lay.frame_width / FRAME, lay.frame_height / FRAME
+    local size = SIZE * math.min(fs, fy)
     local uv = info.uv
     local du, dv = (uv[3] - uv[1]) * INSET / FRAME, (uv[4] - uv[2]) * INSET / FRAME
-    local ok, err = eqoa.hud.image({
-        texture = { texture = info.texture, width = info.width, height = info.height,
-            uv = { uv[1] + du, uv[2] + dv, uv[3] - du, uv[4] - dv } },
-        x = lay.frame_x + INSET, y = lay.frame_y + INSET, w = SIZE, h = SIZE,
-        anchor = "right", vertical = "top", shape = "circle",
-    })
-    round_minimap.image_error = not ok and err and err.message or nil
-    if round_minimap_debug then eqoa.hud.image({texture=info,x=0,y=0,w=320,h=224}) end
+    local function picture()
+        local ok, err = eqoa.hud.image({
+            texture = { texture = info.texture, width = info.width, height = info.height,
+                uv = { uv[1] + du, uv[2] + dv, uv[3] - du, uv[4] - dv } },
+            x = lay.frame_x + INSET * fs, y = lay.frame_y + INSET * fy, w = size, h = size,
+            anchor = "right", vertical = "top", shape = "circle",
+        })
+        round_minimap.image_error = not ok and err and err.message or nil
+        if round_minimap_debug then eqoa.hud.image({texture=info,x=0,y=0,w=320,h=224}) end
+    end
     claim(g)
     round_minimap.circle = g
-    if not eqoa.imgui then return end
+    if not eqoa.imgui then picture(); return end
     local ui = eqoa.imgui
     local map = eqoa.map.get()
     local world = map and map.world_id
@@ -259,12 +302,18 @@ local function draw()
     end
     local w, h = ui.GetDisplaySize()
     ui.SetNextWindowPos(0, 0); ui.SetNextWindowSize(w, h)
-    local flags = ImGuiWindowFlags.NoTitleBar + ImGuiWindowFlags.NoBackground + ImGuiWindowFlags.NoMove + ImGuiWindowFlags.NoResize
-        + ImGuiWindowFlags.NoScrollbar + ImGuiWindowFlags.NoSavedSettings + ImGuiWindowFlags.NoInputs
+    -- The minimap is one piece, HUD as the game's own is: its picture, the ring just outside it, the waypoint arrows on its
+    -- edge and the hover card are all drawn in this one layer window, and the layer stays at the BACK of the window order
+    -- (`NoBringToFrontOnFocus` puts it behind every other window when it is made and keeps it there), so every mod window
+    -- is wholly over the minimap, never between its picture and its ring; name plates (drawn under the windows) stay under
+    -- it, as the game draws the names under its minimap.
+    local flags = eqoa.imgui.WindowFlags.NoTitleBar + eqoa.imgui.WindowFlags.NoBackground + eqoa.imgui.WindowFlags.NoMove + eqoa.imgui.WindowFlags.NoResize
+        + eqoa.imgui.WindowFlags.NoScrollbar + eqoa.imgui.WindowFlags.NoSavedSettings + eqoa.imgui.WindowFlags.NoInputs
+        + eqoa.imgui.WindowFlags.NoBringToFrontOnFocus + eqoa.imgui.WindowFlags.NoFocusOnAppearing
     ui.Begin("eqoa_round_minimap_layer", nil, flags)
+    picture()
     local dl = ui.GetWindowDrawList()
-    local v = ImVec2.new
-    -- the ring just outside the picture (the picture is drawn over the window layer)
+    local v = eqoa.imgui.vec2
     dl:AddCircle(v(g.cx, g.cy), g.r + 1.5 * g.k, ui.GetColorU32(0.2, 0.2, 0.2, 1), 96, 3 * g.k)
     if world then waypoint_arrows(g, ui, dl, v, world) end
     round_minimap.card = card
@@ -279,6 +328,6 @@ eqoa.events.on("pointer.wheel", function(e)
     local d = e.data
     if not (shown and d.inside_window and d.steps) then return end
     local g = geometry(eqoa.hud.layout().minimap)
-    if inside_circle(g, d.x, d.y) then eqoa.input.minimap_wheel(d.steps) end
+    if inside_circle(g, d.x, d.y) then eqoa.map.zoom_minimap(d.steps) end
 end)
 eqoa.events.on("render", draw)

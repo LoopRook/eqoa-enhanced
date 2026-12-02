@@ -39,6 +39,9 @@ static WHY: Mutex<String> = Mutex::new(String::new());
 /// device let go before (its `Destroyed` as it is dropped, or a late one) is
 /// not this one's.
 static DEVICE: AtomicU64 = AtomicU64::new(0);
+/// The device the client draws on now, as `render::device_key` keys it: the
+/// one `mark` takes as lost (`render::device_lost`).
+static DEVICE_KEY: AtomicU64 = AtomicU64::new(0);
 /// When the last recovery made its device, for `again_soon`.
 static RECOVERED: Mutex<Option<Instant>> = Mutex::new(None);
 /// How many recoveries this run.
@@ -59,6 +62,7 @@ pub const REPEAT: Duration = Duration::from_secs(60);
 /// recovery failed (`refused`) instead of the panic wgpu raises by default.
 pub fn watch(device: &wgpu::Device, recovered: bool) {
     let me = DEVICE.fetch_add(1, Ordering::SeqCst) + 1;
+    DEVICE_KEY.store(render::device_key(device), Ordering::SeqCst);
     device.set_device_lost_callback(move |reason, message| {
         if !matches!(reason, wgpu::DeviceLostReason::Destroyed) && DEVICE.load(Ordering::SeqCst) == me {
             mark(&format!("{reason:?}: {message}"));
@@ -66,6 +70,14 @@ pub fn watch(device: &wgpu::Device, recovered: bool) {
     });
     device.on_uncaptured_error(std::sync::Arc::new(move |e: wgpu::Error| {
         if DEVICE.load(Ordering::SeqCst) != me || lost() {
+            return;
+        }
+        // a call refused because the device is lost ("Parent device is
+        // lost", nested in a validation error: Yevkassim's crash report
+        // 3042, a driver reset on Vulkan): the loss itself, recovered from,
+        // never a panic (and on a recovery's device the loss, not a refusal)
+        if is_device_lost_error(&e.to_string()) {
+            mark("the device refused a call: it is lost");
             return;
         }
         // out of graphics memory (Hoofbite's Iris Xe in Freeport, three
@@ -76,6 +88,24 @@ pub fn watch(device: &wgpu::Device, recovered: bool) {
         if let wgpu::Error::OutOfMemory { .. } = e {
             let n = render::out_of_memory();
             mark(&format!("out of graphics memory ({n} times this run; a texture pack's budget now {} MB)", render::pack_limits().budget >> 20));
+            return;
+        }
+        // the window's surface refusing a call (Windows took it away or
+        // changed it: a minimised window, a display gone to sleep): the
+        // window's, not the device's, made again from the window by the
+        // next frame (`surface`), never a panic (the crash reports of
+        // 2026-11-19/21, "In Surface::configure  Invalid surface")
+        // the window's own texture gone under a submission (Live crash
+        // report 5605, Firefox's WebGPU after hours with the tab in the
+        // back: "In Queue::submit In a pass parameter Texture with ''
+        // label has been destroyed"): every texture the game makes carries
+        // a label, so the unlabelled one is the canvas's, which the browser
+        // destroys when it takes the frame back; the frame is lost, the
+        // surface made again, never a panic
+        if let wgpu::Error::Validation { description, .. } = &e
+            && (is_surface_error(description) || is_window_texture_gone(description))
+        {
+            surface_failed(description);
             return;
         }
         if recovered {
@@ -94,6 +124,66 @@ pub fn watch(device: &wgpu::Device, recovered: bool) {
     }));
 }
 
+/// Whether an error's words say the device is lost: wgpu-core's
+/// `DeviceError::Lost` ("Parent device is lost"), anywhere in the error's
+/// chain, which a call made on a lost device raises (wrapped as the call's
+/// own validation error when it is nested: "In a bundle parameter").
+pub fn is_device_lost_error(text: &str) -> bool {
+    text.contains("Parent device is lost")
+}
+
+/// `device.poll`, which wgpu panics in (not through the device's error
+/// handler) when the wait finds the device lost: skipped while it is taken
+/// as lost, and natively a panic there for the loss (`is_device_lost_error`)
+/// stepped over and taken as the loss; any other panic goes on as it was.
+pub fn poll(device: &wgpu::Device, how: wgpu::PollType) {
+    if lost() || render::device_lost(device) {
+        return;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    match crate::logfile::caught(|| device.poll(how)) {
+        Ok(_) => {}
+        Err(e) if is_device_lost_error(&e) => mark("a wait on the device found it lost"),
+        Err(e) => panic!("{e}"),
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = device.poll(how);
+}
+
+/// A surface call's validation error that reached the device's handler (one
+/// made outside the error scopes `viewer`'s `Gfx` puts round its own).
+static SURFACE_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// Whether a validation error's words are a surface call's: wgpu names the
+/// call it came from ("In Surface::configure", "In
+/// Surface::get_current_texture_view", "In Surface::present").
+pub fn is_surface_error(description: &str) -> bool {
+    description.contains("In Surface::") || description.contains("Error in Surface::")
+}
+
+/// Whether a validation error is a submission's that drew on the window's
+/// own texture after it was destroyed (`watch`): the one texture without a
+/// label (wgpu's and the browser's surface textures; every one the game makes
+/// is named).
+pub fn is_window_texture_gone(description: &str) -> bool {
+    description.contains("In Queue::submit") && description.contains("Texture with '' label has been destroyed")
+}
+
+/// The window's surface refused a call (`is_surface_error`): taken by the
+/// next frame (`take_surface_failed`), said in the log once until then.
+pub fn surface_failed(why: &str) {
+    if !SURFACE_FAILED.swap(true, Ordering::SeqCst) {
+        let line = why.split_whitespace().collect::<Vec<_>>().join(" ");
+        crate::say(&format!("graphics: the window's surface refused a call ({line}): it is made again"));
+    }
+}
+
+/// Whether the window's surface refused a call since the last frame asked
+/// (`surface_failed`).
+pub fn take_surface_failed() -> bool {
+    SURFACE_FAILED.swap(false, Ordering::SeqCst)
+}
+
 /// The device taken as lost, said in the log once a loss.
 pub fn mark(why: &str) {
     if let Ok(mut w) = WHY.lock()
@@ -101,6 +191,9 @@ pub fn mark(why: &str) {
     {
         *w = why.to_string();
     }
+    // nothing more made on it (`render::finish_bundle`), from now: wgpu's
+    // lost callback runs inside the call that found the loss
+    render::set_lost_device(DEVICE_KEY.load(Ordering::SeqCst));
     if !LOST.swap(true, Ordering::SeqCst) {
         crate::say(&format!("graphics: the device was lost ({why}): a new one is made, the game going on"));
     }
@@ -186,6 +279,7 @@ pub fn recovered() {
     if let Ok(mut w) = WHY.lock() {
         w.clear();
     }
+    render::set_lost_device(0);
     LOST.store(false, Ordering::SeqCst);
 }
 
@@ -358,7 +452,8 @@ pub fn test(device: &wgpu::Device, now: i64) {
 /// every try), each try a fresh adapter; then WebGL2, on a fresh canvas (one
 /// that has had a "webgpu" context never gives a "webgl2" one), which a
 /// Chrome whose GPU process keeps failing still draws on (in software if it
-/// must). On WebGL2 (chosen, or fallen back to: never back to WebGPU in that
+/// must); refused, WebGL2 on that canvas for 2 minutes more. On WebGL2
+/// (chosen, or fallen back to: never back to WebGPU in that
 /// page) WebGL2 again on its canvas once the browser gives the context back.
 pub mod page {
     use render::wgpu::Backend;
@@ -370,12 +465,23 @@ pub mod page {
     /// WebGL2's on a fresh canvas after WebGPU's 50 s: the browser has had
     /// its time; a few tries, 7.25 s.
     pub const FALLBACK_PAUSES_MS: [i32; 4] = [0, 250, 2000, 5000];
+    /// Both refused (2026-11-21's crash report: Chrome after a
+    /// `DXGI_ERROR_DEVICE_HUNG`, no WebGPU adapter for 50 s, then
+    /// `getContext("webgl2")` null on the fresh canvas too: a browser blocks
+    /// a page from the graphics card for a while after it hung): WebGL2 again
+    /// on the fresh canvas, every 10 s for 2 minutes more, the game going on
+    /// meanwhile, before the page stops. WebGL2 alone: `gfx_on` makes its
+    /// surface before it asks for an adapter, so a WebGPU try would take the
+    /// fresh canvas's "webgpu" context, and no "webgl2" one comes after it.
+    pub const BLOCKED_PAUSES_MS: [i32; 12] = [10_000; 12];
 
-    /// One leg of the way: the backend, the pauses before each try, and
-    /// whether the canvas is replaced by a fresh one first.
+    /// One leg of the way: the backends tried, in order, at each try, the
+    /// pauses before each try, and whether it is on a fresh canvas in place
+    /// of the lost device's (made by the first leg that wants it, kept by
+    /// the legs after).
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub struct Leg {
-        pub backend: Backend,
+        pub backends: &'static [Backend],
         pub pauses_ms: &'static [i32],
         pub fresh_canvas: bool,
     }
@@ -383,11 +489,12 @@ pub mod page {
     /// The legs, in order, for a device lost on `drawn`.
     pub fn plan(drawn: Backend) -> Vec<Leg> {
         if drawn == Backend::Gl {
-            return vec![Leg { backend: Backend::Gl, pauses_ms: &WEBGL_PAUSES_MS, fresh_canvas: false }];
+            return vec![Leg { backends: &[Backend::Gl], pauses_ms: &WEBGL_PAUSES_MS, fresh_canvas: false }];
         }
         vec![
-            Leg { backend: Backend::BrowserWebGpu, pauses_ms: &WEBGPU_PAUSES_MS, fresh_canvas: false },
-            Leg { backend: Backend::Gl, pauses_ms: &FALLBACK_PAUSES_MS, fresh_canvas: true },
+            Leg { backends: &[Backend::BrowserWebGpu], pauses_ms: &WEBGPU_PAUSES_MS, fresh_canvas: false },
+            Leg { backends: &[Backend::Gl], pauses_ms: &FALLBACK_PAUSES_MS, fresh_canvas: true },
+            Leg { backends: &[Backend::Gl], pauses_ms: &BLOCKED_PAUSES_MS, fresh_canvas: true },
         ]
     }
 
@@ -402,15 +509,38 @@ mod tests {
     use super::*;
     use render::wgpu::Backend;
 
+    /// A lost device's refusal (crash report 3042's words, and the nested
+    /// form a create call's validation error takes) is the loss; the
+    /// controls: a surface's refusal, a destroyed window texture and an
+    /// ordinary validation error are not.
+    #[test]
+    fn a_lost_devices_error_is_the_loss() {
+        let crash = "Error in RenderBundleEncoder::finish: Validation Error\n\nCaused by:\n  In a bundle parameter\n    Parent device is lost\n";
+        assert!(is_device_lost_error(crash));
+        assert!(is_device_lost_error("Validation Error\n\nCaused by:\n  In Device::create_bind_group, label = 'layer'\n    Parent device is lost\n"));
+        assert!(!is_device_lost_error("Validation Error\n\nCaused by:\n  In Surface::configure\n    Invalid surface\n"));
+        assert!(!is_device_lost_error("In Queue::submit In a pass parameter Texture with '' label has been destroyed"));
+        assert!(!is_device_lost_error("Validation Error\n\nCaused by:\n  In Device::create_texture\n    Dimension X is zero\n"));
+    }
+
     /// WebGPU is tried again for 45-60 s, no pause over 5 s and none
-    /// shorter than the one before; then WebGL2 on a fresh canvas. On WebGL2
-    /// only WebGL2, on its own canvas: a page fallen back never goes back to
-    /// WebGPU (the backend it draws on is WebGL2's from then). The control:
-    /// the old schedule's 16 s, too short for Roach's driver reset.
+    /// shorter than the one before; then WebGL2 on a fresh canvas; then,
+    /// refused, WebGL2 on that canvas for 2 minutes more (never WebGPU there:
+    /// its surface would take the canvas from WebGL2). Only the first leg
+    /// is on the lost device's canvas, and it asks for WebGPU alone (that
+    /// canvas gives no "webgl2" context). On WebGL2 only WebGL2, on its own
+    /// canvas: a page fallen back never goes back to WebGPU (the backend it
+    /// draws on is WebGL2's from then). The control: the old schedule's 16 s,
+    /// too short for Roach's driver reset.
     #[test]
     fn page_remake_plan() {
         let p = page::plan(Backend::BrowserWebGpu);
-        assert_eq!(p.iter().map(|l| (l.backend, l.fresh_canvas)).collect::<Vec<_>>(), [(Backend::BrowserWebGpu, false), (Backend::Gl, true)]);
+        assert_eq!(
+            p.iter().map(|l| (l.backends, l.fresh_canvas)).collect::<Vec<_>>(),
+            [(&[Backend::BrowserWebGpu][..], false), (&[Backend::Gl][..], true), (&[Backend::Gl][..], true)]
+        );
+        assert!(p.iter().all(|l| l.fresh_canvas || !l.backends.contains(&Backend::Gl)), "no WebGL2 asked of WebGPU's canvas");
+        assert!((100_000..=180_000).contains(&page::total_ms(p[2].pauses_ms)), "both refused: 2 minutes more");
         let w = p[0].pauses_ms;
         let total = page::total_ms(w);
         assert!((45_000..=60_000).contains(&total), "WebGPU waits {total} ms");
@@ -419,7 +549,7 @@ mod tests {
         assert!(w[0] <= 250, "the first try comes at once, as a lone GPU-process restart wants");
         let g = page::plan(Backend::Gl);
         assert_eq!(g.len(), 1);
-        assert_eq!((g[0].backend, g[0].fresh_canvas), (Backend::Gl, false), "no flip back to WebGPU");
+        assert_eq!((g[0].backends, g[0].fresh_canvas), (&[Backend::Gl][..], false), "no flip back to WebGPU");
         assert!(g[0].pauses_ms.iter().all(|&ms| ms <= 5000));
         assert!(p[1].pauses_ms.iter().all(|&ms| ms <= 5000) && page::total_ms(p[1].pauses_ms) < 15_000, "the fallback is quick once WebGPU had its 50 s");
         assert!(page::total_ms(&page::WEBGL_PAUSES_MS) < 45_000, "the control: the old 16 s schedule is short of a TDR");
@@ -469,6 +599,28 @@ mod tests {
         assert!(threw_out_of_memory("GPUDevice.createBuffer: RangeError: Failed to execute 'createBuffer' on 'GPUDevice': createBuffer failed, size (1099511627776) is too large for the implementation when mappedAtCreation == true"), "Chrome's words in the page test");
         assert!(!threw_out_of_memory("GPUDevice.createBuffer: Unable to create buffer."), "the control: Safari's lost device");
         assert!(!threw_out_of_memory("GPUQueue.writeTexture: RangeError: offset"), "the control: not createBuffer's");
+    }
+
+    /// The NVIDIA crash report's words (2026-11-21, "In Surface::configure
+    /// Invalid surface") are the window's surface's, as an acquire's are;
+    /// the controls: a buffer's or a pipeline's validation error is not.
+    #[test]
+    fn surface_errors_are_the_windows() {
+        assert!(is_surface_error("Validation Error\n\nCaused by:\n  In Surface::configure\n    Invalid surface\n"));
+        assert!(is_surface_error("Validation Error\n\nCaused by:\n  In Surface::get_current_texture_view\n    Surface is not configured for presentation\n"));
+        assert!(!is_surface_error("Validation Error\n\nCaused by:\n  In Device::create_buffer, label = 'vertices'\n    Buffer size 0 is invalid\n"), "the control");
+        assert!(!is_surface_error("In a render pass\n  Surface texture used after present"), "the control: a pass's words, not a surface call's");
+    }
+
+    /// Live crash report 5605's words are the window's texture gone; the
+    /// controls: a named texture destroyed under a pass is the game's own
+    /// (a fault to see, still wgpu's panic), and a submit's other errors.
+    #[test]
+    fn the_window_texture_gone_is_the_surfaces() {
+        let report = "Validation Error\n\nCaused by:\n  In Queue::submit\n    Validation Error\n\nCaused by:\n  In Queue::submit\n    In a pass parameter\n      Texture with '' label has been destroyed\n";
+        assert!(is_window_texture_gone(report));
+        assert!(!is_window_texture_gone(&report.replace("''", "'map tile'")), "the control: a texture of the game's");
+        assert!(!is_window_texture_gone("Validation Error\n\nCaused by:\n  In Queue::submit\n    Buffer with 'vertices' label has been destroyed\n"), "the control: a buffer");
     }
 
     #[test]

@@ -109,8 +109,7 @@ pub struct CharRecord {
     /// The cape it wears, on a server with capes (`cape`: the session's
     /// `cape_list` by its server id, which comes after the list).
     pub cape: Option<net::cape::Cape>,
-    /// Its race's options re-chosen at Customize (a game race's skin shade,
-    /// `raceopts`), sent with 0x002A when it is played; empty, as it was.
+    /// The appearance choices accepted at Customize and sent with 0x002A.
     pub options: Vec<(String, u8)>,
     /// More of it from a server that sends it (`net::selectinfo`, by its server
     /// id, after the list): its own race and the race's name, its mastery
@@ -133,11 +132,18 @@ impl CharRecord {
         self.info.as_ref().map_or(self.race, |i| i.race as i32)
     }
 
-    /// Its sex, by its body (a record has none of its own): 1 for its own
-    /// race's female body where that is not the male's, else 0.
+    /// The stored sex when the server supplies it. Older servers only send the body.
     pub fn sex(&self) -> i32 {
+        if let Some(sex) = self.info.as_ref().and_then(|info| info.sex) {
+            return i32::from(sex);
+        }
         let female = |race: i32| create::tables::model_of(race, 1) == self.model && create::tables::model_of(race, 0) != self.model;
         (female(self.race) || female(self.own_race())) as i32
+    }
+
+    fn preview(&self, choices: &[(String, u8)]) -> (u32, Option<net::raceopts::Look>) {
+        let saved = self.info.as_ref().map_or(&[][..], |info| info.values.as_slice());
+        crate::raceopts::reselected(&self.name, self.own_race(), self.sex(), self.model, choices, saved)
     }
 
     /// `CharacterList`'s read: the zigzags, then the 32 raw bytes (`m_robe`
@@ -174,7 +180,7 @@ impl CharRecord {
         }
     }
 
-    /// The live game's record (its `CharacterList`, Corsten's 0x012CC018):
+    /// The live game's record (its `CharacterList`, a retail character's savestate's 0x012CC018):
     /// the zigzags, then `m_robe`, the three held items, their attack types,
     /// the armour sets, six ArmorGroup variants, the held items' colours, the
     /// armour slots' and the robe's (r, g, b, a each); no robe tint.
@@ -843,6 +849,8 @@ impl Client {
         // what the server said creation takes past the game's (`net::creation`),
         // for the create pages and character select's stand-ins
         create::tables::set_offer(s.creation.as_ref());
+        // the class labels (`classlabel`): character select shows them
+        crate::classlabel::take_from(s);
         // the characters' capes, on a server with capes (`cape`); they come
         // after the list, and with every list
         crate::cape::set_offered(s.capes);
@@ -857,6 +865,8 @@ impl Client {
         apply_hardcore(&mut self.chars, &s.hardcore_chars);
         // and creation's Hardcore row, where the server offered it
         create::set_hardcore_offered(s.hardcore);
+        // and its [OG] row (`net::hardcore`)
+        create::set_og_offered(s.og);
         // and its races' own options and the looks chosen (`raceopts`)
         crate::raceopts::set_options(s.race_options.as_ref());
         if let Some(b) = s.race_looks.take() {
@@ -969,13 +979,8 @@ impl Client {
                     if self.expansion() & 2 != 0 && i < self.chars.len() && self.chars.len() <= self.char_slots() as usize {
                         let c = &mut self.chars[i];
                         (c.face, c.hair_style, c.hair_length, c.hair_color) = (face, style, length, color);
-                        // the race's options re-chosen: kept for the 0x002A, and
-                        // the character drawn in them here until the server's
-                        // list says (`raceopts`)
-                        if !options.is_empty() {
-                            crate::raceopts::set_look_of(&c.name, crate::raceopts::rechosen_by_name(&c.name, c.own_race(), c.sex(), c.model, &options));
-                            c.options = options;
-                        }
+                        c.options = options;
+                        self.select.relook();
                     }
                 }
                 Req::Msg0777 => {
@@ -1105,7 +1110,7 @@ mod tests {
     fn hardcore_names_by_server_id() {
         let mut chars = vec![CharRecord { name: "[HC] Brakk".into(), server_id: 7, ..Default::default() }, CharRecord { name: "Squeak RIP 11/18".into(), server_id: 9, ..Default::default() }, CharRecord { name: "Plain".into(), server_id: 3, ..Default::default() }];
         let fall = net::hardcore::Fall { at: 1, level: 5, cms: 0, killer: "a rat".into(), place: "Qeynos".into() };
-        let list = [(7, net::hardcore::Char { name: "Brakk".into(), hardcore: true, ..Default::default() }), (9, net::hardcore::Char { name: "Squeak".into(), hardcore: true, open: false, fall: Some(fall) })].into_iter().collect();
+        let list = [(7, net::hardcore::Char { name: "Brakk".into(), hardcore: true, ..Default::default() }), (9, net::hardcore::Char { name: "Squeak".into(), hardcore: true, open: false, fall: Some(fall), ..Default::default() })].into_iter().collect();
         apply_hardcore(&mut chars, &list);
         assert_eq!(chars.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Brakk", "Squeak", "Plain"]);
         assert!(!chars[0].fallen() && chars[1].fallen() && chars[2].hc.is_none());
@@ -1411,7 +1416,7 @@ mod tests {
         c.chars = vec![CharRecord::of(&character("A", 1, vec![7; 32]))];
         (c.top, c.active) = (Wnd::Create, Wnd::Create);
         c.select.set_pending();
-        let form = net::session::NewChar { name: "Brakk".into(), race: 4, class: 9, sex: 1, hair_color: 2, hair_length: 1, hair_style: 3, face: 2, city: 0, stats: [0; 7], options: vec![], hardcore: None };
+        let form = net::session::NewChar { name: "Brakk".into(), race: 4, class: 9, sex: 1, hair_color: 2, hair_length: 1, hair_style: 3, face: 2, city: 0, stats: [0; 7], options: vec![], hardcore: None, og: None };
         c.create_character(&form);
         assert_eq!(c.chars.len(), 2);
         let n = &c.chars[1];
@@ -1439,9 +1444,9 @@ mod tests {
     #[test]
     fn a_created_character_waits_in_its_chosen_body() {
         let race = net::creation::Race { id: 28, like: 1, city: 0, bonus: [0; 7], class_mask: 0x7FFF, body: [0x4A4D_88FB; 2], name: "Fungusman".into(), short: "FNG".into(), desc: String::new() };
-        create::tables::set_offer(Some(&net::creation::Creation { all_classes: true, races: vec![race] }));
+        create::tables::set_offer(Some(&net::creation::Creation { all_classes: true, classes: vec![], races: vec![race] }));
         crate::raceopts::set_options(Some(&crate::raceopts::tests::fungus_options()));
-        let mut form = net::session::NewChar { name: "Spore".into(), race: 28, class: 9, sex: 0, hair_color: 0, hair_length: 0, hair_style: 0, face: 0, city: 0, stats: [0; 7], options: vec![("body".into(), 1)], hardcore: None };
+        let mut form = net::session::NewChar { name: "Spore".into(), race: 28, class: 9, sex: 0, hair_color: 0, hair_length: 0, hair_style: 0, face: 0, city: 0, stats: [0; 7], options: vec![("body".into(), 1)], hardcore: None, og: None };
         let mut c = Client::new();
         c.create_character(&form);
         assert_eq!(c.chars[0].model, 0x5874_ACFC, "the red body chosen");

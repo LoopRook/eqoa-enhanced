@@ -7,7 +7,7 @@
 // (window.eqoaNotices). gpuguard.js first: WebGPU's calls on a lost device
 // give what the spec says, not Safari's InvalidStateError.
 import './gpuguard.js';
-import init, { boot, view, disc_id, disc_2002, update_notices, hidden_tick, field_up, field_text, chat_copy_text, chat_copied, field_cut, field_paste, lose_device, gpu_threw, event_loop_stuck, event_loop_stuck_in } from './eqoa.js';
+import init, { boot, view, disc_id, disc_2002, update_notices, hidden_tick, field_up, field_text, chat_copy_text, chat_copied, field_cut, field_paste, lose_device, gpu_threw, event_loop_stuck, event_loop_stuck_in, alloc_refused, alloc_refused_heap } from './eqoa.js';
 import { canRemember, keptHandle, keepHandle, forgetHandle } from './discstore.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +32,7 @@ let softwareTold = false; // its notice was raised (once a page)
 const status = (t) => {
   if (t.startsWith('graphics: ')) {
     clientGraphics = t.slice(10);
+    window.eqoaClientGraphics = clientGraphics; // a crash report's (notices.js)
     if (SOFTWARE.test(clientGraphics)) noteSoftware(/\(Gl\)$/.test(clientGraphics) ? 'WebGL2' : 'WebGPU');
   }
   // in the world the status line keeps saying it
@@ -197,6 +198,21 @@ window.eqoaGpuThrew = (text) => { if (clientReady) gpu_threw(String(text)); };
 // (RedrawRequested), 3.2 s ago")
 window.eqoaLoopStuck = () => clientReady && event_loop_stuck();
 window.eqoaLoopStuckIn = () => (clientReady && event_loop_stuck_in()) || '';
+// the wasm heap's size, and the last allocation the client's allocator was
+// refused (mem::Watched), for a crash report (web/notices.js): whether a
+// page that stopped on "unreachable" had its own heap run away (at wasm's
+// 4 GB) or was refused memory far under it (petition 5666)
+let wasmMemory = null;
+window.eqoaMemoryFacts = () => {
+  const mb = (b) => `${(b / 1048576).toFixed(0)} MB`;
+  const heap = wasmMemory ? `wasm heap ${mb(wasmMemory.buffer.byteLength)}` : 'wasm heap -';
+  let refused = '';
+  try {
+    const bytes = clientReady ? alloc_refused() : 0;
+    if (bytes > 0) refused = `; out of memory: an allocation of ${bytes} bytes refused with the wasm heap at ${mb(alloc_refused_heap())}`;
+  } catch { /* the client is gone */ }
+  return heap + refused;
+};
 // The page going (a reload, a navigation away, the tab closed). On a loop
 // left dead (a call into the client that never returned: the browser
 // stopped the script mid-frame, as Firefox does when the player navigates
@@ -274,6 +290,12 @@ $('gate').addEventListener('submit', async (ev) => {
     try {
       server = await serverAddress(relay);
     } catch { /* the game's Network Setup can name one */ }
+    // Play pressed while the client was still downloading: its exports
+    // are not there yet ("Cannot read properties of undefined (reading
+    // 'boot')", the owner 2026-11-29), so wait for it; a client that
+    // failed to load throws here and the gate says why
+    if (!clientReady) status('loading the client...');
+    await ready;
     // resolves once the game is running on the canvas (window.eqoaBooted)
     await boot(file, { relay, server });
   } catch (e) {
@@ -299,6 +321,7 @@ $('view').addEventListener('click', async () => {
   started = true;
   busy(true);
   try {
+    await ready; // as Play: the client may still be downloading
     show(null);
     $('eqoa').focus();
     await view(file, $('viewargs').value.trim() || 'CHAR.ESF 0x70D898C6');
@@ -452,20 +475,38 @@ typed.addEventListener('paste', (e) => {
   pasteDone();
 });
 let lastTouch = false;
-window.eqoaWantText = (on) => {
+let controllerChat = false;
+window.eqoaWantText = (on, fromController) => {
   wantText = !!on;
-  if (!wantText && document.activeElement === typed) $('eqoa').focus();
+  controllerChat = wantText && !!fromController;
+  if (controllerChat) lastTouch = false;
+  if (!wantText || controllerChat) {
+    if (document.activeElement === typed) $('eqoa').focus();
+    return;
+  }
   // the touch that opened the box still the user's gesture: the keyboard up at once
   // (where a browser allows it; else at the next touch)
-  if (wantText && lastTouch && navigator.userActivation && navigator.userActivation.isActive) typeHere();
+  if (lastTouch && navigator.userActivation?.isActive) typeHere();
+};
+window.eqoaFocusTouchText = () => {
+  if (controllerChat) typeHere();
 };
 onCanvas('pointerdown', (e) => {
   lastTouch = e.pointerType === 'touch';
   $('eqoa').focus();
 });
-// winit puts the focus on the canvas at every press: a touch while the game
-// wants text puts it back in the input, the device's keyboard with it
-onCanvas('pointerup', (e) => { if (wantText && e.pointerType === 'touch') typeHere(); });
+// The mouse's side buttons (3 Back, 4 Forward) on the canvas, while a row or a
+// macro of the Controls is on one (window.eqoaMouseSidesBound, the game's:
+// web::mouse_sides): the game's, not the browser's back and forward.
+for (const type of ['mousedown', 'mouseup', 'auxclick', 'pointerdown', 'pointerup']) {
+  onCanvas(type, (e) => {
+    if ((e.button === 3 || e.button === 4) && window.eqoaMouseSidesBound) e.preventDefault();
+  });
+}
+// A controller-opened chat checks where the touch landed before showing the keyboard.
+onCanvas('pointerup', (e) => {
+  if (wantText && !controllerChat && e.pointerType === 'touch') typeHere();
+});
 
 // ---- a DNAS module off the disc (CLIENT, for the start menu): unpacked by
 // the disc's own library in a worker (unpack.js), and kept in this origin's
@@ -533,6 +574,16 @@ window.eqoaUnpack = async (name, util, aut, fresh) => {
 // private storage, worlds/<name>, or found kept there from a visit before by
 // its size and CRC; the game then reads its zones out of that file.
 
+// The worlds this page holds for its game, each a shared Web Lock held while
+// the page lives (eqoa-world-use-<name>): web/worlds.js removes and builds
+// over none a page holds (entry 1323).
+const worldHolds = new Set();
+function holdWorld(name) {
+  if (!navigator.locks || worldHolds.has(name)) return;
+  worldHolds.add(name);
+  navigator.locks.request(`eqoa-world-use-${name}`, { mode: 'shared' }, () => new Promise(() => {})).catch(() => worldHolds.delete(name));
+}
+
 window.eqoaWorlds = {
   // whether this page can keep one: its private storage answers (none on plain
   // http to another host, none in some private windows) and workers run
@@ -563,7 +614,9 @@ window.eqoaWorlds = {
       }
       try {
         const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('worlds');
-        resolve({ file: await (await dir.getFileHandle(name)).getFile(), how: data.done, heap: data.heap });
+        const file = await (await dir.getFileHandle(name)).getFile();
+        holdWorld(name);
+        resolve({ file, how: data.done, heap: data.heap });
       } catch (e) {
         reject(e);
       }
@@ -572,8 +625,19 @@ window.eqoaWorlds = {
       w.terminate();
       reject(new Error(e.message || "the world's worker failed"));
     };
-    wasmModule.then((module) => w.postMessage({ module, disc, list, name, size }), reject);
+    wasmModule.then((module) => w.postMessage({ module, disc, list, name, size, mine: worldHolds.has(name) }), reject);
   }),
+  // the file of a world this page holds, taken anew (its last snapshot
+  // failed to read): null when it is gone
+  reopen: async (name) => {
+    try {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('worlds');
+      return await (await dir.getFileHandle(name)).getFile();
+    } catch (e) {
+      console.log(`server worlds: ${name} could not be opened again (${e && e.message ? e.message : e})`);
+      return null;
+    }
+  },
 };
 
 // ---- the map's pictures (the client's map, M: map/store.rs): each zone's
@@ -805,7 +869,9 @@ $('iso').addEventListener('change', async () => {
 // select iso"). The disc is judged here anyway (SYSTEM.CNF, `disc_id`), so on those
 // the inputs take any file, and the picker that can be remembered names no types.
 const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const anyFile = onIOS || /Android/.test(navigator.userAgent) || window.eqoaTouchFirst();
+// The renderer also uses the mobile OS to choose its default frame rate.
+window.eqoaMobile = onIOS || /Android/.test(navigator.userAgent) || navigator.userAgentData?.platform === 'Android';
+const anyFile = window.eqoaMobile || window.eqoaTouchFirst();
 if (anyFile) for (const id of ['iso', 'iso2002']) $(id).removeAttribute('accept');
 
 // ---- the 2002 disc: EverQuest Online Adventures (USA), SLUS-20470, whose
@@ -859,7 +925,7 @@ window.eqoaAsk2002 = () => {
   }
 };
 
-// ---- remembering the disc images (jib's F3 20261025-214009: "Remember
+// ---- remembering the disc images (a tester's F3 20261025-214009: "Remember
 // location"): with the box ticked, a disc is picked through the File System
 // Access picker (Chromium-based browsers; `showOpenFilePicker`, its `id`
 // opening it where the last image was), and its handle is kept in this
@@ -950,12 +1016,10 @@ function offerKeep(name) {
 }
 
 // The picker that can be remembered, in a click's (or a tick's) activation:
-// it opens where the kept image is, else where this picker last opened (its
-// `id`); a start it cannot open in is tried once more without.
+// it opens where this picker last opened (its `id`).
 function pickRemembered(name) {
   const d = discInputs[name];
   const opts = anyFile ? { id: d.id } : { id: d.id, types: [{ description: 'Disc image', accept: { 'application/octet-stream': ['.iso', '.bin', '.img'] } }] };
-  const start = remembered[d.key] ? remembered[d.key].handle : null;
   const open = (o) => window.showOpenFilePicker(o).then(async ([handle]) => {
     const file = await handle.getFile();
     remembered[d.key] = { handle, name: file.name };
@@ -971,12 +1035,11 @@ function pickRemembered(name) {
     saySoft(name, `The picker did not open (${e && e.message ? e.message : e}): click to choose it again, or untick Remember to use the browser's own.`);
     if ($(name).files.length && !remembered[d.key]) offerKeep(name);
   };
-  open(start ? { ...opts, startIn: start } : opts).catch((e) => {
-    if (start && !(e && e.name === 'AbortError') && navigator.userActivation && navigator.userActivation.isActive) {
-      return open(opts).catch(failed);
-    }
-    failed(e);
-  });
+  // one call, in the click's own activation: a start in the kept image's
+  // folder failed when that image had moved, and the second try had no
+  // activation left (entry 1323: "User activation required"); the picker's
+  // `id` opens where it last did, which is that folder unless it moved
+  open(opts).catch(failed);
 }
 
 if (canRemember) {
@@ -1115,14 +1178,30 @@ function fullScreen() {
   Promise.resolve(asked).catch((e) => console.log(`full screen refused (${e && e.message ? e.message : e})`));
 }
 
-document.addEventListener('fullscreenchange', () => {
+let pcKeyboard = false;
+let lockRequest = 0;
+const spellKeys = Array.from({ length: 10 }, (_, digit) => 'Digit' + digit);
+function syncKeyboardLock() {
   if (!keepsEscape) return;
+  const request = ++lockRequest;
   if (!document.fullscreenElement) {
     navigator.keyboard.unlock();
     return;
   }
-  navigator.keyboard.lock(['Escape']).catch((e) => console.log(`full screen: Escape not kept (${e && e.message ? e.message : e})`));
-});
+  // Ctrl+number normally changes browser tabs. The PC spell bars can use
+  // that combination while the player is in the game's fullscreen canvas.
+  navigator.keyboard.lock(pcKeyboard ? ['Escape', ...spellKeys] : ['Escape']).catch((e) => {
+    if (request !== lockRequest || !document.fullscreenElement) return;
+    if (pcKeyboard) return navigator.keyboard.lock(['Escape']);
+    throw e;
+  }).catch((e) => console.log(`full screen: keyboard lock refused (${e && e.message ? e.message : e})`));
+}
+window.eqoaKeyboardProfile = (pc) => {
+  if (pcKeyboard === pc) return;
+  pcKeyboard = pc;
+  if (document.fullscreenElement) syncKeyboardLock();
+};
+document.addEventListener('fullscreenchange', syncKeyboardLock);
 
 for (const ev of ['keydown', 'keyup']) {
   addEventListener(ev, (e) => { if (e.key === 'F11') e.stopImmediatePropagation(); }, true);
@@ -1338,7 +1417,8 @@ function hiddenTicker() {
 
 checkGraphics();
 const ready = init({ module_or_path: wasmModule });
-ready.then(() => {
+ready.then((wasm) => {
+  wasmMemory = wasm && wasm.memory;
   clientReady = true;
   hiddenTicker();
   status('ready');

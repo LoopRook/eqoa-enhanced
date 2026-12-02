@@ -69,9 +69,8 @@ pub fn look_of(name: &str) -> Option<Rc<Look>> {
     LOOKS.with_borrow(|l| l.get(name).cloned())
 }
 
-/// The look of the character of this name made `look` here (select's
-/// Customize re-chose its skin): drawn so until the server's next list, which
-/// replaces every look whole. None takes its look away.
+/// Set an individual look in a test fixture.
+#[cfg(test)]
 pub fn set_look_of(name: &str, look: Option<Look>) {
     let changed = LOOKS.with_borrow_mut(|l| match look {
         Some(look) if l.get(name).map(|o| **o != look).unwrap_or(true) => {
@@ -98,13 +97,27 @@ pub fn rechosen(base: Option<&Look>, rows: &[Row], sex: i32, steps: &[usize], bo
     (!parts.is_empty()).then_some(Look { body, parts })
 }
 
-/// [`rechosen`] for the choices Accept hands up (each a row's key and step) of
-/// race `race`'s rows, on the look the server told of the character `name`.
-pub fn rechosen_by_name(name: &str, race: i32, sex: i32, body: u32, choices: &[(String, u8)]) -> Option<Look> {
-    let o = options()?;
-    let rows: Vec<Row> = o.rows(race).iter().filter(|r| choices.iter().any(|(k, _)| *k == r.key)).cloned().collect();
-    let steps: Vec<usize> = rows.iter().map(|r| choices.iter().find(|(k, _)| *k == r.key).map_or(0, |(_, s)| *s as usize)).collect();
-    rechosen(look_of(name).as_deref(), &rows, sex, &steps, body)
+/// Preview character select edits against the server's look. If the body
+/// changes, lay the saved options on the parts of the new body.
+pub fn reselected(name: &str, race: i32, sex: i32, body: u32, choices: &[(String, u8)], saved: &[(String, u32)]) -> (u32, Option<Look>) {
+    let base = look_of(name);
+    let Some(options) = options().filter(|_| !choices.is_empty()) else {
+        return (body, base.as_deref().cloned());
+    };
+    let known = options.rows(race);
+    let (rows, steps): (Vec<_>, Vec<_>) = known.iter().filter_map(|row| {
+        let (_, step) = choices.iter().find(|(key, _)| *key == row.key)?;
+        Some((row.clone(), usize::from(*step)))
+    }).unzip();
+    let model = body_of_steps(&rows, sex, &steps).unwrap_or(body);
+    let remapped = (model != body).then(|| {
+        let parts = known.iter().filter_map(|row| {
+            let (_, value) = saved.iter().find(|(key, _)| *key == row.key)?;
+            Some(row.parts_of(model).map(move |part| (row.kind, *value, part.clone())))
+        }).flatten().collect();
+        Look { body: model, parts }
+    });
+    (model, rechosen(remapped.as_ref().or(base.as_deref()), &rows, sex, &steps, model))
 }
 
 /// `model` drawn in colour `value` (a race option's colour, `render::recolor`)
@@ -124,6 +137,9 @@ pub fn colour_all(lib: &esf::Library, model: &mut esf::Model, value: u32) -> boo
 pub fn steps_of_look(rows: &[Row], sex: i32, body: u32, look: Option<&Look>) -> Vec<usize> {
     rows.iter()
         .map(|r| {
+            if r.kind == Kind::Body {
+                return r.steps(sex).iter().position(|step| step.value == body).unwrap_or(0);
+            }
             let Some(l) = look.filter(|l| l.body == body) else { return 0 };
             let mine: Vec<&Part> = r.parts_of(body).collect();
             l.parts.iter().filter(|(k, _, p)| *k == r.kind && mine.contains(&p)).find_map(|(_, v, _)| r.steps(sex).iter().position(|s| s.value == *v)).unwrap_or(0)
@@ -248,37 +264,51 @@ fn apply_with(lib: &esf::Library, model: &mut esf::Model, parts: &[(Kind, u32, P
     let mut changed = false;
     for (kind, value, part) in parts {
         let Some(change) = Change::of(lib, *kind, *value) else { continue };
-        let n = model.batches.len();
-        for bi in 0..n {
-            if !part.entries.iter().any(|&e| e as i32 == model.batches[bi].material) {
+        // the batches there before this part (a batch it splits off is not
+        // looked at again for it)
+        let mut left = model.batches.len();
+        let mut bi = 0;
+        while left > 0 {
+            left -= 1;
+            let at = bi;
+            bi += 1;
+            if !part.entries.iter().any(|&e| e as i32 == model.batches[at].material) {
                 continue;
             }
             // a shade on the body's own skin (`skin_layer`): never on an
             // armour's, a robe's or a helm's (a tattoo picks its layers itself)
             if matches!(change, Change::Skin(_))
-                && !model.batches[bi].layers.first().is_some_and(|l| skin_layer(model.batches[bi].material, l.texture))
+                && !model.batches[at].layers.first().is_some_and(|l| skin_layer(model.batches[at].material, l.texture))
             {
                 continue;
             }
-            let picked = picked(model, bi, &part.rects);
+            let picked = picked(model, at, &part.rects);
             if !picked.contains(&true) {
                 continue;
             }
-            let bi = if picked.contains(&false) {
-                // the part's triangles into a batch of their own
-                let b = &mut model.batches[bi];
+            let at = if picked.contains(&false) {
+                // the part's triangles into a batch of their own, right after
+                // the one it came from: drawn where the body's own is, before
+                // what is laid over the body (a slotless body's armour,
+                // `slotless::apply`, the batches after the body's own; pushed
+                // at the end, the skin row's bark drew over the armour on its
+                // triangles and every fungusman with a skin chosen showed none,
+                // the owner, 2026-11-19: "some fungusman like sporefarts aren't
+                // showing armor display")
+                let b = &mut model.batches[at];
                 let (mut mine, mut rest) = (Vec::new(), Vec::new());
                 for (t, &p) in b.indices.chunks_exact(3).zip(&picked) {
                     if p { mine.extend_from_slice(t) } else { rest.extend_from_slice(t) }
                 }
                 b.indices = rest;
                 let split = esf::Batch { indices: mine, ..b.clone() };
-                model.batches.push(split);
-                model.batches.len() - 1
+                model.batches.insert(at + 1, split);
+                bi += 1;
+                at + 1
             } else {
-                bi
+                at
             };
-            change.lay(lib, &mut model.batches[bi]);
+            change.lay(lib, &mut model.batches[at]);
             changed = true;
         }
     }
@@ -455,8 +485,9 @@ pub(crate) mod tests {
         assert!(apply(&lib(), &mut m, &[(Kind::Colour, red, Part { entries: vec![0], rects: vec![[128, 128, 255, 255]] })]));
         assert_eq!(m.batches.len(), 3, "the right triangle split off");
         assert_eq!((m.batches[0].indices.clone(), m.batches[0].layers[0].texture), (vec![0, 1, 2], 7), "the left one kept");
-        assert_eq!((m.batches[2].material, m.batches[2].indices.clone()), (0, vec![3, 4, 5]), "the same entry's");
-        assert_eq!(render::recolor::source_of(m.batches[2].layers[0].texture), Some((7, red)));
+        assert_eq!((m.batches[1].material, m.batches[1].indices.clone()), (0, vec![3, 4, 5]), "the same entry's, right after it");
+        assert_eq!(render::recolor::source_of(m.batches[1].layers[0].texture), Some((7, red)));
+        assert_eq!(m.batches[2].material, 1, "entry 1 after it, as it was");
 
         let before = model();
         for (kind, value, entries) in [(Kind::Colour, 0, vec![0]), (Kind::Texture, 0x9999, vec![0]), (Kind::Colour, red, vec![5])] {
@@ -464,6 +495,54 @@ pub(crate) mod tests {
             assert!(!apply(&lib(), &mut m, &[(kind, value, Part { entries, rects: vec![] })]));
             assert_eq!(format!("{:?}", m.batches), format!("{:?}", before.batches), "the control");
         }
+    }
+
+    /// A part's triangles split off go right after the batch they came from,
+    /// before what was laid over the body after its own batches (a slotless
+    /// body's armour, `slotless::apply`'s made-up entries): drawn after them,
+    /// the skin row's bark covered the armour on its triangles (the owner,
+    /// 2026-11-19: "some fungusman like sporefarts aren't showing armor
+    /// display"). Two parts each splitting entry 0 still take each triangle
+    /// once; the control: a part on all of an entry splits nothing.
+    #[test]
+    fn a_split_part_stays_under_what_is_laid_over_the_body() {
+        let red = render::recolor::DYE << 24 | 0x00_C080;
+        let blue = render::recolor::DYE << 24 | 0x00_80C0;
+        let over = slotless_armour();
+        let mut m = model();
+        m.batches.push(over.clone());
+        assert!(apply(&lib(), &mut m, &[(Kind::Colour, red, Part { entries: vec![0], rects: vec![[128, 128, 255, 255]] })]));
+        assert_eq!(m.batches.len(), 4);
+        assert_eq!(m.batches.last().unwrap().material, over.material, "the armour still drawn last");
+        assert_eq!((m.batches[1].material, m.batches[1].indices.clone()), (0, vec![3, 4, 5]), "the split right after its batch");
+
+        let mut m = model();
+        m.batches.push(over.clone());
+        assert!(apply(
+            &lib(),
+            &mut m,
+            &[
+                (Kind::Colour, red, Part { entries: vec![0], rects: vec![[128, 128, 255, 255]] }),
+                (Kind::Colour, blue, Part { entries: vec![0], rects: vec![[0, 0, 127, 127]] }),
+            ]
+        ));
+        assert_eq!(m.batches.last().unwrap().material, over.material, "two splits: the armour still last");
+        let mut tris: Vec<Vec<u32>> = m.batches.iter().filter(|b| b.material == 0).map(|b| b.indices.clone()).filter(|i| !i.is_empty()).collect();
+        tris.sort();
+        assert_eq!(tris, vec![vec![0, 1, 2], vec![3, 4, 5]], "each triangle once");
+
+        let mut m = model();
+        m.batches.push(over.clone());
+        assert!(apply(&lib(), &mut m, &[(Kind::Colour, red, Part { entries: vec![1], rects: vec![] })]));
+        assert_eq!(m.batches.len(), 3, "the control: all of entry 1, nothing split");
+        assert_eq!(m.batches[2].material, over.material);
+    }
+
+    /// A batch laid over the body as `slotless::apply` lays a worn piece: a
+    /// made-up entry's, one triangle.
+    fn slotless_armour() -> esf::Batch {
+        let layer = esf::Layer { flags: 0, texture: 9, wrap: 0, blend: 0, color: [255; 4], uv_transform: [0.0; 9], lod_bias: 0.8, uv_rate: [0.0; 2], emissive: [0; 4] };
+        esf::Batch { material: crate::slotless::ENTRY, layers: vec![layer], indices: vec![6, 7, 8], lod: None }
     }
 
     /// A paint (go-eqoa-server's GM looks: a gnome's glasses, whose layer is
@@ -543,7 +622,7 @@ pub(crate) mod tests {
         let o = net::raceopts::Options { races: vec![(31, vec![Row { key: "wisp".into(), label: "Wisp".into(), kind: Kind::Texture, parts: vec![(human, at.clone())], male: vec![step("Will o' wisp", 0x8143_DC70)], female: vec![] }, colour.clone()])] };
         set_options(Some(&o));
         set_look_of("Glim", Some(base.clone()));
-        let got = rechosen_by_name("Glim", 31, 0, human, &[("wispcolor".into(), 2)]).unwrap();
+        let got = reselected("Glim", 31, 0, human, &[("wispcolor".into(), 2)], &[]).1.unwrap();
         assert_eq!(got.parts, vec![wisp, (Kind::Colour, rose, at)], "by name, on the server's look");
         set_look_of("Glim", None);
         set_options(None);

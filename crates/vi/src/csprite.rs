@@ -99,7 +99,7 @@ pub struct CSprite<M: Model> {
     /// `m_flags & 1`, `Init`'s `npc` (the 0x2710 header's last field from
     /// version 4, 1 below): while it is clear `AttachItem` attaches nothing
     /// and leaves the hands' attack types at 11. Clear on the creatures a
-    /// form or an illusion makes of a player (Sandstorm's bard in Mouse Form
+    /// form or an illusion makes of a player (the reference server's bard in Mouse Form
     /// is 0x8150E6AF), which name item nodes all the same.
     pub holds_items: bool,
     /// `m_node` (0x2915): named nodes; 8 is the helm's.
@@ -266,6 +266,32 @@ impl<M: Model> CSprite<M> {
             } else if self.snd.channel != -1 {
                 sd.stop(self.snd.channel);
                 self.snd.channel = -1;
+            }
+        }
+    }
+
+    /// Everything the sprite has playing stopped: its continuous sound
+    /// (`m_snd.m_channel`, which `VICSprite::Release` stops) and each
+    /// layer's last trigger sound (`m_cur`/`m_prev[i].m_flags`, which only
+    /// `SetDeath` and the layer's next trigger stop). A departure for the
+    /// second: on the console a released sprite's trigger playback runs on
+    /// until its wave's last share goes (`ReleaseSound`), and a trigger
+    /// sound can be a LOOP: CHAR.ESF's wing beat 0x8B150560, the
+    /// locomotion entries' sound of 59 bodies (the forest qex's 0x4E2A945C
+    /// among them), plays on with the creature gone for as long as any
+    /// other body in the world shares it (Heirloom petition 3108: "flapping
+    /// wing sound keeps active even after porting").
+    pub fn stop_sounds(&mut self, sd: &mut dyn SoundSink) {
+        if self.snd.channel != -1 {
+            sd.stop(self.snd.channel);
+            self.snd.channel = -1;
+        }
+        for i in 0..2 {
+            for l in [&mut self.cur[i], &mut self.prev[i]] {
+                if l.flags != -1 {
+                    sd.stop(l.flags);
+                    l.flags = -1;
+                }
             }
         }
     }

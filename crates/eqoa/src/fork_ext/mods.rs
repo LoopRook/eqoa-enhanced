@@ -30,38 +30,16 @@ static RUNNING_PARSER: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Native mods always live beside the executable, even before the folder exists.
 pub fn mods_dir() -> PathBuf {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        match std::env::current_exe()
-            .map_err(|e| e.to_string())
-            .and_then(|exe| native_mods_dir(&exe))
-        {
-            Ok(path) => path,
-            Err(error) => {
-                crate::say(&format!("Cannot locate the client mods folder: {error}"));
-                // An exceptional executable lookup failure must not select cwd
-                // assets. Use an explicit private fallback and show the error.
-                std::env::temp_dir().join("eqoa-mods-unavailable")
-            }
-        }
-    }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(desktop)]
+    return crate::modhost::vm::folder::mods_dir();
+    #[cfg(not(desktop))]
     PathBuf::from("mods")
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn native_mods_dir(executable: &Path) -> Result<PathBuf, String> {
-    if !executable.is_absolute() {
-        return Err("executable path must be absolute".into());
-    }
-    let beside = executable
-        .parent()
-        .ok_or("executable has no parent")?
-        .join("mods");
-    Ok(beside)
-}
+#[cfg(all(test, desktop))]
+use crate::modhost::vm::folder::native_mods_dir;
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, desktop))]
 mod portable_root_tests {
     #[test]
     fn forge_mods_native_root_is_executable_relative_without_existing_folder() {
@@ -538,7 +516,7 @@ mod auto_create_tests {
         assert!(readme.is_file(), "README.txt must be written in newly created folder");
         let text = fs::read_to_string(&readme).unwrap();
         assert!(text.contains("Options -> Extended -> Enhanced -> Addon Manager"));
-        assert!(text.contains("addons_error.log"));
+        assert!(text.contains("mods_error.log"));
 
         let _ = fs::remove_dir_all(&parent);
     }

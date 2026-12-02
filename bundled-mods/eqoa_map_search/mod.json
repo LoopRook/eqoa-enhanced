@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_map_search",
   "name": "EQOA Map Search",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": true,
   "capabilities": [
     "large_data",

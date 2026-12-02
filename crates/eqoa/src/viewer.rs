@@ -113,14 +113,12 @@ pub fn lit(
         // a server's regional weather (`weather_zones`, board entry #1550):
         // the storms' fog, never farther than the fog it replaces, its colour
         // moved to by the weather's intensity, the sun dimmed; under a roof
-        // nearer fog is kept off and the far is four times; none in a liquid
-        let storm = weather.as_deref().filter(|_| flags & 0xF == 0).and_then(|w| crate::weather_zones::fog(&w.regional, hour_now).map(|f| (f, w.roof)));
+        // nearer fog is kept off and the far is four times, eased in and out
+        // (`weather_zones::roofed`); none in a liquid (a leaf missed is none:
+        // `weather_zones::in_liquid`)
+        let storm = weather.as_deref().filter(|_| !crate::weather_zones::in_liquid(flags)).and_then(|w| crate::weather_zones::fog(&w.regional, hour_now).map(|f| (f, w.roof_share)));
         if let Some((f, roof)) = storm {
-            let (mut near, mut far) = (f.near, f.far);
-            if roof {
-                near = near.max(6.0);
-                far *= 4.0;
-            }
+            let (near, far) = crate::weather_zones::roofed(f.near, f.far, roof);
             let wc = Vec3::from(f.color);
             v.fog = Some(match v.fog {
                 Some((n, fa, c)) => (n.min(near), fa.min(far), c.lerp(wc, f.intensity)),
@@ -179,7 +177,7 @@ pub enum Source {
     Walk { file: usize, index: usize, character: Ref, spawn: Option<Spawn> },
 }
 
-/// The human (`claude-notes`: model ids by race; the wire value is the DictID).
+/// The human (model ids by race; the wire value is the DictID).
 pub const HUMAN: i32 = 0x70D898C6;
 
 impl Source {
@@ -284,7 +282,7 @@ pub enum Camera {
 /// An edit box's Enter in the game's codes, as `VIKeyboard` makes it: 13
 /// (done, or a new line in a box of lines: a mail's body, a petition's), and
 /// with Shift 4, done in every box (`editbox`), which the box's legend says
-/// ("Shift+Enter = End"; the GM Jibrish's petition 1626). Tab is done too.
+/// ("Shift+Enter = End"; a GM's petition 1626). Tab is done too.
 fn enter_key(shift: bool) -> i32 {
     if shift { 4 } else { 13 }
 }
@@ -357,7 +355,7 @@ fn change_world(lib: &mut Library, file: &str, at: Spawn) -> Result<(Walker, Str
 
 /// The font name plates use (`VICSprite::FontResourceID`, "Arial"), if a
 /// loaded file has it.
-fn arial(lib: &Library) -> Option<esf::font::Font> {
+pub(crate) fn arial(lib: &Library) -> Option<esf::font::Font> {
     let id = vi::hsprite::hash_ref_id("Arial");
     if let Some(r) = lib.lookup(id)
         && lib.file(r.file).node(r.node).ty == 0x7000
@@ -642,7 +640,7 @@ pub fn shot_with(
                         eprintln!("touch tap: {c:?} on a window (mode {mode})");
                         continue;
                     }
-                    let id = p.creature_at(c.at(), (w, h), vp);
+                    let id = p.creature_at_for(c.at(), (w, h), vp, !matches!(c, crate::mouse::Click::Target(..)));
                     eprintln!("touch tap: {c:?} on {id:?}");
                     p.click(id, !matches!(c, crate::mouse::Click::Target(..)));
                 }
@@ -693,7 +691,7 @@ pub fn shot_with(
                 // the wheel over the minimap: its zoom, as the window's (`mini_wheel`)
                 let at = [mouse.cursor.0 as f32, mouse.cursor.1 as f32];
                 if let (Some(n), Some(p)) = (step.strip_prefix("wheel ").and_then(|n| n.trim().parse::<f32>().ok()), play.as_mut())
-                    && crate::fork_ext::minimap_contains(&p.map, at)
+                    && crate::hideui::shows(crate::hideui::Part::Minimap) && p.map.mini_contains(at)
                 {
                     p.map.mini_wheel(n);
                     eprintln!("mouse {step}: the minimap's zoom, {} units a frame pixel", p.map.mini.scale);
@@ -717,6 +715,10 @@ pub fn shot_with(
                             eprintln!("mouse {step}: the chat box's history");
                             continue;
                         }
+                        (Some("wheel"), Some(n), _) if p.roll_wheel(mouse.cursor, (w, h), n as f32) => {
+                            eprintln!("mouse {step}: the loot rolls' strips");
+                            continue;
+                        }
                         _ => {}
                     }
                 }
@@ -731,7 +733,7 @@ pub fn shot_with(
                         eprintln!("mouse {step}: {c:?} on a window (mode {mode})");
                         continue;
                     }
-                    let id = p.creature_at(c.at(), (w, h), vp);
+                    let id = p.creature_at_for(c.at(), (w, h), vp, !matches!(c, crate::mouse::Click::Target(..)));
                     eprintln!("mouse {step}: {:?} on {id:?}", c);
                     p.click(id, !matches!(c, crate::mouse::Click::Target(..)));
                 }
@@ -763,6 +765,8 @@ pub fn shot_with(
                 let frame_s = frame_ms as f32 / 1000.0;
                 // the keys' and the pad's sticks are in `sticks` already
                 mouse.moving = crate::mouse::moving(&sticks, &[0.0; 4], play.as_ref().is_some_and(|p| p.autorun));
+                // A and D turn both buttons' run (`Mouse::side`)
+                mouse.side = sticks[2];
                 // the look turns the walk as the last console frame left it
                 // (`Walker::rewind`)
                 walker.rewind();
@@ -793,6 +797,7 @@ pub fn shot_with(
             }
             let mut client = play.as_ref().filter(|p| !p.is_dead()).map(|p| p.control_client()).unwrap_or_default();
             client.steer = look_free && mouse.steer(walker.cam.camera_mode);
+            client.lean = mouse.lean();
             // the view the walk keeps while the left button looks round on
             // the move (`Mouse::walk_view`)
             client.walk_view = mouse.walk_view().filter(|_| look_free);
@@ -800,7 +805,7 @@ pub fn shot_with(
                 (client.jumps, client.stood_sent) = (true, true);
             }
             if jump_at.iter().any(|&ms| t - frame_ms < ms && ms <= t) {
-                walker.ask_jump();
+                walker.ask_jump_as(crate::walker::JumpArc::of(play.as_ref().map_or(0, |p| p.dump.player.race)));
             }
             // a stick that ran runs until it comes back well under the
             // threshold (`input::RunHold`), as the window's
@@ -1412,14 +1417,17 @@ pub fn shot_with(
             cords.extend(p.decor_presents(walker.eye_position().to_array()));
             crate::decorlights::light_cords(&mut cords, &view);
             // the model bulbs, unlit: a bulb is its own light
-            cords.extend(p.decor_globes(walker.eye_position().to_array(), t));
-            // and the Strings of Lights' glass (`toys::glass`)
-            cords.extend(p.worn_light_glass(&walker, pose, t));
-            // with the world, before the name plates (`draw_decor`)
-            renderer.decor = cords;
+            renderer.set_decor(render::billboard::Decorations {
+                cords_and_presents: cords,
+                globes: p.decor_globes(eye, t),
+                worn_glass: p.worn_light_glass(&walker, pose, t),
+            });
         }
         renderer.strips = shot_bolts;
         renderer.strips.append(&mut shot_trails);
+        if let Some(p) = play.as_mut() {
+            crate::cinderpool::Pool::draw(&mut p.cinder_pool, &mut walker.scene, p.player.world, &mut renderer.strips);
+        }
         // the sandstorm's dust (`sanddust`), in the storm's colour
         if let Some(f) = crate::weather_zones::fog(&weather.regional, shot_hour) {
             renderer.strips.extend(weather.dust_strips(shot_eye, f.color));
@@ -1438,7 +1446,16 @@ pub fn shot_with(
         // whenever it is made, so the walk's frames need not have grown it
         if crate::settings::client().flora > 0 {
             let fl = flora.insert(crate::flora::Flora::new());
-            let drawn = fl.frame(&mut walker.scene, &vi::vect::Vect3::of(shot_eye.x, shot_eye.y, shot_eye.z), view.view_proj);
+            // Foliage Reacts' bodies, as a frame of the walk has them
+            let movers = match play.as_ref() {
+                _ if !crate::settings::client().foliage_reacts => Vec::new(),
+                Some(p) => p.flora_movers(&walker),
+                None => {
+                    let at = walker.cam.walk.phys.position;
+                    vec![crate::flora::Mover { at: [at.x.0, at.y.0, at.z.0], reach: 1.2 }]
+                }
+            };
+            let drawn = fl.frame(&mut walker.scene, &vi::vect::Vect3::of(shot_eye.x, shot_eye.y, shot_eye.z), view.view_proj, &movers);
             fl.upload(&mut renderer, &device, &queue, lib, &walker.scene, &drawn);
             eprintln!("{}", fl.describe());
         }
@@ -1473,7 +1490,7 @@ pub fn shot_with(
                 let mut pv = crate::play::PlateView::of(&walker.cam, &walker.eye.position, (w, h));
                 pv.fog = p.weather_fog;
                 if shot_override {
-                    (pv.eye, pv.scale) = (shot_eye, 1.0);
+                    (pv.eye, pv.scale) = (shot_eye, crate::settings::client().display_ui().nameplate_scale as f32 / 100.0);
                 }
                 t.plates = crate::play::labels(&plates, &pv, view.view_proj, t);
                 t.plate_scale = pv.scale;
@@ -1481,6 +1498,10 @@ pub fn shot_with(
                 if hide {
                     t.plates.clear();
                     t.labels.clear();
+                } else if let Some(u) = renderer.ui.as_mut() {
+                    // Debuff Icons under the plates kept (petition 2997)
+                    let marks = crate::play::debuff_marks(&plates, &pv, view.view_proj, t);
+                    p.draw_debuffs(u, &marks, (w, h));
                 }
             }
         }
@@ -1608,7 +1629,7 @@ fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture) -> V
     out
 }
 
-fn write_png(path: &str, w: u32, h: u32, rgba: &[u8]) -> Result<(), Error> {
+pub(crate) fn write_png(path: &str, w: u32, h: u32, rgba: &[u8]) -> Result<(), Error> {
     let mut enc = png::Encoder::new(std::io::BufWriter::new(std::fs::File::create(path)?), w, h);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
@@ -1722,16 +1743,33 @@ fn device_keyboard() -> bool {
     false
 }
 
-/// Whether a key pressed before the world is the art's (`era`): F9, or the
-/// key its row was moved onto on the Controls page (`binds`); F9 moved off
-/// is not.
-fn is_art_key(k: &Key) -> bool {
-    let Some(name) = crate::binds::name_of(k) else { return false };
-    match crate::settings::with_binds(|b| b.alias(&name)) {
-        crate::binds::Alias::Same => name == "f9",
-        crate::binds::Alias::To(to) => to == "f9",
-        _ => false,
+/// Name a physical chord as Controls captures it and play dispatches it.
+/// While typing, preserve the logical character produced by the keyboard.
+pub(crate) fn binding_input_name(logical: &Key, base: Option<&str>, mods: (bool, bool, bool), capture: bool, typing: bool, binds: &crate::binds::Binds, pc: bool) -> Option<String> {
+    let plain = crate::binds::name_of(logical)?;
+    let (ctrl, alt, shift) = mods;
+    if (ctrl || alt || shift) && !typing {
+        let combo = crate::binds::combo_name(ctrl, alt, shift, base.unwrap_or(&plain));
+        if capture || binds.profile_alias(&combo, pc) != crate::binds::Alias::Same { return Some(combo); }
     }
+    Some(plain)
+}
+
+/// Resolve the pre-login art and Settings shortcuts, including a remapped chord.
+fn title_shortcut(event: &KeyIn, mods: (bool, bool, bool)) -> Option<String> {
+    use crate::binds::Alias;
+    let plain = crate::binds::name_of(&event.logical_key)?;
+    let (ctrl, alt, shift) = mods;
+    crate::settings::with_binds(|bindings| {
+        let pc = crate::binds::pc_shortcuts();
+        let chord = crate::binds::combo_name(ctrl, alt, shift, event.base.unwrap_or(&plain));
+        let name = if (ctrl || alt || shift) && bindings.profile_alias(&chord, pc) != Alias::Same { chord } else { plain };
+        match bindings.profile_alias(&name, pc) {
+            Alias::Same => Some(name),
+            Alias::To(key) => Some(key.to_string()),
+            _ => None,
+        }
+    })
 }
 
 /// A test script's times (`EQOA_COVERED`, `EQOA_UNFOCUS`):
@@ -1810,6 +1848,19 @@ pub fn shot_body() -> u32 {
     std::env::var("EQOA_BODY").ok().and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()).unwrap_or(HUMAN as u32)
 }
 
+/// The walker's controls from the keys `held` (by their default names, the
+/// Controls page's moves undone): W/S forward, A/D strafe, I/J/K/L a right
+/// stick. With `ad_turn` (A/D Keys at Turn, petition 2909, and the mouse not
+/// steering) A and D are J and L, the right stick's push to the side: first
+/// person and the Follow camera turn the body, the orbits swing round.
+pub(crate) fn key_controls(held: impl Fn(&str) -> bool, ad_turn: bool) -> Controls {
+    let k = |a: &str, b: &str| held(a) as i32 as f32 - held(b) as i32 as f32;
+    if ad_turn {
+        return Controls { fwd: k("w", "s"), strafe: 0.0, orbit: (k("l", "j") + k("d", "a")).clamp(-1.0, 1.0), pitch: k("k", "i") };
+    }
+    Controls { fwd: k("w", "s"), strafe: k("d", "a"), orbit: k("l", "j"), pitch: k("k", "i") }
+}
+
 /// `EQOA_WALK=fwd,strafe,orbit,ms[;...]`: each set of controls held for its
 /// ms, one after another, then none (`shot`'s script, in the window too).
 fn walk_script() -> Option<Vec<(Controls, i64)>> {
@@ -1884,8 +1935,6 @@ pub struct PendingGfx {
 }
 
 struct Gfx {
-    #[cfg(not(target_arch = "wasm32"))]
-    forge_runtime: crate::fork_ext::addons::Runtime,
     window: Arc<Window>,
     /// None under `EQOA_OFFSCREEN`: frames go to `offscreen` and are never
     /// presented.
@@ -1913,6 +1962,16 @@ struct Gfx {
     /// than the window (Android: above the device's keyboard,
     /// `fit_keyboard`); None while the frame is the window's size.
     whole: Option<(u32, u32)>,
+    /// Where the window's surface stands (`surface`): acquired from only once
+    /// configured without an error.
+    surface_state: crate::surface::State,
+    /// When a surface that failed to be made again may be tried again
+    /// (`surface::RETRY`).
+    surface_retry: Option<Instant>,
+    /// The instance the surface was made on, natively, to make it again from
+    /// the window (`remake_surface`).
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    instance: Option<wgpu::Instance>,
 }
 
 /// Android: the activity's side of the window (`App::android`).
@@ -2022,8 +2081,8 @@ impl Gfx {
         if !std::mem::take(&mut self.resized) {
             return;
         }
-        if let Some(surface) = &self.surface {
-            surface.configure(&self.device, &self.surface_config());
+        if self.surface.is_some() {
+            self.configure_surface();
         }
         self.depth = render::depth_view(&self.device, self.config.width, self.config.height);
     }
@@ -2032,15 +2091,14 @@ impl Gfx {
     /// picked again and the surface configured when the row moved (a surface
     /// a page or `EQOA_OFFSCREEN` made is left as it is).
     fn apply_vsync(&mut self) {
-        let Some(surface) = &self.surface else { return };
-        if self.present_modes.is_empty() {
+        if self.surface.is_none() || self.present_modes.is_empty() {
             return;
         }
         let vsync = crate::settings::vsync();
         let want = present_mode(&self.present_modes, vsync);
         if self.config.present_mode != want {
             self.config.present_mode = want;
-            surface.configure(&self.device, &self.surface_config());
+            self.configure_surface();
             crate::settings::set_display_refresh(self.window.current_monitor().and_then(|m| m.refresh_rate_millihertz()));
             eprintln!("present mode {want:?} (vsync {})", if vsync { "on" } else { "off" });
         }
@@ -2061,28 +2119,150 @@ impl Gfx {
     /// drawn offscreen), or `Err` when it gives none: covered (`Err(true)`:
     /// on macOS wgpu answers `Occluded` at once while no part of the window
     /// can be seen, a full-screen window behind another; `covered`, a test's
-    /// script's), or (`Err(false)`) timed out, or its surface outdated or
-    /// lost, which is configured again: wgpu waits a second for one before it
-    /// says timed out, and a frame that waited so is a stall's (`stall`).
-    /// The frame's uploads are submitted all the same: wgpu keeps every
-    /// queued write until a submission takes it, and a window left behind
-    /// another grew by each frame's until the machine ran out of memory (F3
-    /// 20261024-093648: two windows on a Mac).
-    fn acquire(&self, covered: bool) -> Result<Option<wgpu::SurfaceTexture>, bool> {
-        let stale = match (&self.surface, covered) {
-            (_, true) => None,
-            (None, false) => return Ok(None),
-            (Some(surface), false) => match surface.get_current_texture() {
-                wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => return Ok(Some(f)),
-                wgpu::CurrentSurfaceTexture::Occluded => None,
-                _ => Some(surface),
-            },
-        };
-        self.queue.submit(std::iter::empty());
-        if let Some(surface) = stale {
-            surface.configure(&self.device, &self.surface_config());
+    /// script's; minimised, its size nothing, as Windows has it; or a
+    /// surface that failed, waiting to be made again), or (`Err(false)`)
+    /// timed out, or its surface outdated (configured again), lost or
+    /// refusing (made again from the window, `surface`): wgpu waits a second
+    /// for one before it says timed out, and a frame that waited so is a
+    /// stall's (`stall`). The frame's uploads are submitted all the same:
+    /// wgpu keeps every queued write until a submission takes it, and a
+    /// window left behind another grew by each frame's until the machine ran
+    /// out of memory (F3 20261024-093648: two windows on a Mac).
+    fn acquire(&mut self, covered: bool) -> Result<Option<wgpu::SurfaceTexture>, bool> {
+        use crate::surface::{Refused, State, Step};
+        if self.surface.is_none() && !covered {
+            return Ok(None);
         }
-        Err(stale.is_none())
+        if crate::gpulost::take_surface_failed() {
+            self.surface_state = State::Remake;
+        }
+        let step = if covered { Step::Skip } else { crate::surface::step(self.surface_state, self.window_size(), self.surface_retry.is_none_or(|t| Instant::now() >= t)) };
+        match step {
+            Step::Skip => {
+                self.queue.submit(std::iter::empty());
+                return Err(true);
+            }
+            Step::Remake => self.remake_surface(),
+            Step::Configure => {
+                self.configure_surface();
+            }
+            Step::Acquire => {}
+        }
+        if self.surface_state != State::Ready {
+            self.queue.submit(std::iter::empty());
+            return Err(true);
+        }
+        let Some(surface) = &self.surface else { return Ok(None) };
+        #[cfg(not(target_arch = "wasm32"))]
+        let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let got = surface.get_current_texture();
+        #[cfg(not(target_arch = "wasm32"))]
+        let refused = pollster::block_on(scope.pop());
+        #[cfg(target_arch = "wasm32")]
+        let refused: Option<wgpu::Error> = None;
+        let r = match got {
+            wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) if refused.is_none() => return Ok(Some(f)),
+            wgpu::CurrentSurfaceTexture::Success(_) | wgpu::CurrentSurfaceTexture::Suboptimal(_) => Refused::Validation,
+            wgpu::CurrentSurfaceTexture::Timeout => Refused::Timeout,
+            wgpu::CurrentSurfaceTexture::Occluded => Refused::Occluded,
+            wgpu::CurrentSurfaceTexture::Outdated => Refused::Outdated,
+            wgpu::CurrentSurfaceTexture::Lost => Refused::Lost,
+            wgpu::CurrentSurfaceTexture::Validation => Refused::Validation,
+        };
+        if let Some(e) = &refused {
+            self.surface_refused(&format!("acquire: {e}"));
+        } else if matches!(r, Refused::Lost | Refused::Validation) {
+            self.surface_refused(&format!("acquire: {r:?}"));
+        }
+        self.queue.submit(std::iter::empty());
+        self.surface_state = crate::surface::after_refused(r);
+        // outdated: configured again at once, as before
+        if self.surface_state == State::Configure && crate::surface::step(State::Configure, self.window_size(), true) == Step::Configure {
+            self.configure_surface();
+        }
+        Err(r == Refused::Occluded)
+    }
+
+    /// The window's size, natively (a minimised window's is nothing on
+    /// Windows); a page's canvas is taken as it is configured.
+    fn window_size(&self) -> (u32, u32) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let s = self.window.inner_size();
+            (s.width, s.height)
+        }
+        #[cfg(target_arch = "wasm32")]
+        (self.config.width.max(1), self.config.height.max(1))
+    }
+
+    /// The surface configured at the frame's size (`surface_config`), the
+    /// error it raises caught (natively, an error scope) and taken as the
+    /// surface's to be made again, never a panic (`surface`). A minimised
+    /// window's is left to be configured when it has a size. Whether it was.
+    fn configure_surface(&mut self) -> bool {
+        use crate::surface::State;
+        let Some(surface) = &self.surface else { return false };
+        let c = self.surface_config();
+        let size = self.window_size();
+        if c.width == 0 || c.height == 0 || size.0 == 0 || size.1 == 0 {
+            if self.surface_state == State::Ready {
+                self.surface_state = State::Configure;
+            }
+            return false;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        surface.configure(&self.device, &c);
+        #[cfg(not(target_arch = "wasm32"))]
+        let error = pollster::block_on(scope.pop());
+        #[cfg(target_arch = "wasm32")]
+        let error: Option<wgpu::Error> = None;
+        if let Some(e) = &error {
+            self.surface_refused(&format!("configure: {e}"));
+        } else if self.surface_state == State::Remake {
+            crate::say(&format!("graphics: the window's surface made again ({}x{})", c.width, c.height));
+        }
+        self.surface_state = crate::surface::after_configure(error.is_some());
+        if error.is_some() {
+            self.surface_retry = Some(Instant::now() + crate::surface::RETRY);
+        } else {
+            self.surface_retry = None;
+        }
+        error.is_none()
+    }
+
+    /// The surface refused a call (`why`): said in the log the first time
+    /// of a run of failures, not each second it fails again.
+    fn surface_refused(&self, why: &str) {
+        if self.surface_state != crate::surface::State::Remake {
+            let line = why.split_whitespace().collect::<Vec<_>>().join(" ");
+            crate::say(&format!("graphics: the window's surface refused a call ({line}): it is made again"));
+        }
+    }
+
+    /// A surface made again from the window in place of one lost or refusing
+    /// (natively; a page's canvas is configured again), then configured. The
+    /// new one is made before the old is let go (a surface failing to be made
+    /// keeps the old to try again from), and the old let go before the new
+    /// is configured (a window keeps one swap chain).
+    fn remake_surface(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(instance) = &self.instance {
+            match instance.create_surface(self.window.clone()) {
+                Ok(s) => {
+                    self.surface = None;
+                    self.surface = Some(s);
+                }
+                Err(e) => {
+                    if self.surface_retry.is_none() {
+                        crate::say(&format!("graphics: the window's surface could not be made again ({e}): tried again each second"));
+                    }
+                    self.surface_retry = Some(Instant::now() + crate::surface::RETRY);
+                    return;
+                }
+            }
+        }
+        self.configure_surface();
     }
 }
 
@@ -2122,8 +2302,8 @@ fn follow_catch_up(w: &mut Walker, p: &mut crate::play::Play, sticks: [f32; 4], 
 const CATCH_UP_FRAMES: usize = 60;
 
 /// When a window that gave nothing to draw on takes its next frame: at
-/// `HIDDEN_GAP` with this window's Slow When Not Focused on (the GM
-/// Jibrish's petition 1634: a box in the back slowed so far its follow
+/// `HIDDEN_GAP` with this window's Slow When Not Focused on (a
+/// GM's petition 1634: a box in the back slowed so far its follow
 /// went wrong), else at its Frame Rate as in front (`settings::awake_gap`);
 /// a hidden page's come from its ticker at `HIDDEN_GAP` (`web::hidden_tick`),
 /// none held back.
@@ -2311,11 +2491,15 @@ struct App {
     /// The instance the window's device was made on, for a new device in
     /// place of a lost one (`recover`); none in a page (`web::remake`).
     instance: Option<wgpu::Instance>,
+    /// A layer drawn over the finished frame, offered each window event first
+    /// (`hooks::Overlay`); none unless a build attaches one.
+    overlay: Option<Box<dyn crate::hooks::Overlay>>,
     /// Where the sky's models start in `Gfx::models`.
     sky_at: Option<usize>,
     /// A world change under way: the world's file, the arrival, and its
-    /// reads (`stream::open_world`), entered once they are in.
-    entering: Option<(String, Spawn, crate::stream::Arrival)>,
+    /// reads (`stream::open_world`), entered once they are in, and their
+    /// clock (`loading::Reads`: begun again, then given up).
+    entering: Option<(String, Spawn, crate::stream::Arrival, crate::loading::Reads)>,
     /// The world off the other art's disc (F9, `swap_world_art`): its file
     /// and its reads, put in place of the world drawn once they are in.
     swapping: Option<(String, crate::stream::Arrival)>,
@@ -2359,6 +2543,11 @@ struct App {
     /// The player's own keys and buttons (`binds`) at the input's edge: what
     /// each key pressed was made, and the controllers' buttons a capture took.
     keys_edge: crate::binds::KeyEdge,
+    /// The mouse's inputs pressed as their rows' keys (`mouse_bind`), by
+    /// name: each let go as it was pressed, wherever the pointer went
+    mouse_keys: Vec<String>,
+    /// The wheel's motion toward whole notches for the bindings
+    wheel_notches: crate::binds::WheelNotches,
     pad_edge: crate::binds::PadEdge,
     /// the player's macros running (`macros`), and whether this frame drawn
     /// is one of the game's (they act at those, two fields each)
@@ -2386,9 +2575,8 @@ struct App {
     fingers: Vec<(u64, Finger)>,
     /// `EQOA_TOUCHES` in a window: finger events at ms on `clock`.
     touch_script: Vec<(i64, u64, crate::touch::Phase, [f32; 2])>,
-    /// An edit box of the game's had the keys at the last frame (told to a
-    /// page as it changes, `note_typing`).
-    typing: bool,
+    /// Whether an editor has the keys and whether browser controller chat is active.
+    typing: (bool, bool),
     /// The game's frames among those drawn (`frames.rs`): what the game
     /// counts in frames steps on these.
     frames: crate::frames::Frames,
@@ -2476,6 +2664,9 @@ enum Finger {
     OfferList,
     /// Move HUD's (`hudlayout`): a piece it picked up, dragged, or the bar's button
     Hud,
+    /// the loot rolls' strips' (`rollwnd`, entry 1757): a drag scrolls them, a
+    /// tap is a click there; the window pixels' y it was last at
+    Rolls(i32),
 }
 
 pub fn run(lib: Library, source: Source) -> Result<(), Error> {
@@ -2548,6 +2739,7 @@ fn run_app(lib: Library, source: Source, play: Option<crate::play::Play>, pendin
         body_at: 0,
         body_model: None,
         instance: None,
+        overlay: None,
         sky_at: None,
         entering: None,
         swapping: None,
@@ -2573,6 +2765,8 @@ fn run_app(lib: Library, source: Source, play: Option<crate::play::Play>, pendin
         alt_enter_down: false,
         pad_script: crate::input::Script::from_env(),
         keys_edge: Default::default(),
+        mouse_keys: Vec::new(),
+        wheel_notches: Default::default(),
         pad_edge: Default::default(),
         macro_run: Default::default(),
         macro_frame: false,
@@ -2590,7 +2784,7 @@ fn run_app(lib: Library, source: Source, play: Option<crate::play::Play>, pendin
             s.sort_by_key(|e| e.0);
             s
         },
-        typing: false,
+        typing: (false, false),
         frames: crate::frames::Frames::default(),
         drawn_at: None,
         frame_s: 1.0 / 60.0,
@@ -3019,7 +3213,7 @@ impl App {
     }
 
     /// The walker's controls from the held keys (a pad's sticks): W/S
-    /// forward, A/D strafe, the client's own; I/J/K/L a right stick (orbit
+    /// forward, A/D strafe (or turn, A/D Keys), the client's own; I/J/K/L a right stick (orbit
     /// and zoom), which the game's keyboard leaves free (its own camera keys
     /// are Home, End, Page Up and Page Down, `game_keys`).
     fn controls(&self) -> Controls {
@@ -3031,8 +3225,8 @@ impl App {
             let t = self.clock.elapsed().as_millis() as i64;
             return segs.iter().find(|s| t <= s.1).map_or(Controls::default(), |s| s.0);
         }
-        let k = |a: &str, b: &str| self.held.contains(a) as i32 as f32 - self.held.contains(b) as i32 as f32;
-        Controls { fwd: k("w", "s"), strafe: k("d", "a"), orbit: k("l", "j"), pitch: k("k", "i") }
+        let steering = self.walker.as_ref().is_some_and(|w| self.mouse.steer(w.cam.camera_mode));
+        key_controls(|k| self.held.contains(k), crate::settings::ad_turn() && !steering)
     }
 
     /// The game's UI sounds asked for outside a window of its own (the
@@ -3130,6 +3324,7 @@ impl App {
     fn let_go_keys(&mut self, el: &ActiveEventLoop) {
         use crate::binds::Sent;
         let aspect = self.gfx.as_ref().map_or(4.0 / 3.0, |g| g.config.width as f32 / g.config.height as f32);
+        self.mouse_keys.clear();
         for sent in self.keys_edge.let_go() {
             match sent {
                 Sent::Key(to) => self.keyboard(el, KeyIn::named(&to, false)),
@@ -3193,6 +3388,9 @@ impl App {
     fn poll_pad(&mut self, el: &ActiveEventLoop) {
         let (mut report, mut connected, motors) = self.pads.poll();
         self.arrival_pad(report.buttons);
+        // Read the physical buttons before adding the touchscreen's pad.
+        #[cfg(target_arch = "wasm32")]
+        let may_open_controller_chat = report.buttons != 0 && self.play.as_ref().is_some_and(|p| p.mode != 2);
         // a controller in use: the touch screen's pad goes
         if report.buttons != 0 || report.sticks.iter().any(|v| v.abs() > 0.5) {
             self.touch.hide();
@@ -3245,7 +3443,7 @@ impl App {
         // a macro set up: the pad is there from then on, controller or none
         connected |= self.macro_run.connects();
         let dead = self.play.as_ref().is_some_and(|p| p.is_dead());
-        crate::fork_ext::prepare_controls(&mut report, connected, true);
+        crate::modhost::pad(&mut report, connected, true);
         let keys = self.console.poll(report, connected, motors, dead);
         #[cfg(not(target_arch = "wasm32"))]
         let keys = self.offer_pad(keys);
@@ -3265,6 +3463,10 @@ impl App {
             }
         }
         self.pad_rows(el, &f.rows);
+        #[cfg(target_arch = "wasm32")]
+        if may_open_controller_chat && self.play.as_mut().is_some_and(|p| p.note_controller_chat()) {
+            self.note_typing();
+        }
     }
 
     /// A controller's buttons on rows of the client's keys (`binds`, the map
@@ -3309,6 +3511,9 @@ impl App {
         let pad = if offer { [0.0; 4] } else { self.console.sticks() };
         // the left button steers while the player moves (`Mouse::moving`)
         self.mouse.moving = crate::mouse::moving(&a, &pad, self.play.as_ref().is_some_and(|p| p.autorun));
+        // A and D (or a stick to the side) turn both buttons' run
+        // (`Mouse::side`)
+        self.mouse.side = if pad[2].abs() > a[2].abs() { pad[2] } else { a[2] };
         let ((look, zoom), feel) = match self.walker.as_mut() {
             Some(w) if free => {
                 // the looks turn the walk as the last console frame left it
@@ -3394,6 +3599,9 @@ impl App {
     /// mouse thought it free: on Windows a clip left by a grab the window
     /// no longer knows of would hold the cursor in it (`mouse::unclip`).
     fn let_go_pointer(&mut self) {
+        if let Some(p) = self.play.as_mut() {
+            p.spell_gem_leave();
+        }
         let held = self.mouse.lose_focus();
         if let Some(g) = &self.gfx {
             if held || cfg!(windows) {
@@ -3460,6 +3668,12 @@ impl App {
     /// there does.
     fn finger(&mut self, id: u64, phase: crate::touch::Phase, at: [f32; 2], size: (u32, u32)) {
         use crate::touch::Phase;
+        // The browser can show its keyboard during this gesture, before a
+        // queued touchpad click is handled in the next frame.
+        #[cfg(target_arch = "wasm32")]
+        if phase == Phase::Ended && self.play.as_ref().is_some_and(|p| p.controller_chat_text_at(render::ui::frame_from_window(size, at))) {
+            crate::web::focus_touch_text();
+        }
         if self.touch_shut() {
             return;
         }
@@ -3472,7 +3686,15 @@ impl App {
                 crate::editbox::screen_touched();
                 // Move HUD: a finger on a piece takes it (`hudlayout`)
                 let hud = self.play.as_mut().is_some_and(|pl| pl.hud_press(at, size));
-                let w = if hud { Some(Finger::Hud) } else { self.finger_on(p) };
+                // on the loot rolls' strips: theirs (a drag scrolls them)
+                let rolls = !hud && self.walker.is_some() && self.play.as_ref().is_some_and(|pl| pl.rolls_cover(at, size));
+                let w = if hud {
+                    Some(Finger::Hud)
+                } else if rolls {
+                    Some(Finger::Rolls(at[1].round() as i32))
+                } else {
+                    self.finger_on(p)
+                };
                 self.fingers.retain(|f| f.0 != id);
                 if let Some(w) = w {
                     self.fingers.push((id, w));
@@ -3516,6 +3738,21 @@ impl App {
             Finger::Pointer => {
                 if let Some(down) = self.taps.touch(id, phase, at, size) {
                     self.tap(down, size);
+                }
+            }
+            Finger::Rolls(was) => {
+                if let Some(down) = self.taps.touch(id, phase, at, size) {
+                    // a tap: a click where it came down (a choice, a count)
+                    self.click(crate::mouse::Click::Target(down[0] as f64, down[1] as f64), true);
+                } else if phase == Phase::Moved {
+                    let lines = crate::touch::drag_lines(at[1].round() - was as f32, size);
+                    let cur = (at[0] as f64, at[1] as f64);
+                    if let Some(pl) = self.play.as_mut() {
+                        pl.roll_wheel(cur, size, lines);
+                    }
+                    if let Some(f) = self.fingers.iter_mut().find(|f| f.0 == id) {
+                        f.1 = Finger::Rolls(at[1].round() as i32);
+                    }
                 }
             }
             Finger::OfferList => {
@@ -3591,9 +3828,14 @@ impl App {
             Some(h) => h.pre.typing(),
             None => self.play.as_mut().is_some_and(|p| p.keyboard_typing()),
         };
-        if on != std::mem::replace(&mut self.typing, on) {
+        #[cfg(target_arch = "wasm32")]
+        let controller_chat = self.play.as_ref().is_some_and(|p| p.controller_chat());
+        #[cfg(not(target_arch = "wasm32"))]
+        let controller_chat = false;
+        let typing = (on, controller_chat);
+        if typing != std::mem::replace(&mut self.typing, typing) {
             #[cfg(target_arch = "wasm32")]
-            crate::web::want_text(on);
+            crate::web::want_text(on, controller_chat);
             #[cfg(target_os = "android")]
             crate::android::want_text(on);
         }
@@ -3616,10 +3858,20 @@ impl App {
     fn click(&mut self, c: crate::mouse::Click, finger: bool) {
         let (Some(p), Some(g), Some(vp)) = (self.play.as_mut(), self.gfx.as_ref(), self.last_view) else { return };
         let size = (g.config.width, g.config.height);
+        if !finger && matches!(c, crate::mouse::Click::Right(..)) && p.spell_gem_right(c.at(), size, vp) {
+            return;
+        }
         if p.point(c, size, finger) {
             return;
         }
-        p.click(p.creature_at(c.at(), size, vp), !matches!(c, crate::mouse::Click::Target(..)));
+        let interact = !matches!(c, crate::mouse::Click::Target(..));
+        let at = p.creature_at_for(c.at(), size, vp, interact);
+        // a right click on a monster, where the server offered its details:
+        // its details window (`mobwnd`, Heirloom petition 3163)
+        if !finger && matches!(c, crate::mouse::Click::Right(..)) && p.mob_details_click(at) {
+            return;
+        }
+        p.click(at, interact);
     }
 
     /// A mouse button on the chat box's lines (`Play::chat_press`), true when it
@@ -3640,11 +3892,104 @@ impl App {
         match p.chat_release() {
             crate::chat::Let::NotHeld => false,
             // a link's click was opened by the play (`itemlink`)
-            crate::chat::Let::Done | crate::chat::Let::Link(..) => true,
+            crate::chat::Let::Done | crate::chat::Let::Link(..) | crate::chat::Let::Name(..) => true,
             crate::chat::Let::Click(x, y) => {
                 self.click(crate::mouse::Click::Target(x, y), false);
                 true
             }
+        }
+    }
+
+    /// One of the mouse's bindable inputs (`binds::mouse_name`, a wheel's
+    /// notch as `binds::wheel_name`: petition 3359) pressed or let go: true
+    /// when the bindings took it (`binds::mouse_use`). A Controls or Macros
+    /// page waiting for a key takes it as a key (Escape still gives up); in
+    /// play, with the pointer on the world (`Play::mouse_binds_at`), one a
+    /// row or a macro is on goes through the keyboard's dispatch as a key of
+    /// that name (`key_input`), and is let go as it was pressed, wherever the
+    /// pointer went. Anything else is the mouse's, as before (false).
+    fn mouse_bind(&mut self, el: &ActiveEventLoop, name: &str, down: bool) -> bool {
+        use crate::binds::MouseUse;
+        if !down && let Some(i) = self.mouse_keys.iter().position(|k| k == name) {
+            self.mouse_keys.remove(i);
+            self.key_input(el, KeyIn::named(name, false), false);
+            return true;
+        }
+        // the title's Options' Controls page waiting: the page's
+        if let Some(h) = self.host.as_ref() {
+            let Some(c) = h.pre.setup.capturing() else { return false };
+            let Some(n) = self.key_name(&KeyIn::named(name, down), true, false) else { return false };
+            let setup = &mut self.host.as_mut().unwrap().pre.setup;
+            if down {
+                setup.capture_key(&n);
+            } else if c == crate::bindpage::Column::Trigger {
+                setup.capture_key_up(&n);
+            }
+            return true;
+        }
+        if !down {
+            return false;
+        }
+        match self.mouse_use(name) {
+            MouseUse::Mouse => false,
+            MouseUse::Capture | MouseUse::Key(_) => {
+                self.mouse_keys.push(name.to_string());
+                self.key_input(el, KeyIn::named(name, true), false);
+                true
+            }
+        }
+    }
+
+    /// What `name` (one of the mouse's) pressed now is (`binds::mouse_use`):
+    /// in play, a page's capture, a row's key on the world, or the mouse's.
+    fn mouse_use(&mut self, name: &str) -> crate::binds::MouseUse {
+        let (Some(p), Some(g)) = (self.play.as_mut(), self.gfx.as_ref()) else { return crate::binds::MouseUse::Mouse };
+        let capturing = p.capturing().is_some();
+        let on_world = self.host.is_none() && self.walker.is_some() && p.mouse_binds_at(self.cursor, (g.config.width, g.config.height));
+        let mods = self.mods;
+        crate::settings::with_binds(|b| crate::binds::mouse_use(name, capturing, on_world, mods, b, crate::binds::pc_shortcuts()))
+    }
+
+    /// The wheel's `steps` (up positive) while a Controls or Macros page
+    /// waits for a key: each whole notch its way's key (`mouse_bind`); true
+    /// when one waits (the page's list does not scroll then).
+    fn wheel_capture(&mut self, el: &ActiveEventLoop, steps: f32) -> bool {
+        let waits = match self.host.as_ref() {
+            Some(h) => h.pre.setup.capturing().is_some(),
+            None => self.play.as_ref().is_some_and(|p| p.capturing().is_some()),
+        };
+        if !waits {
+            return false;
+        }
+        if let crate::binds::WheelUse::Capture(Some(name)) = crate::binds::wheel_use(steps, &mut self.wheel_notches, true, false, self.mods, &Default::default(), false) {
+            self.mouse_bind(el, name, true);
+            self.mouse_bind(el, name, false);
+        }
+        true
+    }
+
+    /// The wheel's `steps` (up positive) on the world in play, nothing over
+    /// it having taken them (`binds::wheel_use`): each whole notch its way's
+    /// key pressed and let go, a tap, when a row or a macro is on it; true
+    /// when one is (and the camera does not zoom).
+    fn wheel_bind(&mut self, el: &ActiveEventLoop, steps: f32) -> bool {
+        let name = crate::binds::wheel_name(steps > 0.0);
+        let on = matches!(self.mouse_use(name), crate::binds::MouseUse::Key(_));
+        let pc = crate::binds::pc_shortcuts();
+        let mods = self.mods;
+        let mut notches = self.wheel_notches;
+        let used = crate::settings::with_binds(|b| crate::binds::wheel_use(steps, &mut notches, false, on, mods, b, pc));
+        self.wheel_notches = notches;
+        match used {
+            crate::binds::WheelUse::Keys(_, n) => {
+                for _ in 0..n {
+                    if self.mouse_bind(el, name, true) {
+                        self.mouse_bind(el, name, false);
+                    }
+                }
+                true
+            }
+            _ => false,
         }
     }
 
@@ -3711,11 +4056,8 @@ impl App {
         }
         let depth = render::depth_view(&device, config.width, config.height);
         let offscreen = surface.is_none().then(|| offscreen_target(&device, &config));
-        #[cfg(not(target_arch = "wasm32"))]
-        let forge_runtime = crate::fork_ext::addons::Runtime::from_env();
-        self.gfx = Some(Gfx {
-            #[cfg(not(target_arch = "wasm32"))] forge_runtime,
-            window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title: "EQOA".into(), present_modes: Vec::new(), resized: false, whole: None });
+        self.overlay = crate::modhost::overlay();
+        self.gfx = Some(Gfx { window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title: "EQOA".into(), present_modes: Vec::new(), resized: false, whole: None, surface_state: crate::surface::State::Ready, surface_retry: None, instance: self.instance.clone() });
         // before the world there is nothing to load: the pregame draws
         if self.host.is_some() {
             if let Some(g) = &self.gfx {
@@ -3844,7 +4186,15 @@ impl App {
     /// (`web::remake`'s fallback to WebGL2).
     #[allow(clippy::too_many_arguments)]
     fn reattach(&mut self, new_window: Option<Arc<Window>>, surface: Option<wgpu::Surface<'static>>, config: wgpu::SurfaceConfiguration, device: wgpu::Device, queue: wgpu::Queue, ps2_sums: bool, present_modes: Vec<wgpu::PresentMode>) {
-        let Some(old) = self.gfx.take() else { return };
+        let Some(mut old) = self.gfx.take() else { return };
+        // the old surface let go before the new one is configured: a window
+        // keeps one swap chain, and the new surface's configuring failed
+        // while the old one's was still there (Vulkan's "native window in
+        // use", wgpu's "Invalid surface"), then acquired from (the crash
+        // report of 2026-11-19, "Surface is not configured for
+        // presentation"). The rest of the old goes at the end of this
+        // function, as before.
+        old.surface = None;
         let Gfx { window, title, whole, config: old_config, .. } = old;
         let window = new_window.unwrap_or(window);
         crate::gpulost::watch(&device, true);
@@ -3867,7 +4217,7 @@ impl App {
         }
         let depth = render::depth_view(&device, config.width, config.height);
         let offscreen = surface.is_none().then(|| offscreen_target(&device, &config));
-        let mut g = Gfx { #[cfg(not(target_arch = "wasm32"))] forge_runtime: old.forge_runtime.for_new_device(), window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title, present_modes, resized: true, whole };
+        let mut g = Gfx { window, surface, offscreen, in_flight: None, device, queue, config, depth, renderer, models: Vec::new(), title, present_modes, resized: true, whole, surface_state: crate::surface::State::Configure, surface_retry: None, instance: self.instance.clone() };
         // the character and the sky in their places (`load`'s order)
         if self.walker.is_some() {
             self.body_at = usize::MAX;
@@ -3881,11 +4231,15 @@ impl App {
                 self.sky_at = crate::sky::upload(&mut g.renderer, &g.device, &g.queue, &self.lib, &mut g.models);
             }
         }
-        if let Some(s) = g.surface.as_ref() {
-            s.configure(&g.device, &g.surface_config());
+        // configured here, or (a minimised window) as the first frame with a
+        // size begins (`acquire`); an error not the new device's refusal
+        // (`gpulost::refused`) but the surface's, made again (`surface`)
+        if g.surface.is_some() {
+            g.configure_surface();
         }
         g.window.request_redraw();
         self.gfx = Some(g);
+        if let Some(o) = &mut self.overlay { o.device_remade(); }
         self.textures_drawn = crate::texpack::generation();
         self.retexture();
         // said on the page with the loss's reason, before `recovered` lets it go
@@ -3933,7 +4287,7 @@ impl App {
             report.merge(&self.touch.report());
             connected = true;
         }
-        crate::fork_ext::prepare_controls(&mut report, connected, false);
+        crate::modhost::pad(&mut report, connected, false);
         let keys = self.console.poll(report, connected, motors, false);
         #[cfg(not(target_arch = "wasm32"))]
         let keys = self.offer_pad(keys);
@@ -4048,17 +4402,15 @@ impl App {
             _ => g.renderer.draw_text(&g.device, &mut enc, &f.color, &f.depth, f.size),
         }
         g.renderer.scale.resolve(&mut enc, &target);
-        #[cfg(not(target_arch = "wasm32"))]
-        g.forge_runtime.draw(&g.window, &g.device, &g.queue, g.config.format, &mut enc, &target,
-            crate::fork_ext::addons::host::Snapshot::default(), None);
-        g.queue.submit([enc.finish()]);
+        let over = self.overlay.as_mut().and_then(|o| o.frame(crate::hooks::OverlayFrame { window: Some(&g.window), device: &g.device, queue: &g.queue, format: g.config.format, size: (g.config.width, g.config.height), target: &target, depth: &g.depth, ui: None, view_proj: None, play: None, walker: None, server: None }));
+        g.queue.submit(std::iter::once(enc.finish()).chain(over));
         #[cfg(not(target_arch = "wasm32"))]
         fork_report::shot(g, frame.as_ref());
         shoot(&mut self.shots, g, now, &host.pre.describe());
         match frame {
             Some(f) => g.queue.present(f),
             None => {
-                let _ = g.device.poll(wgpu::PollType::wait_indefinitely());
+                crate::gpulost::poll(&g.device, wgpu::PollType::wait_indefinitely());
             }
         }
         match done {
@@ -4078,9 +4430,13 @@ impl App {
             None => "logged out: back to the server list".to_string(),
             Some(r) => format!("disconnected (reason {r}): back to the game's screens"),
         });
-        // the creatures' sounds go with them, their loops stopped
+        // the creatures' sounds go with them, their loops stopped, and the
+        // character's own body's
         if let (Some(p), Some(s)) = (self.play.as_mut(), self.sound.as_mut()) {
             p.let_go_sounds(s);
+        }
+        if let (Some(cs), Some(s)) = (self.walker.as_mut().and_then(|w| w.sprite.as_mut()), self.sound.as_mut()) {
+            cs.stop_sounds(&mut s.sink());
         }
         self.play = None;
         self.walker = None;
@@ -4108,7 +4464,7 @@ impl App {
                 t.plates.clear();
             }
             g.renderer.strips.clear();
-            g.renderer.decor.clear();
+            g.renderer.set_decor(Default::default());
             g.renderer.set_overlay(&g.device, &g.queue, glam::Mat4::IDENTITY, &[], &|_| None);
             g.window.request_redraw();
         }
@@ -4270,7 +4626,6 @@ impl App {
                 k => held_name(k),
             };
             if let Some(n) = name {
-                p.keyboard = true;
                 p.map.keyboard_key(&n, event.state == ElementState::Pressed, event.repeat);
             }
             return;
@@ -4285,6 +4640,9 @@ impl App {
         {
             let down = event.state == ElementState::Pressed;
             let soft = !p.edit_pad_only();
+            if p.inline_editing() && event.repeat && event.logical_key == Key::Named(NamedKey::Enter) {
+                return;
+            }
             let named = match &event.logical_key {
                 Key::Named(NamedKey::Backspace) => Some(8),
                 Key::Named(NamedKey::Escape) => Some(27),
@@ -4472,7 +4830,8 @@ impl App {
             return;
         }
         // The bank (mode 11): the arrows, Enter or E (X), Escape
-        // (triangle); the auction form's editor takes the keyboard.
+        // (triangle), Page Up and Page Down (L1, R1: the bank's page,
+        // petition 3297); the auction form's editor takes the keyboard.
         if let Some(p) = self.play.as_mut()
             && p.typing.is_none()
             && p.bank_owns()
@@ -4505,6 +4864,8 @@ impl App {
                 Key::Named(NamedKey::Enter) => Some(K::CROSS),
                 Key::Character(c) if c.eq_ignore_ascii_case("e") => Some(K::CROSS),
                 Key::Named(NamedKey::Escape) | Key::Named(NamedKey::Backspace) => Some(K::ESCAPE),
+                Key::Named(NamedKey::PageUp) => Some(crate::pointer::key::L1),
+                Key::Named(NamedKey::PageDown) => Some(crate::pointer::key::R1),
                 _ => None,
             };
             if let Some(k) = k
@@ -4651,6 +5012,8 @@ impl App {
                 Key::Named(NamedKey::Enter) => Some(K::CROSS),
                 Key::Character(c) if c.eq_ignore_ascii_case("e") => Some(K::CROSS),
                 Key::Character(c) if c.eq_ignore_ascii_case("q") => Some(133),
+                // the Board of Memories' sort (circle), as the who list's
+                Key::Character(c) if c.eq_ignore_ascii_case("c") && p.memory_list_up() => Some(135),
                 Key::Named(NamedKey::Escape) | Key::Named(NamedKey::Backspace) => Some(K::ESCAPE),
                 _ => None,
             };
@@ -4908,7 +5271,7 @@ impl App {
             let open = |p: &mut crate::play::Play, held: &mut HashSet<String>, s: &str| {
                 held.clear();
                 if p.hud_ready() {
-                    p.chat_key(s, s.is_empty() || s == "/");
+                    p.keyboard_chat_key(s);
                 } else {
                     p.typing = Some(s.to_string());
                 }
@@ -4944,8 +5307,10 @@ impl App {
                 }
             }
             match (&mut p.typing, &event.logical_key) {
-                (None, Key::Named(NamedKey::Enter)) => {
-                    open(p, &mut self.held, "");
+                (None, Key::Named(NamedKey::Enter)) if p.mode == 0 => {
+                    if !event.repeat {
+                        open(p, &mut self.held, "");
+                    }
                     return;
                 }
                 // Q: InteractWithTarget.
@@ -4971,6 +5336,10 @@ impl App {
                     p.open_quick_chat();
                     return;
                 }
+                (None, Key::Named(NamedKey::F10)) if p.mode == 0 && !event.repeat => {
+                    p.open_options();
+                    return;
+                }
                 // F1: the Options window's Controls page (the client's
                 // own; F1 makes no code in the game's keyboard table).
                 (None, Key::Named(NamedKey::F1)) if p.mode == 0 && !event.repeat => {
@@ -4991,17 +5360,43 @@ impl App {
                     return;
                 }
                 // N: Extended's Minimap turned, kept (the client's own,
-                // `map::mini`; free in the game's keyboard table), in play
-                // and the manual camera
+                // `map::mini`; free in the game's keyboard table), in play and
+                // the manual camera, with the Map on (off, N is nothing)
                 (None, Key::Character(c)) if (p.mode == 0 || p.mode == 38) && c.eq_ignore_ascii_case("n") && !event.repeat && crate::settings::map() => {
                     crate::map::mini::toggle();
                     return;
                 }
-                // F: the target's target, the game's Assist Target asked
+                // U: Extended's Quest Helper turned, kept (the client's own,
+                // `settings::toggle_quest_helper`; free in the game's keyboard
+                // table), in play and the manual camera: the quests' marks and
+                // the quest tracker shown or hidden at once
+                (None, Key::Character(c)) if (p.mode == 0 || p.mode == 38) && c.eq_ignore_ascii_case("u") && !event.repeat => {
+                    crate::settings::toggle_quest_helper();
+                    return;
+                }
+                // F4: the Stat Window shown or hidden, kept (the client's
+                // own, `statwnd`, petition 2925; F4 makes no code in the
+                // game's keyboard table), in play and the manual camera
+                (None, Key::Named(NamedKey::F4)) if (p.mode == 0 || p.mode == 38) && !event.repeat => {
+                    p.toggle_stat_window();
+                    return;
+                }
+                // F: the game's Assist Target asked, whom the target targets
                 // (the client's key for it, `Play::assist_target`; free in
                 // the game's keyboard table)
                 (None, Key::Character(c)) if (p.mode == 0 || p.mode == 38) && c.eq_ignore_ascii_case("f") && !event.repeat => {
                     p.assist_target();
+                    return;
+                }
+                // [ and ]: Set Focus and Target Focus (the client's own,
+                // `focus`, Heirloom petition 3038; free in the game's
+                // keyboard table), in play and the manual camera
+                (None, Key::Character(c)) if (p.mode == 0 || p.mode == 38) && c.as_str() == "[" && !event.repeat => {
+                    p.focus_key();
+                    return;
+                }
+                (None, Key::Character(c)) if (p.mode == 0 || p.mode == 38) && c.as_str() == "]" && !event.repeat => {
+                    p.target_focus();
                     return;
                 }
                 // X (88, 120): autorun (`ToggleP74`), as L3.
@@ -5252,6 +5647,27 @@ impl App {
     }
 }
 
+impl App {
+    /// A window event offered to the overlay's layer before the game has it:
+    /// true when the layer took it. Where the pointer is shut (`pointer_shut`)
+    /// the layer sees only a release, to let go of what it held.
+    fn overlay_event(&mut self, event: &WindowEvent) -> bool {
+        if self.overlay.is_none() || self.gfx.is_none() { return false; }
+        let shut = self.pointer_shut(event);
+        let release = matches!(event, WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Released)
+            || matches!(event, WindowEvent::MouseInput { state: ElementState::Released, .. });
+        if shut && !release { return true; }
+        let (Some(o), Some(g)) = (self.overlay.as_mut(), self.gfx.as_ref()) else { return shut };
+        let took = o.event(&g.window, event, self.play.as_mut());
+        if shut || !took { return shut; }
+        if let WindowEvent::CursorMoved { position, .. } = event {
+            self.cursor = (position.x, position.y);
+            self.mouse.moved(position.x, position.y);
+        }
+        true
+    }
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         // macOS: Settings… (⌘,) in the app menu winit made (`macos`), once
@@ -5441,8 +5857,7 @@ impl ApplicationHandler for App {
     /// teardown of the graphics, the sound and the controllers, so a
     /// program stuck in that holds no other window's controller.
     fn exiting(&mut self, _: &ActiveEventLoop) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(g) = &mut self.gfx { g.forge_runtime.shutdown(); }
+        self.overlay = None;
         self.winplace.flush(true);
         #[cfg(not(target_arch = "wasm32"))]
         crate::multibox::leave();
@@ -5450,10 +5865,7 @@ impl ApplicationHandler for App {
 
     /// The mouse's own motion: the look while it holds the pointer.
     fn device_event(&mut self, _: &ActiveEventLoop, _: winit::event::DeviceId, event: winit::event::DeviceEvent) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let winit::event::DeviceEvent::MouseMotion { .. } = &event {
-            if self.gfx.as_ref().is_some_and(|g| g.forge_runtime.captures_motion()) { return; }
-        }
+        if matches!(event, winit::event::DeviceEvent::MouseMotion { .. }) && self.overlay.as_ref().is_some_and(|o| o.holds_mouse()) { return; }
         self.stall.enter(Instant::now());
         let what = if let winit::event::DeviceEvent::MouseMotion { delta } = event {
             // none in an [OG] account's world (`pointer_shut`)
@@ -5478,6 +5890,7 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         #[cfg(not(target_arch = "wasm32"))]
         if fork_report::event(self, el, &event) { return; }
+        if self.overlay_event(&event) { return; }
         let what = crate::stall::event_name(&event);
         self.stall.enter(Instant::now());
         self.handle_window_event(el, id, event);
@@ -5554,8 +5967,8 @@ impl App {
                 g.config.height = size.height.max(1);
                 g.whole = None;
                 g.renderer.scale.set_into_top(false);
-                surface.configure(&g.device, &g.surface_config());
                 g.surface = Some(surface);
+                g.configure_surface();
                 // the depth buffer at the size too (`apply_size`)
                 g.resized = true;
                 crate::android::set_surface(true);
@@ -5675,13 +6088,7 @@ impl App {
         {
             return Some(n.clone());
         }
-        let (c, a, sh) = self.mods;
-        let name = if (c || a || sh) && !typing {
-            let combo = crate::binds::combo_name(c, a, sh, &own);
-            if capture || crate::settings::with_binds(|b| b.combo_bound(&combo)) { combo } else { plain }
-        } else {
-            plain
-        };
+        let name = crate::settings::with_binds(|b| binding_input_name(&ev.logical_key, Some(&own), self.mods, capture, typing, b, crate::binds::pc_shortcuts()))?;
         self.key_names.insert(own, name.clone());
         Some(name)
     }
@@ -5755,10 +6162,13 @@ impl App {
             if !device_keyboard() {
                 self.touch.hide();
             }
-            // F9 (`era`), as the Controls page has it: the art swapped
-            if event.state == ElementState::Pressed && !event.repeat && is_art_key(&event.logical_key) && self.host.as_ref().is_some_and(|h| h.pre.setup.capturing().is_none()) {
-                self.toggle_era();
-                return;
+            // Title-screen shortcuts follow the same rows in Controls as play.
+            if pressed && !event.repeat && self.host.as_ref().is_some_and(|h| h.pre.setup.capturing().is_none()) {
+                match title_shortcut(&event, self.mods).as_deref() {
+                    Some("f9") => { self.toggle_era(); return; }
+                    Some("f10") if self.host.as_mut().unwrap().pre.ask_options() => return,
+                    _ => {}
+                }
             }
             // the title's Options' Controls page waiting for a key: it is
             // the page's, as play's is
@@ -5794,13 +6204,13 @@ impl App {
         // Escape with chat lines selected: they are let go, and nothing more
         if event.state == ElementState::Pressed
             && event.logical_key == Key::Named(NamedKey::Escape)
-            && self.play.as_mut().is_some_and(|p| p.chat_escape())
+            && self.play.as_mut().is_some_and(|p| !p.inline_editing() && p.chat_escape())
         {
             return;
         }
         // Escape while the mouse look holds the pointer: it is let go
         // (as a browser ends its lock on Escape), and nothing more
-        if event.state == ElementState::Pressed && event.logical_key == Key::Named(NamedKey::Escape) && self.mouse.escape() {
+        if event.state == ElementState::Pressed && event.logical_key == Key::Named(NamedKey::Escape) && !self.play.as_ref().is_some_and(|p| p.inline_editing()) && self.mouse.escape() {
             self.grab_pointer(false);
             return;
         }
@@ -5846,6 +6256,29 @@ impl App {
                 p.capture_key_up(&name);
             }
         }
+        // These physical keyboard shortcuts take precedence over gameplay
+        // bindings only while chat has focus. Keep their repeats and releases
+        // out of those bindings too, even if chat expand is released first.
+        let unmodified = self.mods == (false, false, false);
+        #[cfg(target_os = "macos")]
+        let unmodified = unmodified && !self.super_held;
+        if pressed && !event.repeat && !typing && capturing.is_none() && unmodified
+            && let Some(name) = kname.as_deref()
+            && let Some(p) = self.play.as_mut()
+        {
+            use crate::chat::HistoryKey;
+            let shortcut = match event.logical_key {
+                Key::Named(NamedKey::Tab) => Some(HistoryKey::NextTab),
+                Key::Named(NamedKey::ArrowLeft) => Some(HistoryKey::PageUp),
+                Key::Named(NamedKey::ArrowRight) => Some(HistoryKey::PageDown),
+                _ => None,
+            };
+            let size = self.gfx.as_ref().map_or((640, 480), |g| (g.config.width, g.config.height));
+            if shortcut.is_some_and(|key| p.chat_history_shortcut(key, size)) {
+                self.keys_edge.hold_back(name);
+                return;
+            }
+        }
         // The player's own keys (`binds`, the client's, at the edge):
         // a key a row was moved onto is that row's default key to all
         // below, the row's old key nothing; a key given to △'s row
@@ -5861,6 +6294,8 @@ impl App {
                 // jumps (a window up, any other server); with the map up it is
                 // the map's (its Center), whatever the server
                 self.keys_edge.space_attacks = self.play.as_ref().is_some_and(|p| !(p.mode == 0 && p.session.jumps) && !p.map.open);
+                self.keys_edge.pc_mode = crate::binds::pc_shortcuts()
+                    && self.play.as_ref().is_some_and(|p| matches!(p.mode, 0 | 38) && !p.map.open);
                 match crate::settings::with_binds(|b| self.keys_edge.key(&name, down, event.repeat, typing, b)) {
                     Some(Sent::Key(to)) if to == name => event,
                     Some(Sent::Key(to)) => KeyIn { logical_key: crate::binds::key_of(&to), text: None, ..event },
@@ -5890,10 +6325,7 @@ impl App {
                     // its ability used on the press
                     Some(Sent::Slot(bar, slot)) => {
                         if let Some(p) = self.play.as_mut() {
-                            p.keyboard = true;
-                            if down && !event.repeat {
-                                p.bar_slot_key(bar, slot);
-                            }
+                            p.keyboard_slot_edge(bar, slot, down, event.repeat);
                         }
                         return;
                     }
@@ -6045,12 +6477,21 @@ impl App {
                     p.hud_release();
                     p.map.let_go();
                     p.map.mini_hover(None);
+                    p.spell_gem_leave();
+                    p.spell_hover(None, (1, 1));
+                    p.pointer = None;
                 }
             }
             WindowEvent::MouseInput { state, button, .. } if matches!(button, MouseButton::Left | MouseButton::Right) => {
                 let down = state == ElementState::Pressed;
-                // the map up: a drag pans it, a click is its (`map.rs`)
                 let at = [self.cursor.0 as f32, self.cursor.1 as f32];
+                if !down && button == MouseButton::Left
+                    && let (Some(p), Some(g)) = (self.play.as_mut(), self.gfx.as_ref())
+                    && p.spell_gem_release(at, (g.config.width, g.config.height), p.session.now(), self.last_view)
+                {
+                    return;
+                }
+                // the map up: a drag pans it, a click is its (`map.rs`)
                 if let Some(c) = self.play.as_mut().filter(|p| p.map.open).map(|p| p.map.mouse_button(button == MouseButton::Right, down, at)) {
                     if let Some(c) = c {
                         self.click(c, false);
@@ -6071,6 +6512,20 @@ impl App {
                     // mouse's gesture (the look, a click's target) is none of it
                     if self.chat_button(button == MouseButton::Left, down) {
                         return;
+                    }
+                    if down && button == MouseButton::Left && self.mouse.idle()
+                        && let (Some(p), Some(g)) = (self.play.as_mut(), self.gfx.as_ref())
+                        && p.hud_menus.shown() && p.spell_gem_press(at, (g.config.width, g.config.height), p.session.now())
+                    {
+                        return;
+                    }
+                    // both buttons are the run: a left press a gem took is
+                    // the mouse's again, and casts nothing when let go
+                    if down && button == MouseButton::Right
+                        && let Some(p) = self.play.as_mut()
+                        && p.spell_gem_handoff()
+                    {
+                        let _ = self.mouse.button(false, true, Instant::now());
                     }
                     // the left button on a quick-chat choice holds its
                     // direction while it is down (`Play::point_press`), and
@@ -6094,6 +6549,13 @@ impl App {
                     if !down && let Some(h) = self.host.as_mut() {
                         h.release();
                     }
+                }
+            }
+            // the middle and side buttons: the bindings' when a row is on
+            // one (`mouse_bind`), else nothing, as before
+            WindowEvent::MouseInput { state, button, .. } => {
+                if let Some(name) = crate::binds::mouse_name(button) {
+                    self.mouse_bind(el, &name, state == ElementState::Pressed);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -6130,6 +6592,9 @@ impl App {
                     && let Some(p) = self.play.as_mut()
                 {
                     p.chat_moved(self.cursor, (g.config.width, g.config.height));
+                    p.spell_hover(Some([position.x as f32, position.y as f32]), (g.config.width, g.config.height));
+                    // Mouseover Casting (petition 2960)
+                    p.pointer = Some(self.cursor);
                 }
                 // a drag begun: the pointer taken, within the press's
                 // gesture; a confined cursor put back to the middle
@@ -6159,24 +6624,32 @@ impl App {
                     MouseScrollDelta::PixelDelta(p) => (p.y as f32 / 40.0, p.y as f32 / 100.0),
                 };
                 let at = [self.cursor.0 as f32, self.cursor.1 as f32];
+                // a Controls or Macros page waiting for a key: a notch is
+                // Wheel Up or Wheel Down (the page's list does not scroll
+                // while it waits)
+                if self.wheel_capture(el, steps) {
+                    return;
+                }
                 if let Some(p) = self.play.as_mut().filter(|p| p.map.open) {
                     p.map.wheel(steps, Some(at));
-                } else if let Some(p) = self.play.as_mut().filter(|p| crate::fork_ext::minimap_contains(&p.map, at)) {
+                } else if let Some(p) = self.play.as_mut().filter(|p| crate::hideui::shows(crate::hideui::Part::Minimap) && p.map.mini_contains(at)) {
                     // over the minimap: its zoom, not the camera's
                     p.map.mini_wheel(steps);
                 } else if let Some(h) = self.host.as_mut().filter(|_| self.walker.is_none()) {
-                    // before the world: the screen's list (character select's)
+                    // Before entering the world, scroll the active list.
                     h.scroll(d, 0.0);
                 } else if self.walker.is_some() {
                     // over the chat box's history in view, its lines
                     let took = match (self.play.as_mut(), self.gfx.as_ref()) {
                         (Some(p), Some(g)) => {
                             let size = (g.config.width, g.config.height);
-                            p.chat_wheel(self.cursor, size, d) || p.raid_wheel(self.cursor, size, d) || p.meter_wheel(self.cursor, size, d) || p.book_wheel(self.cursor, size, d)
+                            p.chat_wheel(self.cursor, size, d) || p.roll_wheel(self.cursor, size, d) || p.raid_wheel(self.cursor, size, d) || p.meter_wheel(self.cursor, size, d) || p.book_wheel(self.cursor, size, d)
                         }
                         _ => false,
                     };
-                    if !took {
+                    // on the world: a notch is the row's on its way when one
+                    // is (petition 3359), and no zoom; else the camera's
+                    if !took && !self.wheel_bind(el, steps) {
                         self.mouse.wheel(d, steps);
                     }
                 } else if let Camera::Orbit { zoom, .. } = &mut self.camera {
@@ -6248,6 +6721,8 @@ impl App {
                 // a minimised window has not; one merely covered by another
                 // while it has it is still the player's)
                 crate::audio::set_heard(crate::settings::background_sound() || self.pads.in_front());
+                // Master Volume (Extended > Other > Sound)
+                crate::audio::set_master(crate::settings::master_gain());
                 // macOS: Settings… (⌘,): the Options where the player is, in
                 // the world the Options window, at the title its Options
                 #[cfg(target_os = "macos")]
@@ -6357,7 +6832,8 @@ impl App {
                 // screen), and the walk begun again there once they are in.
                 if let Some((file, at)) = self.play.as_mut().and_then(|p| p.take_world_change()) {
                     let reads = stream::open_world(&file, at.pos[0], at.pos[2]);
-                    self.entering = Some((file, at, reads));
+                    let now = self.clock.elapsed().as_millis() as i64;
+                    self.entering = Some((file, at, reads, crate::loading::Reads::begun(now)));
                     // the world being left is not swapped any more
                     self.swapping = None;
                 }
@@ -6370,8 +6846,26 @@ impl App {
                         crate::web::problem("world", &format!("The world could not be swapped for the other art's: {e}"));
                     }
                 }
-                if let Some(r) = self.entering.as_ref().and_then(|e| e.2.borrow_mut().take()) {
-                    let (file, at, _) = self.entering.take().unwrap();
+                // Reads that never answer (a page's): begun once more, then
+                // given up as a failed world change (logged out where the
+                // server has the player), never waited on under the loading
+                // screen for good
+                let mut gave_up = None;
+                if let Some(e) = self.entering.as_mut().filter(|e| e.2.borrow().is_none()) {
+                    let now = self.clock.elapsed().as_millis() as i64;
+                    match e.3.due(now) {
+                        crate::loading::ReadsDue::Wait => {}
+                        crate::loading::ReadsDue::Again => {
+                            crate::say(&format!("world change to {}: no reads after {} ms: begun again", e.0, crate::loading::READS_TRY_MS));
+                            e.2 = stream::open_world(&e.0, e.1.pos[0], e.1.pos[2]);
+                        }
+                        crate::loading::ReadsDue::GiveUp => {
+                            gave_up = Some(Err(format!("its files were not read in {} seconds", e.3.waited(now) / 1000)));
+                        }
+                    }
+                }
+                if let Some(r) = gave_up.or_else(|| self.entering.as_ref().and_then(|e| e.2.borrow_mut().take())) {
+                    let (file, at, _, _) = self.entering.take().unwrap();
                     match r.map_err(Error::from).and_then(|o| self.enter_world(&file, o, at)) {
                         Ok(()) => {
                             crate::say(&format!("entered {file} at {:?}", at.pos));
@@ -6383,6 +6877,11 @@ impl App {
                             crate::say(&format!("world change to {file}: {e}"));
                             #[cfg(target_arch = "wasm32")]
                             crate::web::problem("world", &format!("The world change to {file} failed: {e}"));
+                            // never left on the loading screen (entry 1323): logged
+                            // out cleanly, back to the game's screens
+                            if let Some(p) = self.play.as_mut() {
+                                p.world_change_failed(&file, &e.to_string());
+                            }
                         }
                     }
                     if let (Some(p), Some(w)) = (self.play.as_mut(), self.walker.as_mut()) {
@@ -6440,6 +6939,7 @@ impl App {
                 // the view the walk keeps while the left button looks round
                 // on the move (`Mouse::walk_view`)
                 let walk_view = self.mouse.walk_view().filter(|_| look_free);
+                let lean = self.mouse.lean();
                 let game_keys = self.game_keys();
                 let now = self.clock.elapsed().as_millis() as i64;
                 let Some(g) = &mut self.gfx else { return };
@@ -6487,6 +6987,7 @@ impl App {
                     client.keys = game_keys;
                     client.steer = steer;
                     client.walk_view = walk_view;
+                    client.lean = lean;
                     // a frame come late while following (`follow_catch_up`)
                     if let Some(p) = play.as_mut() {
                         client = follow_catch_up(w, p, sticks, now, client);
@@ -6518,6 +7019,11 @@ impl App {
                         // Built in its model's art (`era`): the 2002 disc's
                         // whole while it is drawn and has that model.
                         if let Some(model) = p.frame(w, lib, gpu, now, game_frame, sound.as_mut()) {
+                            // the body before stops what it had playing (a
+                            // form's wing beat loops: `CSprite::stop_sounds`)
+                            if let (Some(s), Some(cs)) = (sound.as_mut(), w.sprite.as_mut()) {
+                                cs.stop_sounds(&mut s.sink());
+                            }
                             lib.with_view(lib.view_for(model as i32), || {
                                 if let Some(r) = lib.lookup(model as i32)
                                     && let Some(m) = lib.build_model(r)
@@ -6599,8 +7105,18 @@ impl App {
                     let dynamic = crate::settings::client().dynamic_lighting;
                     // and Sun Shadows (`render::sunshadow`) and Light Shadows
                     // (`render::lightshadow`), with it
-                    let sun_shadows = crate::settings::client().sun_shadows;
-                    let light_shadows = crate::settings::client().light_shadows;
+                    // never on Apple's WebGPU (an iPhone's or iPad's page, every
+                    // browser there WebKit's): its first frame in the world
+                    // stopped there with "setPipeline: validation failed"
+                    // (Heirloom 3707-3711, Zann, Darkdracoo; 11-19 Dagnir)
+                    let apple = { let i = render::device_info(&g.device); shadows_refused(i.backend, &i.name) };
+                    let sun_shadows = crate::settings::client().sun_shadows && !apple;
+                    let light_shadows = crate::settings::client().light_shadows && !apple;
+                    if apple && (crate::settings::client().sun_shadows || crate::settings::client().light_shadows) && !APPLE_SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                        crate::say("lighting: Sun Shadows and Light Shadows left off on Apple's WebGPU (they stopped the page there)");
+                        #[cfg(target_arch = "wasm32")]
+                        crate::web::problem("lighting", "Sun Shadows and Light Shadows are left off on iPhones and iPads for now: they stopped the game there. The rest draws as before.");
+                    }
                     // and how far they reach (the options' Shadow Distance)
                     g.renderer.set_shadow_distance(crate::settings::shadow_scale());
                     if g.renderer.dynamic_lighting() != dynamic || g.renderer.sun_shadows() != sun_shadows || g.renderer.light_shadows() != light_shadows {
@@ -6641,8 +7157,8 @@ impl App {
                             if dynamic { "on" } else { "off" },
                             made(sun_shadows, g.renderer.sun_shadow_drawn().is_some()),
                             made(light_shadows, g.renderer.light_shadow_drawn().is_some()),
-                            g.device.adapter_info().backend,
-                            g.device.adapter_info().name,
+                            render::device_info(&g.device).backend,
+                            render::device_info(&g.device).name,
                         ));
                     }
                     // the particles' blend as the options have it (Particles:
@@ -6748,6 +7264,10 @@ impl App {
                     g.renderer.strips = bolts;
                     if let Some(p) = play.as_mut() {
                         g.renderer.strips.append(&mut p.trail_strips);
+                        if !loading && p.cinder_pool.is_some() {
+                            crate::cinderpool::Pool::draw(&mut p.cinder_pool, &mut w.scene, p.player.world, &mut g.renderer.strips);
+                            bb_view = Some((v, proj));
+                        }
                     }
                     // the sandstorm's dust (`sanddust`), in the storm's colour
                     if let Some(wx) = weather.as_ref()
@@ -6762,11 +7282,11 @@ impl App {
                         cords.extend(p.decor_presents(w.eye_position().to_array()));
                         crate::decorlights::light_cords(&mut cords, &lights.0);
                         // the model bulbs, unlit: a bulb is its own light
-                        cords.extend(p.decor_globes(w.eye_position().to_array(), now));
-                        // and the Strings of Lights' glass (`toys::glass`)
-                        cords.extend(p.worn_light_glass(w, m, now));
-                        // with the world, before the name plates (`draw_decor`)
-                        g.renderer.decor = cords;
+                        g.renderer.set_decor(render::billboard::Decorations {
+                            cords_and_presents: cords,
+                            globes: p.decor_globes(w.eye_position().to_array(), now),
+                            worn_glass: p.worn_light_glass(w, m, now),
+                        });
                     }
                     // the characters' blob shadows (`VIScene::RenderShadows`,
                     // `shadows`): drawn after the particle system's batches,
@@ -6820,7 +7340,19 @@ impl App {
                     // with the options' Flora off
                     if let Some(fl) = flora.as_mut().filter(|_| !unseen) {
                         if crate::settings::client().flora > 0 {
-                            let drawn = fl.frame(&mut w.scene, &w.eye.position, proj * v);
+                            // Foliage Reacts' bodies: the player and what is drawn
+                            let movers = if crate::settings::client().foliage_reacts {
+                                match play.as_ref() {
+                                    Some(p) => p.flora_movers(w),
+                                    None => {
+                                        let at = w.cam.walk.phys.position;
+                                        vec![crate::flora::Mover { at: [at.x.0, at.y.0, at.z.0], reach: 1.2 }]
+                                    }
+                                }
+                            } else {
+                                Vec::new()
+                            };
+                            let drawn = fl.frame(&mut w.scene, &w.eye.position, proj * v, &movers);
                             fl.upload(&mut g.renderer, &g.device, &g.queue, lib, &w.scene, &drawn);
                         } else {
                             fl.clear();
@@ -6868,18 +7400,22 @@ impl App {
                     None => self.camera.view(self.bounds, g.config.width as f32 / g.config.height as f32),
                 };
                 self.last_view = Some(view.view_proj);
+                if let Some(p) = self.play.as_mut() {
+                    p.pointer_view = Some((view.view_proj, (g.config.width, g.config.height)));
+                }
                 // the minimap inside (`map::indoor`): the ceiling over the
                 // player, in the collision world
                 if let (Some(p), Some(w)) = (self.play.as_mut(), self.walker.as_mut()) {
                     p.indoor_probe(w, self.frame_s);
                 }
-                #[cfg(not(target_arch = "wasm32"))]
-                let addon_overlay = fork_report::prepare_addons(g, frame.as_ref(), self.play.as_ref(), self.walker.as_ref(), self.booted.as_ref().and_then(|s| s.server.as_deref()));
+                crate::modhost::hud_stage("hud: mods");
+                let over = self.overlay.as_mut().and_then(|o| o.frame(crate::hooks::OverlayFrame { window: Some(&g.window), device: &g.device, queue: &g.queue, format: g.config.format, size: (g.config.width, g.config.height), target: &frame.as_ref().map(|f| &f.texture).or(g.offscreen.as_ref())?.create_view(&Default::default()), depth: &g.depth, ui: g.renderer.ui.as_mut(), view_proj: Some(view.view_proj), play: self.play.as_ref(), walker: self.walker.as_ref(), server: self.booted.as_ref().and_then(|s| s.server.as_deref()) }));
                 if let (Some(p), Some(w)) = (&mut self.play, &self.walker) {
                     // Hide UI (`hideui`): a window up or the update's question
                     // shows it all again; the loading screen is never hidden
                     let boxed = crate::update::offer_shown() || crate::report::is_open_local();
                     let hide = crate::hideui::frame(p.wants_ui() || boxed) && !p.loading_up();
+                    crate::modhost::hud_stage("hud: Play::hud");
                     if let Some(u) = g.renderer.ui.as_mut() {
                         p.hud(u, w, self.clock.elapsed().as_millis() as i64, view.view_proj, (g.config.width, g.config.height), game_frame);
                         // the HUD's quads (the damage numbers under them) made,
@@ -6911,8 +7447,10 @@ impl App {
                             crate::report::draw(vui, &mut r);
                         }
                     }
+                    crate::modhost::hud_stage("hud: rings");
                     p.draw_rings(&mut g.renderer, &g.device, &g.queue, w, view.view_proj, &self.lib, game_frame);
                     // the map (`map.rs`): its build behind the game, and its view while up
+                    crate::modhost::hud_stage("hud: map");
                     p.map_frame(w, &self.lib, &g.device, &g.queue, g.config.format, (g.config.width, g.config.height), self.frame_s, self.console.sticks());
                     // and the minimap's picture inside, when it is due: the
                     // zones in the game's renderer, before the frame's draw
@@ -6920,6 +7458,7 @@ impl App {
                         let zones: Vec<render::Draw> = self.streamer.iter().flat_map(|s| s.draws()).collect();
                         p.indoor_draw(w, &g.renderer, &g.device, &g.queue, g.config.format, &zones);
                     }
+                    crate::modhost::hud_stage("hud: plates and chat labels");
                     let plates = p.plates();
                     if let Some(t) = g.renderer.text.as_mut() {
                         let mut pv = crate::play::PlateView::of(&w.cam, &w.eye.position, (g.config.width, g.config.height));
@@ -6931,11 +7470,17 @@ impl App {
                         if hide {
                             t.plates.clear();
                             t.labels.clear();
+                        } else if let Some(u) = g.renderer.ui.as_mut() {
+                            // Debuff Icons under the plates kept (petition 2997)
+                            let marks = crate::play::debuff_marks(&plates, &pv, view.view_proj, t);
+                            p.draw_debuffs(u, &marks, (g.config.width, g.config.height));
                         }
                     }
                     // the frame's sends leave at its end (`Play::flush`)
+                    crate::modhost::hud_stage("hud: sends");
                     p.flush();
                 }
+                crate::modhost::hud_stage_end();
                 mark(&mut self.perf, 10);
                 let target = match (&frame, &g.offscreen) {
                     (Some(f), _) => f.texture.create_view(&Default::default()),
@@ -7002,7 +7547,7 @@ impl App {
                 // they painted over when drawn after them
                 match bb_view {
                     Some((v, p)) => g.renderer.draw_decor(&g.device, &g.queue, &mut enc, st, &f.depth, v, p, &textures),
-                    None => g.renderer.decor.clear(),
+                    None => g.renderer.set_decor(Default::default()),
                 }
                 // the effect volumes' fans, then the particles over them,
                 // all in the scene (the Brightness curve takes them too)
@@ -7023,7 +7568,7 @@ impl App {
                 let play = self.play.as_ref();
                 g.renderer.draw_text_around(&g.device, &mut enc, &f.color, &f.depth, f.size, |enc| {
                     if let Some(p) = play {
-                        crate::fork_ext::map::draw_minimap(&p.map, &g.device, enc, &f.color, &f.depth, window, f.size, g.config.format);
+                        crate::modhost::draw_minimap(&p.map, &g.device, enc, &f.color, &f.depth, window, f.size, g.config.format);
                     }
                 });
                 // the map up, over the whole frame (laid out on the window
@@ -7033,10 +7578,7 @@ impl App {
                 }
                 g.renderer.scale.resolve(&mut enc, &target);
                 mark(&mut self.perf, 11);
-                #[cfg(not(target_arch = "wasm32"))]
-                let sent = fork_report::submit_addons(&g.queue, enc, addon_overlay);
-                #[cfg(target_arch = "wasm32")]
-                let sent = g.queue.submit([enc.finish()]);
+                let sent = g.queue.submit(std::iter::once(enc.finish()).chain(over));
                 #[cfg(not(target_arch = "wasm32"))]
                 fork_report::shot(g, frame.as_ref());
                 if !self.shots.is_empty() {
@@ -7048,7 +7590,7 @@ impl App {
                     Some(f) => g.queue.present(f),
                     None => {
                         if let Some(prev) = g.in_flight.replace(sent) {
-                            let _ = g.device.poll(wgpu::PollType::Wait { submission_index: Some(prev), timeout: None });
+                            crate::gpulost::poll(&g.device, wgpu::PollType::Wait { submission_index: Some(prev), timeout: None });
                         }
                     }
                 }
@@ -7068,6 +7610,25 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A/D Keys (petition 2909): Strafe, A and D are the left stick's
+    /// sideways push; Turn, they are J and L's right stick (the turn in first
+    /// person and the Follow camera, the swing round in the orbits), W and S
+    /// left as they are; A with L held cancels as J with L does. The control:
+    /// nothing held is still at rest either way.
+    #[test]
+    fn a_and_d_turn_when_chosen() {
+        let held = |keys: &'static [&'static str]| move |k: &str| keys.contains(&k);
+        let strafe = key_controls(held(&["w", "d"]), false);
+        assert_eq!(strafe.axes(), [0.0, 0.0, 1.0, -1.0], "D strafes right, W forward");
+        let turn = key_controls(held(&["w", "d"]), true);
+        assert_eq!(turn.axes(), [1.0, 0.0, 0.0, -1.0], "D is L: the right stick right");
+        assert_eq!(turn.axes(), key_controls(held(&["w", "l"]), false).axes());
+        assert_eq!(key_controls(held(&["a"]), true).axes(), key_controls(held(&["j"]), true).axes(), "A is J");
+        assert_eq!(key_controls(held(&["a", "l"]), true).axes(), [0.0; 4], "A against L");
+        assert_eq!(key_controls(held(&["d", "l"]), true).axes()[0], 1.0, "both right: full, not past it");
+        assert_eq!(key_controls(held(&[]), true).axes(), key_controls(held(&[]), false).axes());
+    }
 
     /// Enter in an edit box is 13 (a new line in a box of lines), with Shift
     /// 4, done (petition 1626).
@@ -7222,3 +7783,35 @@ mod tests {
         assert_eq!(verts(&lib), 2882, "the 2002 disc's human");
     }
 }
+
+/// Whether Sun Shadows and Light Shadows are left off on this device: Apple's
+/// WebGPU (a page on an iPhone or iPad, whose browsers are all WebKit's, its
+/// adapter named "apple"), where the first frame in the world stopped with
+/// "setPipeline: validation failed" (Heirloom 3707-3711) until the pipeline
+/// WebKit refuses is found. Anything else: as the options say.
+pub(crate) fn shadows_refused(backend: render::wgpu::Backend, name: &str) -> bool {
+    backend == render::wgpu::Backend::BrowserWebGpu && name.trim().to_ascii_lowercase() == "apple"
+}
+
+/// Whether the player was told `shadows_refused` (once a run).
+static APPLE_SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
+mod apple_shadow_tests {
+    use super::shadows_refused;
+
+    /// Heirloom 3707-3711: a page on Apple's WebGPU draws no Sun or Light
+    /// Shadows; the controls: Apple's GPU natively (Metal) and another page's
+    /// WebGPU (Windows, Android) keep them as the options say.
+    #[test]
+    fn shadows_are_left_off_on_apples_webgpu_alone() {
+        assert!(shadows_refused(render::wgpu::Backend::BrowserWebGpu, "apple"));
+        assert!(!shadows_refused(render::wgpu::Backend::Metal, "Apple M2"), "a Mac's native client");
+        assert!(!shadows_refused(render::wgpu::Backend::BrowserWebGpu, "nvidia"), "Chrome on Windows");
+        assert!(!shadows_refused(render::wgpu::Backend::Gl, "apple"), "a page's WebGL2");
+    }
+}
+
+#[cfg(test)]
+#[path = "overlay_test.rs"]
+mod overlay_test;

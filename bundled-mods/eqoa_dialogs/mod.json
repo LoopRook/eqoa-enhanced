@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "api": "eqoa/1",
+  "id": "eqoa_dialogs",
+  "name": "EQOA Dialog Window",
+  "entry": "main.lua",
+  "enabled": false,
+  "provides": [
+    "NPC dialog window"
+  ],
+  "replaces": [
+    "text_dialog",
+    "response_dialog",
+    "group_invite",
+    "revive_offer",
+    "summon_offer"
+  ],
+  "capabilities": [
+    "eqoa.windows.takeover",
+    "eqoa.windows.session",
+    "eqoa.actions.dialog_answer",
+    "eqoa.actions.close_window",
+    "eqoa.quests.list",
+    "eqoa.map.get",
+    "eqoa.map.markers",
+    "eqoa.client.get",
+    "eqoa.entities.find",
+    "eqoa.options.toggle",
+    "eqoa.options.get",
+    "eqoa.log.write",
+    "eqoa.hud.frame",
+    "eqoa.hud.layout",
+    "eqoa.input.claim",
+    "eqoa.input.pointer",
+    "eqoa.input.claim_pointer",
+    "eqoa.events.on",
+    "eqoa.imgui"
+  ]
+}

@@ -2,10 +2,9 @@
 
 Plain words for mod authors. The reference is [EQOA-API-SPEC.md](EQOA-API-SPEC.md).
 
-**Status:** from Enhanced 0.7.0 `eqoa/1` is a stable candidate. The guard test described below is on and we
-do not expect breaking changes. The promise takes full effect at the final freeze, which comes when the API
-is offered to the upstream client and upstream has had its say. Until then a rare correction can still
-happen, and every one is listed in the release notes.
+**Status:** `eqoa/1` is a stable candidate; final when the upstream client takes it. The guard test described
+below is on and no breaking changes are expected. The promise takes full effect at the final freeze. Until
+then a rare correction can still happen, and every one is listed in the client's update notes. From the final freeze every name has the full promise below.
 
 ## What never changes under `eqoa/1`
 
@@ -19,7 +18,7 @@ For a mod that declares `"api": "eqoa/1"`, once frozen, none of these change:
   there");
 - the order events arrive in, and how long a reference (handle) stays valid;
 - the default of an optional argument;
-- the numbers of existing enums.
+- the numbers of existing enums (the one exception: the tables of ImGui's own numbers, `eqoa.imgui.WindowFlags`, `Cond`, `Col`, `InputTextFlags`, `ChildFlags`, `TreeNodeFlags`, `TabBarFlags`, `TabItemFlags` and `HoveredFlags`, freeze their names only; their integers are whatever the client's Dear ImGui uses, may change with an ImGui update, and a mod must use the names, never literal numbers).
 
 ## What may be added (and does not break you)
 
@@ -39,7 +38,6 @@ So your mod must **ignore** event fields it does not know, treat a value or erro
   promised; the exact number is not.
 - **Items listed as "under review" in the reference** (a short list in the actions section).
 - Anything about performance.
-- Forge compatibility (below).
 
 ## `eqoa/2`
 
@@ -57,28 +55,23 @@ nothing is migrated for you. There is no `eqoa/2` today.
 if eqoa.capabilities.has("eqoa.effects.list") then
     local effects = eqoa.effects.list()
 end
-local c = eqoa.capabilities.get("eqoa.actions.cast")  -- c.status: supported | partial | not_yet | unsupported | unknown
+local c = eqoa.capabilities.get("eqoa.actions.cast")  -- c.status: supported | unknown
 ```
 
-- `not_yet`: planned, not built. `unsupported`: left out on purpose, or no backend on this platform.
-  `unknown`: the name is not part of the API (check the spelling).
+- `supported`: this client has the name. `unknown`: it does not (check the spelling, or the client is older than the name).
+  A call that cannot work here still answers with an `Error` whose `code` says why (`unsupported`, for a platform with
+  no backend, among others).
 - `supported` means the function exists. It does not mean there is data right now: no player yet, a closed
   window, an unloaded asset all still return their normal empty answers.
 - The `capabilities` list in `mod.json` is a different thing: it is what your mod declares to the player,
   and it is required for acting (`eqoa.actions.<name>`, `eqoa.windows.takeover`, `eqoa.map.waypoint`). It
   is not a feature test.
 
-## Forge mods
-
-Mods written for FrontiersForge keep loading, and the compatibility is kept up. It is **not** part of the
-`eqoa/1` promise: Forge names, units and index conventions are its own and follow Forge, not this page.
-
 ## If a name is marked supported but is not
 
 The support table is generated from the code, but a mistake is possible. If `capabilities.has` says yes and
 the call is really a stub (or the reverse), that is a bug in the client, not in your mod. It is corrected in
-the next release by building the function or by changing the answer to the truth (a stub becomes `not_yet`
-or `unsupported`). From 0.7.0 a test stops any supported name from disappearing or losing its
-status, so such a downgrade is a deliberate exception: the project's owner approves it, the frozen surface
-file is changed in the open, and the release notes say so. Report a case with the path and the `Capability`
+the next release by building the function or by removing the name. A test stops any supported name from disappearing or losing its
+status, so such a downgrade is a deliberate exception: the project's maintainers approve it, the frozen surface
+file is changed in the open, and the update notes say so. Report a case with the path and the `Capability`
 record the client gave you.

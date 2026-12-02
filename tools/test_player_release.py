@@ -15,46 +15,15 @@ import zipfile
 MODULE_PATH = Path(__file__).with_name("build_player_release.py")
 
 BUNDLED_MOD_FILES = [
-    "arpg_ui/README.md",
-    "arpg_ui/arpg_ui.lua",
-    "arpg_ui/resources/52x52 SpellSlotBorder.png",
-    "arpg_ui/resources/64x64 BagSlotBorder.png",
-    "arpg_ui/resources/BlankSlot.png",
-    "arpg_ui/resources/DarkOrbBorder.png",
-    "arpg_ui/resources/Divider.png",
-    "arpg_ui/resources/HealthPanel.png",
-    "arpg_ui/resources/NamePanel.png",
-    "arpg_ui/resources/TooltipBackground.png",
-    "arpg_ui/resources/itsmars_exp_back.png",
-    "arpg_ui/resources/itsmars_exp_fill.png",
-    "arpg_ui/resources/itsmars_exp_highlight.png",
-    "arpg_ui/resources/itsmars_exp_shadow.png",
-    "arpg_ui/resources/itsmars_orb_back1.png",
-    "arpg_ui/resources/itsmars_orb_back2.png",
-    "arpg_ui/resources/itsmars_orb_border.png",
-    "arpg_ui/resources/itsmars_orb_fill.png",
-    "arpg_ui/resources/itsmars_orb_highlight.png",
-    "arpg_ui/resources/itsmars_orb_shadow.png",
-    "arpg_ui/resources/itsmars_scroll_fill.png",
-    "arpg_ui/resources/itsmars_scroll_lip.png",
-    "avoids_modern_ui/README.md",
-    "avoids_modern_ui/avoids_modern_ui.lua",
-    "avoids_modern_ui/modules/avoids_ability_bar.lua",
-    "avoids_modern_ui/modules/avoids_chat_log.lua",
-    "avoids_modern_ui/modules/avoids_common.lua",
-    "avoids_modern_ui/modules/avoids_effects.lua",
-    "avoids_modern_ui/modules/avoids_exp_bars.lua",
-    "avoids_modern_ui/modules/avoids_group_frames.lua",
-    "avoids_modern_ui/modules/avoids_health_bar.lua",
-    "avoids_modern_ui/modules/avoids_mana_bar.lua",
-    "avoids_modern_ui/modules/avoids_persist.lua",
-    "avoids_modern_ui/modules/avoids_pet_frame.lua",
-    "avoids_modern_ui/modules/avoids_quest_log.lua",
-    "avoids_modern_ui/modules/avoids_target_level.lua",
     "eqoa_bag_viewer/main.lua",
     "eqoa_bag_viewer/mod.json",
+    "eqoa_bag_viewer/modules/auction_list.lua",
     "eqoa_bag_viewer/modules/bags.lua",
     "eqoa_bag_viewer/README.md",
+    "eqoa_bag_viewer/modules/helpers.lua",
+    "eqoa_bag_viewer/modules/multi.lua",
+    "eqoa_bag_viewer/modules/repair.lua",
+    "eqoa_bag_viewer/modules/trade.lua",
     "eqoa_creature_journal/main.lua",
     "eqoa_creature_journal/mod.json",
     "eqoa_creature_journal/README.md",
@@ -81,36 +50,67 @@ BUNDLED_MOD_FILES = [
     "eqoa_mana_bars/README.md",
     "eqoa_mana_bars/main.lua",
     "eqoa_mana_bars/mod.json",
-    "eqoa_stats_box/README.md",
-    "eqoa_stats_box/main.lua",
-    "eqoa_stats_box/mod.json",
     "eqoa_target_of_target/README.md",
     "eqoa_target_of_target/main.lua",
     "eqoa_target_of_target/mod.json",
-    "resources/fonts/Cinzel/OFL.txt",
-    "resources/fonts/Cinzel/static/Cinzel-Regular.ttf",
-    "resources/fonts/Libre_Baskerville/OFL.txt",
-    "resources/fonts/Libre_Baskerville/static/LibreBaskerville-Regular.ttf",
-    "resources/fonts/Merriweather_Sans/OFL.txt",
-    "resources/fonts/Merriweather_Sans/static/MerriweatherSans-Regular.ttf",
-    "resources/gear-icon.png",
-    "wereoxxs_ui/README.md",
-    "wereoxxs_ui/modules/ability_bars.lua",
-    "wereoxxs_ui/modules/casting_bar.lua",
-    "wereoxxs_ui/modules/chat_window.lua",
-    "wereoxxs_ui/modules/class_art.lua",
-    "wereoxxs_ui/modules/class_icon.lua",
-    "wereoxxs_ui/modules/damage_meter.lua",
-    "wereoxxs_ui/modules/meter.lua",
-    "wereoxxs_ui/modules/paint.lua",
-    "wereoxxs_ui/modules/party_frames.lua",
-    "wereoxxs_ui/modules/solo_meter.lua",
-    "wereoxxs_ui/modules/tape_compass.lua",
-    "wereoxxs_ui/wereoxxs_ui.lua",
+    "eqoa_frames/README.md",
+    "eqoa_frames/main.lua",
+    "eqoa_frames/mod.json",
+    "eqoa_crafting/README.md",
+    "eqoa_crafting/main.lua",
+    "eqoa_crafting/mod.json",
+    "eqoa_quest_journal/README.md",
+    "eqoa_quest_journal/main.lua",
+    "eqoa_quest_journal/mod.json",
+    "eqoa_quest_journal/modules/wrap.lua",
+    "eqoa_spellbook/README.md",
+    "eqoa_spellbook/main.lua",
+    "eqoa_spellbook/mod.json",
+    "eqoa_target_frame_demo/README.md",
+    "eqoa_target_frame_demo/main.lua",
+    "eqoa_target_frame_demo/mod.json",
+    "eqoa_chat/README.md",
+    "eqoa_chat/main.lua",
+    "eqoa_chat/mod.json",
+    "eqoa_mail/README.md",
+    "eqoa_mail/main.lua",
+    "eqoa_mail/mod.json",
+    "eqoa_auction/README.md",
+    "eqoa_auction/main.lua",
+    "eqoa_auction/mod.json",
+    "eqoa_start_menu/README.md",
+    "eqoa_start_menu/main.lua",
+    "eqoa_start_menu/mod.json",
+    "eqoa_social/README.md",
+    "eqoa_social/main.lua",
+    "eqoa_social/mod.json",
+    "eqoa_dialogs/README.md",
+    "eqoa_dialogs/main.lua",
+    "eqoa_dialogs/mod.json",
+    "eqoa_dialogs/modules/match.lua",
+    "eqoa_character/README.md",
+    "eqoa_character/main.lua",
+    "eqoa_character/mod.json",
+    "eqoa_character/modules/character.lua",
+    "eqoa_nameplates/README.md",
+    "eqoa_nameplates/main.lua",
+    "eqoa_nameplates/mod.json",
+    "eqoa_world_map/README.md",
+    "eqoa_world_map/main.lua",
+    "eqoa_world_map/mod.json",
+    "eqoa_world_map/resources/OFL.txt",
+    "eqoa_world_map/resources/SpaceMono-Regular.ttf",
+    "eqoa_trade/README.md",
+    "eqoa_trade/main.lua",
+    "eqoa_trade/mod.json",
+    "eqoa_trade/modules/tradeui.lua",
 ]
 
+PERF_LAUNCHER = "Start EQOA (performance log).bat"
+TRACKED_LAUNCHER = Path(__file__).with_name("release-files") / PERF_LAUNCHER
+
 EXPECTED_ZIP_MEMBERS = [
-    "EQOA Enhanced.exe", "map-entities.json", "LICENSE", "NOTICE", "FrontiersForge-MIT.txt",
+    PERF_LAUNCHER, "EQOA Enhanced.exe", "map-entities.json", "LICENSE", "NOTICE", "FrontiersForge-MIT.txt",
     "SpaceMono-OFL.txt", "Native-Addon-Runtime-NOTICES.txt", "README.txt",
     "release-manifest.json", "mods/README.txt",
     *(f"mods/{rel}" for rel in BUNDLED_MOD_FILES),
@@ -249,6 +249,49 @@ class PlayerReleaseTests(unittest.TestCase):
         for row in sums:
             digest, name = row.split("  ")
             self.assertEqual(hashlib.sha256((self.output / name).read_bytes()).hexdigest(), digest)
+
+    def _rezip(self, directory, mutate):
+        """Rewrite the ZIP with mutate(payload), keeping manifest hashes and SHA256SUMS consistent."""
+        path = directory / "EQOA-Enhanced-0.1.0-Windows-x64.zip"
+        with zipfile.ZipFile(path) as archive:
+            payload = {name: archive.read(name) for name in archive.namelist()}
+        mutate(payload)
+        manifest = json.loads(payload["release-manifest.json"])
+        manifest["files"] = {n: hashlib.sha256(d).hexdigest() for n, d in payload.items()
+                             if n != "release-manifest.json"}
+        payload["release-manifest.json"] = json.dumps(manifest).encode()
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, data in payload.items():
+                archive.writestr(name, data)
+        sums = directory / "SHA256SUMS"
+        names = [row.split("  ")[1] for row in sums.read_text().splitlines()]
+        sums.write_text("".join(f"{hashlib.sha256((directory / n).read_bytes()).hexdigest()}  {n}\n" for n in names))
+
+    def test_zip_carries_the_tracked_performance_launcher(self):
+        self.build()
+        data = TRACKED_LAUNCHER.read_bytes()
+        self.assertIn(b"\r\n", data)
+        self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
+        self.assertIn(b"EQOA_PERF=1", data)
+        self.assertIn(b"%~dp0", data)
+        self.assertIn(b"%*", data)
+        self.assertIn(rb"%APPDATA%\eqoa-rs\eqoa.log", data)
+        with zipfile.ZipFile(self.output / "EQOA-Enhanced-0.1.0-Windows-x64.zip") as archive:
+            self.assertEqual(archive.read(PERF_LAUNCHER), data)
+        self.packager.verify_release(self.output)
+
+    def test_no_perf_launcher_flag_leaves_it_out_and_still_verifies(self):
+        self.build(perf_launcher=False)
+        with zipfile.ZipFile(self.output / "EQOA-Enhanced-0.1.0-Windows-x64.zip") as archive:
+            self.assertNotIn(PERF_LAUNCHER, archive.namelist())
+            self.assertNotIn(PERF_LAUNCHER, json.loads(archive.read("release-manifest.json"))["files"])
+        self.assertEqual(self.packager.verify_release(self.output)["sourceCommit"], self.commit)
+
+    def test_verification_rejects_a_tampered_performance_launcher(self):
+        self.build()
+        self._rezip(self.output, lambda p: p.__setitem__(PERF_LAUNCHER, b"@echo off\r\ndel /q *\r\n"))
+        with self.assertRaisesRegex(ValueError, "performance launcher"):
+            self.packager.verify_release(self.output)
 
     def test_missing_license_refuses_packaging(self):
         (self.root / "LICENSE").unlink()

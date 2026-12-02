@@ -12,7 +12,7 @@ fork-owned files and upstream's files carry only hook calls. **Moddable**: other
 on this client, so the addon API is a stable, documented contract (its capabilities, its versions,
 and visible diagnostics for what is unsupported) rather than an accident of the implementation.
 `eqoa/1` is additive only: a supported name, field or meaning never changes or disappears; a breaking change
-is `eqoa/2`. The frozen record is `docs/modding/eqoa-1-frozen.json`; `eqoa1_frozen_surface_only_grows` checks names and status.
+is `eqoa/2`. The frozen record is two files: `docs/modding/eqoa-1-frozen.json` (the names the shared host registers) and `docs/modding-enhanced/eqoa-1-frozen-enhanced.json` (the fork's own); `eqoa1_frozen_surface_only_grows` and its fork twin check names and status.
 
 The owner does not write code. Agents implement; the owner plays the build and decides acceptance.
 Report results in a player's terms, with what was tested and what was not.

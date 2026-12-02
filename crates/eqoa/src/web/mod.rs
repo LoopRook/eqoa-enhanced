@@ -46,14 +46,29 @@ pub fn log(s: &str) {
     web_sys::console::log_1(&JsValue::from_str(s));
 }
 
+fn page_function(name: &str) -> Option<js_sys::Function> {
+    let w = web_sys::window()?;
+    js_sys::Reflect::get(&w, &name.into()).ok()?.dyn_into().ok()
+}
+
 /// Calls `window.<name>(arg)` if the page defines it.
 fn call_page(name: &str, arg: &JsValue) {
-    let Some(w) = web_sys::window() else { return };
-    if let Ok(f) = js_sys::Reflect::get(&w, &name.into())
-        && let Some(f) = f.dyn_ref::<js_sys::Function>()
-    {
+    if let Some(f) = page_function(name) {
         let _ = f.call1(&JsValue::NULL, arg);
     }
+}
+
+/// Whether a row or a macro is on the mouse's side buttons (`binds::sides_bound`):
+/// the page then keeps their presses on the canvas from the browser, whose
+/// back and forward they are (`window.eqoaMouseSidesBound`, web/main.js).
+pub fn mouse_sides(bound: bool) {
+    if let Some(w) = web_sys::window() {
+        let _ = js_sys::Reflect::set(&w, &"eqoaMouseSidesBound".into(), &JsValue::from_bool(bound));
+    }
+}
+
+pub fn keyboard_profile(pc: bool) {
+    call_page("eqoaKeyboardProfile", &JsValue::from_bool(pc));
 }
 
 /// The page's sound output (`window.eqoaAudio.clock`, main.js): 48 kHz
@@ -292,6 +307,20 @@ impl<A: winit::application::ApplicationHandler> winit::application::ApplicationH
     }
 }
 
+/// The last allocation the page's allocator refused, in bytes (0: none;
+/// `mem::Watched`), for the crash report (web/notices.js): read after the
+/// client stopped, it allocates nothing.
+#[wasm_bindgen]
+pub fn alloc_refused() -> f64 {
+    crate::mem::refused().map_or(0.0, |(bytes, _)| bytes as f64)
+}
+
+/// The wasm heap when that allocation was refused, in bytes (`alloc_refused`).
+#[wasm_bindgen]
+pub fn alloc_refused_heap() -> f64 {
+    crate::mem::refused().map_or(0.0, |(_, heap)| heap as f64)
+}
+
 /// Whether a call of the event loop's into the client never returned
 /// (`Guarded`): asked by the page in a task of its own (web/notices.js: after
 /// an uncaught error, and every second), when no call is under way, so a
@@ -326,8 +355,17 @@ pub fn set_title(t: &str) {
 /// a phone's or a tablet's own keyboard up for it at the next touch, and its
 /// characters come to the canvas as key events (`window.eqoaWantText`,
 /// main.js).
-pub fn want_text(on: bool) {
-    call_page("eqoaWantText", &JsValue::from_bool(on));
+pub fn want_text(on: bool, controller_chat: bool) {
+    if let Some(f) = page_function("eqoaWantText") {
+        let _ = f.call2(&JsValue::NULL, &JsValue::from_bool(on), &JsValue::from_bool(controller_chat));
+    }
+}
+
+/// A touch landed inside the controller-opened chat editor.
+pub fn focus_touch_text() {
+    if let Some(f) = page_function("eqoaFocusTouchText") {
+        let _ = f.call0(&JsValue::NULL);
+    }
 }
 
 /// An edit box is on the screen: the page's clipboard keys are its (main.js).
@@ -379,12 +417,14 @@ pub fn device_keyboard() -> bool {
 /// Whether the page is on a touch-first device (`window.eqoaTouchFirst`:
 /// its main pointer is coarse), so the touch screen's pad shows at once.
 pub fn touch_first() -> bool {
-    let Some(w) = web_sys::window() else { return false };
-    js_sys::Reflect::get(&w, &"eqoaTouchFirst".into())
-        .ok()
-        .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+    page_function("eqoaTouchFirst")
         .and_then(|f| f.call0(&JsValue::NULL).ok())
         .is_some_and(|v| v.is_truthy())
+}
+
+/// Android can still use a touch keyboard when its main pointer is a mouse.
+pub fn has_touch_keyboard() -> bool {
+    touch_first() || web_sys::window().and_then(|w| w.navigator().user_agent().ok()).is_some_and(|ua| ua.contains("Android"))
 }
 
 /// Whether the page holds the pointer (`document.pointerLockElement`): the
@@ -392,6 +432,18 @@ pub fn touch_first() -> bool {
 /// Escape.
 pub fn pointer_locked() -> bool {
     web_sys::window().and_then(|w| w.document()).and_then(|d| d.pointer_lock_element()).is_some()
+}
+
+/// The cursor hidden over the window's canvas (`cursor: none`, as winit
+/// hides it) or shown again (`mouse::set_cursor_visible`): winit's own
+/// `set_cursor_visible` panics inside its callbacks that hold the canvas
+/// (window.rs:244). `WindowExtWebSys::canvas` only reads the canvas's
+/// RefCell, which those callbacks allow.
+pub fn set_cursor_visible(window: &winit::window::Window, visible: bool) {
+    use winit::platform::web::WindowExtWebSys;
+    let Some(canvas) = window.canvas() else { return };
+    let style = canvas.style();
+    let _ = if visible { style.remove_property("cursor").map(|_| ()) } else { style.set_property("cursor", "none") };
 }
 
 /// Whether a connected gamepad can rumble (`window.eqoaCanRumble`).
@@ -467,6 +519,13 @@ fn keep_crash(info: &std::panic::PanicHookInfo) {
 #[wasm_bindgen]
 pub fn update_notices() -> bool {
     crate::settings::update_notices()
+}
+
+/// An account name and a password the client sends Station (either may be
+/// empty): the page takes them out of every crash report it sends
+/// (`window.eqoaSecret`, web/notices.js).
+pub fn secret(account: &str, password: &str) {
+    call_page("eqoaSecret", &js_sys::Array::of2(&account.into(), &password.into()));
 }
 
 /// The client has stopped (`title`; `detail` says why): the page's notice
@@ -661,8 +720,8 @@ pub fn page_port(var: &str) -> Option<u16> {
     page_value(&var.trim_start_matches("EQOA_").to_ascii_lowercase())?.parse().ok()
 }
 
-/// Once a second, the frame rate and the wasm heap on the status line,
-/// after `what`.
+/// Once a second, the wasm heap and, if enabled, the frame rate on the
+/// status line after `what`.
 fn rate(what: &'static str) {
     wasm_bindgen_futures::spawn_local(async move {
         let mut last = viewer::FRAMES.load(std::sync::atomic::Ordering::Relaxed);
@@ -673,9 +732,14 @@ fn rate(what: &'static str) {
             let [lead, dry] = &crate::audio::PAGE_SOUND;
             let lead = lead.load(std::sync::atomic::Ordering::Relaxed);
             let sound = if lead > 0 { format!(" · sound +{lead} ms, dry {}", dry.load(std::sync::atomic::Ordering::Relaxed)) } else { String::new() };
+            let fps = if crate::settings::client().show_fps {
+                format!(" · {} fps", n.wrapping_sub(last))
+            } else {
+                String::new()
+            };
             // the status line only: once a second in the console would bury
             // everything else
-            let line = format!("{what} · {} fps · {:.0} MB{sound}", n.wrapping_sub(last), mem / 1048576.0);
+            let line = format!("{what}{fps} · {:.0} MB{sound}", mem / 1048576.0);
             call_page("eqoaStatus", &JsValue::from_str(&line));
             last = n;
         }
@@ -683,10 +747,8 @@ fn rate(what: &'static str) {
 }
 
 /// Whether this animation frame is drawn under the options' Frame Rate
-/// (`settings::frame_due`): a page on WebGL2 keeps 30 frames a second unless
-/// the player chose otherwise (WebGL2 costs about twice the CPU of WebGPU;
-/// 2026-10-20, a tester's ask), `?uncapped` in the page's address lifting
-/// that default; WebGPU draws every animation frame unless capped.
+/// (`settings::frame_due`). Mobile browsers and WebGL2 default to 30 FPS.
+/// `?uncapped` lifts that default. A saved Frame Rate takes precedence.
 pub fn frame_due() -> bool {
     crate::settings::frame_due()
 }
@@ -771,6 +833,15 @@ async fn gfx_on(canvas: web_sys::HtmlCanvasElement, again: Option<wgpu::Backend>
     let instance = if webgl {
         desc.backends = wgpu::Backends::GL;
         wgpu::Instance::new(desc)
+    } else if again.is_some() {
+        // WebGPU again, and only WebGPU: with the detection, a browser that
+        // has no WebGPU adapter for the moment (Chrome's, for a while after
+        // its graphics card hung) left wgpu only WebGL2, asked for on a
+        // canvas that has had a "webgpu" context, which gives none (every
+        // try of 2026-11-21's crash report "canvas.getContext() returned
+        // null"): WebGL2 is `remake`'s, on a fresh canvas
+        desc.backends = wgpu::Backends::BROWSER_WEBGPU;
+        wgpu::Instance::new(desc)
     } else {
         wgpu::util::new_instance_with_webgpu_detection(desc).await
     };
@@ -782,17 +853,22 @@ async fn gfx_on(canvas: web_sys::HtmlCanvasElement, again: Option<wgpu::Backend>
     let info = adapter.get_info();
     status(&format!("graphics: {} ({:?}){}", info.name, info.backend, if again.is_some() { ", a new device in place of the lost one" } else { "" }));
     BACKEND.with(|b| b.set(Some(info.backend)));
+    // what the renderer asks the device (`render::device_info`): Edge and
+    // Chrome 131's GPUDevice has no adapterInfo (Heirloom crash report 3125)
+    render::set_adapter_info(info.clone());
     crate::bugnote::set_graphics(&info.name, &format!("{:?}", info.backend));
     if let Some(ua) = web_sys::window().and_then(|w| w.navigator().user_agent().ok()) {
         crate::bugnote::set_browser(&ua);
     }
-    if info.backend == wgpu::Backend::Gl && !page_flag("uncapped") {
-        crate::settings::set_platform_rate(crate::settings::FrameRate::Thirty);
-    }
+    let mobile = web_sys::window()
+        .and_then(|w| js_sys::Reflect::get(&w, &"eqoaMobile".into()).ok())
+        .is_some_and(|v| v.is_truthy());
+    let rate = crate::settings::FrameRate::browser_default(mobile, info.backend == wgpu::Backend::Gl, page_flag("uncapped"));
+    crate::settings::set_platform_rate(rate);
     // the rate the page keeps (the options' Frame Rate, else the platform's)
     match crate::settings::frame_rate() {
-        crate::settings::FrameRate::Thirty => status("drawn at 30 frames a second (Options, Extended, Frame Rate lifts it; ?uncapped does on WebGL2)"),
-        crate::settings::FrameRate::Sixty => status("drawn at 60 frames a second (Options, Extended, Frame Rate)"),
+        crate::settings::FrameRate::Thirty => status("drawn at 30 frames a second (Options > Extended > Graphics > Video > Frame Rate)"),
+        crate::settings::FrameRate::Sixty => status("drawn at 60 frames a second (Options > Extended > Graphics > Video > Frame Rate)"),
         crate::settings::FrameRate::Display => {}
     }
     let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
@@ -871,6 +947,10 @@ thread_local! {
     static FELL_BACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// `remake` went on to WebGL2 after WebGPU's tries.
     static TRIED_FALLBACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// `remake`'s last WebGL2 try was refused a context on a fresh canvas:
+    /// the browser blocks the page from WebGL2 too, so keeping WebGL2 for
+    /// its next load is no help (`give_up`).
+    static WEBGL_REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// A fresh canvas in the page's in place of its own, for WebGL2 after
@@ -931,18 +1011,34 @@ pub fn remake() -> Option<Result<viewer::PendingGfx, String>> {
     wasm_bindgen_futures::spawn_local(async move {
         let r = async {
             let mut last = String::new();
+            // the fresh canvas, once a leg has made it
+            let mut fresh: Option<web_sys::HtmlCanvasElement> = None;
+            WEBGL_REFUSED.with(|r| r.set(false));
             for leg in crate::gpulost::page::plan(backend) {
                 let canvas = if leg.fresh_canvas {
-                    TRIED_FALLBACK.with(|t| t.set(true));
-                    status(&format!(
-                        "graphics: no new WebGPU device within {} s ({last}): trying WebGL2",
-                        crate::gpulost::page::total_ms(&crate::gpulost::page::WEBGPU_PAUSES_MS) / 1000
-                    ));
-                    // WebGL2's own losses on the old canvas are not this one's
-                    WEBGL_LOST.with(|l| l.set(false));
-                    fresh_canvas()?
+                    match &fresh {
+                        Some(c) => {
+                            status(&format!(
+                                "graphics: the browser refuses both WebGPU and WebGL2 for now ({last}): trying WebGL2 for {} s more",
+                                crate::gpulost::page::total_ms(leg.pauses_ms) / 1000
+                            ));
+                            c.clone()
+                        }
+                        None => {
+                            TRIED_FALLBACK.with(|t| t.set(true));
+                            status(&format!(
+                                "graphics: no new WebGPU device within {} s ({last}): trying WebGL2",
+                                crate::gpulost::page::total_ms(&crate::gpulost::page::WEBGPU_PAUSES_MS) / 1000
+                            ));
+                            // WebGL2's own losses on the old canvas are not this one's
+                            WEBGL_LOST.with(|l| l.set(false));
+                            let c = fresh_canvas()?;
+                            fresh = Some(c.clone());
+                            c
+                        }
+                    }
                 } else {
-                    if leg.backend == wgpu::Backend::Gl {
+                    if leg.backends == [wgpu::Backend::Gl] {
                         let mut waited = 0;
                         while !WEBGL_BACK.with(std::cell::Cell::get) {
                             if waited >= WEBGL_BACK_MS {
@@ -960,16 +1056,22 @@ pub fn remake() -> Option<Result<viewer::PendingGfx, String>> {
                     // each try a new instance and adapter (a failed try's
                     // surface let go); the fresh canvas's window is made by
                     // `recover` on the device that comes
-                    match gfx_on(canvas.clone(), Some(leg.backend), leg.fresh_canvas).await {
-                        Ok(p) => {
-                            if leg.fresh_canvas {
-                                FELL_BACK.with(|f| f.set(true));
+                    for &b in leg.backends {
+                        match gfx_on(canvas.clone(), Some(b), leg.fresh_canvas).await {
+                            Ok(p) => {
+                                if leg.fresh_canvas && b == wgpu::Backend::Gl {
+                                    FELL_BACK.with(|f| f.set(true));
+                                }
+                                WEBGL_REFUSED.with(|r| r.set(false));
+                                return Ok(p);
                             }
-                            return Ok(p);
-                        }
-                        Err(e) => {
-                            log(&format!("graphics: try {} for a new {:?} device: {e}", k + 1, leg.backend));
-                            last = e;
+                            Err(e) => {
+                                log(&format!("graphics: try {} for a new {b:?} device: {e}", k + 1));
+                                if b == wgpu::Backend::Gl && leg.fresh_canvas && e.contains("getContext") {
+                                    WEBGL_REFUSED.with(|r| r.set(true));
+                                }
+                                last = e;
+                            }
                         }
                     }
                 }
@@ -1007,6 +1109,15 @@ fn short_why() -> String {
 /// process that keeps losing WebGPU's devices may still draw on.
 pub fn give_up(why: &str) {
     let backend = BACKEND.with(std::cell::Cell::get);
+    if WEBGL_REFUSED.with(std::cell::Cell::get) {
+        // the browser refused the page WebGL2 as well as WebGPU: nothing is
+        // kept for the next load, which may well have both again
+        crash(
+            "The graphics stopped",
+            &format!("{why}. The browser refused this page both WebGPU and WebGL2 for over 3 minutes after the graphics card stopped (browsers block a page from the graphics card for a while after it hangs). Reload the page to play again; if it happens again, restart the browser."),
+        );
+        return;
+    }
     if backend == Some(wgpu::Backend::BrowserWebGpu) || TRIED_FALLBACK.with(std::cell::Cell::get) {
         call_page("eqoaWebglKeep", &JsValue::from_str(why));
         crash("The graphics stopped", &format!("{why}. This page will use WebGL2 from now on in this browser (the start card says so, and can go back to WebGPU)."));
@@ -1218,6 +1329,7 @@ fn opt(opts: &JsValue, k: &str) -> Option<String> {
 /// own host, as the relay resolves it).
 #[wasm_bindgen]
 pub async fn boot(file: web_sys::File, opts: JsValue) -> Result<(), JsValue> {
+    keyboard_profile(crate::settings::pc_mode());
     let r: Result<(), String> = async {
         let relay = opt(&opts, "relay").ok_or("no relay address")?;
         status("reading the disc");
@@ -1372,12 +1484,12 @@ fn world_loader(disc: &WebDisc) -> crate::pregame::host::WorldLoader {
                 for name in SHARED.iter().copied().chain(["CHAR.ESF", "ITEM.ESF", "ARIAL.CSF", "UI.CSF", "ARIALUI.CSF", "ITEMICON.ESF", "SPELLFX.CSF", "FX.CSF", "ADDART.CSF"]) {
                     add(&mut lib, &mut d, name).await?;
                     // a server's patch's own names for CHAR.ESF's art (`s2`:
-                    // Sandstorm's set 9), as natively
+                    // the reference server's set 9), as natively
                     if name == "CHAR.ESF" {
                         crate::s2::get().register_art(&mut lib);
                     }
                 }
-                // a server's patch's own art (`s2`: Sandstorm's ss-art.csf,
+                // a server's patch's own art (`s2`: the reference server's ss-art.csf,
                 // robes 4 and 5), out of the server's folder, as natively
                 let rules = crate::s2::get();
                 if let Some(b) = rules.folder_bytes(&rules.art_file) {

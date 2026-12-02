@@ -11,7 +11,7 @@
 //! user's choice), by name from the start, and ○ (C on the keyboard) or a
 //! click on a column's heading sorts it by that column instead.
 //!
-//! A server whose patch sorts the list itself (Sandstorm's S2, `PatchSort`)
+//! A server whose patch sorts the list itself (the reference server's S2, `PatchSort`)
 //! has it sorted as the patch sorts it: L1 and R1, or left and right, go
 //! round the columns, the selection keeping its place in the list (the row
 //! there now another player's), the heading sorted by marked before and
@@ -20,7 +20,7 @@
 //! or a patch of another shape, the client's own sort above. As on a PS2,
 //! the patch sorts a list only when its count is not the one it last sorted,
 //! so a list sent again with the same count keeps the server's own order
-//! (Sandstorm's: CM count first; `WhoList::patch_get_list`).
+//! (the reference server's: CM count first; `WhoList::patch_get_list`).
 
 #![allow(clippy::too_many_arguments)]
 
@@ -125,7 +125,7 @@ impl Sort {
     }
 }
 
-/// Where Sandstorm's S2 hooks the who list, and where in its code each
+/// Where the reference server's S2 hooks the who list, and where in its code each
 /// word, table and number it uses is named, as the live S2 (ss-patch-60,
 /// 2026-10-15) has them.
 mod at {
@@ -175,7 +175,7 @@ const T2: u32 = 10;
 const T3: u32 = 11;
 const T9: u32 = 25;
 
-/// A server's patch's own sort of the who list (Sandstorm's S2: its
+/// A server's patch's own sort of the who list (the reference server's S2: its
 /// `GetList` sorts the list in place, a stable insertion sort, whenever a
 /// new one is there or a key has moved the column; its `OnKeyDown` moves the
 /// column; its `OnDrawSelf` marks the heading and puts the keys in the
@@ -297,13 +297,14 @@ pub fn order(sort: Sort, list: &[WhoRow], word: &dyn Fn(i32) -> String) -> Vec<u
     let name = |i: usize| list[i].name.to_lowercase();
     let spelled = |id: i32| word(id).to_lowercase();
     let spelled_race = |e: &WhoRow| crate::racelabel::short(&e.name).map_or_else(|| spelled(race_word(e.race)), |s| s.to_lowercase());
+    let spelled_class = |e: &WhoRow| crate::classlabel::long(&e.name).map_or_else(|| spelled(class_word(e.class)), |s| s.to_lowercase());
     let mut v: Vec<usize> = (0..list.len()).collect();
     v.sort_by(|&a, &b| {
         let (ea, eb) = (&list[a], &list[b]);
         let by = match sort {
             Sort::Name => std::cmp::Ordering::Equal,
             Sort::Race => spelled_race(ea).cmp(&spelled_race(eb)),
-            Sort::Class => spelled(class_word(ea.class)).cmp(&spelled(class_word(eb.class))),
+            Sort::Class => spelled_class(ea).cmp(&spelled_class(eb)),
             Sort::Level => eb.level.cmp(&ea.level),
         };
         by.then_with(|| name(a).cmp(&name(b))).then(a.cmp(&b))
@@ -329,7 +330,7 @@ pub struct OptionList {
     pub visible: bool,
     window: Window,
     /// the choices drawn, for a pointer
-    hits: Hits,
+    pub(crate) hits: Hits,
 }
 
 impl OptionList {
@@ -491,7 +492,7 @@ impl WhoList {
     /// count are those it last sorted (FC004, FC008); it remembers them. A
     /// list the server sends again lands in the same buffer the last one
     /// freed (`Close`'s `VIVector::Clear`, then the same growth), so a list
-    /// of the same count stays in the server's own order (Sandstorm's: CM
+    /// of the same count stays in the server's own order (the reference server's: CM
     /// count first) until the count changes or a key moves the column (its
     /// `OnKeyDown` zeroes FC004). The first list is sorted.
     fn patch_get_list(&mut self, who: &Who) {
@@ -669,16 +670,7 @@ impl WhoList {
         }
         crate::ui::window_backdrop(vui, r, 642);
         self.window.draw(vui, r);
-        if self.sel > n - 1 {
-            self.sel = n - 1;
-        }
-        self.sel = self.sel.max(0);
-        if self.sel - self.top > 9 {
-            self.top = self.sel - 9;
-        } else if self.sel < self.top {
-            self.top = self.sel;
-        }
-        let t = if n == 10 { 0.0 } else { self.top as f32 / (n - 10) as f32 };
+        let t = scroll(&mut self.sel, &mut self.top, n);
         let width = self.window.size[0];
         self.window.draw_frame_vscroll(vui, r, 30, 1, width - 65, 10, t);
         let x = [50, 300, 400, 500];
@@ -702,10 +694,11 @@ impl WhoList {
         while i < n && row < 11 {
             let e = &who.list[self.view[i as usize]];
             let c = UI_COLORS[(i == self.sel) as usize];
-            let (race, class) = (crate::racelabel::short(&e.name).map_or_else(|| w(race_word(e.race)), |s| wide(&s)), class_word(e.class));
+            let race = crate::racelabel::short(&e.name).map_or_else(|| w(race_word(e.race)), |s| wide(&s));
+            let class = crate::classlabel::long(&e.name).map_or_else(|| w(class_word(e.class)), |s| wide(&s));
             self.window.text_box(vui, r, &wide(&e.name), x[0], row, x[1] - x[0], 1, c, 2);
             self.window.text_box(vui, r, &race, x[1], row, x[2] - x[1], 1, c, 2);
-            self.window.text_box(vui, r, &w(class), x[2], row, x[3] - x[2], 1, c, 2);
+            self.window.text_box(vui, r, &class, x[2], row, x[3] - x[2], 1, c, 2);
             self.window.text_box(vui, r, &wide(&e.level.to_string()), x[3], row, width - x[3] - 40, 1, c, 2);
             self.hits.push(rows_rect(&self.window, vui, r, x[0], row, width - x[0] - 40, 1), i);
             if i == self.sel {
@@ -742,19 +735,29 @@ impl WhoList {
         if self.options.visible {
             self.options.draw(vui, r);
         }
-        if self.flash.pulse(138) {
-            if self.sel > 0 {
-                self.sel -= 1;
-                self.window.reset_tick_pulse(now);
-                cues.push(11);
-            } else {
-                cues.push(9);
-            }
-        }
-        if self.flash.pulse(139) {
-            if self.sel < n - 1 {
-                self.sel += 1;
-                self.window.reset_tick_pulse(now);
+        step(&mut self.flash, &mut self.sel, n, &mut self.window, now, cues);
+    }
+}
+
+/// `OnDrawSelf`'s rows, ten at a time: the selection kept in a list of `n`,
+/// the top row moved to show it. How far down the scroll bar is.
+pub(crate) fn scroll(sel: &mut i32, top: &mut i32, n: i32) -> f32 {
+    *sel = (*sel).min(n - 1).max(0);
+    if *sel - *top > 9 {
+        *top = *sel - 9;
+    } else if *sel < *top {
+        *top = *sel;
+    }
+    if n == 10 { 0.0 } else { *top as f32 / (n - 10) as f32 }
+}
+
+/// Up and down as they are held, at `OnDrawSelf`'s end: a row a pulse.
+pub(crate) fn step(flash: &mut KeyFlash, sel: &mut i32, n: i32, window: &mut Window, now: i64, cues: &mut Vec<i32>) {
+    for (key, by) in [(138, -1), (139, 1)] {
+        if flash.pulse(key) {
+            if (0..n).contains(&(*sel + by)) {
+                *sel += by;
+                window.reset_tick_pulse(now);
                 cues.push(11);
             } else {
                 cues.push(9);
@@ -1039,7 +1042,7 @@ mod tests {
         }
     }
 
-    /// Sandstorm's S2 sorts the who list itself: what its hooks use, read out
+    /// the reference server's S2 sorts the who list itself: what its hooks use, read out
     /// of the live S2 where its code names it. Its keys are L1 and left one
     /// column back, R1 and right one on; its ranks put the races and the
     /// classes in the order their short words spell; its marks are the ones
@@ -1051,7 +1054,7 @@ mod tests {
     /// last sorted (FC004/FC008: the buffer and the count; a list the server
     /// sends again lands in the buffer the last one freed). So the first list
     /// is sorted by the column, a second of the same count stays in the
-    /// server's own order (Sandstorm's: CM count first, F3 2026-10-29) until a
+    /// server's own order (the reference server's: CM count first, F3 2026-10-29) until a
     /// key moves the column, and one of another count is sorted. The control:
     /// the patch's sort run on every list, as before, puts the second in
     /// name order.

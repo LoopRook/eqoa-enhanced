@@ -14,6 +14,8 @@ local function load_journal()
     if not request then reload=true;retry_at=(s.now or 0)+1 end
 end
 requests.catalog=eqoa.files.load_json("package_resources/map-entities.json")
+-- the name index waits while a file is still being read; a read that failed leaves nothing to wait for
+s.loads_pending=function() return next(requests)~=nil end
 local font_info=eqoa.fonts.load("package_resources/SpaceMono-Regular.ttf",13)
 local font=font_info and font_info.font
 local function command(name)
@@ -31,7 +33,8 @@ eqoa.input.bind({id="open",label="Map search",default_key="f2"},function()
     end
     s.toggle()
 end)
-eqoa.input.bind({id="clear",label="Clear map guide",default_key="f4"},function() s.clear() end)
+-- no default key: F4 is the game's Stat Window; a player can give this a key on Controls (the button clears too)
+eqoa.input.bind({id="clear",label="Clear map guide",default_key=""},function() s.clear() end)
 eqoa.events.on("input.key",function(e) s.key(e.data) end)
 eqoa.events.on("mod.command",function(e)
     if e.data.from=="eqoa_creature_journal" and e.data.command=="journal_status" and e.data.args then
@@ -87,7 +90,10 @@ local function draw()
     local w,h=ui.GetDisplaySize()
     local layout=eqoa.hud.layout();local m=layout.minimap
     -- sizes are the native search's, in HUD frame pixels, scaled as the HUD is: k window pixels a frame pixel
+    -- under the minimap the controls follow the minimap piece (HUD Scale and its own size); on the game's full map they
+    -- follow what that page is laid out in, the window per HUD frame pixel, which neither HUD Scale nor the piece change
     local k=math.max(m.height/112,0.5)
+    if map.open then local f=eqoa.hud.frame();k=math.max(math.min(f.scale_x,f.scale_y),0.5) end
     local anchor=map.search_anchor
     if map.open and not anchor then return end
     local bw=mini and 20*k or 100*k
@@ -100,12 +106,12 @@ local function draw()
     s.panel_rect={x=px,y=py,w=pw,h=ph};s.button_rect={x=x,y=y,w=bw,h=20*k};s.scale=k
     s.list_rect={x=px+6*k,y=py+92*k,w=pw-12*k,h=rows*28*k}
     ui.SetNextWindowPos(0,0);ui.SetNextWindowSize(w,h)
-    local flags=ImGuiWindowFlags.NoTitleBar+ImGuiWindowFlags.NoBackground+ImGuiWindowFlags.NoMove+ImGuiWindowFlags.NoResize+ImGuiWindowFlags.NoScrollbar+ImGuiWindowFlags.NoSavedSettings+ImGuiWindowFlags.NoInputs
+    local flags=eqoa.imgui.WindowFlags.NoTitleBar+eqoa.imgui.WindowFlags.NoBackground+eqoa.imgui.WindowFlags.NoMove+eqoa.imgui.WindowFlags.NoResize+eqoa.imgui.WindowFlags.NoScrollbar+eqoa.imgui.WindowFlags.NoSavedSettings+eqoa.imgui.WindowFlags.NoInputs
     ui.Begin("eqoa_map_search_layer",nil,flags)
     if font then ui.PushFont(font) end
     ui.SetWindowFontScale(k*12/13) -- the native font's 12 frame pixels, from the 13 pixel face
     local dl=ui.GetWindowDrawList()
-    local v=ImVec2.new
+    local v=eqoa.imgui.vec2
     local c={text=ui.GetColorU32(.91,.91,.91,1),muted=ui.GetColorU32(.6,.6,.6,1),surface=ui.GetColorU32(.067,.067,.067,1),raised=ui.GetColorU32(.102,.102,.102,1),border=ui.GetColorU32(.2,.2,.2,1),red=ui.GetColorU32(.843,.098,.129,1),selected=ui.GetColorU32(.17,.067,.08,1)}
     local function fill(x,y,w,h,color) dl:AddRectFilled(v(x,y),v(x+w,y+h),color) end
     local function text(x,y,value,color,maxw)
@@ -154,7 +160,7 @@ local function draw()
             text(px+13*k,yy,r.name,r.at and c.text or c.muted,pw-26*k);text(px+13*k,yy+13*k,r.detail,c.muted,pw-26*k)
             if r.at then hit(px+6*k,yy-2*k,pw-12*k,27*k,function() s.choose(r) end) end
         end
-        if #s.rows==0 then text(px+13*k,py+108*k,s.build and "Searching..." or s.tab==2 and "No group members" or (#s.catalog==0 and s.tab==1 and "NPC list unavailable: reinstall from the ZIP" or "No matching locations"),c.muted,pw-26*k) end
+        if #s.rows==0 then text(px+13*k,py+108*k,(s.build or s.dirty) and "Searching..." or s.tab==2 and "No group members" or (#s.catalog==0 and s.tab==1 and "NPC list unavailable: reinstall from the ZIP" or "No matching locations"),c.muted,pw-26*k) end
         local foot=py+ph-48*k
         fill(px+8*k,foot-7*k,pw-16*k,1,c.border)
         text(px+10*k,foot-2*k,(s.message and (not s.message_until or s.message_until>s.now) and s.message) or (#s.rows.." matches / Enter guides"),c.muted,pw-20*k)

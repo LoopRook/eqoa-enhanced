@@ -147,6 +147,32 @@ pub fn recolor(m: &mut esf::Model, c: [u8; 3]) {
     }
 }
 
+/// A shield's layer that does not glow, dyed as armour is: its colour times
+/// the dye's (`c / 255` a channel), its alpha kept. A shield is worn as armour
+/// is and a player dyes it at the dyer as armour (petition 3539: an
+/// Ascended lava rock shield dyed 0x242424 stayed its own grey, `tint8`
+/// taking a grey layer only a quarter of the way).
+pub fn shield8(o: [u8; 4], c: [u8; 3]) -> [u8; 4] {
+    let t = |k: usize| byte(o[k] as f32 * c[k] as f32 / 255.0);
+    [t(0), t(1), t(2), o[3]]
+}
+
+/// A held item's model in its hand's colour (`hand`'s slot: 0 main hand, 1
+/// off hand, 2 shield): a weapon `recolor`ed (its glow in the hue, the rest
+/// tinted lightly), a shield dyed through as armour is (`shield8`; its glow
+/// and additive layers in the hue as a weapon's).
+pub fn recolor_hand(m: &mut esf::Model, c: [u8; 3], slot: usize) {
+    if slot != 2 {
+        return recolor(m, c);
+    }
+    for l in m.batches.iter_mut().flat_map(|b| b.layers.iter_mut()) {
+        if l.emissive[..3] != [0, 0, 0] {
+            l.emissive = glow8(l.emissive, c);
+        }
+        l.color = if l.blend == 1 { glow8(l.color, c) } else { shield8(l.color, c) };
+    }
+}
+
 /// An item's particles' billboards in colour `c` (`glow`, alpha kept).
 pub fn recolor_quads(b: &mut render::billboard::Batch, c: [u8; 3]) {
     for q in &mut b.quads {
@@ -730,7 +756,7 @@ fn tip_of(lib: &esf::Library, item: u32) -> Option<[f32; 3]> {
 /// Where along the held item a hand's aura puts its borrowed particles, when
 /// the server names it: the aura's `nodes` byte, which a hand's aura has no
 /// other use for (go-eqoa-server's `/aura ... along=N`, the named looks'
-/// own: the owner, 2026-11-14, "lets move the druid epic aura down zerkziee
+/// own: the owner, 2026-11-14, "lets move the druid epic aura down [a player's]
 /// scimitar down the blade more"), 1-100 the share in percent of the item's
 /// [`reach`] from the hand; 0 (and anything past 100) none, the place the
 /// source's own share gives.
@@ -800,7 +826,7 @@ pub fn lend_hand(lib: &esf::Library, m: &mut esf::Model, a: &net::entity::PieceA
 /// sparkles, 1.25 up a 1.61 staff, at 0.78 of a scimitar's blade, not past
 /// its tip; the place kept when the source has no trail), at the hand for an
 /// item with no trail (a bow, whose grip is its middle: the owner,
-/// 2026-11-14, "zerkziee's bow has the aura too far out and lets put it
+/// 2026-11-14, "[a player]'s bow has the aura too far out and lets put it
 /// where the hand is"; a shield), or, when the aura says
 /// where ([`along`]), that share of the item's reach out from the hand along
 /// the emitter's own line, in the aura's hue
@@ -992,6 +1018,17 @@ pub fn circlet_of(auras: &[net::entity::PieceAura; net::entity::AURAS]) -> Optio
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn shield_dye_goes_through() {
+        // petition 3539: a grey shield layer dyed near black is near black,
+        // and red is red, where a weapon's grey is only tinted a quarter
+        assert_eq!(super::shield8([200, 200, 200, 255], [0x24, 0x24, 0x24]), [28, 28, 28, 255]);
+        assert_eq!(super::shield8([200, 200, 200, 128], [255, 0, 0]), [200, 0, 0, 128]);
+        assert_eq!(super::tint8([200, 200, 200, 255], [0x24, 0x24, 0x24]), [157, 157, 157, 255]);
+        // white is the layer as it is
+        assert_eq!(super::shield8([90, 120, 30, 255], [255; 3]), [90, 120, 30, 255]);
+    }
     use super::*;
 
     const CRIMSON: [u8; 3] = [0xB0, 0x10, 0x2A];
@@ -1466,7 +1503,7 @@ mod tests {
     }
 
     /// The druid staff glow (the Oak Staff of Eilerawdl, 0xCBF4135A) on
-    /// Zerkziee's weapons: its sparkles 1.25 up the 1.61 staff go at that
+    /// A player's weapons: its sparkles 1.25 up the 1.61 staff go at that
     /// share of each held item's reach, inside the Triad Scimitar's (0.999)
     /// and the ranger's axe's (0.625) tips, not past them; its amber
     /// emissive (120, 80, 30) and gold sheen (255, 204, 0) lent. The
@@ -1540,7 +1577,7 @@ mod tests {
 
     /// A bow has no trail and is held at its middle: a hand aura's borrowed
     /// particles sit at the hand (the item's origin, its grip), whatever its
-    /// along (Zerkziee's 45); the control, the scimitar in the same hand,
+    /// along (a player's 45); the control, the scimitar in the same hand,
     /// still at 45% of its reach.
     #[test]
     fn a_bows_aura_at_the_grip() {

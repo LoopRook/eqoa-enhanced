@@ -2,6 +2,8 @@
 // Upstream portions up to 1e23e80 remain MIT (NOTICE).
 //! Enhanced default migration and HUD-number keys in their existing format.
 use super::ClientOptions;
+#[path = "../modhost/saved.rs"]
+mod host;
 const FILE: &str = "enhanced.opt";
 const DEFAULTS_APPLIED: &str = "first_run_defaults_applied=on";
 
@@ -9,6 +11,7 @@ const DEFAULTS_APPLIED: &str = "first_run_defaults_applied=on";
 /// 64/650; explicit 24/100 was saved and must remain explicit until the
 /// marker is written. Later saves use upstream's serializer and defaults.
 pub(super) fn migrate_defaults() -> Option<ClientOptions> {
+    if let Some(c) = host::migrate_defaults() { return Some(c); }
     migrate_configs();
     let marker = super::store::read(FILE).unwrap_or_default();
     let mut marker = String::from_utf8_lossy(&marker).into_owned();
@@ -87,50 +90,56 @@ pub(super) fn migrate_defaults() -> Option<ClientOptions> {
 #[cfg(test)]
 pub(super) fn reset_test_client() {
     super::testing::put(FILE, DEFAULTS_APPLIED.as_bytes());
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        crate::fork_ext::addons::options::reset_in_memory();
-        crate::fork_ext::bindpage::reset_in_memory();
-    }
+    host::reset_test_client();
     // An already-loaded client remains at upstream defaults when this
     // fixture subsequently refuses every read, including the marker.
     if super::store::REFUSE.with(|refuse| refuse.get()) {
         super::set_client(ClientOptions::default());
     }
 }
-pub(super) fn write(_c: &ClientOptions, _text: &mut String) {}
+pub(super) fn write(c: &ClientOptions, text: &mut String) {
+    host::write(c, text);
+}
 
-pub(super) fn parse(_c: &mut ClientOptions, key: &str, value: &str) {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let on = match value {
-            "on" => true,
-            "off" => false,
-            _ => return,
-        };
-        let target = match key {
-            "target_of_target" => Some(("eqoa_target_of_target", "target_of_target")),
-            "mana_bars" => Some(("eqoa_mana_bars", "mana_bars")),
-            "stats_box" => Some(("eqoa_stats_box", "stats_box")),
-            "target_hp_percent" => Some(("eqoa_hud_numbers", "target_hp_percent")),
-            "xp_details" => Some(("eqoa_hud_numbers", "xp_details")),
-            "hud_numbers" => Some(("eqoa_hud_numbers", "hud_numbers")),
-            _ => None,
-        };
-        if let Some((addon, id)) = target {
-            if crate::fork_ext::addons::options::load_persisted_toggle(addon, id).is_none() {
-                crate::fork_ext::addons::options::set_toggle(addon, id, on);
-            }
+/// The legacy keys the Enhanced HUD toggles were saved under: each is now one of the bundled mods' toggles.
+#[cfg(desktop)]
+const TOGGLE_KEYS: &[(&str, &str, &str)] = &[
+    ("target_of_target", "eqoa_target_of_target", "target_of_target"),
+    ("mana_bars", "eqoa_mana_bars", "mana_bars"),
+    ("target_hp_percent", "eqoa_hud_numbers", "target_hp_percent"),
+    ("xp_details", "eqoa_hud_numbers", "xp_details"),
+    ("hud_numbers", "eqoa_hud_numbers", "hud_numbers"),
+];
+
+/// A saved key that stands for one of the mods' toggles: `table` lists the keys the build knows (key, the mod's package,
+/// the toggle's id). An `on` or `off` value becomes that toggle's saved value unless one is already stored for it;
+/// anything else, or a key the table does not list, is left alone.
+#[cfg(desktop)]
+fn toggle_key(table: &[(&str, &str, &str)], key: &str, value: &str) {
+    let on = match value {
+        "on" => true,
+        "off" => false,
+        _ => return,
+    };
+    if let Some((_, addon, id)) = table.iter().find(|(k, _, _)| *k == key) {
+        if crate::modhost::ui::toggles::load_persisted_toggle(addon, id).is_none() {
+            crate::modhost::ui::toggles::set_toggle(addon, id, on);
         }
     }
-    #[cfg(target_arch = "wasm32")]
+}
+
+pub(super) fn parse(c: &mut ClientOptions, key: &str, value: &str) {
+    host::parse(c, key, value);
+    #[cfg(desktop)]
+    toggle_key(TOGGLE_KEYS, key, value);
+    #[cfg(not(desktop))]
     {
         let _ = (key, value);
     }
 }
 
 pub fn migrate_configs() {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(desktop)]
     {
         // 1. Every multibox window's client options file: write legacy keys to
         // mod storage FIRST, then strip them only after the write succeeds.
@@ -156,7 +165,6 @@ pub fn migrate_configs() {
                             Some(("eqoa_target_of_target", "target_of_target", b))
                         }
                         ("mana_bars", Some(b)) => Some(("eqoa_mana_bars", "mana_bars", b)),
-                        ("stats_box", Some(b)) => Some(("eqoa_stats_box", "stats_box", b)),
                         ("target_hp_percent", Some(b)) => {
                             Some(("eqoa_hud_numbers", "target_hp_percent", b))
                         }
@@ -166,13 +174,13 @@ pub fn migrate_configs() {
                     };
                     if let Some((addon, id, b)) = target {
                         if let Some(existing) =
-                            crate::fork_ext::addons::options::load_persisted_toggle(addon, id)
+                            crate::modhost::ui::toggles::load_persisted_toggle(addon, id)
                         {
-                            let _ = crate::fork_ext::addons::options::set_toggle_persisted(
+                            let _ = crate::modhost::ui::toggles::set_toggle_persisted(
                                 addon, id, existing,
                             );
                             stripped_any = true;
-                        } else if crate::fork_ext::addons::options::set_toggle_persisted(
+                        } else if crate::modhost::ui::toggles::set_toggle_persisted(
                             addon, id, b,
                         )
                         .is_ok()
@@ -198,30 +206,8 @@ pub fn migrate_configs() {
             }
         }
 
-        // Mod keys have their own store, so native Controls saves cannot erase them.
-        let had_stats_binding = crate::settings::read_config("keys.opt").is_some_and(|bytes| {
-            String::from_utf8_lossy(&bytes).lines().any(|line| {
-                line.starts_with("key.stats_box=") || line.starts_with("mod.eqoa_stats_box.toggle=")
-            })
-        });
-        if let Err(error) = crate::fork_ext::bindpage::migrate_legacy_keys() {
-            eprintln!("settings: mod key migration: {error}");
-        }
-        // Preserve the legacy migration's immediately available Stats Box binding.
-        if had_stats_binding
-            && crate::settings::read_config("mod-keys.opt").is_some_and(|bytes| {
-                String::from_utf8_lossy(&bytes)
-                    .lines()
-                    .any(|line| line.starts_with("mod.eqoa_stats_box.toggle="))
-            })
-        {
-            crate::fork_ext::bindpage::register(
-                "eqoa_stats_box",
-                "toggle",
-                "b",
-                "Toggle Stats Box",
-            );
-        }
+        // (No Controls row is made here for an old Stats Box key: the mod left the bundle on 2026-11-27, and a saved
+        // `mod.eqoa_stats_box.toggle` line stays in mod-keys.opt unused, holding no key.)
     }
 }
 #[cfg(test)]
@@ -230,11 +216,11 @@ mod tests {
     #[test]
     fn native_save_binds_preserves_rebound_mod_keys_across_file_reload() {
         use super::super::{binds, save_binds, set_binds, testing};
-        use crate::fork_ext::bindpage;
+        use crate::modhost::controls as bindpage;
         testing::reset(false);
         bindpage::reset_in_memory();
         bindpage::register("eqoa_stats_box", "toggle", "b", "Toggle Stats Box");
-        assert!(bindpage::set_key("eqoa_stats_box", "toggle", "f10"));
+        assert!(bindpage::set_key("eqoa_stats_box", "toggle", "f2"));
         bindpage::register("third_party", "open", "8", "Open");
         assert!(bindpage::set_key("third_party", "open", "7"));
         let mut native = binds();
@@ -269,7 +255,7 @@ mod tests {
         bindpage::register("third_party", "open", "8", "Open");
         assert_eq!(
             bindpage::get_key("eqoa_stats_box", "toggle").as_deref(),
-            Some("f10")
+            Some("f2")
         );
         assert_eq!(
             bindpage::get_key("third_party", "open").as_deref(),
@@ -284,7 +270,7 @@ mod tests {
             "the saved key of the other mod works"
         );
         assert_eq!(
-            bindpage::dispatch_keypress("f10"),
+            bindpage::dispatch_keypress("f2"),
             Some(("eqoa_stats_box".into(), "toggle".into()))
         );
         std::fs::remove_dir_all(root).unwrap();
@@ -425,8 +411,9 @@ mod tests {
         super::super::testing::reset(false);
     }
     #[test]
-    fn migration_moves_legacy_options_and_binds_into_mods_and_strips_files() {
+    fn migration_moves_legacy_options_into_mods_strips_client_opt_and_leaves_keys_alone() {
         super::super::testing::reset(false);
+        crate::modhost::controls::reset_in_memory(); // the mod keys in memory are the process's: start from none
         // Stage legacy files: client.opt and keys.opt
         let legacy_client = "lod=on\nbrightness=5\ncamera_distance=11\ntarget_of_target=on\nmana_bars=off\nstats_box=on\ntarget_hp_percent=off\nxp_details=off\nhud_numbers=off\n";
         let legacy_keys = "key.stats_box=j\nkey.attack=q\n";
@@ -456,37 +443,32 @@ mod tests {
 
         // 1. Mod option toggles received the migrated values and persisted under real addon IDs
         assert_eq!(
-            crate::fork_ext::addons::options::get_toggle(
+            crate::modhost::ui::toggles::get_toggle(
                 "eqoa_target_of_target",
                 "target_of_target"
             ),
             Some(true)
         );
         assert_eq!(
-            crate::fork_ext::addons::options::get_toggle("eqoa_mana_bars", "mana_bars"),
+            crate::modhost::ui::toggles::get_toggle("eqoa_mana_bars", "mana_bars"),
+            Some(false)
+        );
+        // an old `stats_box=` line is not migrated: the Stats Box is not shipped any more (2026-11-27)
+        assert_eq!(
+            crate::modhost::ui::toggles::get_toggle("eqoa_stats_box", "stats_box"),
+            None
+        );
+        assert_eq!(
+            crate::modhost::ui::toggles::get_toggle("eqoa_hud_numbers", "target_hp_percent"),
             Some(false)
         );
         assert_eq!(
-            crate::fork_ext::addons::options::get_toggle("eqoa_stats_box", "stats_box"),
-            Some(true)
-        );
-        assert_eq!(
-            crate::fork_ext::addons::options::get_toggle("eqoa_hud_numbers", "target_hp_percent"),
+            crate::modhost::ui::toggles::get_toggle("eqoa_hud_numbers", "xp_details"),
             Some(false)
         );
         assert_eq!(
-            crate::fork_ext::addons::options::get_toggle("eqoa_hud_numbers", "xp_details"),
+            crate::modhost::ui::toggles::get_toggle("eqoa_hud_numbers", "hud_numbers"),
             Some(false)
-        );
-        assert_eq!(
-            crate::fork_ext::addons::options::get_toggle("eqoa_hud_numbers", "hud_numbers"),
-            Some(false)
-        );
-
-        // 2. Mod keybind received the migrated key
-        assert_eq!(
-            crate::fork_ext::bindpage::get_key("eqoa_stats_box", "toggle"),
-            Some("j".to_string())
         );
 
         // 3. client.opt is stripped of legacy keys
@@ -495,7 +477,6 @@ mod tests {
         for gone in [
             "target_of_target",
             "mana_bars",
-            "stats_box",
             "target_hp_percent",
             "xp_details",
             "hud_numbers",
@@ -508,41 +489,28 @@ mod tests {
         assert!(kept_client.contains("lod=on\n"));
         assert!(kept_client.contains("brightness=5\n"));
 
-        // 4. keys.opt keeps native rows; mod-keys.opt owns mod bindings
+        // 4. keys.opt is not touched here: the game's own rows stay, and an older `key.stats_box` line is not moved
         let kept_keys =
             String::from_utf8(super::super::testing::kept("keys.opt").unwrap()).unwrap();
-        assert!(
-            !kept_keys.contains("key.stats_box="),
-            "key.stats_box must be stripped from keys.opt: {kept_keys}"
-        );
-        assert!(
-            String::from_utf8(super::super::testing::kept("mod-keys.opt").unwrap())
-                .unwrap()
-                .contains("mod.eqoa_stats_box.toggle=j"),
-            "mod bind must be present in mod-keys.opt"
-        );
-        assert!(
-            kept_keys.contains("key.attack=q"),
-            "unrelated keys must be preserved: {kept_keys}"
-        );
+        assert!(kept_keys.contains("key.attack=q") && kept_keys.contains("key.stats_box=j"), "{kept_keys}");
 
         // 5. Simulate restart: wipe in-memory state, run second start, and verify mods see persisted values from disk
-        crate::fork_ext::addons::options::reset_in_memory();
-        crate::fork_ext::bindpage::reset_in_memory();
+        crate::modhost::ui::toggles::reset_in_memory();
+        crate::modhost::controls::reset_in_memory();
         migrate_configs();
         assert_eq!(
-            crate::fork_ext::addons::options::register_toggle(
+            crate::modhost::ui::toggles::register_toggle(
                 "eqoa_stats_box",
                 "stats_box",
                 "Stats Box",
                 false
             )
             .0,
-            true,
-            "stats_box persisted true survives restart even when default is false"
+            false,
+            "the old `stats_box=on` line never became a saved option (the Stats Box is not shipped any more)"
         );
         assert_eq!(
-            crate::fork_ext::addons::options::register_toggle(
+            crate::modhost::ui::toggles::register_toggle(
                 "eqoa_target_of_target",
                 "target_of_target",
                 "Target of Target",
@@ -552,7 +520,7 @@ mod tests {
             true
         );
         assert_eq!(
-            crate::fork_ext::addons::options::register_toggle(
+            crate::modhost::ui::toggles::register_toggle(
                 "eqoa_mana_bars",
                 "mana_bars",
                 "Mana Bars",
@@ -562,7 +530,7 @@ mod tests {
             false
         );
         assert_eq!(
-            crate::fork_ext::addons::options::register_toggle(
+            crate::modhost::ui::toggles::register_toggle(
                 "eqoa_hud_numbers",
                 "hud_numbers",
                 "HUD Numbers",
@@ -572,7 +540,7 @@ mod tests {
             false
         );
         assert_eq!(
-            crate::fork_ext::addons::options::register_toggle(
+            crate::modhost::ui::toggles::register_toggle(
                 "eqoa_hud_numbers",
                 "target_hp_percent",
                 "Target HP %",
@@ -582,7 +550,7 @@ mod tests {
             false
         );
         assert_eq!(
-            crate::fork_ext::addons::options::register_toggle(
+            crate::modhost::ui::toggles::register_toggle(
                 "eqoa_hud_numbers",
                 "xp_details",
                 "XP Details",
@@ -591,28 +559,28 @@ mod tests {
             .0,
             false
         );
-        crate::fork_ext::bindpage::register("eqoa_stats_box", "toggle", "b", "Toggle Stats Box");
+        crate::modhost::controls::register("eqoa_stats_box", "toggle", "b", "Toggle Stats Box");
         assert_eq!(
-            crate::fork_ext::bindpage::get_key("eqoa_stats_box", "toggle"),
-            Some("j".to_string()),
-            "rebound key survives restart"
+            crate::modhost::controls::get_key("eqoa_stats_box", "toggle"),
+            Some("b".to_string()),
+            "an older `key.stats_box=j` line is not moved into the mod's key: the mod's default stays"
         );
 
         // 6. Explicit user choice subsequently made must be preserved across another run, even if legacy keys reappear
-        crate::fork_ext::addons::options::set_toggle(
+        crate::modhost::ui::toggles::set_toggle(
             "eqoa_target_of_target",
             "target_of_target",
             false,
         );
-        crate::fork_ext::bindpage::set_key("eqoa_stats_box", "toggle", "f10");
+        crate::modhost::controls::set_key("eqoa_stats_box", "toggle", "f2");
         super::super::testing::put("client.opt", b"target_of_target=on\n");
         super::super::testing::put(
             "keys.opt",
-            b"mod.eqoa_stats_box.toggle=f10\nkey.stats_box=j\n",
+            b"mod.eqoa_stats_box.toggle=f2\nkey.stats_box=j\n",
         );
         migrate_configs();
         assert_eq!(
-            crate::fork_ext::addons::options::get_toggle(
+            crate::modhost::ui::toggles::get_toggle(
                 "eqoa_target_of_target",
                 "target_of_target"
             ),
@@ -620,8 +588,8 @@ mod tests {
             "explicit mod option choice kept"
         );
         assert_eq!(
-            crate::fork_ext::bindpage::get_key("eqoa_stats_box", "toggle"),
-            Some("f10".to_string()),
+            crate::modhost::controls::get_key("eqoa_stats_box", "toggle"),
+            Some("f2".to_string()),
             "explicit mod bind choice kept"
         );
 
@@ -641,7 +609,9 @@ mod tests {
 
     #[test]
     fn hud_migration_rejects_invalid_values_and_reloads_secondary_windows_in_real_lua() {
-        use crate::fork_ext::addons::{discovery, host::Host, options};
+        use crate::modhost::vm::discovery;
+        use crate::modhost::vm::host::Host;
+        use crate::modhost::ui::toggles as options;
         let root = std::env::temp_dir().join(format!(
             "eqoa-r3-migrate-{}-{}",
             std::process::id(),
@@ -653,7 +623,6 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let scripts = root.join("scripts");
         let ids = [
-            "eqoa_stats_box",
             "eqoa_target_of_target",
             "eqoa_mana_bars",
             "eqoa_hud_numbers",
@@ -669,14 +638,13 @@ mod tests {
             }
         }
         let mods = discovery::discover(&scripts).addons;
-        assert_eq!(mods.len(), 4);
-        let check_lua = |migrated: bool, stats: bool| {
+        assert_eq!(mods.len(), 3, "the bundled HUD mods (the Stats Box left the bundle on 2026-11-27)");
+        let check_lua = |migrated: bool| {
             options::reset_in_memory();
             for addon in &mods {
                 let host = Host::for_addon(addon).unwrap();
                 host.run_addon(addon).unwrap();
                 let assertion = match addon.id.as_str() {
-                    "eqoa_stats_box" => format!("assert(eqoa.options.get('stats_box')=={stats})"),
                     "eqoa_target_of_target" => {
                         format!("assert(eqoa.options.get('target_of_target')=={migrated})")
                     }
@@ -707,21 +675,20 @@ mod tests {
                     super::super::testing::kept("client.opt").unwrap(),
                     bad.as_bytes()
                 );
-                check_lua(false, false);
+                check_lua(false);
             }
             let file = super::super::own_file("client", place);
             super::super::testing::put(&file, b"brightness=9\nstats_box=on\ntarget_of_target=on\nmana_bars=off\nhud_numbers=off\nxp_details=off\ntarget_hp_percent=off\n");
             migrate_configs();
             assert_eq!(
                 super::super::testing::kept(&file).unwrap(),
-                b"brightness=9\n"
+                b"brightness=9\nstats_box=on\n",
+                "the bundled mods' old lines are stripped; the retired Stats Box's line is left alone (nothing reads it)"
             );
-            check_lua(true, true);
-            // Real mod storage wins over old settings reappearing on another start.
-            options::set_toggle("eqoa_stats_box", "stats_box", false);
+            check_lua(true);
             super::super::testing::put(&file, b"stats_box=on\n");
             migrate_configs();
-            check_lua(true, false);
+            check_lua(true);
             let before = super::super::testing::kept(&file);
             migrate_configs();
             assert_eq!(super::super::testing::kept(&file), before);

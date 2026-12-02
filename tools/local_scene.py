@@ -176,9 +176,9 @@ def prepare_profile(config, host, scene, auto_loot=False):
         files.mkdir(parents=True)
         auto = f"auto:{CHARACTER}=non_junk\n" if auto_loot else ""
         (files / "junk.cfg").write_text(f"grey=0\n{auto}{JUNK_ID}\n", encoding="utf-8")
-    write_json(profiles / "Default.json", {"schemaVersion": 1, "enabled": enabled, "addons": {}, "layout": ""})
+    write_json(profiles / "Default.json", {"schema_version": 1, "enabled": enabled, "addons": {}, "layout": ""})
     write_json(profiles / "characters.json", {
-        "schemaVersion": 1, "characters": {host: {CHARACTER.lower(): "Default"}}, "classes": {},
+        "schema_version": 1, "characters": {host: {CHARACTER.lower(): "Default"}}, "classes": {},
     })
 
 
@@ -233,7 +233,7 @@ def client_environment(run_dir, runtime_dir, iso, password, scene, r65):
         env.update(
             EQOA_MOD_KEYS="b@11500;b@32000" if r65 else "b@11500;g@13000",
             EQOA_MOUSE=clicks,
-            EQOA_SCENE_BAG_LOG="1",
+            EQOA_SCENE_LOG="1",
             EQOA_SHOTS="17000=corpse.png,30000=scene.png",
             EQOA_QUIT="35" if r65 else "32",
         )

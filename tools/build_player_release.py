@@ -29,46 +29,15 @@ DOWNLOAD_BASES = {"enhanced": DOWNLOAD_BASE, "enhanced-dev": DEV_DOWNLOAD_BASE}
 UPDATER_ASSET = "eqoa-enhanced-windows-x86_64.exe"
 VERSION_PATTERN = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", re.ASCII)
 BUNDLED_MOD_FILES = (
-    "arpg_ui/README.md",
-    "arpg_ui/arpg_ui.lua",
-    "arpg_ui/resources/52x52 SpellSlotBorder.png",
-    "arpg_ui/resources/64x64 BagSlotBorder.png",
-    "arpg_ui/resources/BlankSlot.png",
-    "arpg_ui/resources/DarkOrbBorder.png",
-    "arpg_ui/resources/Divider.png",
-    "arpg_ui/resources/HealthPanel.png",
-    "arpg_ui/resources/NamePanel.png",
-    "arpg_ui/resources/TooltipBackground.png",
-    "arpg_ui/resources/itsmars_exp_back.png",
-    "arpg_ui/resources/itsmars_exp_fill.png",
-    "arpg_ui/resources/itsmars_exp_highlight.png",
-    "arpg_ui/resources/itsmars_exp_shadow.png",
-    "arpg_ui/resources/itsmars_orb_back1.png",
-    "arpg_ui/resources/itsmars_orb_back2.png",
-    "arpg_ui/resources/itsmars_orb_border.png",
-    "arpg_ui/resources/itsmars_orb_fill.png",
-    "arpg_ui/resources/itsmars_orb_highlight.png",
-    "arpg_ui/resources/itsmars_orb_shadow.png",
-    "arpg_ui/resources/itsmars_scroll_fill.png",
-    "arpg_ui/resources/itsmars_scroll_lip.png",
-    "avoids_modern_ui/README.md",
-    "avoids_modern_ui/avoids_modern_ui.lua",
-    "avoids_modern_ui/modules/avoids_ability_bar.lua",
-    "avoids_modern_ui/modules/avoids_chat_log.lua",
-    "avoids_modern_ui/modules/avoids_common.lua",
-    "avoids_modern_ui/modules/avoids_effects.lua",
-    "avoids_modern_ui/modules/avoids_exp_bars.lua",
-    "avoids_modern_ui/modules/avoids_group_frames.lua",
-    "avoids_modern_ui/modules/avoids_health_bar.lua",
-    "avoids_modern_ui/modules/avoids_mana_bar.lua",
-    "avoids_modern_ui/modules/avoids_persist.lua",
-    "avoids_modern_ui/modules/avoids_pet_frame.lua",
-    "avoids_modern_ui/modules/avoids_quest_log.lua",
-    "avoids_modern_ui/modules/avoids_target_level.lua",
     "eqoa_bag_viewer/main.lua",
     "eqoa_bag_viewer/mod.json",
+    "eqoa_bag_viewer/modules/auction_list.lua",
     "eqoa_bag_viewer/modules/bags.lua",
     "eqoa_bag_viewer/README.md",
+    "eqoa_bag_viewer/modules/helpers.lua",
+    "eqoa_bag_viewer/modules/multi.lua",
+    "eqoa_bag_viewer/modules/repair.lua",
+    "eqoa_bag_viewer/modules/trade.lua",
     "eqoa_creature_journal/main.lua",
     "eqoa_creature_journal/mod.json",
     "eqoa_creature_journal/README.md",
@@ -95,36 +64,68 @@ BUNDLED_MOD_FILES = (
     "eqoa_mana_bars/README.md",
     "eqoa_mana_bars/main.lua",
     "eqoa_mana_bars/mod.json",
-    "eqoa_stats_box/README.md",
-    "eqoa_stats_box/main.lua",
-    "eqoa_stats_box/mod.json",
     "eqoa_target_of_target/README.md",
     "eqoa_target_of_target/main.lua",
     "eqoa_target_of_target/mod.json",
-    "resources/fonts/Cinzel/OFL.txt",
-    "resources/fonts/Cinzel/static/Cinzel-Regular.ttf",
-    "resources/fonts/Libre_Baskerville/OFL.txt",
-    "resources/fonts/Libre_Baskerville/static/LibreBaskerville-Regular.ttf",
-    "resources/fonts/Merriweather_Sans/OFL.txt",
-    "resources/fonts/Merriweather_Sans/static/MerriweatherSans-Regular.ttf",
-    "resources/gear-icon.png",
-    "wereoxxs_ui/README.md",
-    "wereoxxs_ui/modules/ability_bars.lua",
-    "wereoxxs_ui/modules/casting_bar.lua",
-    "wereoxxs_ui/modules/chat_window.lua",
-    "wereoxxs_ui/modules/class_art.lua",
-    "wereoxxs_ui/modules/class_icon.lua",
-    "wereoxxs_ui/modules/damage_meter.lua",
-    "wereoxxs_ui/modules/meter.lua",
-    "wereoxxs_ui/modules/paint.lua",
-    "wereoxxs_ui/modules/party_frames.lua",
-    "wereoxxs_ui/modules/solo_meter.lua",
-    "wereoxxs_ui/modules/tape_compass.lua",
-    "wereoxxs_ui/wereoxxs_ui.lua",
+    "eqoa_frames/README.md",
+    "eqoa_frames/main.lua",
+    "eqoa_frames/mod.json",
+    "eqoa_crafting/README.md",
+    "eqoa_crafting/main.lua",
+    "eqoa_crafting/mod.json",
+    "eqoa_quest_journal/README.md",
+    "eqoa_quest_journal/main.lua",
+    "eqoa_quest_journal/mod.json",
+    "eqoa_quest_journal/modules/wrap.lua",
+    "eqoa_spellbook/README.md",
+    "eqoa_spellbook/main.lua",
+    "eqoa_spellbook/mod.json",
+    "eqoa_target_frame_demo/README.md",
+    "eqoa_target_frame_demo/main.lua",
+    "eqoa_target_frame_demo/mod.json",
+    "eqoa_chat/README.md",
+    "eqoa_chat/main.lua",
+    "eqoa_chat/mod.json",
+    "eqoa_mail/README.md",
+    "eqoa_mail/main.lua",
+    "eqoa_mail/mod.json",
+    "eqoa_auction/README.md",
+    "eqoa_auction/main.lua",
+    "eqoa_auction/mod.json",
+    "eqoa_start_menu/README.md",
+    "eqoa_start_menu/main.lua",
+    "eqoa_start_menu/mod.json",
+    "eqoa_social/README.md",
+    "eqoa_social/main.lua",
+    "eqoa_social/mod.json",
+    "eqoa_dialogs/README.md",
+    "eqoa_dialogs/main.lua",
+    "eqoa_dialogs/mod.json",
+    "eqoa_dialogs/modules/match.lua",
+    "eqoa_character/README.md",
+    "eqoa_character/main.lua",
+    "eqoa_character/mod.json",
+    "eqoa_character/modules/character.lua",
+    "eqoa_nameplates/README.md",
+    "eqoa_nameplates/main.lua",
+    "eqoa_nameplates/mod.json",
+    "eqoa_world_map/README.md",
+    "eqoa_world_map/main.lua",
+    "eqoa_world_map/mod.json",
+    "eqoa_world_map/resources/OFL.txt",
+    "eqoa_world_map/resources/SpaceMono-Regular.ttf",
+    "eqoa_trade/README.md",
+    "eqoa_trade/main.lua",
+    "eqoa_trade/mod.json",
+    "eqoa_trade/modules/tradeui.lua",
 )
 # The player's program: "EQOA Enhanced.exe" for Stable, "EQOA Enhanced -
 # Nightly.exe" for Nightly. The updater replaces whichever file is running.
 EXE_NAMES = {"enhanced": "EQOA Enhanced.exe", "enhanced-dev": "EQOA Enhanced - Nightly.exe"}
+# Start-with-the-performance-log launcher: tracked here, copied into the ZIP unless
+# build_release(perf_launcher=False) / --no-perf-launcher. Verification accepts both.
+RELEASE_FILES = Path(__file__).resolve().parent / "release-files"
+PERF_LAUNCHER = "Start EQOA (performance log).bat"
 SHARED_ZIP_MEMBERS = frozenset({
     "map-entities.json", "LICENSE", "NOTICE", "FrontiersForge-MIT.txt",
     "SpaceMono-OFL.txt", "Native-Addon-Runtime-NOTICES.txt", "README.txt",
@@ -145,8 +146,9 @@ def exe_name(channel="enhanced"):
     return EXE_NAMES[channel]
 
 
-def zip_members(channel="enhanced"):
-    return SHARED_ZIP_MEMBERS | {exe_name(channel)}
+def zip_members(channel="enhanced", perf_launcher=True):
+    members = SHARED_ZIP_MEMBERS | {exe_name(channel)}
+    return members | {PERF_LAUNCHER} if perf_launcher else members
 
 
 EXPECTED_ZIP_MEMBERS = zip_members()
@@ -308,7 +310,7 @@ def validate_executable(data, commit, base=DOWNLOAD_BASE):
 
 
 def build_release(*, root, executable, output, catalog=None, commit=None, version=None,
-                  channel="enhanced"):
+                  channel="enhanced", perf_launcher=True):
     root = Path(root).resolve()
     executable = Path(executable).resolve()
     output = Path(output).resolve()
@@ -360,6 +362,8 @@ def build_release(*, root, executable, output, catalog=None, commit=None, versio
     payload["README.txt"] = (payload["README.txt"].replace(b"{version}", label.encode("ascii"))
                              .replace(b"{exe}", program.encode("ascii")))
     payload["mods/README.txt"] = mods_readme.read_bytes()
+    if perf_launcher:
+        payload[PERF_LAUNCHER] = (RELEASE_FILES / PERF_LAUNCHER).read_bytes()
     for rel_path, expected_hash in expected_mod_hashes.items():
         file_path = bundled_dir / rel_path
         if not file_path.is_file():
@@ -480,7 +484,8 @@ def verify_release(output, channel="enhanced"):
     if update != expected_update:
         raise ValueError("Update manifest is not in canonical format")
     with zipfile.ZipFile(output / player_zip) as archive:
-        members = zip_members(channel)
+        # The performance launcher is optional, but when present it must be the tracked file.
+        members = zip_members(channel, PERF_LAUNCHER in archive.namelist())
         if len(archive.infolist()) != len(members) or set(archive.namelist()) != members:
             raise ValueError("Player ZIP member allowlist mismatch")
         if any(info.is_dir() or (info.external_attr >> 16) & 0o170000 == 0o120000 for info in archive.infolist()):
@@ -498,6 +503,8 @@ def verify_release(output, channel="enhanced"):
         raise ValueError("Release manifest provenance or version mismatch")
     if manifest.get("catalog") != {"revision": CATALOG_REVISION, "url": CATALOG_URL, "sha256": CATALOG_SHA256}:
         raise ValueError("Release manifest catalog provenance mismatch")
+    if PERF_LAUNCHER in payload and payload[PERF_LAUNCHER] != (RELEASE_FILES / PERF_LAUNCHER).read_bytes():
+        raise ValueError("Player ZIP performance launcher does not match the tracked file")
     file_hashes = {name: sha256(data) for name, data in payload.items() if name != "release-manifest.json"}
     if manifest.get("files") != file_hashes:
         raise ValueError("Release manifest file hashes mismatch")
@@ -518,6 +525,8 @@ def main():
     parser.add_argument("--version", help="optional version assertion; must match VERSION")
     parser.add_argument("--channel", choices=sorted(DOWNLOAD_BASES), default="enhanced",
                         help="updater channel compiled into the executable (default: enhanced)")
+    parser.add_argument("--no-perf-launcher", dest="perf_launcher", action="store_false",
+                        help=f"leave '{PERF_LAUNCHER}' out of the player ZIP (included by default)")
     args = parser.parse_args()
     try:
         archive = build_release(**vars(args))

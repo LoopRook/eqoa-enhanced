@@ -458,7 +458,8 @@ zero-conflict dry run and final post-commit release/package receipts.
 
 Merge 0d548415 plus follow-up 5dc2d440. Eight hand conflicts (hud, map/mini, options, play,
 settings, update, net session, .gitattributes), resolved by the Opus lead keeping upstream's code:
-upstream's Extended became five groups and the fork's Enhanced page joins the UI group
+upstream's Extended became five groups and the fork's Enhanced page joined the UI group (since sync 2026-11-26,
+when upstream's UI menu filled to 15, it is in the Other group: Options > Extended > Other > Enhanced)
 (`fork_options::pages()` feeds upstream's group lookups); upstream's new Power Bars (others' power,
 on by default, group and pet bars) replace the fork's duplicate request, and the Mana Bars mod
 keeps only the target's bar (plan decision of 2026-11-10); upstream's stacked spell bars and buff
@@ -480,3 +481,65 @@ increase is options.rs, measured at +20/-12.
 
 See [the sync report](plans/sync-2026-11-18-report.md) for the resolutions,
 upstream instructions, Round 6.5 interactions, validation, and play-test list.
+
+## Sync 2026-11-21 (29 commits, 35e2a43b..2d4c8449)
+
+Merged from sync/2026-11-21 (head 3c9c7f39). Five files needed hand
+resolution: .gitignore, hud.rs, play.rs, pregame/station/api.rs and
+viewer.rs. Upstream's crash upload is blocked in this fork through
+fork_ext/report_no_upload.rs (reports stay local). Hydrogen review:
+accept with fixes; the one MEDIUM was fixed in 3c9c7f39 (Utility Bars
+clicks gated on hud_menu_visible). U is now Quest Helper upstream, so
+mod-key tests use 9.
+
+## Sync 2026-11-25 (88 commits, 51c7635e..8ad5caa9)
+
+Merge 76116866 on sync/2026-11-25, follow-up 1ddbc1e6, then the review fixes (bdcd78ee onward). Upstream
+reworked the HUD and input: separate PC and Controller interfaces, four PC spell bars, the adjustable HUD
+(/hud and a HUD Scale), chat tabs and detached panes, the Stat Window (F4), the Focus window and Settings
+(F10). Seven files needed hand resolution (19 hunks): hudlayout.rs, main.rs, options.rs, play.rs,
+spellbook.rs, ui.rs, viewer.rs; no upstream line was deleted or rewritten.
+
+Re-anchored: upstream's new `category(i)` in options.rs reads `fork_options::pages()[i]` (hook count 6 to 5,
+so the Enhanced page past `CATEGORIES.len()` cannot panic); the play.rs click gates now sit on upstream's
+`local(Piece::X)` conditions. `fork_ext::piece_hidden` maps the new pieces (Chat1-3 hide with chat,
+EquipmentBar with the utility bars; Settings, TargetInfo, RaidPrompts, Stats and Focus have no mod flag).
+The three new click checks (all vanilla-neutral: true with no mod hiding anything): the PC stacked-bar slot
+click and the PC Equipment Bar click in play.rs, and the PC gem press in viewer.rs, each gated on the same
+visibility question as the piece's drawing.
+
+Independent review: 3 HIGH, 3 MEDIUM, 3 LOW, all fixed or listed in the fixes report. In short: a
+hidden stock chat and its panes took no click, wheel or inline typing; `modhost/controls.rs` uses the
+interface's own keyboard profile; HUD Scale reaches `eqoa.hud.layout()` and the round minimap; a held loot-roll
+strip takes no wheel; touch long-presses honour mod-hidden effects and bars. Owner decisions of 2026-11-25:
+Mods & Addons is Shift+F10 (F10 is Settings; a saved F10 moves once), Map Search's Clear map guide has no
+default key (F4 is the Stat Window; a saved F4 is dropped once), and the hidden stock chat's scroll key is let
+go by upstream's `set_scroll(0)` (the test asserts what is still the fork's promise).
+
+Budget changes (reasons in docs/fork-footprint.json): play.rs +95/-51 to +99/-51, raidplay.rs +5 to +7,
+`reviewed_base` 51c7635e to 8ad5caa9. Every other budget is unchanged. Tests (`tools/sync_upstream.py
+--continue --tests-only`, one thread, the owner's disc linked): client 3629 passed / 0 failed / 39 ignored, net
+152 passed, 54 SKIP lines (no decomp or oracle here; upstream's manual GPU tests are ignored); Python tools 235
+passed. The first run had one failure, the HUD Numbers mod reading a null `frame_x` (a window of zero size made
+the scaled rectangle NaN), fixed before the final run. Nothing was played in either interface.
+
+## Sync 2026-11-27 (38 commits, 706ddcc9..354ce978)
+
+Merge 03a5041d on sync/2026-11-27, follow-up 98da7138. Upstream added damage taken, every merc's row and DPS
+Meter Lines to the DPS meter, mouse buttons and the wheel in Key Bindings, a Field of View slider, Foliage
+Distance, Feet on Slopes, creature levels on the map's camps, Mouseover Casting for friends' utility spells,
+merc trade, and Heroic Nagafen's cinder pools. One hunk needed a hand: play.rs at `Event::Disconnected`, where
+upstream's `self.cinder_pool = None;` and the fork's `self.forge_health.reset();` were added at the same line;
+both are kept, upstream's line unchanged. The script merged one `Play { ... }` literal field by field. Upstream's
+CLAUDE.md did not change.
+
+Follow-up: `modhost/play/hud_pieces_tests.rs` built upstream's `dpsmeter::Shown` field by field at two places and did not
+compile against its new fourth rate and `most_rows`; the two fixtures now take the meter's defaults for the fields
+they do not set (tests only).
+
+Review: the hand-resolved hunk is two adjacent one-line additions; the lead read it and no separate reviewer was
+used. No budget changed; `reviewed_base` 706ddcc9 to 354ce978. Tests (`tools/sync_upstream.py --continue
+--tests-only`, one thread, the owner's disc linked): client and net 4194 passed / 0 failed / 47 ignored, 55 SKIP
+lines (no client.bin, 2002 disc, live S2, captures or symlink privilege here; no decomp or oracle); Python tools
+310 passed. An earlier run without the disc link had four failures, all upstream tests that open `run/eqoa.iso`
+directly: link the disc in the sync worktree before the first run. Nothing was played.

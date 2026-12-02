@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "api": "eqoa/1",
+  "id": "eqoa_quest_journal",
+  "name": "EQOA Quest Journal",
+  "entry": "main.lua",
+  "enabled": false,
+  "provides": [
+    "Quest Journal window (Shift+J)"
+  ],
+  "capabilities": [
+    "eqoa.quests.list",
+    "eqoa.quests.goals",
+    "eqoa.actions.drop_quest",
+    "eqoa.windows.session",
+    "eqoa.log.write",
+    "eqoa.hud.frame",
+    "eqoa.input.bind",
+    "eqoa.input.claim",
+    "eqoa.input.pointer",
+    "eqoa.input.claim_pointer",
+    "eqoa.events.on",
+    "eqoa.imgui"
+  ],
+  "commands": [
+    "open"
+  ]
+}

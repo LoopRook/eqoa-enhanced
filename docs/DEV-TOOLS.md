@@ -11,6 +11,7 @@ eqoa.exe mod-api
 eqoa.exe mod-api --format json
 eqoa.exe mod-api --format md --out docs/modding/SUPPORT-TABLE.md
 eqoa.exe mod-api --format json --out docs/modding/eqoa-1-surface.json
+eqoa.exe mod-api --build-names --format json
 ```
 
 Markdown is the default. **Use `--out <file>` for reliable exports**; it writes
@@ -25,13 +26,18 @@ If no adapter or device can be acquired, the command exits 1 without writing a
 reference. GPU-dependent reference tests instead print a `SKIP` line and return,
 following the repository's GPU-test convention; other install errors still fail.
 
-Generate both committed files with a Windows release build, the published
-platform; sound capabilities differ elsewhere. Build provenance uses the compiled
-client version and `EQOA_BUILD_COMMIT` stamp (or explicitly says it is unstamped),
-the platform, and the UTC generation date. After changing the API, rebuild the
+The default print lists the names the host registers, the same for every build of
+the client. A build that adds API names of its own (the `extra_api` slot of
+`build_slots.rs`) has them left out of it; `--build-names` prints those, and only
+those (empty for a build that adds none). Generate both committed files with a
+Windows release build, the published platform; sound capabilities differ
+elsewhere. A file written with `--out` names no build: its header is the API, its
+revision, the platform and the UTC generation date, so the same table is the same
+bytes whichever build wrote it. Printed to a terminal it also names the compiled
+client version and the `EQOA_BUILD_COMMIT` stamp (or says it is unstamped). After changing the API, rebuild the
 client, rerun both `--out` commands above, and commit both files.
 
-`round7b_support_table_matches_the_running_client` regenerates the reference
+`support_table_matches_the_running_client` regenerates the reference
 through the same installers and compares every capability and the Markdown
 layout. It retains the committed generation metadata during comparison: another
 date or build stamp alone does not change the API. The Windows snapshot is not
@@ -52,8 +58,8 @@ python tools/run_gates.py [options]
 ### Steps
 
 1. `round`: `cargo test --locked -p eqoa --bin eqoa -- <filters> --test-threads=1 --nocapture` (filters from `--filter`; step skipped when no filter is provided).
-2. `addons`: `cargo test --locked -p eqoa --bin eqoa fork_ext::addons:: -- --test-threads=1 --nocapture`.
-3. `full`: `cargo test --locked -p eqoa --bin eqoa -- --test-threads=1 --nocapture --skip round4_ --skip frame_time --skip benchmark --skip scrollback_10000 --skip measure` (extended via `--extra-skip`).
+2. `addons`: `cargo test --locked -p eqoa --bin eqoa modhost:: -- --test-threads=1 --nocapture`.
+3. `full`: `cargo test --locked -p eqoa --bin eqoa -- --test-threads=1 --nocapture --skip <each heavy host test, `HEAVY_HOST_TESTS` in `tools/run_gates.py`> --skip frame_time --skip benchmark --skip scrollback_10000 --skip measure` (extended via `--extra-skip`).
 4. `wasm`: `cargo check --locked -p eqoa --target wasm32-unknown-unknown`.
 5. `footprint`: `python tools/check_fork_footprint.py --base <reviewed_base>`.
 6. `paths`: `python -X utf8 tools/check_no_local_paths.py`.
@@ -110,7 +116,7 @@ The cost: the first cargo step after another worktree built recompiles the works
 
 `docs/modding/eqoa-1-frozen.json` lists every `supported` path (names only). It is separate from the regenerated `eqoa-1-surface.json`, so regenerating the reference never
 moves it. Test `eqoa1_frozen_surface_only_grows` (needs a graphics adapter, like
-`round7b_support_table_matches_the_running_client`; it prints a SKIP only where that one does) fails when a
+`support_table_matches_the_running_client`; it prints a SKIP only where that one does) fails when a
 recorded path is removed or drops below `supported`; additions pass (a frozen leaf may gain children). The
 failure names the path with its before and after status.
 
@@ -120,9 +126,9 @@ no longer emitted; a changed argument or return shape; names whose status comes 
 registration (the Forge and UiForge layers, `ImGui.*`/`eqoa.imgui.*`, `bit.*`, and the hand check in
 `annotate_host` in `native.rs`; round 7 H handles status-follows-registration). The freeze rests on three
 things: this guard for names; the round 7C tests for fields and events
-(`round7c_play_records_match_declared_fields`, `round7c_supported_event_inventory_has_fixture_coverage`,
-`round7c_host_service_events_reach_lua_from_their_producers`, `round7c_world_events_come_from_play_changes`,
-`round7c_item_records_and_window_events_use_projected_native_state`); and the spec plus reviews for shapes and
+(`play_records_match_declared_fields`, `supported_event_inventory_has_fixture_coverage`,
+`host_service_events_reach_lua_from_their_producers`, `world_events_come_from_play_changes`,
+`item_records_and_window_events_use_projected_native_state`); and the spec plus reviews for shapes and
 meanings.
 
 When the surface grows, regenerate `eqoa-1-surface.json` (above), then add the new names:
@@ -256,11 +262,72 @@ for the open request, hidden loot window, and hidden session close. The round 6.
 must also include the scripted addon input changes. `--exe <path>` selects a specific
 build if the executable in the shared Cargo directory is from another branch.
 
+### Owner-test scene suite (`tools/scene_suite.py`)
+
+One command runs the owner's hand tests as scripted scenes against the local server and prints PASS, FAIL or SKIP
+for each, with the screenshot paths:
+
+```powershell
+python -B tools/scene_suite.py                      # builds this tree's release client under the cargo lock, runs all scenes
+python -B tools/scene_suite.py --exe <release exe>  # use an existing build (no cargo lock)
+python -B tools/scene_suite.py --only 1,5           # chosen scenes (5 = 5a and 5b)
+python -B tools/scene_suite.py --control            # negative controls: each scene run with its behaviour removed
+```
+
+It reuses `local_scene.py` (the server copy, the `lsgm` account, `EQOA_MOUSE`, `EQOA_MOD_KEYS`, `EQOA_SHOTS`): one server
+for the whole suite, one client launch per scene, a fresh scratch profile per launch with only that scene's mods on.
+A run folder `suite-<stamp>` under the local server's `runs/` holds, per scene, `client.log`, the screenshots and the
+mods folder; `summary.txt` sits beside them. Nothing is written inside the repository. It needs Pillow for the
+screenshot checks (without it those checks FAIL with that reason, never pass silently).
+
+| Scene | What it proves |
+|---|---|
+| 1 | Hail Commander Nothard (the `Q` key on the target) with the Dialog Window mod on: the dialog is the mod's, Enter presses Done and the server's next dialog follows, the reply is answered, no chat line is left open, then Enter opens chat and typed text reaches the server (`Lsgm shouts: hello there`). |
+| 2 | Start Menu mod: opens every top-level entry of this server's menu (TEST, Community, Character, Inventory, Ability, Auction, Pet, Quest, Support, Options; Quit is left out), one screenshot each (something opened), Escape back (the centre of the screen is the plain world again), then `B` still opens the Bag Viewer (the player can go on). |
+| 3 | Chat mod: Enter, type, send (`Lsgm: hello chat`); `/g ` then type (the server answers `You are not in a group.`); Shift+T then type is a tell (`You told Lsgm`, `Lsgm tells you`). |
+| 4 | Bag Viewer opened over Character: a click on a spot both windows cover opens the item menu of the front window only; Character is still on its Summary tab afterwards. |
+| 5a | Bag Viewer: Ctrl+click three items, right-click, Sell (3) with the Yes, at the merchant 1.5 units from the start spot: `Sold 3 of 3`, the hidden merchant session opens and closes, the database keeps 1 of the 4 items. |
+| 5b | The same three items, Destroy... then Right and Enter (Yes) on the game's question: `Destroyed 3 of 3`, 1 item left in the database. |
+| 6 | Six drags of the chat window by its grip (`press l`, `move`, `release l`): no `stall:` line in the client log, and the window really moved. |
+| 7 | 60 s at the start spot with `EQOA_PERF=1` (Chat, Bag Viewer, Start Menu and Dialog Window on): median fps, cpu ms/frame and hud ms of the 5 s windows (the first, which includes loading, is dropped) are appended to `scene-suite-history.json` beside the local server folder (`--history <file>` to move it, `--no-history` to skip) with the build name (git commit, a `+local` mark when the tree has uncommitted changes, and the exe's hash). Each run prints the change against the previous recorded run. Compare runs only on a quiet PC: other builds share the CPU. |
+| 8a-8d | Quest hand-in with the Dialog Window mod. The runner writes a fixture quest into the disposable database only: "Bracer Test" from Commander Nothard, one give step that takes a militia bracer (`#giveitem 8570`). 8a: with the bracer held the server asks, the option has the green frame and **Hand in** button, a click sends it, the server log says `Quests: Lsgm finished "Bracer Test"` and the bracer is gone from the database. 8b: without the bracer the server says only his words (no question, no button, quest not finished). 8c: with **Speed through hand-ins** on and a "?" step mark on Commander Nothard, the mod steps through the talk by itself (Done, and the one real answer; a Goodbye beside it does not count). 8d: two real answers: it stops there and marks the choice, nothing sent. (Scenes 8c/8d were changed to the new switch on 2026-11-27 and not run: they need the live server.) |
+| 9 | The local server is stopped and started again 4 s later under a client in the world: the client logs `play: disconnected (reason 10)` (after the player says something unanswered) and ends cleanly. Re-entering the world in the same run is SKIP: the scripted client has no reconnect path. |
+| 11a-11b | The Stats Box left the bundle (2026-11-27). 11a: the owner's old install (his twenty mods, PC interface at HUD scale 85, the Stats Box's folder as the 4936f2c0 build installed it and recorded in `bundled.json`, the mod still on in his profile, his old F1 line): the client takes the unchanged folder out at start, nothing of the mod loads, F4 shows the game's own Stat Window and F4 hides it, F1 does nothing. 11b: a fresh install with the Stat Window on at load: up, F4 hides it, F4 shows it. In every screenshot, loading ones too, no Stats Box panel. Control (`--control`, 11a): the folder with a line the player added is kept, loads and holds the game's window, so the checks fail. `Scene.files` writes option files into the scratch config, `Scene.leftovers` an older client's install of a mod. |
+
+Each scene checks log lines (the client's `chat:`, `takeover:`, `script:` lines and the mods' own `addon <id>: [info]`
+lines) in order, lines that must never appear, and screenshots (the share of dark pixels where a mod's panel sits, or
+how much a region changed). A scene the server cannot support reports SKIP with the reason, never PASS; a part of a
+scene that cannot be tested prints as `SKIP part:` (5a and 5b: worn items are not tested, because the seed character's
+four heirloom items cannot be worn).
+
+**Negative controls.** `--control` re-runs each scene (all but 7) with the behaviour taken away and expects FAIL
+(`CONTROL OK`; `CONTROL BROKEN` means the scene still passed and its assertions are too weak). 1: the Dialog Window mod
+without its Enter claim. 2: the Start Menu whose top-level Escape no longer closes it. 3: the Chat mod whose T key opens a
+Say line instead of a Tell line. 4: the Bag Viewer's pointer claim switched off. 5a and 5b: the Yes left out (No answered).
+6: the drag pressed inside the window instead of on its grip. The edited-mod controls run a copy of the mod's `main.lua`
+in the run's own scratch mods folder (the client keeps a player-edited file); nothing in `bundled-mods/` changes. The
+stall assertion itself is checked in `test_scene_suite.py` against a log that contains a `stall:` line.
+
+**Hand-in findings.** On this local server the game's journal lists each quest by its current step's journal line, not
+by the quest's name, and the mod marks an option only when it names a journal entry, so on this server the mark appears
+only for a quest whose step line is the title (the fixture does that: `journal` = `Bracer Test`). A retail server's
+journal titles are not checked here. Seed fixtures are written with `Scene.seed`, a mod's saved switches with
+`Scene.options` (e.g. `speed_hand_ins`), and a server restart with `Scene.restart_at`.
+
+**What it cannot tell you.** How anything feels (a frame that is slow only on the owner's PC, mouse feel, a hitch the
+offscreen path does not have), anything that needs a live server's data (the real shard's menus, merchants, quests,
+group play, other players), the owner's controller (the scripted input is keyboard and mouse), and the release build's
+packaging (it runs the shared release client, not the signed package). The local server's menu has extra entries (TEST,
+Auction), so a retail shard's Start Menu would need the `START_ENTRIES` list changed. The scripted `shift down|up` step
+of `EQOA_MOUSE` was added for scene 3 (Shift+T).
+
+Tests of the tool itself: `python -m unittest discover -s tools` (`tools/test_scene_suite.py`).
+
 ### Addon input replay
 
 - `EQOA_MOUSE` accepts `click X Y@ms`, `rclick @creature name@ms`, `wheel N@ms`,
   `press l|r@ms`, `release l|r@ms`, `move DX DY@ms`, `drag DX DY@ms`,
-  `ctrl down|up@ms`, and `linkclick [index]@ms`. In the
+  `ctrl down|up@ms`, `shift down|up@ms` (held for the keys that follow) and `linkclick [index]@ms`. In the
   native window these use the same mouse event dispatcher, pointer claims, and ImGui
   handlers as a physical mouse. `X Y` is measured in screenshot pixels when offscreen.
 - `EQOA_MOD_KEYS` accepts `b@ms`, `enter@ms`, and `text abc@ms`. A named key is
@@ -305,11 +372,13 @@ branch when its work merges (work branches may sit on the public repository only
 
 | Job | Gate | Same as |
 |---|---|---|
-| tests | `addons`: `fork_ext::addons::` tests | `run_gates.py` addons |
+| tests | `addons`: `modhost::` tests | `run_gates.py` addons |
 | tests | `full`: whole workspace, `--test-threads=1`, skipping the GPU-bound upstream AO test | `enhanced-dev.yml` |
 | checks | `wasm`: `cargo check` for `wasm32-unknown-unknown` | `run_gates.py` wasm |
+| checks | `program`: `cargo check -p eqoa`, the client as a program rather than its tests (a test-only function called from normal code passes every test gate) | none: locally `run_gates.py --release` builds it |
 | checks | `footprint`, `paths`, `player-release` | `run_gates.py` |
 | checks | `tools`: the Python tool tests | `enhanced-dev.yml` |
+| unix (linux: `ubuntu-22.04`, macos: `macos-15`) | `unix-program`: `cargo check -p eqoa`; `unix-addons`: the `modhost::` tests. The mod host's only proof on those systems (nobody here plays on them); no disc, no GPU, SKIPs counted | upstream `dev.yml` runners |
 
 Each gate runs even when an earlier one failed. The job summary and the `gate-summary-*`
 artifact (kept 7 days) give pass/fail/ignored counts, the number of `SKIP` lines and the
@@ -321,3 +390,52 @@ in CI and are counted as SKIP), GPU and window tests, anything needing the local
 live play session (`local_scene.py`), the optimized zero-addon allocation gate and the release
 build for owner test packages (`enhanced-dev.yml` still runs both when `develop` is pushed), and
 the oracle tests (not on this machine at all).
+
+---
+
+## 6. Upstream PR tool (`tools/upstream_pr.py`)
+
+Cuts and re-cuts a LOCAL branch `upstream-pr/<name>` from `origin/master` in its own worktree (default:
+`upstream-pr-worktrees/<name>` beside the repository, never inside it or the main checkout). It has no push
+option and refuses any branch not named `upstream-pr/...`. Pushing and opening the PR stay the owner's call.
+
+```bash
+python tools/upstream_pr.py cut   <name> --spec <spec.json> [--worktree DIR] [--base origin/master]
+python tools/upstream_pr.py check <name> [--spec <spec.json>] [--base origin/master]   # changes nothing
+python tools/upstream_pr.py test  <name> [--print-only]
+```
+
+`cut` creates or resets the branch (a re-cut discards the branch's earlier work), applies the spec, stages
+the changed files by name, runs the checks and commits. A refusal prints `file:line: refused, reason`, leaves
+the branch at the base and commits nothing. `check` runs the same checks on `<base>...upstream-pr/<name>`.
+
+**Spec** (JSON; all paths relative to the repository root, `patches` relative to the spec file):
+
+```json
+{
+  "message": "fix: refused login shows its reason",
+  "allowed_files": ["crates/eqoa/src/pregame/station/api.rs", "crates/eqoa/src/pregame/station/"],
+  "checkout": {"ref": "develop", "paths": ["crates/eqoa/src/pregame/station/api.rs"]},
+  "patches": ["station-fix.patch"],
+  "commits": ["<sha>"],
+  "allow_names": []
+}
+```
+
+`message` and `allowed_files` are required. `allowed_files` takes exact paths, globs, or a folder ending in `/`.
+The change set comes from any of `checkout` (files taken whole from a ref), `patches` (`git apply`) and
+`commits` (`cherry-pick -n`), applied in that order. `allow_names` lists fork-name terms (e.g. `lua`, `mlua`)
+a mod-host PR may carry; PRs 0 to 3 leave it empty.
+
+**Refusals:** a file the spec does not name; game data (`run/`, `Testing Resources/`, disc images, keys,
+decrypted modules, `credentials`); formatting-only hunks (whitespace-only, lines reordered, blank lines added);
+and these names in an added line, case-insensitively: `fork_`, `forge_`, `enhanced`, `eqoa_enhanced`,
+`looprook`, `frontiersforge`, `fork_ext`, `mlua`, `lua`.
+
+**`test`** runs `cargo test --locked --workspace -- --test-threads=1` in the branch's worktree while holding
+the shared cargo lock (`run_gates.CargoLock`) with `CARGO_TARGET_DIR` set to the shared folder
+(`~/Paseo/targets/shared` unless the variable is set); it refuses a target folder inside the worktree.
+`--print-only` shows the command without running it. Upstream's guide names no single test command, so this is
+the workspace default; add the oracle and disc environment as a lead needs, and count SKIPs in the report.
+
+Tests: `cd tools && python -m unittest test_upstream_pr` (builds its own temporary git repo; no cargo).

@@ -9,7 +9,8 @@
 //! The client's own, beside them: the follow orbit zooms out to 11.0 where
 //! the game stops at 8.0 (`FOLLOW_MAX_DISTANCE`), and the mouse wheel goes
 //! into first person past the closest zoom and back out (`zoom_in`,
-//! `zoom_out`).
+//! `zoom_out`). The Follow camera (style 2) zooms on the wheel too, out to
+//! the same Camera Distance (petition 2909), where the game holds it at 3.38.
 
 use crate::client_image::ClientImage;
 use vi::camera::WalkCamera;
@@ -130,7 +131,7 @@ pub fn set_style<S: Scene<Ee>>(cam: &mut WalkCamera<Ee>, style: i32, rc: Option<
             // 20261020-193543), so the follow orbit zooms out 11.0, about 40%
             // further; walls still pull it in (`min_collision_dist` and the
             // sweep in `move_camera` are the game's). The QOL ELF raised the
-            // same ceiling on the PS2 (claude-notes/qol-patches-20260816.md,
+            // same ceiling on the PS2 (the maintainer's notes,
             // the cave on `VIWalkCamera::Process` storing +0x264).
             cam.max_orbit_distance = f(crate::settings::camera_distance());
             cam.min_collision_dist = f(3.5);
@@ -257,6 +258,10 @@ pub fn zoom_out<S: Scene<Ee>>(cam: &mut WalkCamera<Ee>, back: &ZoomBack, rc: Opt
         }
         1 => {
             cam.set_orbit_pitch_angle(back.preset.pitch);
+            cam.set_orbit_distance(back.preset.distance);
+        }
+        // the Follow camera's distance (petition 2909), kept as the orbits'
+        2 => {
             cam.set_orbit_distance(back.preset.distance);
         }
         _ => {}

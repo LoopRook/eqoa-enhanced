@@ -1,11 +1,9 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_hud_numbers",
   "name": "EQOA HUD Numbers",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": true,
   "capabilities": [
     "eqoa.player.get",

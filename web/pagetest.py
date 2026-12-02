@@ -349,7 +349,26 @@ async def gpuguard(page, check, url):
         } catch (e) { out.rangeThrew = `${e.name}: ${e.message}`; }
         await new Promise((r) => setTimeout(r, 50));
         out.rangeTold = told.slice(told3);
-        try { dev.destroy(); dev2.destroy(); dev3.destroy(); } catch (e) { out.threw = out.threw || `${e.name}: ${e.message} (destroy)`; }
+        // a pass begun on a live device that dies while it is recorded (Safari,
+        // Heirloom petition 2358): a stand-in buffer handed to the real pass
+        // does nothing, no TypeError; the control: the browser's pass refuses
+        // an object that is no buffer, a TypeError
+        const dev4 = await (await navigator.gpu.requestAdapter()).requestDevice();
+        const tex4 = dev4.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+        const enc4 = dev4.createCommandEncoder();
+        const rp4 = enc4.beginRenderPass({ colorAttachments: [{ view: tex4.createView(), loadOp: 'clear', storeOp: 'store' }] });
+        try { rp4.setVertexBuffer(0, {}); out.passControl = 'none'; } catch (e) { out.passControl = e.name; }
+        g.simulate();
+        try {
+          const late = dev4.createBuffer({ size: 64, usage: GPUBufferUsage.VERTEX });
+          out.lateStub = g.isStub(late);
+          rp4.setVertexBuffer(0, late);
+          rp4.draw(3);
+          rp4.end();
+          out.passThrew = null;
+        } catch (e) { out.passThrew = `${e.name}: ${e.message}`; }
+        await new Promise((r) => setTimeout(r, 50));
+        try { dev.destroy(); dev2.destroy(); dev3.destroy(); dev4.destroy(); } catch (e) { out.threw = out.threw || `${e.name}: ${e.message} (destroy)`; }
         return out;
       } finally { window.eqoaGpuThrew = before; }
     })()""") or {}
@@ -364,6 +383,8 @@ async def gpuguard(page, check, url):
     told = r.get("told") or []
     check("gpuguard: the client told once, with the call", len(told) == 1 and told[0].startswith("GPUDevice.createBuffer: ") and r.get("lossesTold") == 1, str(told))
     check("gpuguard: a new device after it is the browser's", r.get("newReal") is True, str(r))
+    check("gpuguard: a real pass refuses an object that is no buffer (control)", r.get("passControl") == "TypeError", str(r))
+    check("gpuguard: a stand-in handed to a pass begun before the death does nothing (petition 2358)", r.get("lateStub") is True and "passThrew" in r and r["passThrew"] is None, str(r))
     if r.get("rangeStub") is False and not r.get("rangeTold"):
         check("gpuguard: skipped the RangeError (this browser made the huge buffer an error object, no throw)", True)
     else:
@@ -400,15 +421,18 @@ async def tests(a, site, base, page):
     await page.call("Emulation.setUserAgentOverride", userAgent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1")
     await page.open(base + q)
     check("on an iPhone they take any file", await page.js(accepts) == "|", str(await page.js(accepts)))
+    check("an iPhone uses the mobile frame-rate default", await page.js("window.eqoaMobile === true"))
     # Android's pickers grey it out too (2026-11-07), and so may any touch device's
     await page.call("Emulation.setUserAgentOverride", userAgent="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
     await page.open(base + q)
     check("on an Android phone they take any file", await page.js(accepts) == "|", str(await page.js(accepts)))
+    check("an Android phone uses the mobile frame-rate default", await page.js("window.eqoaMobile === true"))
     await page.call("Emulation.setUserAgentOverride", userAgent=ua)
     await page.call("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
     await page.call("Emulation.setEmitTouchEventsForMouse", enabled=True, configuration="mobile")
     await page.open(base + q)
     check("on any touch-first device they take any file", await page.js(accepts) == "|", str(await page.js(accepts)))
+    check("a touchscreen desktop uses the desktop frame-rate default", await page.js("window.eqoaMobile === false"))
     await page.call("Emulation.setEmitTouchEventsForMouse", enabled=False)
     await page.call("Emulation.setTouchEmulationEnabled", enabled=False)
     await page.open(base + q)
@@ -900,6 +924,19 @@ async def tests(a, site, base, page):
     await page.js("window.eqoaWantText(false); true")
     check("the box gone, the focus is the canvas's again", await page.js("document.activeElement && document.activeElement.id") == "eqoa")
     check("and a touch puts no keyboard up any more", await page.js(touch_up) != "eqoatyped")
+
+    await page.js("""
+        Object.defineProperty(navigator, 'userActivation', {configurable: true, value: {isActive: true}});
+        document.getElementById('eqoa').dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch'}));
+        window.eqoaWantText(true, true);
+    """)
+    active = "document.activeElement && document.activeElement.id"
+    check("controller chat leaves focus on the canvas after a recent touch", await page.js(active) == "eqoa")
+    check("a touch outside the controller chat editor keeps the device keyboard closed", await page.js(touch_up) == "eqoa")
+    await page.js("window.eqoaFocusTouchText(); true")
+    check("tapping the controller chat editor can still raise the device keyboard", await page.js(active) == "eqoatyped")
+    await page.js("window.eqoaWantText(false); delete navigator.userActivation; true")
+    check("closing controller chat returns focus to the canvas", await page.js(active) == "eqoa")
 
     # ---- fullscreen: Start puts the page full screen in its own click on a
     # computer whose browser keeps Escape for the page (Keyboard Lock) and on

@@ -1,12 +1,19 @@
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "eqoa_bag_viewer",
   "name": "EQOA Bag Viewer",
   "entry": "main.lua",
-  "entryMode": "once",
   "enabled": false,
+  "provides": [
+    "Bags window (Shift+B)",
+    "Merchant and Bank tabs (option)"
+  ],
+  "replaces": [
+    "loot",
+    "merchant",
+    "bank"
+  ],
   "capabilities": [
     "eqoa.inventory.get",
     "eqoa.bank.get",
@@ -20,7 +27,9 @@
     "eqoa.actions.loot",
     "eqoa.actions.loot_all",
     "eqoa.actions.sell",
+    "eqoa.actions.buy",
     "eqoa.actions.bank_move",
+    "eqoa.actions.bank_money",
     "eqoa.actions.use_item",
     "eqoa.actions.equip",
     "eqoa.actions.quick_slot",
@@ -40,6 +49,26 @@
     "eqoa.input.pointer",
     "eqoa.input.claim_pointer",
     "eqoa.events.on",
-    "eqoa.imgui"
+    "eqoa.imgui",
+    "large_data",
+    "eqoa.windows.session",
+    "eqoa.windows.focus",
+    "eqoa.actions.destroy",
+    "eqoa.actions.destroy_many",
+    "eqoa.actions.sell_many",
+    "eqoa.actions.link_item",
+    "eqoa.actions.hide_look",
+    "eqoa.blacksmith.get",
+    "eqoa.actions.blacksmith_repair",
+    "eqoa.auction.get",
+    "eqoa.input.capture_text",
+    "eqoa.actions.auction_sell",
+    "eqoa.mods.send",
+    "eqoa.options.toggle",
+    "eqoa.options.get",
+    "eqoa.actions.target"
+  ],
+  "commands": [
+    "open"
   ]
 }

@@ -123,6 +123,44 @@ fn kept(id: i32) -> &'static [i32] {
     KEPT.iter().find(|(b, _)| *b == id as u32).map_or(&[], |(_, e)| e)
 }
 
+/// Parts of a body's own model that keep their look under armour drawn in one
+/// palette entry with the skin they lie on, as the area of the entry's texture
+/// they are drawn from: body (its CHAR.ESF DictID), palette entry, and the
+/// area (`u0, v0, u1, v1`, in the texture's own 0-1 square, the texture
+/// repeated); a triangle whose middle lies in it keeps the body's look. The
+/// kappa's shell (petition 3279, a player: "kappa robes and chest items
+/// currently going over the shell. would it make more or less sense to go
+/// under the main back shell part?"): its body is one atlas (A5A430BC, entry
+/// 0) for its torso, arms and shell, the shell drawn from the atlas's lower
+/// right (its plates and rim, and the shell's dark underside left of them,
+/// from 0.32 across: two slivers of the arms' are drawn from 0.3125), the
+/// skin, the belly and the legs' spots from the rest. The shell's 104
+/// triangles are skinned to the spine as the back would be, so the fit took
+/// them for the torso and laid the chest and the robe across the shell; kept,
+/// the armour goes on the kappa's front, sides and arms, under the shell.
+const KEPT_AREAS: &[(u32, i32, [f32; 4])] = &[(0x31A1_5F17, 0, [0.32, 0.37, 1.0, 1.0])];
+
+/// Which of body `id`'s triangles can wear armour (`wearing`, its `KEPT`
+/// entries kept), less the parts of its `KEPT_AREAS`.
+fn wearing_of(lib: &Library, id: i32, model: &esf::Model) -> Vec<Vec<bool>> {
+    let mut wear = wearing(model, kept(id), |t| colours_of(lib, t));
+    for &(_, entry, [u0, v0, u1, v1]) in KEPT_AREAS.iter().filter(|(b, _, _)| *b == id as u32) {
+        for (b, on) in model.batches.iter().zip(&mut wear) {
+            if b.material != entry || b.layers.is_empty() {
+                continue;
+            }
+            for (t, w) in b.indices.chunks_exact(3).zip(on.iter_mut()) {
+                let uv = t.iter().map(|&v| b.layers[0].apply_uv(model.uv[v as usize])).fold([0f32; 2], |a, p| [a[0] + p[0] / 3.0, a[1] + p[1] / 3.0]);
+                let (u, v) = (uv[0].rem_euclid(1.0), uv[1].rem_euclid(1.0));
+                if (u0..=u1).contains(&u) && (v0..=v1).contains(&v) {
+                    *w = false;
+                }
+            }
+        }
+    }
+    wear
+}
+
 /// Bodies that wear armour as a human does, round them, not laid on their
 /// own triangles: the skeleton's, whose bones are too thin to carry it (the
 /// user, 2026-11-08: "lets fit armor on skeletons like humans or similar,
@@ -223,8 +261,19 @@ pub const HEAD_SEATS: &[HeadSeat] = &[
     // stretched a tenth, 3 cm up and 2 cm forward (`a_dryads_helm_covers_her_crown`)
     HeadSeat { bodies: &[0x70EF_CE05], anchor: Anchor::Named, scale: [1.05; 3], offset: [0.0, 0.01, 0.02] },
     HeadSeat { bodies: &[0x21F3_11BB, 0xACE7_1E26, 0xB90A_DDD2], anchor: Anchor::Named, scale: [1.1; 3], offset: [0.0, 0.03, 0.02] },
-    // the lizardmen, gnolls and minotaurs, one skeleton
-    HeadSeat { bodies: &[0x9112_20E2, 0xD45B_9F1F, 0x2C1D_8724, 0x7468_EAE7, 0x16BB_9E24, 0xEEBF_6DA5], anchor: Anchor::Head, scale: [1.4; 3], offset: [0.0, 0.36, 0.10] },
+    // the lizardmen, gnolls and minotaurs, one skeleton. The lizardmen (the owner,
+    // 2026-11-23: "lizardmen need work on the helm fit; it needs to be bigger because
+    // there is clipping"): at x1.4, 36 cm up and 10 cm forward every helm sat on the
+    // strapped, bare and hierophant bodies' heads as a cap, their skulls (27 cm wide,
+    // 43 cm from the back of the head to the snout) out of the back and the sides and
+    // the jaw out past the cheek guards, by up to 5 cm; the pauldrons', robed and grey
+    // bodies' narrower heads (20 cm) came out of helms 2, 3, 5, 6 and the straw hat by
+    // up to 2 cm. Now the wide heads' helms are stretched 1.9 across, 1.6 up and 1.8
+    // deep, 7 cm forward, and the narrow heads' 1.6, 1.5 and 1.7, 8 cm forward: the
+    // head inside every helm but the spines and fins along the middle (out of the top
+    // and back, a crest) and the snout (out of the face) (`a_lizardmans_helm_holds_its_head`)
+    HeadSeat { bodies: &[0x9112_20E2, 0x2C1D_8724, 0x16BB_9E24], anchor: Anchor::Head, scale: [1.9, 1.6, 1.8], offset: [0.0, 0.36, 0.07] },
+    HeadSeat { bodies: &[0xD45B_9F1F, 0x7468_EAE7, 0xEEBF_6DA5], anchor: Anchor::Head, scale: [1.6, 1.5, 1.7], offset: [0.0, 0.36, 0.08] },
     HeadSeat {
         bodies: &[
             0xCF41_5561, 0x223F_D6BC, 0xF5F3_A450, 0x097B_FC70, 0xB7B2_1DFC, 0x4A9B_AB9E, 0x17DA_0FEB, 0x7492_678E, 0x585E_5ED9, 0x16BA_0BD3, 0x3C6D_3677, 0xC2D7_DD2F, 0x71F1_63CA, 0xC3B9_4FA5, 0x147A_C3EE, 0x09E0_AE7D, 0xB156_28DA, 0xCE06_735E, 0x2EDA_50DC,
@@ -630,7 +679,7 @@ fn crossed_legs(lib: &Library, id: i32, model: &esf::Model, cs: &CSprite<Ee>, ar
         return None;
     }
     let r = reference(lib, cs.sex != 0)?;
-    let wear = wearing(model, kept(id), |t| colours_of(lib, t));
+    let wear = wearing_of(lib, id, model);
     let (pieces, lines) = leg_pieces(model);
     let segs = |leg: usize| -> [Frame; 3] { std::array::from_fn(|k| Frame::new(lines[leg][k], lines[leg][k + 1])) };
     let mut ours = [segs(0), segs(1)];
@@ -1506,7 +1555,7 @@ pub fn fit_of(lib: &Library, id: i32, model: &esf::Model, cs: &CSprite<Ee>, art:
     });
     let fit = r.and_then(|r| {
         let c = CARRIED.with(|c| c.borrow().get(&(id, era)).cloned()).unwrap_or_else(|| {
-            let made = Carried::of(&r, model, cs, &wearing(model, kept(id), |t| colours_of(lib, t))).map(Rc::new);
+            let made = Carried::of(&r, model, cs, &wearing_of(lib, id, model)).map(Rc::new);
             CARRIED.with(|c| c.borrow_mut().insert((id, era), made.clone()));
             made
         })?;
@@ -2396,7 +2445,7 @@ fn seg_distance(f: &Frame, p: Vec3) -> f32 {
 pub fn debug_groups(lib: &Library, id: i32, model: &esf::Model, cs: &CSprite<Ee>) -> Option<Vec<Vec<u8>>> {
     let mut rig = Rig::of_sprite(cs)?;
     rig.neck();
-    let wearing = wearing(model, kept(id), |t| colours_of(lib, t));
+    let wearing = wearing_of(lib, id, model);
     let verts: Vec<usize> = model.batches.iter().zip(&wearing).flat_map(|(b, on)| b.indices.chunks_exact(3).zip(on).filter(|(_, on)| **on).flat_map(|(t, _)| t.iter().map(|&v| v as usize))).collect();
     let body = frames(&rig, verts.iter().filter(|&&v| part_of(model, &rig, v) == Part::Body).map(|&v| (pos(model, v), Seg::Body)))[&Seg::Body];
     let on: Vec<(Vec3, usize)> = verts.iter().filter_map(|&v| bone_of(model, v).map(|b| (pos(model, v), b))).collect();
@@ -2766,7 +2815,8 @@ mod tests {
 
     /// The kappa fitted to the human: its torso, arms, legs and feet take
     /// the chest, bracer, gloves, legs and boots slots, its head none; in
-    /// plate the chest is the slot with the most triangles. The fit is made
+    /// plate the chest has more triangles than the bracer and the boots (its
+    /// shell kept, `KEPT_AREAS`, the gloves on its long hands have more). The fit is made
     /// once per look (the same `Rc` again).
     #[test]
     fn the_kappa_wears_each_slot() {
@@ -2782,7 +2832,7 @@ mod tests {
         let fit = fit_of(&lib, id, &model, &cs, art, false).expect("a fit");
         let n: Vec<usize> = fit.tris.iter().map(Vec::len).collect();
         assert!(n.iter().all(|&k| k > 0), "{n:?}");
-        assert!(n[0] > n[1] && n[0] > n[2] && n[0] > n[4], "{n:?}");
+        assert!(n[0] > n[1] && n[0] > n[4], "{n:?}");
         assert!(Rc::ptr_eq(&fit, &fit_of(&lib, id, &model, &cs, art, false).unwrap()));
         // its head and neck keep their own look (no fitted triangle has two
         // corners on them: the six at the collar, in the head's material, sit
@@ -2798,6 +2848,51 @@ mod tests {
         assert!(fit.tris.iter().flatten().any(|t| t.v.iter().all(|v| torso.contains(v))));
         // the control: read without the neck rule, the head's material wears more
         assert!(Rig::of_sprite(&cs).unwrap().part[4] == Part::Body && rig.part[4] == Part::Head);
+    }
+
+    /// The kappa's shell keeps its own look under a robe or a chest
+    /// (`KEPT_AREAS`, petition 3279): the triangles of its atlas drawn from the
+    /// shell's area wear nothing, and they are the shell (behind the spine,
+    /// none on the belly or the arms); in a robe and in plate the fit carries
+    /// none of them, and still dresses the kappa's front, arms and legs. The
+    /// control: without the area every one of them wore armour.
+    #[test]
+    fn the_kappas_shell_stays_on_top() {
+        let Some(lib) = disc() else { return };
+        let id = NINE[0] as i32;
+        let r = lib.lookup(id).unwrap();
+        let model = lib.build_model(r).unwrap();
+        let cs = vi::character::load_csprite(&lib, r, &mut vi::hsprite::AnimScene::default(), &mut vi::character::AnimCache::new(), &mut Rand(1)).unwrap();
+        let plain = wearing(&model, kept(id), |t| colours_of(&lib, t));
+        let wear = wearing_of(&lib, id, &model);
+        let mut shell = std::collections::HashSet::new();
+        for ((b, was), now) in model.batches.iter().zip(&plain).zip(&wear) {
+            for ((t, &was), &now) in b.indices.chunks_exact(3).zip(was).zip(now) {
+                if was && !now {
+                    assert_eq!(b.material, 0, "the atlas's entry alone");
+                    shell.insert([t[0], t[1], t[2]]);
+                }
+            }
+        }
+        assert!(shell.len() >= 100, "the shell: {} triangles", shell.len());
+        let mid = |t: &[u32; 3]| t.iter().map(|&v| pos(&model, v as usize)).sum::<Vec3>() / 3.0;
+        let behind = shell.iter().filter(|t| mid(t).z < 0.0).count();
+        assert!(behind * 10 >= shell.len() * 9, "{behind} of {} behind the spine", shell.len());
+        assert!(shell.iter().all(|t| mid(t).x.abs() < 0.45), "none on the arms");
+        // its belly (on the spine's lowest node alone, in front) still wears armour
+        let belly: Vec<[u32; 3]> = model.batches[0].indices.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).filter(|t| t.iter().all(|&v| model.bones[v as usize][0] == 1) && mid(t).z > 0.0).collect();
+        assert!(!belly.is_empty() && belly.iter().all(|t| !shell.contains(t)), "the belly wears it");
+        let t = Tables::retail();
+        let has = |id: u32| lib.surface(id as i32).is_some();
+        for look in [Look { robe: 1, ..Default::default() }, Look { armor: [4; 6], robe: -1, ..Default::default() }] {
+            let art = worn(&vi::cust::apply_look_slots(&slots(), cs.race, cs.sex, &look, false, has, &t)).map(|(t, _)| t);
+            let robed = look.robe >= 0;
+            let fit = fit_of(&lib, id, &model, &cs, art, robed).expect("a fit");
+            let carried: Vec<[u32; 3]> = fit.tris.iter().flatten().map(|t| t.v.map(|v| v as u32)).collect();
+            assert!(carried.iter().all(|t| !shell.contains(t)), "robe {}: nothing laid on the shell", look.robe);
+            assert!(fit.tris[0].len() > 50, "robe {}: its chest on the front ({})", look.robe, fit.tris[0].len());
+            assert!(carried.iter().any(|t| belly.contains(t)), "robe {}: on the belly", look.robe);
+        }
     }
 
     /// A triangle skinned to the spine that runs along an arm from the
@@ -3393,8 +3488,8 @@ mod tests {
 
     /// The 2002 disc's copies of the character files standing in for
     /// Frontiers' (`disc`), as the world's library has them in that art
-    /// (`era::install`): `$EQOA_2002_ISO`, else the USA disc under
-    /// `../decomp-builds/discs/eqoa-usa/`. None (skipped, loudly) without
+    /// (`era::install`): `$EQOA_2002_ISO`, else the USA disc among
+    /// the other disc builds. None (skipped, loudly) without
     /// either disc.
     fn disc_2002() -> Option<Library> {
         let mut lib = disc()?;
@@ -4025,7 +4120,7 @@ mod tests {
         let t = Tables::retail();
         let hm = crate::raceemote::Rig::load(&lib, vi::hash::hash_resource_id("HumanMale")).unwrap();
         let human_refs: std::collections::HashSet<i32> = hm.refs.iter().flatten().copied().collect();
-        let races = net::creation::Creation { all_classes: true, races: RACE_BODIES.iter().map(|&(b, _)| net::creation::Race { id: 11, like: 0, city: 0, bonus: [0; 7], class_mask: 0, body: [b, b], name: String::new(), short: String::new(), desc: String::new() }).collect() };
+        let races = net::creation::Creation { all_classes: true, classes: vec![], races: RACE_BODIES.iter().map(|&(b, _)| net::creation::Race { id: 11, like: 0, city: 0, bonus: [0; 7], class_mask: 0, body: [b, b], name: String::new(), short: String::new(), desc: String::new() }).collect() };
         for &(id, label) in RACE_BODIES {
             let Some(r) = lib.lookup(id as i32) else {
                 eprintln!("{id:08X} {label}: NOT ON THE DISC");
@@ -4138,7 +4233,7 @@ mod tests {
     fn every_race_body_wears_a_full_set() {
         let Some(front) = disc() else { return };
         let y2002 = disc_2002();
-        let races = net::creation::Creation { all_classes: true, races: RACE_BODIES.iter().map(|&(b, _)| net::creation::Race { id: 11, like: 0, city: 0, bonus: [0; 7], class_mask: 0, body: [b, b], name: String::new(), short: String::new(), desc: String::new() }).collect() };
+        let races = net::creation::Creation { all_classes: true, classes: vec![], races: RACE_BODIES.iter().map(|&(b, _)| net::creation::Race { id: 11, like: 0, city: 0, bonus: [0; 7], class_mask: 0, body: [b, b], name: String::new(), short: String::new(), desc: String::new() }).collect() };
         let mut missing = Vec::new();
         let mut checked = 0;
         for (lib, art) in [Some((&front, Era::Frontiers)), y2002.as_ref().map(|l| (l, Era::Y2002))].into_iter().flatten() {
@@ -4490,6 +4585,40 @@ mod tests {
         }
     }
 
+    /// A lizardman's helm holds its head (the owner, 2026-11-23: "lizardmen need work
+    /// on the helm fit; it needs to be bigger because there is clipping"): on all six
+    /// lizardman bodies, standing and in each of `POSES`, every vertex of the head above
+    /// its lips (`cranium`) lies inside each of helms 1-6 and 8 seated as `HEAD_SEATS`
+    /// has it (`holds`), and the top half of it under each; but for the spines and fins
+    /// along the middle (within 4 cm of it, a crest out of the top and the back as a
+    /// Haliai's is) and the snout (16 cm or more ahead of the head node, out of the
+    /// face). Helm 7's mail hangs close round the jaw and the snout's root, where no seat
+    /// keeps the head in (judged by eye: `eqoa dress <body> ... helm=7 race=1
+    /// frame=head`). The control: seated as before (x1.4, 36 cm up, 10 cm forward), the
+    /// head came out of four of those seven helms or more on every body.
+    #[test]
+    fn a_lizardmans_helm_holds_its_head() {
+        let Some(lib) = disc() else { return };
+        let before = HelmFit { scale: Vec3::splat(1.4), offset: Vec3::new(0.0, 0.36, 0.10) };
+        let judged = |p: &Vec3| p.x.abs() > 0.04 && p.z < 0.16;
+        for id in [0x9112_20E2u32, 0xD45B_9F1F, 0x2C1D_8724, 0x7468_EAE7, 0x16BB_9E24, 0xEEBF_6DA5] {
+            let cs = sprite_of(&lib, id);
+            let seat = head_fit(id, &cs, true).unwrap_or_else(|| panic!("{id:08X}: a seat"));
+            let (crown, cover, mid) = cranium(&lib, id, None).unwrap_or_else(|| panic!("{id:08X}: a jaw"));
+            let (crown, cover): (Vec<Vec3>, Vec<Vec3>) = (crown.into_iter().filter(judged).collect(), cover.into_iter().filter(judged).collect());
+            let helms: Vec<(u8, Vec<[Vec3; 3]>)> = helms_on(&lib, id, &cs, false).into_iter().filter(|h| h.0 != 7).collect();
+            assert_eq!(helms.len(), 7, "{id:08X}");
+            for h in &helms {
+                let r = holds(std::slice::from_ref(h), &crown, &cover, mid, &seat);
+                eprintln!("{id:08X} helm {}: {r:?}", h.0);
+                assert!(r.is_ok(), "{id:08X} helm {}: the head out of it, {r:?}", h.0);
+            }
+            let old = helms.iter().filter(|h| holds(std::slice::from_ref(*h), &crown, &cover, mid, &before).is_err()).count();
+            eprintln!("{id:08X}: out of {old} helms as seated before");
+            assert!(old >= 4, "{id:08X}: the control, out of {old} helms as seated before");
+        }
+    }
+
     /// The ten player races' bodies (both sexes) wear their helms exactly as the
     /// PS2 hangs them, whatever the seats of the server's races say: on their own
     /// helm node, with no seat and no fit (`helm_on` with this client's fit and
@@ -4599,7 +4728,7 @@ mod tests {
             let art = worn(&vi::cust::apply_look_slots(&slots(), cs.race, cs.sex, &Look { robe: 0, ..Default::default() }, false, |i| lib.surface(i as i32).is_some(), &t)).map(|(t, _)| t);
             assert!(art[0].is_some() && art[3].is_some(), "{id:08X}: the robe's chest and skirt");
             let human = Reference::of(&lib, &Human::load(&lib, cs.sex != 0).unwrap()).unwrap();
-            let carried = Carried::of(&human, &model, &cs, &wearing(&model, kept(id as i32), |t| colours_of(&lib, t))).unwrap();
+            let carried = Carried::of(&human, &model, &cs, &wearing_of(&lib, id as i32, &model)).unwrap();
             let alpha: [Option<Rc<Alpha>>; SLOTS] = std::array::from_fn(|i| alpha_of(&lib, art[i].map_or(human.own[i], |t| t as i32)));
             let mut rig = Rig::of_sprite(&cs).unwrap();
             rig.neck();

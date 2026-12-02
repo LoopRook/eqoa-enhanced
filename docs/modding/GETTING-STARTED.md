@@ -1,13 +1,14 @@
-# Writing an EQOA Enhanced mod
+# Writing a mod
 
 A mod is a folder with a small manifest and Lua code. It runs inside the game through the `eqoa` API
 (`eqoa/1`). This page takes you from nothing to a working mod. The exact contracts are in
-[the reference](EQOA-API-SPEC.md); every example on this page is run by the client's own tests.
+[the reference](EQOA-API-SPEC.md). Every example on this page is loaded and run for a few frames by the
+client's own tests, which catch a misspelt name or an error at load; code inside a handler that waits
+for a key or a result is checked for its names only.
 
 ## 1. Where mods live
 
-The client has a `mods` folder beside its program (in the game: **Options → Extended → UI → Enhanced →
-Open Mods Folder**). Each mod is one folder inside it:
+The client has a `mods` folder beside its executable. Each mod is one folder inside it:
 
 ```
 mods/
@@ -24,20 +25,17 @@ The quickest start is to copy [`template/`](template/) into `mods`, rename the f
 
 ```json
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "my_health",
   "name": "My Health",
-  "entry": "main.lua",
-  "entryMode": "once"
+  "entry": "main.lua"
 }
 ```
 
 - `id` is the mod's identity (letters, digits, `_`, `.`, `-`). Make it unique and never change it: saved
   settings and private files are kept under it.
-- `entryMode: "once"` means `main.lua` runs once when the mod is enabled and registers handlers. Use it.
-  (Without it the file runs every frame, a mode kept for older Forge-style code.)
+- `main.lua` runs once when the mod is enabled and registers handlers; it draws in a `render` handler.
 - Other fields (`capabilities`, `replaces`, `shares`, `commands`, `permissions`, `enabled`) are in
   [the reference, section 2](EQOA-API-SPEC.md#2-packages-versions-capabilities-and-diagnostics).
 
@@ -57,14 +55,12 @@ eqoa.events.on("render", function()
 end)
 ```
 
-Draw only inside a `render` handler. Drawing is done with ImGui (`eqoa.imgui` is the same object as the
-global `ImGui`).
+Draw only inside a `render` handler. Drawing is done with ImGui (`eqoa.imgui`).
 
 ## 4. Turning it on, reloading, finding errors
 
-1. Start the game and enter the world. Press **F10** to open **Mods & Addons** (the key is the
-   **Mods & Addons** row on the Controls page and can be changed; the window is also reached through
-   Options → Extended → UI → Enhanced → Addon Manager).
+1. Start the game and enter the world. Press **Shift+F10** to open **Mods & Addons** (the key is the
+   **Mods & Addons** row on the Controls page and can be changed).
 2. Click **Rescan folder** if the mod was added while the game was running. New mods start disabled.
 3. The entry for your mod shows what it declares. Click **Enable**.
 4. After changing the code, click **Reload** on the mod: it starts again in a fresh Lua state.
@@ -73,7 +69,7 @@ When something is wrong:
 
 - The mod's entry shows `[Warnings: N]` and the messages are listed at the bottom of the window. A mod
   whose code raised an error shows **Failed — reload to retry**.
-- The same messages are written to `addons_error.log` in the `mods` folder.
+- The same messages are written to `mods_error.log` in the `mods` folder.
 - A manifest the client cannot accept (a missing field, a bad `id`) is reported there too, and the mod
   does not appear in the list.
 - Misspelt API names are reported, not ignored: reading a name the API does not have (say `gett`
@@ -129,8 +125,8 @@ if eqoa.capabilities.has("eqoa.effects.list") then
     -- nil with err.code == "unavailable" means the server has not sent the effects yet
 end
 
-local c = eqoa.capabilities.get("eqoa.actions.move")
--- c.status is "supported", "partial", "not_yet", "unsupported" or "unknown"; c.reason says why
+local c = eqoa.capabilities.get("eqoa.actions.cast")
+-- c.status is "supported" or "unknown" (a name this client does not have)
 ```
 
 `supported` means the function works, not that there is data right now. `eqoa.revision` (1 today) rises
@@ -154,7 +150,7 @@ end)
 ```
 
 The client calls `on_load` when the mod is first enabled and `on_save` when it is disabled (and for the
-Save and Load buttons in Mods & Addons). Settings are kept per player profile. For your own files use
+**Load profile** and **Save profile** buttons in Mods & Addons). Settings are kept per player profile. For your own files use
 `eqoa.files`: a small private area that belongs to the mod.
 
 ```lua
@@ -223,13 +219,11 @@ things are needed:
 
 ```json
 {
-  "schemaVersion": 1,
-  "runtime": "lua",
+  "schema_version": 1,
   "api": "eqoa/1",
   "id": "my_helper",
   "name": "My Helper",
   "entry": "main.lua",
-  "entryMode": "once",
   "capabilities": ["eqoa.actions.use_item", "eqoa.actions.chat"]
 }
 ```
@@ -266,17 +260,16 @@ end)
 Things to know:
 
 - Actions work only in the game world, and most need the character alive with no game window up.
-- `eqoa.actions.destroy` does not exist for mods (`unsupported`); held movement and camera controls
-  (`move`, `look`, `buttons`) are not built yet (`not_yet`).
+- `eqoa.actions.destroy` asks the player first (the game's own question); `autorun`, `follow` and `jump` exist, but there is
+  no action that walks or turns the character, steers the camera stick or finds a path.
 - A mod can never send a bug report or type a password.
 - To work at a merchant, banker or corpse without the game's window appearing, see "Taking over a
-  window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map-rounds-4-and-6);
-  [the bag viewer](../../bundled-mods/eqoa_bag_viewer/main.lua) does it.
+  window" in [the reference, section 7](EQOA-API-SPEC.md#7-quests-class-mastery-camera-windows-and-the-map);
+  the bag viewer in the mods repository does it.
 
 ## 11. Where to go next
 
-- [EXAMPLES.md](EXAMPLES.md): what each bundled mod shows. Start with
-  [the hearts example](../../bundled-mods/eqoa_example_hearts/main.lua).
+- The published mods repository: mods to read and copy. Start with the hearts example.
 - [EQOA-API-SPEC.md](EQOA-API-SPEC.md): the reference.
 - [VERSIONING.md](VERSIONING.md): what will never change under `eqoa/1`.
 - Test in the live game. A mod that loads without warnings is a good start, not proof that it works.

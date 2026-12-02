@@ -49,7 +49,8 @@ pub fn info_lines(c: &CharRecord, word: &dyn Fn(i32) -> Vec<u16>, race_name: &dy
         out.push(wide(&format!("{} CM{}", info.cms, if info.cms == 1 { "" } else { "s" })));
         out.push(if info.race_name.is_empty() { race_name(info.race as i32) } else { wide(&info.race_name) });
     }
-    out.push(word(get_class(c.class).name));
+    // a class the game does not have, by the server's word for this name (`classlabel`)
+    out.push(crate::classlabel::long(&c.name).map_or_else(|| word(get_class(c.class).name), |s| wide(&s)));
     // Hardcore (`net::hardcore`): its mark under them, a fallen one's death
     match &c.hc {
         // (its level and masteries then only where the lines above lack them)
@@ -57,11 +58,17 @@ pub fn info_lines(c: &CharRecord, word: &dyn Fn(i32) -> Vec<u16>, race_name: &dy
         Some(h) if h.hardcore => out.push(wide(HARDCORE_LINE)),
         _ => {}
     }
+    // an [OG] character's mark (`net::hardcore`, its flag 8)
+    if c.hc.as_ref().is_some_and(|h| h.og) {
+        out.push(wide(OG_LINE));
+    }
     out
 }
 
 /// A Hardcore character's line at select.
 pub const HARDCORE_LINE: &str = "Hardcore";
+/// An [OG] character's line at select.
+pub const OG_LINE: &str = "[OG]";
 /// What Enter on a fallen character says (ours).
 pub const FALLEN_REFUSAL: &str = "This Hardcore character has fallen and cannot enter the world.";
 
@@ -550,8 +557,9 @@ impl CharSelect {
             let rc = chars.get(self.sel as usize).and_then(|c| cx.race_cams.and_then(|t| crate::camstyle::race_camera(t, like(c), cx.expansion)));
             if self.sel < count {
                 let mut fr = framing(rc, true);
-                if let (Some(c), Some(lib)) = (chars.get(self.sel as usize), cx.lib) {
-                    fr = super::create::body_framing(lib, fr, c.model, super::create::tables::stand_in(c.model).unwrap_or(c.model));
+                if let (Some(figure), Some(lib)) = (self.figure.as_ref(), cx.lib) {
+                    let model = figure.model;
+                    fr = super::create::body_framing(lib, fr, model, super::create::tables::stand_in(model).unwrap_or(model));
                 }
                 let [h, l, p, d] = fr;
                 let f = F::<Ee>::new;
@@ -660,9 +668,8 @@ impl CharSelect {
         let race = super::create::tables::like(c.race);
         let at = select_place(race, c.class, c.level, expansion);
         let hpr = st.cam.walk.committed.angles.to_array();
-        // a server's race's look on its parts, by the character's name (`raceopts`)
-        let race_look = crate::raceopts::look_of(&c.name).map(|l| (*l).clone());
-        self.figure = Figure::new_dressed(lib, g, c.model, look_of(c, true), race_look, c.weapons, at, hpr, now);
+        let (model, race_look) = c.preview(&c.options);
+        self.figure = Figure::new_dressed(lib, g, model, look_of(c, true), race_look, c.weapons, at, hpr, now);
         if let Some(f) = self.figure.as_mut() {
             f.wear_cape(lib, g, c.cape);
         }
@@ -1047,29 +1054,55 @@ mod tests {
         let mut c = CharRecord { level: 1, class: 14, ..rec("Squeak", 8) };
         let alchemist = String::from_utf16_lossy(&word(get_class(14).name));
         assert_eq!(text(&c), ["w503 1".to_string(), alchemist.clone()], "the control: the game's two");
-        c.info = Some(net::selectinfo::Info { race: 24, race_name: "Ratman".into(), cms: 0, rows: vec![] });
+        c.info = Some(net::selectinfo::Info { race: 24, race_name: "Ratman".into(), ..Default::default() });
         assert_eq!(text(&c), ["w503 1", "0 CMs", "Ratman", &alchemist]);
-        c.info = Some(net::selectinfo::Info { race: 4, race_name: String::new(), cms: 1, rows: vec![] });
+        c.info = Some(net::selectinfo::Info { race: 4, cms: 1, ..Default::default() });
         assert_eq!(text(&c), ["w503 1", "1 CM", "race4", &alchemist]);
         c.level = 60;
-        c.info = Some(net::selectinfo::Info { race: 31, race_name: "Wisp".into(), cms: 1500, rows: vec!["wispcolor".into()] });
+        c.info = Some(net::selectinfo::Info { race: 31, race_name: "Wisp".into(), cms: 1500, rows: vec!["wispcolor".into()], ..Default::default() });
         assert_eq!(text(&c), ["w503 60", "1500 CMs", "Wisp", &alchemist]);
         // Hardcore (`net::hardcore`): its mark, or a fallen one's death
         c.hc = Some(net::hardcore::Char { name: "Squeak".into(), hardcore: true, ..Default::default() });
         assert_eq!(text(&c), ["w503 60", "1500 CMs", "Wisp", &alchemist, "Hardcore"]);
         let fall = net::hardcore::Fall { at: 1_794_991_500, level: 52, cms: 140, killer: "a Zek sentry".into(), place: "Tallon's fortress".into() };
-        c.hc = Some(net::hardcore::Char { name: "Squeak".into(), hardcore: true, open: false, fall: Some(fall.clone()) });
+        c.hc = Some(net::hardcore::Char { name: "Squeak".into(), hardcore: true, open: false, fall: Some(fall.clone()), ..Default::default() });
         assert_eq!(text(&c), ["w503 60", "1500 CMs", "Wisp", &alchemist, "Fallen 2026-11-18 08:45 UTC", "Slain by a Zek sentry", "In Tallon's fortress"]);
         c.info = None;
-        c.hc = Some(net::hardcore::Char { name: "Squeak".into(), hardcore: true, open: false, fall: Some(net::hardcore::Fall { place: String::new(), ..fall }) });
+        c.hc = Some(net::hardcore::Char { name: "Squeak".into(), hardcore: true, open: false, fall: Some(net::hardcore::Fall { place: String::new(), ..fall }), ..Default::default() });
         assert_eq!(text(&c), ["w503 60", &alchemist, "Fallen 2026-11-18 08:45 UTC", "At level 52, 140 CMs", "Slain by a Zek sentry"], "no select info: the counts; no place: no line");
+        // [OG] (its flag 8): its mark under them, after Hardcore's; the control: none
+        c.hc = Some(net::hardcore::Char { name: "Squeak".into(), hardcore: true, og: true, ..Default::default() });
+        assert_eq!(text(&c), ["w503 60", &alchemist, "Hardcore", "[OG]"]);
+        c.hc = Some(net::hardcore::Char { name: "Squeak".into(), og: true, ..Default::default() });
+        assert_eq!(text(&c), ["w503 60", &alchemist, "[OG]"]);
+        c.hc = Some(net::hardcore::Char { name: "Squeak".into(), og_open: true, ..Default::default() });
+        assert_eq!(text(&c), ["w503 60", &alchemist], "the control: still to choose, no mark");
+    }
+
+    /// A Totemcaller (a server's class, passing as a Shaman on the wire) reads
+    /// "Totemcaller" at select by the class labels; the control: a name not on
+    /// the list, and no list, the wire class's word.
+    #[test]
+    fn a_server_class_reads_its_own_word_at_select() {
+        let word = |id: i32| wide(&format!("w{id}"));
+        let race_name = |race: i32| wide(&format!("race{race}"));
+        let text = |c: &CharRecord| info_lines(c, &word, &race_name).iter().map(|l| String::from_utf16_lossy(l)).collect::<Vec<_>>();
+        let shaman = String::from_utf16_lossy(&word(get_class(8).name));
+        let c = CharRecord { level: 12, class: 8, ..rec("Totemguy", 11) };
+        crate::classlabel::clear();
+        assert_eq!(text(&c), ["w503 12".to_string(), shaman.clone()], "the control: no list");
+        crate::classlabel::tests::given(&[("Totemcaller", "TOT", &["Totemguy"])]);
+        assert_eq!(text(&c), ["w503 12", "Totemcaller"]);
+        let other = CharRecord { level: 12, class: 8, ..rec("Shamguy", 5) };
+        assert_eq!(text(&other), ["w503 12".to_string(), shaman], "a name not on the list");
+        crate::classlabel::clear();
     }
 
     /// Enter on a fallen Hardcore character: refused with our line, nothing sent,
     /// a buzz; Delete still takes it. The control: a living Hardcore one plays.
     #[test]
     fn a_fallen_character_is_never_played() {
-        let fallen = net::hardcore::Char { name: "B".into(), hardcore: true, open: false, fall: Some(Default::default()) };
+        let fallen = net::hardcore::Char { name: "B".into(), hardcore: true, open: false, fall: Some(Default::default()), ..Default::default() };
         let alive = net::hardcore::Char { name: "A".into(), hardcore: true, ..Default::default() };
         let chars = vec![CharRecord { hc: Some(alive), ..rec("A", 1) }, CharRecord { hc: Some(fallen), ..rec("B", 2) }];
         let (mut cues, mut reqs) = (Vec::new(), Vec::new());

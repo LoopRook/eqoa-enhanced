@@ -161,6 +161,7 @@ pub struct MainMenu {
 }
 
 impl MainMenu {
+    /// The menu shown (the sub-menu's while it is up), its lit row and its top row.
     pub fn read_state(&self) -> (usize, i32, i32) {
         match &self.sub {
             Some(sub) if sub.visible => sub.read_state(),
@@ -439,7 +440,8 @@ impl MainMenu {
                 vui.blit_bar(r, &word(menu.x04), white, [(640 - w) / 2, 8], 33, 34, w, 0, 1.0, 0, true);
             }
         } else if !self.sub2 {
-            let class = vui.words.get(165 + st.class.clamp(0, 14), vui.language).to_string();
+            // your own class, a class the game does not have by the server's word (`classlabel`)
+            let class = crate::classlabel::long(&st.name).unwrap_or_else(|| vui.words.get(165 + st.class.clamp(0, 14), vui.language).to_string());
             let s = wide(&format!("{}: {} {} {}", st.name, vui.words.get(503, vui.language), st.level, class));
             let w = vui.string_width(r, &s) + 64;
             vui.blit_bar(r, &s, white, [(640 - w) / 2, 8], 33, 34, w, 0, 1.0, 0, true);
@@ -985,7 +987,7 @@ const MSG_RECIPE_BOOK: u32 = 0xA701_0000;
 const TAILORING: (i32, i32) = (1479, 2);
 
 /// Character > Tradeskills > Recipe Book with Tailoring (skill 2) fourth, after
-/// the disc's Jewelry, Armor and Weapons (3, 1, 0), as Sandstorm's S2 and ours
+/// the disc's Jewelry, Armor and Weapons (3, 1, 0), as the reference server's S2 and ours
 /// put it (a 4-entry table of their own, the disc's three and then word 1479 with
 /// id 2): a server that serves no S2 (eqoaclassic.com since 2026-10-19), or a
 /// page whose patch is not fetched, left the book with no Tailoring though the
@@ -1030,12 +1032,17 @@ impl StartData {
     /// `DoAction` 0xAB000001) and Surrender (1865, 0xAB000002)), put in every
     /// Community menu (title word 420) or taken out. The disc has none; the
     /// client shows it while the server lets the player duel (`duelplay`).
-    pub fn set_duels(&mut self, on: bool) {
-        use crate::client_image::MenuEntry;
+    pub fn set_duels(&mut self, on: bool, arena: bool) {
+        use crate::client_image::{Label, MenuEntry};
         let duel = *self.duel_menu.get_or_insert_with(|| {
             let entry = |word: i32, msg: u32| MenuEntry { word, msg, id: 0, ..Default::default() };
             self.menus.push(Menu { x00: -1, x04: 1864, entries: vec![entry(86, crate::duel::MSG_INVITE), entry(1865, crate::duel::MSG_SURRENDER)] })
         });
+        let msg = crate::duel::MSG_INSTANCED;
+        self.menus.labels.insert((msg, 0), Label { text: vi::ui::wide("Instanced duel"), ..Default::default() });
+        let entries = &mut self.menus.list[duel].entries;
+        entries.retain(|entry| entry.msg != msg);
+        if arena { entries.insert(1, MenuEntry { msg, id: 0, ..Default::default() }); }
         for m in self.menus.list.iter_mut().filter(|m| m.x04 == 420) {
             let at = m.entries.iter().position(|e| e.sub == Some(duel));
             match (on, at) {
@@ -1072,7 +1079,27 @@ impl StartData {
         }
     }
 
-    /// Community > Group > Raid (the client's own; the GM Jibrish's petitions 1448
+    /// Character > Bestiary (`bestiary`), the client's own entry, put last in every
+    /// Character menu (title word 415), after Combat Record when it is there, or taken
+    /// out. Its words are set at run time (`Menus::labels`): the game has none. The
+    /// client shows it while the server offers the bestiary (`bestiaryplay`).
+    pub fn set_bestiary(&mut self, on: bool) {
+        use crate::client_image::{Label, MenuEntry};
+        let msg = crate::bestiary::MSG_BESTIARY;
+        self.menus.labels.insert((msg, 0), Label { text: vi::ui::wide(crate::bestiary::ENTRY), ..Default::default() });
+        for m in self.menus.list.iter_mut().filter(|m| m.x04 == 415) {
+            let at = m.entries.iter().position(|e| e.msg == msg);
+            match (on, at) {
+                (true, None) => m.entries.push(MenuEntry { msg, id: 0, ..Default::default() }),
+                (false, Some(k)) => {
+                    m.entries.remove(k);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Community > Group > Raid (the client's own; a GM's petitions 1448
     /// and 1451, `raidplay`): an entry put after Leave in every Group menu (title
     /// word 107: Community's, reached from every start table) while the server
     /// offers the raid's windows, opening a menu of `rows`' entries (a row of
@@ -1134,7 +1161,7 @@ impl StartData {
         }
     }
 
-    /// Community > Group > Dismiss Mercenary (the client's own; the GM Jibrish's
+    /// Community > Group > Dismiss Mercenary (the client's own; a GM's
     /// petition 1475, 2026-11-11: "Put the option under the group options in main
     /// menu"), put after Leave (and the Raid entry, when it is there) in every
     /// Group menu while the server says the player's merc is out (`mercplay`), or
@@ -1631,6 +1658,36 @@ pub(crate) mod tests {
         assert_eq!(character(&d), disc, "taken out");
     }
 
+    /// Character > Bestiary: put last in the Character menu on every table, after
+    /// Combat Record when it is there, once however often it is set, its words set at
+    /// run time; taken out again, the record's entry left (the control: the disc's
+    /// Character menu). Needs `run/client.bin` (SKIPs without).
+    #[test]
+    fn the_bestiary_entry_goes_in_character() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../run/client.bin");
+        let Some(img) = std::fs::read(&path).ok().and_then(crate::client_image::ClientImage::from_bytes) else {
+            eprintln!("SKIP: no run/client.bin");
+            return;
+        };
+        let mut d = StartData::from_image(&img);
+        let character = |d: &StartData| -> Vec<Vec<u32>> {
+            d.menus.list.iter().filter(|m| m.x04 == 415).map(|m| m.entries.iter().map(|e| e.msg).collect()).collect()
+        };
+        let disc = character(&d);
+        d.set_record(true);
+        d.set_bestiary(true);
+        d.set_bestiary(true);
+        let (rec, msg) = (crate::record::MSG_RECORD, crate::bestiary::MSG_BESTIARY);
+        for (m, before) in character(&d).iter().zip(&disc) {
+            assert_eq!(m.len(), before.len() + 2, "once");
+            assert_eq!(m[m.len() - 2..], [rec, msg], "after Combat Record, last");
+        }
+        assert_eq!(d.menus.labels.get(&(msg, 0)).map(|l| String::from_utf16_lossy(&l.text)), Some("Bestiary".into()));
+        d.set_bestiary(false);
+        d.set_record(false);
+        assert_eq!(character(&d), disc, "taken out");
+    }
+
     /// Community > Group > Raid: put after Leave in the Group menu (title word
     /// 107) on every table, the seventh bar (`liveplay`'s
     /// `group_shows_raid_on_its_seventh_bar` draws it), once however often it
@@ -1750,7 +1807,7 @@ mod recipe_book_tests {
     /// The start menu read off CLIENT's image: Character > Tradeskills > Recipe
     /// Book shows Jewelry, Armor, Weapons and Tailoring on the disc's image (a
     /// server that serves no S2, eqoaclassic.com's; the web page's), and the same
-    /// four, once each, under Sandstorm's S2 and ours; picking Tailoring asks for
+    /// four, once each, under the reference server's S2 and ours; picking Tailoring asks for
     /// skill 2's book and opens it. Skipped without CLIENT's image
     /// (`run/client.bin`); each S2 skipped when it is not beside the repository.
     #[test]

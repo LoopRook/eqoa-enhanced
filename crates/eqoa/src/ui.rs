@@ -101,6 +101,8 @@ impl Layout for Cut<'_> {
 }
 
 impl Raster for Cut<'_> {
+    fn native_list_scrollbars(&self) -> bool { self.r.native_list_scrollbars() }
+    fn note_vscroll(&mut self, bar: vi::ui::VBar) { self.r.note_vscroll(bar) }
     fn blit(&mut self, id: u32, flags: u32, at: [i32; 2], a: [i32; 2], b: [i32; 2], mode: i32, alpha: f32) {
         let over = self.over(at[1], b[1]);
         if over > 0 && over == b[1] {
@@ -258,13 +260,14 @@ impl UiAssets {
     }
 
     pub fn raster<'a>(&'a self, ui: &'a mut Ui) -> UiRaster<'a> {
-        UiRaster { assets: self, ui, glyphs: Default::default(), font_override:None, text_scale:1.0 }
+        UiRaster { assets: self, ui, glyphs: Default::default(), native_list_scrollbars: true, bars: Vec::new() }
     }
 }
 
 pub struct UiRaster<'a> {
-    font_override: Option<usize>,
-    text_scale: f32,
+    pub(crate) native_list_scrollbars: bool,
+    /// The scroll bars drawn this frame (`Raster::note_vscroll`), for the pointer.
+    pub(crate) bars: Vec<vi::ui::VBar>,
     pub assets: &'a UiAssets,
     pub ui: &'a mut Ui,
     /// The button glyphs drawn, where (for a pointer).
@@ -272,11 +275,9 @@ pub struct UiRaster<'a> {
 }
 
 impl UiRaster<'_> {
-    pub fn with_font(mut self,font:Option<usize>,scale:f32)->Self {if font.is_some(){self.font_override=font;self.text_scale=scale;}self}
-
     fn text(&mut self, at: [i32; 2], color: [f32; 4], s: &[u16]) {
-        if let Some(f) = self.font_override.or(self.assets.font) {
-            self.ui.text_scaled(f, at[0] as f32, at[1] as f32, self.text_scale, color, s);
+        if let Some(f) = self.assets.font {
+            self.ui.text(f, at[0], at[1], color, s);
             if color[3] > 0.0 {
                 let (w, h) = (self.string_width(s).max(0), self.point_size());
                 let (a, b) = (self.ui.placed([at[0] as f32, at[1] as f32]), self.ui.placed([(at[0] + w) as f32, (at[1] + h) as f32]));
@@ -341,7 +342,7 @@ impl Layout for UiRaster<'_> {
 /// `c`'s do: it culls by the winding on the screen with one parity, the 2D
 /// layer's fans included, so a blit or a fill turned over on one axis (a
 /// negative width or height, not both) is drawn on no PS2, while vanilla's
-/// 2D layer drew it (`../claude-notes/vanilla-decomp-ports-20261028.md`).
+/// 2D layer drew it (the maintainer's notes).
 /// The case seen: the fishing window's message box, which `VIUIWindow::Init`
 /// sizes (-1, -1), its fill one blit (-25, 23) under the message's bar, a
 /// small dark square in vanilla alone (the user, 2026-11-02: "the fishing
@@ -364,6 +365,8 @@ fn drawn_size(size: [i32; 2]) -> bool {
 }
 
 impl Raster for UiRaster<'_> {
+    fn native_list_scrollbars(&self) -> bool { self.native_list_scrollbars }
+    fn note_vscroll(&mut self, bar: vi::ui::VBar) { self.bars.push(bar); }
     fn blit(&mut self, id: u32, flags: u32, at: [i32; 2], a: [i32; 2], b: [i32; 2], mode: i32, alpha: f32) {
         if !drawn_size(b) {
             return;
@@ -443,11 +446,17 @@ impl Raster for UiRaster<'_> {
     }
 
     fn string_width(&self, s: &[u16]) -> i32 {
-        self.font_override.or(self.assets.font).map_or(0, |f| (self.ui.fonts[f].string_width(s) as f32*self.text_scale).ceil() as i32)
+        self.assets.font.map_or(0, |f| self.ui.fonts[f].string_width(s))
+    }
+
+    fn draw_string_scaled(&mut self, at: [f32; 2], color: [f32; 4], s: &[u16], scale: f32) {
+        if let Some(f) = self.assets.font {
+            self.ui.text_scaled(f, at[0], at[1], scale, color, s);
+        }
     }
 
     fn point_size(&self) -> i32 {
-        self.font_override.or(self.assets.font).map_or(0, |f| (self.ui.fonts[f].height as f32*self.text_scale).ceil() as i32)
+        self.assets.font.map_or(0, |f| self.ui.fonts[f].height as i32)
     }
 
     fn viewport(&self) -> [i32; 4] {

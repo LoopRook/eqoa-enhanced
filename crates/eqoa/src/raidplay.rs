@@ -1,5 +1,5 @@
-//! A raid's windows in play (`net::raid`, go-eqoa-server's 0x7E42-0x7E48; the
-//! GM Jibrish's petitions 1448 and 1451): the raid's state as the server sends
+//! A raid's windows in play (`net::raid`, go-eqoa-server's 0x7E42-0x7E48; a
+//! GM's petitions 1448 and 1451): the raid's state as the server sends
 //! it (the marks in the raid list and on the group's bars, Community > Group >
 //! Raid in the start menu, the disband refused in combat), the loot rolls'
 //! pop-up (`rollwnd`) and the master looter's list for the corpse window
@@ -7,12 +7,13 @@
 //! `Play`'s fields.
 //!
 //! Every rule is the server's; the client shows and asks. On a server that
-//! offers none of it (a PS2's, Sandstorm's) nothing here is drawn or sent, and
+//! offers none of it (a PS2's, the reference server's) nothing here is drawn or sent, and
 //! the start menu is the game's.
 
 use super::Play;
 use crate::startmenu::LabelRow;
 use net::raid::{Choice, Command, RULE_FREE_FOR_ALL, RULE_MASTER_LOOTER, RULE_NEED_BEFORE_GREED, Roll, State};
+#[path = "modhost/play/held_raid.rs"] pub(super) mod held;
 
 /// The start menu's Raid entries' messages (`DoAction`'s ids: none of the
 /// game's), each a command's op in its second byte and an argument in its
@@ -32,7 +33,7 @@ pub const MSG_KICK: u32 = MSG_RAID | 0x0B00;
 /// Move to Group's entries (petition 1687): the target to group `msg & 0xFF`;
 /// with no group, the sub-menu itself (`startmenu::RAID_GROUPS_SUB`).
 pub const MSG_GROUP: u32 = MSG_RAID | 0x0C00;
-/// Add to Instance and Remove from Instance (the GM Jibrish's petition 1879):
+/// Add to Instance and Remove from Instance (a GM's petition 1879):
 /// the target added to the party's instance, or taken out of it (ops 14, 15).
 pub const MSG_INST_ADD: u32 = MSG_RAID | 0x0E00;
 pub const MSG_INST_REMOVE: u32 = MSG_RAID | 0x0F00;
@@ -137,7 +138,7 @@ pub fn group_counts(raid: &[net::session::RaidMember]) -> Vec<(u8, usize)> {
 /// full one dimmed (petition 1687).
 ///
 /// Out of a raid, a plain group's leader (`party`) has Loot Rules too, first:
-/// Free for All and Need Before Greed (the GM Jibrish's petition 1878; master
+/// Free for All and Need Before Greed (a GM's petition 1878; master
 /// looter stays a raid's), the group's rule as the server says it marked
 /// (`State::group_rule`), dimmed in its fight. Everyone has Add to Instance and
 /// Remove from Instance (petition 1879: the target; the server says who may),
@@ -452,6 +453,7 @@ impl Play {
     /// keyboard's arrows and Enter as those) are theirs and the chat box's
     /// scroll waits. True when the key was theirs.
     pub(super) fn roll_key(&mut self, key: i32, down: bool) -> bool {
+        if let Some(handled) = held::roll_key(self, key, down) { return handled; }
         // the ready check's strip first: right gives it the d-pad while it is up
         let ready = &mut self.raid.ready;
         if ready.focused() || down && matches!(key, 137 | 18) && !self.raid.rolls.focused() && ready.is_open() {
@@ -506,6 +508,7 @@ impl Play {
 
     /// A roll's strip is up (the keyboard's right, with C held, reaches it).
     pub fn rolls_up(&self) -> bool {
+        if let Some(up) = held::rolls_up(self) { return up; }
         self.raid.rolls.is_open() || self.raid.ready.is_open()
     }
 
@@ -517,6 +520,7 @@ impl Play {
     /// The rolls' strips are where frame point `f` is: a click there is
     /// theirs, a choice on one made. False when it is not on a strip.
     pub(super) fn roll_point(&mut self, f: [f32; 2]) -> bool {
+        if let Some(handled) = held::roll_point(self, f) { return handled; }
         if matches!(self.mode, 0 | 33 | 38) && self.raid.ready.covers(f) {
             if let Some((id, yes)) = self.raid.ready.point(f) {
                 self.cues.push(crate::sound::Cue::Ui(13));
@@ -534,6 +538,26 @@ impl Play {
         true
     }
 
+    /// The wheel's `lines` (up positive; a finger's drag down) at window
+    /// pixels `at` on a `size` window: over the rolls' strips (or their
+    /// counts) a roll a notch, taken before the camera's zoom (entry 1757).
+    /// False off them.
+    pub fn roll_wheel(&mut self, at: (f64, f64), size: (u32, u32), lines: f32) -> bool {
+        let f = render::ui::frame_from_window(size, [at.0 as f32, at.1 as f32]);
+        let f = crate::hudlayout::local_point(crate::hudlayout::Piece::RaidPrompts, f, crate::hudlayout::Beyond::of(size));
+        if held::roll_taken() { return false; }
+        self.rolls_shown() && !self.search.open && !crate::hideui::hidden() && self.raid.rolls.wheel(f, lines)
+    }
+
+    /// Whether window pixels `at` on a `size` window are on the rolls'
+    /// strips or their counts (a finger put down there drags them).
+    pub fn rolls_cover(&self, at: [f32; 2], size: (u32, u32)) -> bool {
+        let f = render::ui::frame_from_window(size, at);
+        let f = crate::hudlayout::local_point(crate::hudlayout::Piece::RaidPrompts, f, crate::hudlayout::Beyond::of(size));
+        if held::roll_taken() { return false; }
+        self.rolls_shown() && !self.search.open && !crate::hideui::hidden() && self.raid.rolls.covers(f)
+    }
+
     /// The strips are drawn: in play, the chat box's history and the manual
     /// camera (the windows over them keep the rolls until they close).
     fn rolls_shown(&self) -> bool {
@@ -547,6 +571,7 @@ impl Play {
         let now = self.session.now() as i64;
         self.raid.rolls.expire(now);
         self.raid.ready.expire(now);
+        if held::run_strips(self, vui, r, now) { return; }
         self.raid.rolls.skip = self.raid.ready.is_open() as usize;
         if matches!(self.mode, 0 | 33 | 38) {
             self.raid.ready.draw(vui, r, now);
@@ -742,6 +767,50 @@ mod tests {
         // the server's end closes the strip
         p.raid_roll(Roll { id: 7, ..Default::default() });
         assert!(!p.raid.rolls.is_open());
+    }
+
+    /// The wheel over the strips scrolls them and is theirs (so it does not
+    /// zoom the camera); the same wheel off them is not (the control: the
+    /// viewer zooms with it). Entry 1757.
+    #[test]
+    fn a_wheel_over_the_rolls_scrolls_them() {
+        let mut p = play();
+        p.mode = 0;
+        for id in 1..=5 {
+            p.raid_roll(roll(id));
+        }
+        let (vui, mut nr) = (crate::pointer::testing::vui(), crate::pointer::testing::NullRaster);
+        p.run_rolls(&vui, &mut nr);
+        let size = (640, 448);
+        let on = render::ui::window_from_frame(size, [450.0, 180.0]);
+        let on = (on[0] as f64, on[1] as f64);
+        assert!(p.rolls_cover([on.0 as f32, on.1 as f32], size));
+        assert!(p.roll_wheel(on, size, -1.0), "over the strips: theirs");
+        p.run_rolls(&vui, &mut nr);
+        assert!(p.roll_wheel(on, size, -1.0));
+        assert!(!p.roll_wheel((5.0, 5.0), size, -1.0), "off them: the camera's");
+        // scrolled two down: the third roll is the top strip's, its Greed a click
+        p.run_rolls(&vui, &mut nr);
+        let greed = render::ui::window_from_frame(size, [436.0 + 98.0, 164.0 + 33.0]);
+        let c = crate::mouse::Click::Target(greed[0] as f64, greed[1] as f64);
+        assert!(p.point(c, size, false));
+        assert_eq!(sent(&mut p), [net::raid::roll_choice(3, Choice::Greed)]);
+
+        // The same controls follow the resized PC prompt stack.
+        crate::settings::testing::reset(false);
+        crate::settings::set_ui_mode(true).unwrap();
+        crate::hudlayout::testing_reset();
+        let piece = crate::hudlayout::Piece::RaidPrompts;
+        crate::hudlayout::set_piece_scale_percent(piece, 135);
+        let screen = |q| render::ui::window_from_frame(size, crate::hudlayout::frame_point(piece, q, crate::hudlayout::Beyond::of(size)));
+        p.run_rolls(&vui, &mut nr);
+        let on = screen([450.0, 180.0]);
+        assert!(p.rolls_cover(on, size));
+        assert!(p.roll_wheel((on[0] as f64, on[1] as f64), size, 5.0));
+        p.run_rolls(&vui, &mut nr);
+        let greed = screen([534.0, 197.0]);
+        assert!(p.point(crate::mouse::Click::Target(greed[0] as f64, greed[1] as f64), size, false));
+        assert_eq!(sent(&mut p), [net::raid::roll_choice(1, Choice::Greed)]);
     }
 
     /// The ready check's strip (petition 1711): with a roll up too, R2 and right

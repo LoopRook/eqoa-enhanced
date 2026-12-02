@@ -3,7 +3,7 @@
 //!
 //! Each frame [`Console::poll`] runs SUPPORT's `VIPad::Read` (`vi::pad`, held
 //! to the decomp) on a libpad whose port 0 is every source at once, OR'd as
-//! eqoa-port's `platform/pad.c` ORs them: the gamepads (natively gilrs, SDL's
+//! the decomp's native build's `platform/pad.c` ORs them: the gamepads (natively gilrs, SDL's
 //! layout; in a page the Gamepad API read straight, `padmap`, which knows
 //! each browser's layouts; both positional, A ✕, B ○, X □, Y △, Back Select),
 //! the touch screen's pad (`touch`) and a script (`EQOA_PAD`). A pad that is not ready is read as all zeros, as
@@ -67,7 +67,7 @@ pub mod bit {
     /// button, is none of the game's.
     pub const NUMBERED: [u16; 12] = [SQUARE, CROSS, CIRCLE, TRIANGLE, L1, R1, L2, R2, SELECT, START, L3, R3];
 
-    /// By name, as eqoa-port's pad scripts spell them.
+    /// By name, as the decomp's native build's pad scripts spell them.
     pub fn named(s: &str) -> Option<u16> {
         Some(match s {
             "select" => SELECT,
@@ -189,6 +189,19 @@ impl RunHold {
     }
 }
 
+/// A stick axis counts once it has read under this, through the dead zone
+/// ([`Report::settle`]): each controller's from when it is first read. A
+/// stick rests in its middle, so a pad's own sticks count at once; an axis
+/// read as a stick that sits off its middle from the start (a flight
+/// stick's throttle or slider, a wheel's pedal: what a browser or the
+/// system gives on Z or Rz, read here as the right stick) would hold the
+/// stick over for good, the player turning with nothing touched (Heirloom
+/// petition 3068: two VKB Gladiator NXT flight sticks beside an Xbox pad in
+/// Chrome on Windows, "constantly turns to the right ... even with the
+/// controller off"). Such an axis counts once it has been brought to its
+/// middle.
+const SETTLED: f32 = 0.25;
+
 /// [`STICK_DEAD_ZONE`], or the player's.
 pub fn dead_zone() -> f32 {
     #[cfg(target_arch = "wasm32")]
@@ -241,6 +254,17 @@ impl Report {
             if x * x + y * y < dz * dz {
                 self.sticks[k] = 0.0;
                 self.sticks[k + 1] = 0.0;
+            }
+        }
+    }
+
+    /// Each stick axis that has not yet been seen at rest (`seen`, the
+    /// controller's) put at rest: [`Settle`].
+    pub fn settle(&mut self, seen: &mut [bool; 4]) {
+        for (v, s) in self.sticks.iter_mut().zip(seen.iter_mut()) {
+            *s |= v.abs() < SETTLED;
+            if !*s {
+                *v = 0.0;
             }
         }
     }
@@ -459,7 +483,7 @@ pub fn pad_keys(old: &mut ConsolePad<Ee>, new: &ConsolePad<Ee>) -> Vec<(i32, boo
 
 /// `EQOA_PAD`: a pad played by script, for headless runs and the window
 /// alike. `;`-separated steps, each at a time in ms (16 ms frames round it):
-/// `<button>@<ms>[+<hold>]` presses a button (eqoa-port's names: cross,
+/// `<button>@<ms>[+<hold>]` presses a button (the decomp's native build's names: cross,
 /// circle, square, triangle, up, down, left, right, l1, l2, r1, r2, start,
 /// select, l3, r3) and holds it 100 ms or `hold`; `stick <l|r> <x> <y>@<ms>+<hold>`
 /// holds a stick (-1..1, +y down).
@@ -856,6 +880,9 @@ pub struct Gamepads {
     seen: Vec<String>,
     trace: bool,
     last: Report,
+    /// each controller's stick axes seen at rest (`Report::settle`), by its
+    /// name; forgotten when it goes
+    settled: Vec<(String, [bool; 4])>,
     /// [`dead_zone`]
     pub dead_zone: f32,
     /// natively, whether this window has the focus (as it opened, then the
@@ -937,6 +964,7 @@ impl Gamepads {
             seen: Vec::new(),
             trace: trace(),
             last: Report::default(),
+            settled: Vec::new(),
             dead_zone: dead_zone(),
             focused: true,
             front: None,
@@ -959,7 +987,8 @@ impl Gamepads {
     /// and the client's other windows open) as one report; whether it reads
     /// one (else the pad reads as unplugged), and whether one can rumble.
     pub fn poll(&mut self) -> (Report, bool, bool) {
-        let pads = self.read();
+        let mut pads = self.read();
+        settle_all(&mut self.settled, &mut pads);
         let focus = crate::settings::focus();
         let seat = crate::multibox::seat();
         let names: Vec<&str> = pads.iter().map(|c| c.name.as_str()).collect();
@@ -1509,6 +1538,39 @@ fn reads_text(pick: &Pick, names: &[&str], seat: &Seat, captured: bool) -> Strin
     }
 }
 
+/// Each controller's sticks through `Report::settle`, by its name (one gone
+/// forgotten, so it settles again when it comes back); an axis held off is
+/// said in its `how` (a bug report's controllers line).
+fn settle_all(settled: &mut Vec<(String, [bool; 4])>, pads: &mut [Controller]) {
+    settled.retain(|(n, _)| pads.iter().any(|c| c.name == *n));
+    for c in pads.iter_mut() {
+        let k = match settled.iter().position(|(n, _)| *n == c.name) {
+            Some(k) => k,
+            None => {
+                settled.push((c.name.clone(), [false; 4]));
+                settled.len() - 1
+            }
+        };
+        if let Some(off) = settle_one(&mut settled[k].1, &mut c.report) {
+            c.how.push_str(&off);
+        }
+    }
+}
+
+/// One controller's report through `Report::settle`; the axes held off
+/// their middle, in words for its `how`, if any.
+fn settle_one(seen: &mut [bool; 4], report: &mut Report) -> Option<String> {
+    let held = report.sticks;
+    report.settle(seen);
+    let off: Vec<&str> = ["right stick X", "right stick Y", "left stick X", "left stick Y"]
+        .iter()
+        .zip(seen.iter().zip(held))
+        .filter(|(_, (s, v))| !**s && v.abs() >= SETTLED)
+        .map(|(n, _)| *n)
+        .collect();
+    (!off.is_empty()).then(|| format!(", {} off its middle since it came (ignored until centred)", off.join(" and ")))
+}
+
 /// What a window reads, said as it changes.
 fn describe(pick: &Pick, pads: &[Controller], seat: &Seat, focus: Focus, captured: bool) -> String {
     let window = if seat.alone() { String::new() } else { format!("window {} of {}, ", seat.place + 1, seat.others.len() + 1) };
@@ -1840,6 +1902,34 @@ fn web_can_rumble() -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// Heirloom petition 3068: a flight stick's axis read as the right
+    /// stick's X, off its middle from the start, turned the player for good.
+    /// It counts once it has been centred; a pad's own sticks at once.
+    #[test]
+    fn a_stick_axis_off_its_middle_from_the_start_counts_once_centred() {
+        let mut seen = [false; 4];
+        let mut r = Report { sticks: [1.0, 0.02, 0.0, -0.1], ..Default::default() };
+        r.rest(STICK_DEAD_ZONE);
+        let off = settle_one(&mut seen, &mut r);
+        assert_eq!(r.sticks, [0.0, 0.02, 0.0, 0.0], "the throttle at rest, the rest as read");
+        assert_eq!(off.as_deref(), Some(", right stick X off its middle since it came (ignored until centred)"));
+        // still held over: still nothing
+        let mut r = Report { sticks: [-0.8, 0.0, 0.5, 0.0], ..Default::default() };
+        assert_eq!(settle_one(&mut seen, &mut r).as_deref(), Some(", right stick X off its middle since it came (ignored until centred)"));
+        assert_eq!(r.sticks, [0.0, 0.0, 0.5, 0.0], "the left stick moves the player");
+        // brought to its middle, then turned: it counts
+        let mut r = Report { sticks: [0.1, 0.0, 0.0, 0.0], ..Default::default() };
+        assert_eq!(settle_one(&mut seen, &mut r), None);
+        let mut r = Report { sticks: [0.9, 0.0, 0.0, 0.0], ..Default::default() };
+        assert_eq!(settle_one(&mut seen, &mut r), None);
+        assert_eq!(r.sticks, [0.9, 0.0, 0.0, 0.0]);
+        // a pad at rest from the start: every axis counts at once
+        let mut seen = [false; 4];
+        let mut r = Report::default();
+        settle_one(&mut seen, &mut r);
+        assert_eq!(seen, [true; 4]);
+    }
+
     use super::*;
 
     /// What a read gives of a controller that sent `states` since the last

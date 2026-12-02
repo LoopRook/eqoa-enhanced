@@ -22,7 +22,7 @@ HOW TO INSTALL A MOD:
 
 TROUBLESHOOTING:
 If a mod fails to load or encounters an error, details are logged to:
-  mods/addons_error.log
+  mods/mods_error.log
 You can also view errors and diagnostics live inside the in-game Addon Manager.
 
 ---

@@ -1,4 +1,4 @@
-//! The map: the client's own (the game has none; F3 20261021, jib). M opens
+//! The map: the client's own (the game has none; F3 20261021). M opens
 //! it full screen over the game, on the player's area; it is drawn from the
 //! game's own terrain off the player's disc, zone by zone while the game
 //! plays (`build`: each zone's terrain from straight above, the light
@@ -12,7 +12,7 @@
 //! whole world and back in; a drag, the left stick, the arrows, WASD and the
 //! d-pad pan; ✕, Space or Home goes back to the player and follows it. A
 //! finger drags it and two pinch it. There is no pad combination to open it
-//! yet (jib's "TBD"): a pad reaches it by M on a keyboard, or by a click or
+//! yet (a tester's "TBD"): a pad reaches it by M on a keyboard, or by a click or
 //! a tap on the HUD's compass, which opens it too (the touch screen's way).
 //!
 //! The places (`places`, petition 1479): the Places button, P or Start opens
@@ -85,14 +85,16 @@
 //! a pad, the Quests button) shows or hides them, as Extended's Quest Markers
 //! does.
 
-#[cfg(not(target_arch = "wasm32"))]
-#[path = "../fork_ext/map_api.rs"]
+#[cfg(desktop)]
+#[path = "../modhost/map_api.rs"]
 pub(crate) mod extension;
 pub mod build;
 pub mod cells;
 pub mod chrome;
 pub mod community;
 pub mod group_waypoint;
+// where the map and the minimap show nothing (`hidden`: Night 4's false floors)
+pub mod hidden;
 // the minimap inside: the floors under the ceiling (`indoor`)
 pub mod indoor;
 pub mod markers;
@@ -317,6 +319,8 @@ pub struct Map {
     /// the minimap's own (`mini`): its zoom, whether it is drawn this
     /// frame, where, and the tiles it keeps on the GPU
     pub mini: mini::Mini,
+    /// a layer over each picture the map draws, the minimap's and the world map's (`MapOverlay`)
+    pub overlay: Option<Box<dyn crate::hooks::MapOverlay>>,
     /// the community's markers, their asks and a suggestion's (`community`)
     pub community: community::Community,
     /// a keyboard was in use last frame (a pad's cross is not then)
@@ -359,6 +363,11 @@ pub struct Map {
     home: Option<World>,
     /// the minimap inside a building, a cave or a dungeon (`indoor`)
     pub indoor: indoor::Indoor,
+    /// the player's place (x, z) last frame; the town the map was opened on
+    /// (Town Map First, `show`) and the world's view it stands in for
+    player_at: Option<[f32; 2]>,
+    town: Option<usize>,
+    town_back: Option<View>,
 }
 
 /// O on a keyboard while the map is up (`keyboard`): the group's waypoint at
@@ -369,6 +378,9 @@ pub const KEY_GROUP: i32 = 0x7E31_0001;
 /// row's index past `KEY_PLACE_ROW`.
 pub const KEY_PLACES: i32 = 0x7E31_0002;
 pub const KEY_PLACE_ROW: i32 = 0x7E32_0000;
+/// M on a keyboard while the map is up: on the town's map (Town Map First)
+/// the world's view, else the map closed (as △).
+pub const KEY_M: i32 = 0x7E31_0003;
 
 impl Map {
     /// Opens the map on the player's area (the view it was last left at, or
@@ -386,11 +398,54 @@ impl Map {
         self.pointer_seen = false;
         self.waypoint_fresh = false;
         self.square_hold = None;
+        self.open_on_town();
+    }
+
+    /// Town Map First (Live petition 5650, "pressing M in a city should open
+    /// that city's map instead of the world map"): with the player in a town
+    /// of the world mapped (`places::town_at`), the map opens close in on it
+    /// as the list of places shows a town (`centre_on`), the world's view as
+    /// it was kept for M (✕ on a pad, `world_view`). Nothing with the row off,
+    /// outside every town, or before the world's map is made.
+    fn open_on_town(&mut self) {
+        self.town = None;
+        self.town_back = None;
+        if !crate::settings::town_map() || self.shown.is_some() {
+            return;
+        }
+        let Some(w) = self.world.as_ref().filter(|w| w.index == self.player_world) else { return };
+        let Some(t) = self.player_at.and_then(|p| places::town_at(w.index, p)) else { return };
+        let Some((_, at)) = places::town(t) else { return };
+        self.town_back = self.view.or(w.view);
+        self.centre_on(at);
+        self.town = Some(t);
+    }
+
+    /// From the town's map to the world's view as it was (`open_on_town`),
+    /// following the player; whether the town's map was up.
+    fn world_view(&mut self) -> bool {
+        if self.town.take().is_none() {
+            return false;
+        }
+        let back = self.town_back.take();
+        self.view = back;
+        if let Some(w) = self.world.as_mut() {
+            w.view = back;
+        }
+        self.follow = true;
+        true
+    }
+
+    /// The town the map was opened on (Town Map First), while its map is up.
+    pub fn town(&self) -> Option<usize> {
+        self.town
     }
 
     /// Closes the map; its tiles leave the GPU (they come back from the
     /// cache when it is opened again), the overview stays.
     pub fn close(&mut self) {
+        self.town = None;
+        self.town_back = None;
         self.places.open = false;
         // the player's own world's map again (`places`)
         self.unpick();
@@ -455,9 +510,17 @@ impl Map {
             KEY_PLACES | key::START if down => self.toggle_places(),
             k if down && (KEY_PLACE_ROW..KEY_PLACE_ROW + 0x1_0000).contains(&k) => self.take_place((k - KEY_PLACE_ROW) as usize),
             key::TRIANGLE if down => self.close(),
-            // Center: the player again, back on its own world (`places`)
+            // M: from the town's map the world's view, else closed
+            KEY_M if down => {
+                if !self.world_view() {
+                    self.close();
+                }
+            }
+            // Center: the player again, back on its own world (`places`);
+            // from the town's map, the world's view about the player
             key::CROSS if down => {
                 self.unpick();
+                self.world_view();
                 self.follow = true;
             }
             key::SQUARE => self.square_key(down),
@@ -1320,6 +1383,9 @@ impl Map {
     fn take_place(&mut self, i: usize) {
         let rows = self.place_rows();
         let Some(&row) = rows.get(i) else { return };
+        // a place picked: the town's map is left as the world's is
+        self.town = None;
+        self.town_back = None;
         let home = self.home_index();
         match row {
             places::Row::Here => {
@@ -1480,6 +1546,7 @@ impl Map {
         self.keyboard = cx.keyboard;
         self.target = cx.target;
         self.player_world = cx.world;
+        self.player_at = cx.player.map(|(p, _)| [p[0], p[2]]);
         if self.open {
             self.hold(cx.dt);
         }
@@ -1761,6 +1828,10 @@ impl Map {
                 l.map.quads.push(MapQuad::rect(t, rect_of(cells.rect(cell)), full, [1.0; 4]));
             }
         }
+        // over the pictures, a plain square where the floor would give a puzzle away (`hidden`)
+        for r in hidden::covers(w.index, extent) {
+            l.map.quads.push(MapQuad::rect(l.white, rect_of(r), full, hidden::COVER));
+        }
         // over it, against the window, in the frame's units
         let ui = &mut l.ui;
         ui.begin(size);
@@ -1867,6 +1938,7 @@ impl Map {
             group: cx.in_group,
             travel: self.travel,
             places: place_rows,
+            town: self.town.is_some(),
         };
         let fallback;
         let vui = match cx.vui {
@@ -2083,7 +2155,8 @@ impl Map {
         } else if let Some(m) = card {
             markers::draw_card(ui, &l.assets, vui, white, m, f(v.to_window(size, m.at())), win);
         }
-        crate::fork_ext::map_toolbar::overlay(ui, white, w.index, |at| f(v.to_window(size, at)), [win[0][0],win[0][1],win[1][0],win[1][1]], (&footprint, c.corners, size));
+        crate::fork_ext::map_toolbar::note(&footprint, c.corners, size);
+        if let Some(o) = &self.overlay { o.draw(ui, white, w.index, &|at| f(v.to_window(size, at)), [win[0][0],win[0][1],win[1][0],win[1][1]], false); }
         let mut r = l.assets.raster(ui);
         self.buttons = chrome::draw(&mut r, vui, &c);
         self.glyphs = r.glyphs;
@@ -2175,7 +2248,10 @@ pub fn keyboard(name: &str) -> Option<(i32, Hold)> {
         // towns' names
         "x" => (key::CIRCLE, Hold::Once),
         "t" => (key::SELECT, Hold::Once),
-        "escape" | "backspace" | "m" => (key::TRIANGLE, Hold::Once),
+        "escape" | "backspace" => (key::TRIANGLE, Hold::Once),
+        // M: the world's view from the town's map (Town Map First), else
+        // closed as Escape closes it
+        "m" => (KEY_M, Hold::Once),
         "space" | "enter" | "home" => (key::CROSS, Hold::Once),
         // Q is the keyboard's □ (`binds`' "talk" row): the waypoint, held
         // the group's (its release counts, `Map::square_key`)
@@ -2345,6 +2421,8 @@ fn source(lib: &esf::Library) -> Option<Box<dyn crate::stream::ZoneSource>> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod overlay_test;
 
 /// A map without a GPU for the tests here and beside it (`play`'s pointer).
 #[cfg(test)]

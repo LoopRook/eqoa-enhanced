@@ -1,10 +1,10 @@
-//! A server's mercenaries in play (go-eqoa-server's `world.mercs`; the GM
-//! Jibrish's petitions 1475 and 1488, 2026-11-11): Community > Group >
+//! A server's mercenaries in play (go-eqoa-server's `world.mercs`; a
+//! GM's petitions 1475 and 1488, 2026-11-11): Community > Group >
 //! Dismiss Mercenary, the client's own entry, there while the server says the
 //! player's own merc is out (`net::session::Mercs`, 0x7E5B), sending 0x7E5C
 //! (the server's `/merc dismiss`); a merc's name drawn in the pet's colour
 //! tinted red (`Play::name_color`), and under it its hirer's tag (`merc_tag`:
-//! "<Lonewulf's Mercenary>", `play::labels`' second line). On a server that tells nothing (Sandstorm,
+//! "<Lonewulf's Mercenary>", `play::labels`' second line). On a server that tells nothing (the reference server,
 //! a PS2's) neither: the menu is the game's and a merc's name the pet's. A
 //! child of `play`, for `Play`'s fields.
 //!
@@ -51,6 +51,21 @@ pub struct MercPlay {
 }
 
 impl Play {
+    /// The items window opens (or not) with the next HUD frame.
+    pub(super) fn merc_items_open(&mut self, on: bool) {
+        self.merc.items_open = on;
+    }
+
+    /// The spell window opens (or not) with the next HUD frame.
+    pub(super) fn merc_book_open(&mut self, on: bool) {
+        self.merc.book_open = on;
+    }
+
+    /// The keys the mercenary windows hold, dropped.
+    pub(super) fn merc_keys_clear(&mut self) {
+        self.merc.keys.clear();
+    }
+
     /// `DoAction`'s part: Dismiss Mercenary asks the server to send the
     /// player's merc away (0x7E5C). True when the message was its.
     pub(super) fn merc_action(&mut self, id: u32) -> bool {
@@ -103,7 +118,7 @@ impl Play {
     /// Whether `TargetCentre` (the crosshair: the manual camera all the way
     /// in, first person's controller targeting) passes the creature over as
     /// one of a player's side (`m_p256` 3, a pet's): every pet, as the game
-    /// does, but a merc (the GM Jibwiz's petition 2270, 2026-11-17: "players
+    /// does, but a merc (a GM's petition 2270, 2026-11-17: "players
     /// need to be able to mouse target or first person view controller target
     /// mercenaries", to heal and buff them as a group's member is): one whose
     /// name is drawn as a merc's (`Play::name_color`, the server's 0x7E5B).
@@ -157,7 +172,7 @@ impl Play {
                         }
                         return true;
                     }
-                    if w.flags & OPEN != 0 && self.merc_win_may_open() {
+                    if w.flags & OPEN != 0 && self.merc_win_may_open() && !super::modplay::merc_open_waits(self, ITEMS_MODE) {
                         self.merc.items_open = true;
                         self.merc.keys.clear();
                         self.mode = ITEMS_MODE;
@@ -176,7 +191,7 @@ impl Play {
                         }
                         return true;
                     }
-                    if s.flags & OPEN != 0 && self.merc_win_may_open() {
+                    if s.flags & OPEN != 0 && self.merc_win_may_open() && !super::modplay::merc_open_waits(self, SPELLS_MODE) {
                         self.merc.book_open = true;
                         self.merc.keys.clear();
                         self.mode = SPELLS_MODE;
@@ -643,5 +658,22 @@ mod window_tests {
             press(&mut p, 132);
         }
         assert_eq!(p.mode, 0, "△ closed it");
+    }
+
+    /// The three accessors the windows' holder uses put the flags and keys where the game reads them.
+    #[test]
+    fn the_open_flags_and_keys_are_set_through_their_functions() {
+        let mut p = crate::play::liveplay::tests::play();
+        p.merc.keys.push((5, true));
+        p.merc_items_open(true);
+        assert!(p.merc.items_open && !p.merc.book_open, "items only");
+        p.merc_book_open(true);
+        assert!(p.merc.items_open && p.merc.book_open);
+        p.merc_items_open(false);
+        p.merc_book_open(false);
+        assert!(!p.merc.items_open && !p.merc.book_open);
+        assert_eq!(p.merc.keys.len(), 1, "the keys stay until asked");
+        p.merc_keys_clear();
+        assert!(p.merc.keys.is_empty());
     }
 }

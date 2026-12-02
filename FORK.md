@@ -23,8 +23,9 @@ broad unfreeze; the client/map scope limits and freeze policies remain in effect
 ## Goals and ownership
 
 Keep upstream engine/gameplay improvements while retaining the circular minimap,
-NPC/group search, guidance, waypoints, quest guide, Stats Box and optional HUD
-numbers. The separate parser project is outside this repository's scope.
+NPC/group search, guidance, waypoints, quest guide and optional HUD numbers
+(the Stats Box left the bundle on 2026-11-27 and is kept as an example mod in
+`docs/modding/examples/`). The separate parser project is outside this repository's scope.
 
 The complete file ownership map, exact shared-file budgets and hook table are in
 [docs/FORK-OWNERSHIP.md](docs/FORK-OWNERSHIP.md). Its executable policy is
@@ -76,8 +77,9 @@ changed-only state writes and the snapshot's enabled-addon cache (refreshed at
 most once per 30 seconds, off the frame thread). The crash handler can also read
 the latest redacted in-memory snapshot.
 Historical HTTP transport exists only in tests against numeric loopback fixtures;
-the fork dialog only saves locally; the upstream game-server crash path uses the Enhanced identity hook. The obsolete browser report policy
-was removed after upstream deleted browser reporting. Keep map/community
+the fork dialog only saves locally; the upstream game-server crash path uses the Enhanced identity hook. The browser report policy is back
+(upstream's 389c7dec made the page POST crashes again): web/notices.js's `NO_UPLOAD` guard at the top of `sendCrash`
+reaches no report server and says so on the page, and `crashfile::write_page` keeps nothing for a server (`fork_ext/report_consent.rs`). Keep map/community
 suggestions distinct from bug-report uploads.
 
 ## Upstream sync and conflicts
@@ -122,6 +124,14 @@ All worktrees share one `CARGO_TARGET_DIR`, so a plain `cargo test` can silently
 worktree's binary. Run gates through `python tools/run_gates.py` (it forces a rebuild of this
 worktree and fails on a stale binary; see docs/DEV-TOOLS.md). Never trust a `cargo test` that says
 `Finished` in under a second.
+
+## Archive: the FrontiersForge layer
+
+The FrontiersForge compatibility layer and the three UI packs made for it (Wereoxxs UI, ARPG UI, Avoids' Modern UI)
+were retired on 2026-11-28 (owner). Their last copy is the tag `archive-forge-layer-2026-11` (branch
+`archive/forge-layer`): the layer's Rust, the packs with our five noted changes, `bundled-mods/resources` and the
+release-tool entries. Nobody commits to the archive. The reports `eqoa-r8-forge-delete-design-2026-11-28.md` and the
+D1-D5 reports describe how it was wired and removed.
 
 ## Handoff references
 

@@ -36,7 +36,7 @@
 //! Only a player's character (name colour 2, the player's own) in a body
 //! `TABLE` lists, on a server that has races of its own (it offered
 //! creation's races, or sent race labels), changes; an NPC in the same body,
-//! a body not listed, and every body on a server with none (Sandstorm,
+//! a body not listed, and every body on a server with none (the reference server,
 //! eqoa.live) is the game as it was.
 //!
 //! The fall and the landing, the same way (the user, 2026-11-09, asked if
@@ -820,6 +820,13 @@ pub const LEAP_CLEAR: f32 = 0.08;
 /// 0.62 s): what the leap's air part is played over.
 pub const JUMP_AIR_MS: f32 = 620.0;
 
+/// How long a froglok's jump is in the air on flat ground
+/// (`walker::FROGLOK_JUMP_SPEED`'s doc, about 0.87 s: twice as high), and
+/// when it is at its top (0.40 s): the leap's air part is played over this,
+/// as only a froglok leaps (`AIR_LEAP`).
+pub const FROGLOK_AIR_MS: f32 = 870.0;
+pub const FROGLOK_TOP_MS: f32 = 400.0;
+
 /// A leap cut at its take-off and its landing (`leap_cut`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Leap {
@@ -921,7 +928,8 @@ fn rest_world(rig: &Rig, b: i32) -> glam::Mat4 {
 
 /// The fall and the landing cut from the body's own leap in `slot` (`AIR_LEAP`,
 /// `leap_cut`) over `cs`'s entries 6 and 7 (its clips added to `sc`): the fall
-/// its push off to its touch down, played once over `JUMP_AIR_MS` and held at
+/// its push off to its touch down, played once over `FROGLOK_AIR_MS` (a
+/// froglok's jump is twice as high as everyone's) and held at
 /// its last (the legs reaching down) for a longer fall; the landing the crouch
 /// from the touch down on, once, at the leap's own speed. The leap's own rise
 /// is taken off (each frame lowered by its lift, so the lowest foot stays
@@ -944,7 +952,7 @@ pub fn put_leap(cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>, slot: i32) -> bool
     // the air's frames over the jump's time in the air; the landing at the
     // leap's own rate and play speed
     let air = (leap.land - leap.take_off) as f32;
-    let fall_rate = F::new(air * 1000.0 / JUMP_AIR_MS);
+    let fall_rate = F::new(air * 1000.0 / FROGLOK_AIR_MS);
     let land_rate = F::new(clips[0].play_rate.0 * clips[0].play_speed.0 * src.weight.0);
     let last = clips[0].num_frames - 1;
     let driven: std::collections::HashSet<usize> = clips.iter().flat_map(|a| a.nodes.iter().filter_map(|(r, _)| rig.by_ref.get(r).copied())).collect();
@@ -1088,16 +1096,84 @@ pub fn grant_swim(lib: &Library, cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>, m
     true
 }
 
+/// The player races' bodies whose own landing (7) doubles them over (Live
+/// petition 5423, "when press SPACE-jump on a troll character it starts
+/// attacking instead of jump animation"): the gnome's, dwarf's, troll's,
+/// halfling's and ogre's, both sexes, one play list for the five (the fall
+/// a251AA8B, the landing B10B9EF5). That landing, 9 frames over 0.66 s, throws
+/// the arms out and bends the body forward until the head is down at the
+/// knees: a heavy fall's, which a jump of 0.9 played on every landing, and on
+/// a troll or an ogre it reads as a lunge. The human's, elf's, dark elf's,
+/// barbarian's and erudite's (87BF30D3, 033A83B3) are a short knee bend,
+/// left as they are. Their fall (arms spread) is kept.
+pub const LAND_DOUBLED: &[u32] = &[
+    0xA99C_6B15, 0x4C40_84FC, // gnome
+    0xAA5B_0447, 0x350B_FDBE, // dwarf
+    0x4C6F_A532, 0x4DE3_2701, // troll
+    0xA3DB_3FE2, 0x8A27_A731, // halfling
+    0x8480_7490, 0xACC0_0B4F, // ogre
+];
+
+/// How many of the idle's frames a `LAND_DOUBLED` body's landing stands
+/// (`put_land_idle`), at the idle clip's own rate (10 a second): 0.4 s, as
+/// long as the human's and the barbarian's knee bend (4 frames at 10, at
+/// 0.82 to 0.92), which the walk and the run wait out as they wait out any
+/// landing (`SetAnimation`: a once play of a higher priority holds them).
+pub const LAND_STAND_FRAMES: i32 = 4;
+
+/// Puts a standing landing over `cs`'s landing (7): the first
+/// `LAND_STAND_FRAMES` of its idle's clips (added to `sc`), once, at the
+/// idle clip's own rate: the fall blends back to standing as it comes down,
+/// and a character still moving runs or walks on as soon as a human would.
+/// Not the whole idle (2d4c844, Heirloom petition 2889): played once at the
+/// idle's speed (0.5) that held the walk and the run off for 1.4 s, the body
+/// standing still while it slid along the ground. The landing keeps its own
+/// priority, channel, sync and sound (the thump). Whether it changed (not
+/// when it is put already).
+pub fn put_land_idle(cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>) -> bool {
+    let idle = cs.entries[0];
+    let ids: Vec<usize> = idle.animation.iter().filter_map(|&i| usize::try_from(i).ok().filter(|&i| i < sc.anims.len())).collect();
+    let Some(&first) = ids.first() else { return false };
+    let land = cs.entries[AIR[1] as usize];
+    let stood = |i: i32| usize::try_from(i).ok().and_then(|i| sc.anims.get(i)).is_some_and(|a| a.num_frames == LAND_STAND_FRAMES.min(sc.anims[first].num_frames) && a.nodes.len() == sc.anims[first].nodes.len() && a.playback_type == ONCE);
+    if land.animation != idle.animation && stood(land.animation[0]) {
+        return false;
+    }
+    let rig = Rig::of(cs, &sc.ref_maps[cs.h.ref_map]);
+    let mut out = [-1, -1];
+    for (k, &i) in ids.iter().enumerate().take(2) {
+        let a = sc.anims[i].clone();
+        let to = LAND_STAND_FRAMES.min(a.num_frames) - 1;
+        let lower = vec![0.0; a.num_frames as usize];
+        let rate = F::new(a.play_rate.0 * a.play_speed.0);
+        sc.anims.push(cut(&a, &rig, &std::collections::HashSet::new(), 0, to, &lower, rate));
+        out[k] = sc.anims.len() as i32 - 1;
+    }
+    if cs.skel_type != 1 {
+        out[1] = -1;
+    }
+    let land = &mut cs.entries[AIR[1] as usize];
+    land.animation = out;
+    land.weight = F::ONE;
+    true
+}
+
 /// The fall and the landing (`air_poses`) on `cs` (made of `model`, its clips
 /// in `sc`) when it is a player's character (`player`) on a server with jumps
 /// (`jumps`) in a body `TABLE` lists or another its race's options offer
 /// (`race_of`); anything else is left as the game made it, and a body with a
 /// fall and a landing of its own keeps them (`put_air`). A froglok's body
-/// takes its own leap instead (`leap_slot`, `put_leap`). Whether its fall and
-/// landing are the table's.
+/// takes its own leap instead (`leap_slot`, `put_leap`); a body whose own
+/// landing doubles it over (`LAND_DOUBLED`) lands standing, as briefly as
+/// a human (`put_land_idle`). Whether its fall and landing are the table's.
 pub fn grant_air(lib: &Library, cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>, model: u32, player: bool, jumps: bool) -> bool {
     if !(player && jumps) {
         return false;
+    }
+    // the short and the big races: their own fall, the idle for a landing
+    if LAND_DOUBLED.contains(&model) {
+        put_land_idle(cs, sc);
+        return true;
     }
     // a race that leaps (the froglok): its own leap, else the table's
     if let Some(slot) = leap_slot(model)
@@ -1184,7 +1260,7 @@ pub fn put_moves(lib: &Library, cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>) ->
 /// `sc`) when it is a player's character (`player`) on a server with races of
 /// its own (`races`, `server_has_races`) in a body that takes them
 /// (`moves_body`); anything else (an NPC, a form or an illusion into another
-/// body, any body on Sandstorm or eqoa.live) is left as the game made it.
+/// body, any body on the reference server or eqoa.live) is left as the game made it.
 /// Whether it is such a character.
 pub fn grant_moves(lib: &Library, cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>, model: u32, player: bool, races: Option<&net::creation::Creation>) -> bool {
     if !(player && moves_body(model) && server_has_races(races)) {
@@ -1195,7 +1271,7 @@ pub fn grant_moves(lib: &Library, cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>, 
 }
 
 /// Whether the server has races of its own: it listed creation's races
-/// (`net::creation`), or sent race labels (`racelabel`). Sandstorm and
+/// (`net::creation`), or sent race labels (`racelabel`). the reference server and
 /// eqoa.live do neither.
 pub fn server_has_races(races: Option<&net::creation::Creation>) -> bool {
     races.is_some_and(|c| !c.races.is_empty()) || crate::racelabel::any()
@@ -1227,7 +1303,7 @@ mod tests {
 
     fn races(bodies: &[u32]) -> Creation {
         let race = |(k, &b): (usize, &u32)| Race { id: 11 + k as i32, like: 9, city: 0, bonus: [0; 7], class_mask: 0x7FFF, body: [b, b], name: format!("R{k}"), short: "R".into(), desc: String::new() };
-        Creation { all_classes: true, races: bodies.iter().enumerate().map(race).collect() }
+        Creation { classes: vec![], all_classes: true, races: bodies.iter().enumerate().map(race).collect() }
     }
 
     /// A sprite as `load_csprite` leaves one whose play list names the idle
@@ -1401,6 +1477,124 @@ mod tests {
         (cs, sc)
     }
 
+    /// The short and the big races' landing (`LAND_DOUBLED`, petition 5423):
+    /// on the disc it bows the head to the knees (the highest node of its
+    /// lowest frame under 0.65 of the idle's) for the gnome, dwarf, troll,
+    /// halfling and ogre, both sexes, and for no other player race (the
+    /// control); a player's in one of those bodies on a server with jumps lands
+    /// as the idle (standing), its landing's priority, sync and sound kept, its
+    /// own fall kept, and again changes nothing; an NPC's and one on a server
+    /// without jumps keep the disc's; the other races keep their own fall and
+    /// landing. Needs `run/eqoa.iso`.
+    #[test]
+    fn the_short_and_big_races_land_standing() {
+        let Some(lib) = disc() else { return };
+        // the highest any node stands in any frame of `clips`, over the bind's
+        let top = |cs: &CSprite<Ee>, sc: &AnimScene<Ee>, e: usize| -> f32 {
+            let rig = Rig::of(cs, &sc.ref_maps[cs.h.ref_map]);
+            let clips: Vec<&Anim<Ee>> = cs.entries[e].animation.iter().filter_map(|&i| usize::try_from(i).ok()).map(|i| &sc.anims[i]).collect();
+            (0..clips[0].num_frames).map(|f| places(&rig, &frames_at(&rig, &clips, f)).iter().map(|p| p.y).fold(f32::MIN, f32::max)).fold(f32::MAX, f32::min)
+        };
+        for &id in PLAYER_BODIES {
+            let doubled = LAND_DOUBLED.contains(&id);
+            let (cs, sc) = load(&lib, id);
+            // the control: the disc's landing; the doubled one bows the head to
+            // the knees (its lowest top 0.56 of the idle's), the others' knee
+            // bend not (0.74)
+            let ratio = top(&cs, &sc, AIR[1] as usize) / top(&cs, &sc, 0);
+            eprintln!("{id:#010x}: the landing's lowest top {ratio:.2} of the idle's");
+            assert_eq!(ratio < 0.65, doubled, "{id:#010x}: {ratio}");
+            let (mut cs, mut sc) = load(&lib, id);
+            let had = entries(&cs);
+            let own = cs.entries[AIR[1] as usize];
+            assert_eq!(grant_air(&lib, &mut cs, &mut sc, id, true, true), doubled, "{id:#010x}");
+            if !doubled {
+                assert_eq!(entries(&cs), had, "{id:#010x}: its own fall and landing");
+                continue;
+            }
+            let (fall, land, idle) = (cs.entries[AIR[0] as usize], cs.entries[AIR[1] as usize], cs.entries[0]);
+            // the idle's first frames, once, at the idle clip's own rate
+            for k in 0..2 {
+                let (got, src) = (&sc.anims[land.animation[k] as usize], &sc.anims[idle.animation[k] as usize]);
+                assert_eq!((got.num_frames, got.playback_type, got.play_rate.0, land.weight.0), (LAND_STAND_FRAMES, ONCE, src.play_rate.0 * src.play_speed.0, 1.0), "{id:#010x}: {k}");
+                for (&(r, f), &(rs, fs)) in got.nodes.iter().zip(&src.nodes) {
+                    assert_eq!(r, rs);
+                    for i in 0..LAND_STAND_FRAMES {
+                        let (a, b) = (frame_of(got, f, i), frame_of(src, fs, i));
+                        assert_eq!((gv(&a.trans), gq(&a.rot)), (gv(&b.trans), gq(&b.rot)), "{id:#010x}: node {r} frame {i}");
+                    }
+                }
+            }
+            assert_eq!((land.sync, land.sound, land.priority), (own.sync, own.sound, own.priority), "{id:#010x}: the landing's own");
+            assert_eq!(fall.animation, had_fall(&lib, id), "{id:#010x}: its own fall");
+            assert!(top(&cs, &sc, AIR[1] as usize) / top(&cs, &sc, 0) > 0.95, "{id:#010x}: standing");
+            let (done, clips) = (entries(&cs), sc.anims.len());
+            assert!(grant_air(&lib, &mut cs, &mut sc, id, true, true));
+            assert_eq!((entries(&cs), sc.anims.len()), (done, clips), "{id:#010x}: put again, nothing changes");
+            for (player, jumps) in [(false, true), (true, false)] {
+                let (mut cs, mut sc) = load(&lib, id);
+                let had = entries(&cs);
+                assert!(!grant_air(&lib, &mut cs, &mut sc, id, player, jumps));
+                assert_eq!(entries(&cs), had, "{id:#010x}: as the game made it");
+            }
+        }
+        fn had_fall(lib: &Library, id: u32) -> [i32; 2] {
+            load(lib, id).0.entries[AIR[0] as usize].animation
+        }
+    }
+
+    /// Heirloom petition 2889 ("the animation gets locked in a non moving
+    /// 'ragdoll' briefly upon landing, resulting in the character power
+    /// sliding", a gnome): a player landing a jump while running (the walk's
+    /// 7, then its run, 3, every console frame) runs again within 0.5 s in
+    /// every player body, as the human's and the barbarian's own knee bend
+    /// lets it, the doubled bodies' landing standing (its pose the idle's).
+    /// The control: the whole idle as the landing (2d4c844) held the run off
+    /// for 1.4 s on each `LAND_DOUBLED` body (0.33 s now for every
+    /// body, as for the human). Needs `run/eqoa.iso`.
+    #[test]
+    fn a_landing_runs_on_as_soon_as_a_humans() {
+        let Some(lib) = disc() else { return };
+        // ms from the landing to the run playing on layer 0
+        let run_after = |cs: &mut CSprite<Ee>, sc: &mut AnimScene<Ee>| -> i64 {
+            let mut rand = Rand(1);
+            sc.time = 10_000;
+            cs.set_locomotion(3, sc, &mut rand);
+            for _ in 0..30 {
+                sc.time += 33;
+                cs.h.process(0, sc);
+            }
+            cs.set_locomotion(7, sc, &mut rand);
+            let t0 = sc.time;
+            while sc.time - t0 < 5_000 {
+                sc.time += 33;
+                cs.h.process(0, sc);
+                cs.set_locomotion(3, sc, &mut rand);
+                if cs.cur[0].anim == 3 {
+                    return sc.time - t0;
+                }
+            }
+            i64::MAX
+        };
+        for &id in PLAYER_BODIES {
+            let (mut cs, mut sc) = load(&lib, id);
+            grant_air(&lib, &mut cs, &mut sc, id, true, true);
+            let ms = run_after(&mut cs, &mut sc);
+            eprintln!("{id:#010x}: runs {ms} ms after the landing");
+            assert!(ms <= 500, "{id:#010x}: {ms} ms");
+            if !LAND_DOUBLED.contains(&id) {
+                continue;
+            }
+            // the control: the idle's clips whole, at its speed
+            let (mut cs, mut sc) = load(&lib, id);
+            let idle = cs.entries[0];
+            let land = &mut cs.entries[AIR[1] as usize];
+            (land.animation, land.weight) = (idle.animation, idle.weight);
+            let ms = run_after(&mut cs, &mut sc);
+            assert!(ms >= 1_400, "{id:#010x}: the control, {ms} ms");
+        }
+    }
+
     /// The froglok's jump (`AIR_LEAP`): its leap (42) leaves the ground after
     /// its crouch and comes back to it before its end, its feet well up in the
     /// air between (the clip's own rise); each of its six bodies, a player's
@@ -1441,7 +1635,7 @@ mod tests {
                 }
                 if e == AIR[0] {
                     let ms = (frames - 1) as f32 * 1000.0 / clips[0].play_rate.0;
-                    assert!((ms - JUMP_AIR_MS).abs() < 1.0, "{id:#010x}: the fall over {ms} ms");
+                    assert!((ms - FROGLOK_AIR_MS).abs() < 1.0, "{id:#010x}: the fall over {ms} ms, a froglok's jump");
                 }
             }
             for (player, jumps) in [(false, true), (true, false)] {
@@ -1553,8 +1747,8 @@ mod tests {
     /// and take the 2002 human's, carried onto them; the Frontiers disc's
     /// keep their own (`the_listed_bodies_on_the_disc`). The control: the
     /// 2002 human's own play list has the four. Needs the 2002 disc
-    /// (`$EQOA_2002_ISO`, default the USA disc under
-    /// `../decomp-builds/discs/eqoa-usa/`).
+    /// (`$EQOA_2002_ISO`, default the USA disc among
+    /// the other disc builds).
     #[test]
     fn the_2002_brownie_and_skeleton() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");

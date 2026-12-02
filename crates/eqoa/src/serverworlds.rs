@@ -36,6 +36,7 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 mod extras;
+mod neriak;
 
 /// A server's world held here, ready to load.
 #[derive(Clone, Debug)]
@@ -77,8 +78,12 @@ pub fn keep(h: Held) {
     }
 }
 
-/// The server's worlds held here, by id: (id, its name), the map's places
-/// (`map::places`).
+/// Whether the locally built private duel arena is available to the menu.
+pub fn neriak_arena_held() -> bool {
+    HELD.read().is_ok_and(|worlds| worlds.iter().any(|w| w.id == 16 && w.name == "Neriak Duel Arena"))
+}
+
+/// The held worlds, by ID and name, for the map's places list.
 pub fn held_worlds() -> Vec<(u8, String)> {
     let mut v: Vec<(u8, String)> = held().into_iter().map(|h| (h.id, h.name)).collect();
     v.sort();
@@ -645,6 +650,9 @@ pub fn compose_into(disc: &dyn Disc, w: &World, out: &mut dyn Sink) -> Result<()
         if crc32(&rec) != part.crc {
             return Err(not_the_servers(name, p.zone, &rec));
         }
+        if w.id == 16 && w.name == "Neriak Duel Arena" && w.parts.len() == 1 && name == "TUNARIA.ESF" && p.zone == 45 {
+            neriak::cut(&mut rec)?;
+        }
         let at = out.len();
         if part.extras.is_empty() {
             let delta = at as i64 - from as i64;
@@ -701,6 +709,21 @@ pub fn compose_into(disc: &dyn Disc, w: &World, out: &mut dyn Sink) -> Result<()
         return Err(format!("built {} bytes, CRC {:08x}: not the server's {} bytes, CRC {:08x}", out.len(), crc, w.size, w.crc));
     }
     Ok(())
+}
+
+/// What a page says of a world it could not hold (`web::worlds`' notice): the build's own reason in plain words, never only "your disc"
+/// (entry 1323: the same disc had built it before).
+pub fn why_not_held(e: &str) -> String {
+    if e.contains("is not on this disc") || e.contains("not an EQOA disc image") {
+        return format!("your disc is not the one it is made of: {e}");
+    }
+    if e.contains(" zone ") && e.contains("not the server's") {
+        return format!("a zone of your disc is not the server's: {e}");
+    }
+    if e.starts_with("built ") && e.contains("not the server's") {
+        return format!("the world built here did not come out as the server's (the server's world may have changed since it was listed, or the browser's storage failed a write; logging in again builds it once more): {e}");
+    }
+    e.to_string()
 }
 
 /// The records an extra's art is taken from, read through `disc`: zone
@@ -880,7 +903,7 @@ mod tests {
     use super::*;
 
     fn disc() -> Option<PathBuf> {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../run/eqoa.iso");
+        let p = std::env::var_os("EQOA_ISO").map(PathBuf::from).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../run/eqoa.iso"));
         p.exists().then_some(p)
     }
 
@@ -1034,6 +1057,20 @@ mod tests {
         assert!(compose_into(&src, &wrong, &mut g).unwrap_err().contains("not the server's"), "the control: into a file too");
     }
 
+    /// The page's notice gives the build's own reason (entry 1323): a zone's
+    /// CRC, the built file's, or no such file on the disc, each said as what
+    /// it is; never only "your disc's lands" for a built file's CRC.
+    #[test]
+    fn a_world_not_held_says_why() {
+        let zone = why_not_held("TUNARIA.ESF zone 12 is not the server's (this disc's: 10 bytes, CRC 0000abcd)");
+        assert!(zone.starts_with("a zone of your disc") && zone.contains("zone 12"), "{zone}");
+        let built = why_not_held("built 5 bytes, CRC 00000001: not the server's 6 bytes, CRC 00000002");
+        assert!(built.contains("did not come out as the server's") && built.contains("CRC 00000002") && !built.contains("your disc is not"), "{built}");
+        assert!(why_not_held("GUK.ESF is not on this disc").starts_with("your disc is not the one"));
+        // the control: any other reason is said as it is
+        assert_eq!(why_not_held("the storage is full"), "the storage is full");
+    }
+
     /// A zone given extras built here is the server's build of the same
     /// recipe byte for byte (go-eqoa-server's TestComposeExtrasOffTheDisc,
     /// 2026-11-10: Aviak Village given its own tree, nothing copied, and two
@@ -1080,6 +1117,10 @@ mod tests {
             let world = built_world(w, &j);
             let b = compose(&disc, &world).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!((b.len() as u32, crc32(&b)), (world.size, world.crc), "{name}");
+            if world.id == 16 && world.name == "Neriak Duel Arena" {
+                let server = std::fs::read(Path::new(&dir).join("world16.ESF")).expect("server's cropped arena");
+                assert!(b == server, "client and server Neriak geometry differ");
+            }
             seen += 1;
         }
         eprintln!("{seen} server worlds built as the server built them");

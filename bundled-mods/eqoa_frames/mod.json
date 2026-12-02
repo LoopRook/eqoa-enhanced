@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "api": "eqoa/1",
+  "id": "eqoa_frames",
+  "name": "EQOA Frames (demo)",
+  "entry": "main.lua",
+  "enabled": false,
+  "capabilities": [
+    "eqoa.player.get",
+    "eqoa.player.breath",
+    "eqoa.target.get",
+    "eqoa.target.info",
+    "eqoa.group.get",
+    "eqoa.entities.find",
+    "eqoa.effects.list",
+    "eqoa.effects.buffs",
+    "eqoa.effects.pet",
+    "eqoa.icons.resource",
+    "eqoa.hud.frame",
+    "eqoa.casts.list",
+    "eqoa.casts.get",
+    "eqoa.actions.remove_effect",
+    "eqoa.actions.group_invite",
+    "eqoa.actions.pet_attack",
+    "eqoa.actions.pet_back_off",
+    "eqoa.events.on",
+    "eqoa.imgui"
+  ]
+}

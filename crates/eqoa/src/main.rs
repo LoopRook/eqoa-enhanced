@@ -84,6 +84,7 @@ mod icon_art;
 mod saveicon;
 mod editbox;
 mod clipboard;
+mod focus;
 mod fog;
 mod frames;
 mod group;
@@ -98,7 +99,10 @@ mod bugnote;
 mod crashfile;
 mod gear;
 mod gram;
+mod mailattach;
 mod hideui;
+mod hooks;
+mod feet;
 mod jump;
 mod livewords;
 mod hud;
@@ -111,17 +115,20 @@ mod rollwnd;
 mod masterloot;
 mod damage;
 mod numcolor;
+mod minimapcolor;
 mod autocast;
 mod dpsmeter;
 #[cfg(not(target_arch = "wasm32"))]
 mod decorfit;
 mod decorlights;
+mod cinderpool;
 mod ride;
 mod npctint;
 mod petart;
 mod petdye;
 mod display;
 mod hudlayout;
+mod pcwindows;
 mod hudmenu;
 mod influence;
 mod input;
@@ -138,11 +145,15 @@ mod groupsearch;
 mod inventory;
 mod hidelook;
 mod itemlink;
+mod mobwnd;
 mod itemmenu;
+mod bags;
+mod compare;
 mod mercwnd;
 mod classmastery;
 mod cs;
 mod faction;
+mod factiontrack;
 mod fishing;
 mod duel;
 mod duelwnd;
@@ -153,6 +164,11 @@ mod loot;
 mod map;
 // the memory the log carries (F3 crash 20261026-220031)
 mod mem;
+/// A page's allocator: the system's, an allocation it refuses remembered
+/// for the crash report (`mem::Watched`, petition 5666).
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static ALLOCATOR: mem::Watched = mem::Watched;
 mod merchant;
 mod modules;
 mod mouse;
@@ -160,23 +176,27 @@ mod multibox;
 mod quantity;
 mod questguide;
 mod questlog;
-mod statbox;
+mod questtrack;
 mod tracker;
 mod quickchat;
 mod racebody;
 mod raceemote;
 mod seabody;
+mod classlabel;
 mod racelabel;
 mod raceopts;
 mod wisp;
 mod hat;
 mod toys;
 mod record;
+mod bestiary;
+mod memoryboard;
 mod alarm;
 mod startmenu;
 mod textlist;
 mod trade;
 mod trainer;
+mod statwnd;
 mod trails;
 mod options;
 // a web page opened from the game (Station's Forgot Password on our server):
@@ -185,6 +205,10 @@ mod openurl;
 mod settings;
 mod texcache;
 mod fork_ext;
+#[cfg(all(test, desktop))]
+#[path = "fork_ext/test_build.rs"]
+mod test_build;
+mod modhost;
 mod texpack;
 mod social;
 mod wholist;
@@ -199,6 +223,7 @@ mod particles;
 mod patcher;
 mod play;
 mod pointer;
+mod scrollbar;
 mod pregame;
 mod rings;
 mod scene;
@@ -213,6 +238,7 @@ mod spells;
 mod stall;
 mod stream;
 mod gpulost;
+mod surface;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpustart;
 #[cfg(not(target_arch = "wasm32"))]
@@ -461,7 +487,9 @@ fn volumes(file: &str) -> Result<()> {
 }
 
 fn run(args: &[String]) -> Result<()> {
-    if let Some(r) = fork_ext::modtools::run(args) { return r; }
+    #[cfg(desktop)]
+    fork_ext::host_slots::slots();
+    if let Some(r) = modhost::tools::run(args) { return r; }
     // a server's own worlds are built off the player's disc (`serverworlds`)
     #[cfg(not(target_arch = "wasm32"))]
     serverworlds::install();
@@ -638,7 +666,7 @@ fn run(args: &[String]) -> Result<()> {
             for f in dressview::FILES {
                 lib.add(*f, esf::Container::open(iso.read(f)?)?);
             }
-            // set 9's art (go-eqoa-server's armour, Sandstorm's S2)
+            // set 9's art (go-eqoa-server's armour, the reference server's S2)
             s2::get().register_art(&mut lib);
             // the 2002 disc's copies standing in, as the world has them with F9
             if words.y2002 {
@@ -754,6 +782,8 @@ fn run(args: &[String]) -> Result<()> {
             // patcher fills it; `s2`)
             s2::for_server(host);
             let (session, player, dump) = login(host, user, &pass)?;
+            // Direct world entry uses the same interface profile as the title screen.
+            settings::set_account(host, user);
             let (mut lib, src) = world_library(&player)?;
             let mut play = play::Play::new(session, player, dump);
             play_tables(&mut play)?;
@@ -795,6 +825,8 @@ fn boot(image: Option<&str>, server: Option<String>) -> Result<()> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         logfile::start();
+        // the crashes kept from earlier runs, to the report server
+        crashfile::post_to_board();
         gpulost::begin();
         // a window in the back kept at its pace by the system too (multiboxing)
         nothrottle::keep_pace();
@@ -840,7 +872,7 @@ pub fn world_library(player: &net::session::Player) -> Result<(esf::Library, vie
     let (mut lib, src) = source(&file, &[])?;
     let main_file = 0;
     lib.add("CHAR.ESF", esf::Container::open(disc(None)?.read("CHAR.ESF")?)?);
-    // a server's patch's own names for CHAR.ESF's art (`s2`: Sandstorm's set 9)
+    // a server's patch's own names for CHAR.ESF's art (`s2`: the reference server's set 9)
     s2::get().register_art(&mut lib);
     // What creatures hold: weapons and shields.
     lib.add("ITEM.ESF", esf::Container::open(disc(None)?.read("ITEM.ESF")?)?);
@@ -858,7 +890,7 @@ pub fn world_library(player: &net::session::Player) -> Result<(esf::Library, vie
     // the compass's patch art.
     lib.add("ADDART.CSF", esf::Container::open(disc(None)?.read("ADDART.CSF")?)?);
     // A server's patch's own art (`s2`: where CLIENT reads the card's added
-    // art, Sandstorm's S2 reads its ss-art.csf, robes 4 and 5), out of the
+    // art, the reference server's S2 reads its ss-art.csf, robes 4 and 5), out of the
     // server's folder.
     if let Some(path) = s2::get().art_path() {
         match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| esf::Container::open(b).map_err(|e| format!("{e:?}"))) {

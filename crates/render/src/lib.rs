@@ -40,6 +40,43 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
 
+/// The device taken as lost (eqoa's `gpulost`, as wgpu says so: its lost
+/// callback runs inside the call that found the loss), by `device_key`; 0
+/// none. A recovery's new device is another key, so what it makes is made.
+static LOST_DEVICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A device's key for `set_lost_device` (never 0).
+pub fn device_key(device: &wgpu::Device) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    device.hash(&mut h);
+    h.finish() | 1
+}
+
+/// The device of `key` (`device_key`) taken as lost, or none (0).
+pub fn set_lost_device(key: u64) {
+    LOST_DEVICE.store(key, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Whether `device` is taken as lost (`set_lost_device`).
+pub fn device_lost(device: &wgpu::Device) -> bool {
+    let lost = LOST_DEVICE.load(std::sync::atomic::Ordering::SeqCst);
+    lost != 0 && lost == device_key(device)
+}
+
+/// A render bundle finished, or `None` on a lost device (`device_lost`):
+/// wgpu's `RenderBundleEncoder::finish` panics there, not through the
+/// device's error handler ("Error in RenderBundleEncoder::finish ...
+/// Parent device is lost": Yevkassim's crash report 3042 of 2026-11-25, an
+/// RX 6900 XT's driver resetting under two windows at once). Nothing is
+/// drawn on a lost device, and the recovery makes every bundle again.
+pub fn finish_bundle(device: &wgpu::Device, e: wgpu::RenderBundleEncoder<'_>, label: &'static str) -> Option<wgpu::RenderBundle> {
+    if device_lost(device) {
+        return None;
+    }
+    Some(e.finish(&wgpu::RenderBundleDescriptor { label: Some(label) }))
+}
+
 /// `create_buffer_init` that does not panic on a lost device: wgpu's maps the
 /// buffer at its creation and panics when it cannot, which on a device the
 /// driver or the browser has just lost it cannot (the native F3 crash
@@ -205,6 +242,16 @@ pub const DEFAULT_LOD_BIAS: f32 = 0.8;
 /// A K that keeps every texel on the base level (the options' Mipmaps off).
 pub const BASE_LEVEL_K: f32 = -16.0;
 
+/// The colour go-eqoa-server sends for a slot dyed White
+/// (`database.WhiteDyeWire`, 0xFFFFFEFF; the user, 2026-11-08: "increase the
+/// whiteness of the white dye option", "only the people selecting white").
+/// A colour multiplies its texture, so white (an undyed slot's tint 0) leaves
+/// the armour's own browns and greys as they are: a layer of this colour is
+/// drawn bleached instead (`LayerUniform::emissive`'s w, shader.wgsl's
+/// `tinted`), and every other colour as ever. A renderer that does not know
+/// it draws it as white: a blue of 254 for 255.
+pub const WHITE_DYE: [u8; 4] = [0xFF, 0xFF, 0xFE, 0xFF];
+
 /// Whether the textures' mip levels are sampled (Options > Extended > Video
 /// > Mipmaps; on, the game's).
 static MIPMAPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
@@ -350,6 +397,34 @@ pub fn device_memory(device: &wgpu::Device) -> Option<u64> {
     }
 }
 
+/// The adapter a page's device was made on, as `set_adapter_info` was told
+/// it (the page's `adapter.get_info()`, taken before the device is asked
+/// for).
+static ADAPTER_INFO: std::sync::Mutex<Option<wgpu::AdapterInfo>> = std::sync::Mutex::new(None);
+
+/// Keeps `info` (the adapter's own `get_info()`) as the one `device_info`
+/// answers with. The page sets it at every adapter it takes, a lost
+/// device's new one included.
+pub fn set_adapter_info(info: wgpu::AdapterInfo) {
+    *ADAPTER_INFO.lock().unwrap_or_else(|e| e.into_inner()) = Some(info);
+}
+
+/// What adapter `device` is on, in place of `device.adapter_info()`, which
+/// on WebGPU reads `GPUDevice.adapterInfo`: Chrome and Edge have it only
+/// from 132, and on 131 it is undefined and its `description` a TypeError
+/// that stopped the client as the renderer was made (Heirloom crash report
+/// 3125, Edge 131). The adapter's own `info`, which 131 has, is kept by
+/// `set_adapter_info` and answered from; with none kept (natively, the
+/// tests) the device is asked.
+pub fn device_info(device: &wgpu::Device) -> wgpu::AdapterInfo {
+    kept_or(ADAPTER_INFO.lock().unwrap_or_else(|e| e.into_inner()).clone(), || device.adapter_info())
+}
+
+/// `kept`, else what `ask` says (`ask` not called when one is kept).
+fn kept_or(kept: Option<wgpu::AdapterInfo>, ask: impl FnOnce() -> wgpu::AdapterInfo) -> wgpu::AdapterInfo {
+    kept.unwrap_or_else(ask)
+}
+
 static PACK_LIMITS: std::sync::Mutex<PackLimits> = std::sync::Mutex::new(PackLimits { budget: 256 << 20, max_side: 1024 });
 /// How many times the device has run out of memory this run.
 static OUT_OF_MEMORY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -477,7 +552,8 @@ struct LayerUniform {
     uv0: [f32; 4],
     uv1: [f32; 4],
     /// The material's emissive colour, which the light adds to the ambient
-    /// (`VIRaster::UploadPerMaterial`).
+    /// (`VIRaster::UploadPerMaterial`); w (its alpha, which nothing reads):
+    /// 1 for a layer dyed White (`WHITE_DYE`), drawn bleached.
     emissive: [f32; 4],
 }
 
@@ -973,6 +1049,8 @@ pub struct Renderer {
     /// presents): solid, drawn with the world before the name plates
     /// (`draw_decor`).
     pub decor: Vec<billboard::Strips>,
+    decor_globes: Vec<billboard::DecorBatch>,
+    decor_worn_glass: Vec<billboard::Strips>,
     /// How many of the batches `draw_billboards_and_shadows` is handed are
     /// the particle system's: the shadows and the strips go after them, the
     /// rest (the weather's) after those. Set for each frame.
@@ -1175,7 +1253,7 @@ pub(crate) fn model_pipeline(
 
 impl Renderer {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Self {
-        set_pack_limits(PackLimits::for_adapter(device.adapter_info().device_type, device_memory(device)));
+        set_pack_limits(PackLimits::for_adapter(device_info(device).device_type, device_memory(device)));
         let bc = packed::bc_supported(device);
         packed::set_compressed_textures(bc);
         let shader = device.create_shader_module(wgpu::include_wgsl!("shader.wgsl"));
@@ -1314,6 +1392,8 @@ impl Renderer {
             overlay: None,
             strips: Vec::new(),
             decor: Vec::new(),
+            decor_globes: Vec::new(),
+            decor_worn_glass: Vec::new(),
             particles_end: 0,
             drawn: Default::default(),
             materials: Default::default(),
@@ -2535,7 +2615,7 @@ impl Renderer {
             });
             let n = self.encode_run(&mut e, g, &g.members[span.clone()], deferred, shade);
             if n > 0 {
-                bundles[deferred as usize] = Some(e.finish(&wgpu::RenderBundleDescriptor { label: Some("group") }));
+                bundles[deferred as usize] = finish_bundle(device, e, "group");
             }
             drawn[deferred as usize] = n;
         }
@@ -2837,8 +2917,11 @@ fn layer_state(l: &esf::Layer, textured: bool) -> (usize, LayerUniform, usize) {
         flags: [textured as i32 as f32, (blend != 0) as i32 as f32, gs_lod_k(l.lod_bias), 0.0],
         uv0: [k[0], k[1], k[2], k[3]],
         uv1: [k[4], k[5], l.uv_rate[0], l.uv_rate[1]],
-        // as UploadPerMaterial converts it: c/255
-        emissive: l.emissive.map(|c| c as f32 / 255.0),
+        // as UploadPerMaterial converts it: c/255; w a White dye's flag
+        emissive: {
+            let e = l.emissive.map(|c| c as f32 / 255.0);
+            [e[0], e[1], e[2], (l.color == WHITE_DYE) as i32 as f32]
+        },
     };
     let si = match l.wrap {
         1 | 2 => 1,
@@ -2864,7 +2947,7 @@ const TRIM: &str = "Trim auras";
 /// kept in `refused` and what it said in `said`. Elsewhere (natively, and a
 /// page on WebGPU, whose scopes answer only later) `make` alone.
 fn guarded<T>(device: &wgpu::Device, refused: &mut Vec<&'static str>, said: &mut Vec<String>, what: &'static str, make: impl FnOnce() -> Option<T>) -> Option<T> {
-    if !(cfg!(target_arch = "wasm32") && device.adapter_info().backend == wgpu::Backend::Gl) {
+    if !(cfg!(target_arch = "wasm32") && device_info(device).backend == wgpu::Backend::Gl) {
         return make();
     }
     caught(device, refused, said, what, make)
@@ -3506,6 +3589,32 @@ mod tests {
         } else {
             assert_eq!(m, None);
         }
+    }
+
+    /// The adapter kept for a page answers in place of the device, which is
+    /// never asked then (on Edge 131 asking threw: crash report 3125); with
+    /// none kept the device is.
+    #[test]
+    fn device_info_kept_or_asked() {
+        let info = |name: &str, backend| wgpu::AdapterInfo {
+            name: name.into(),
+            vendor: 0,
+            device: 0,
+            device_type: wgpu::DeviceType::Other,
+            device_pci_bus_id: String::new(),
+            driver: String::new(),
+            driver_info: String::new(),
+            backend,
+            subgroup_min_size: 0,
+            subgroup_max_size: 0,
+            transient_saves_memory: None,
+            limit_bucket: None,
+        };
+        let kept = info("kept", wgpu::Backend::BrowserWebGpu);
+        let got = super::kept_or(Some(kept), || panic!("the device was asked with an adapter kept"));
+        assert_eq!((got.name.as_str(), got.backend), ("kept", wgpu::Backend::BrowserWebGpu));
+        let asked = super::kept_or(None, || info("asked", wgpu::Backend::Gl));
+        assert_eq!((asked.name.as_str(), asked.backend), ("asked", wgpu::Backend::Gl));
     }
 
     /// Auto's budget: a discrete card's a third of its memory where the

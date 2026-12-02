@@ -5,6 +5,652 @@ in the same push as the changes it describes. The dev release's page shows them
 (`release/notes.sh`, from `.github/workflows/dev.yml`); an edit to this file alone
 is put on the page by `.github/workflows/notes.yml`.
 
+## 2026-11-30 · iPhone and iPad: no crash entering the world
+
+- **The page no longer stops on iPhones and iPads as you enter the world** with Sun Shadows or Light Shadows on ("setPipeline: validation failed"): on those devices both shadows are left off for now, whatever the options say, while we find which part Apple's browser refuses. Everything else draws as before.
+
+## 2026-11-30 · Auto-cast: taunting shouts
+
+- **Auto-cast fires the warrior's shouts again** (Taunting, Provoking, Baiting, Inciting and Goading Shout): their "Increase Hate" read as a buff, so auto-cast cast them at you and switched them off. They are now attacks, fired at your target in a fight like the other taunts. If you had turned one off, mark it auto again.
+
+## 2026-11-30 · Map: Quintashi's camps
+
+- **The World map no longer says Quintashi is a rare** at the Kerran Priests, the Hama Dryads of the Abyssmal Sea and the southern Kerrans: he never spawned there. His lair still shows him.
+
+## 2026-11-30 · Lighter PS2 particles
+
+- **Faint particles cost less to draw** (Extended > Particles at PS2, the default): the Red Swarming Death's swarm, flies, smoke and the like no longer make the PS2 blending work over the whole screen when one of them is behind the camera. The picture is exactly the same. If the swarm still slows your game a lot, Particles at Exact is lighter still.
+
+## 2026-11-29 · Board of Memories: find old friends
+
+- **Find the people you used to play with**: a new board by Freeport's well, the **Board of Memories**, lists who players were on older servers. Choose **Find old friends** to read it: filter by any mix of name, guild and server with **□** (Q), and sort with **○** (C) or by clicking a heading. Sorting keeps the earlier order for ties, so sort by guild and then by server to group each server's guilds.
+- **Write without knowing who they are now**: choose a name and then **Mail them**. Your letter goes once to every character on their account that can get mail. You won't see who they are here unless they reply or choose to show it.
+- **Add yourself**: choose **Register a character** at the board and enter your old name, server and, if you like, guild. **My characters** is where you add alts and show or hide your character here. It is hidden until you show it.
+- **Watch for names in red**: the number beside a red name is how many accounts say they were that character. Check who you are talking to before you trust them.
+- This needs the server update that comes with it.
+
+## 2026-11-29 · Auto-cast: Provoke, stances, resist buffs
+
+- **More abilities can be set to auto-cast**: Provoke is taken for an attack (it is used on your target in a fight), and stances such as the warrior's Fortitude and self buffs with "resistance" in their name (Elemental Resistance) are taken for buffs kept up. Before, auto-cast could not tell when to use them.
+
+## 2026-11-29 · Missing worlds are rebuilt as you enter
+
+- **A missing world no longer has to log you out** (browser page): if your browser loses its saved copy of a world, such as the Neriak Duel Arena, the game now tries to build it again from your disc and finish taking you there. The loading screen can stay up longer while it does. If it can't be rebuilt, you're still logged out, and the message says why.
+
+## 2026-11-29 · Play right after the page opens
+
+- **Pressing Play before the game has finished downloading works** (browser page): the page now waits for the game to finish loading and then starts it, instead of stopping with "Cannot read properties of undefined (reading 'boot')". The same goes for the model viewer's button.
+
+## 2026-11-28 · Key names on your spell bars
+
+- **The whole key shows on each slot** (PC interface): key names on the spell bars are now smaller and stay in the top half of the slot, so a slot on **Shift+1** says **Shift+1** instead of a big **S..** that hid the number. Longer combinations use one letter for each held key, so **Ctrl+Shift+1** shows as **C+S+1**, and long key names are shortened (**PgDn**, or **M4** for Mouse 4). You can still make them smaller with **Hotkey Label Size %** under **Options → Extended → UI → Interface Size**. It now sets the largest size, so near 100% you may not see a change.
+
+## 2026-11-28 · Wisp mercenaries
+
+- **A Wisp mercenary looks like a Wisp**: a mercenary of the Wisp race now shows its wisp glowing in its helm's place with its armour around it, as a Wisp player in its Raiment does, instead of a plain human body. This needs the server update that came with it.
+
+## 2026-11-28 · Controllers on Android's browser
+
+- **Pads on the web page on Android read right**: in Chrome (and other Chromium browsers) on Android, a controller the browser does not know by name (many 8BitDo pads in D-input mode, DualShock 4 copies, generic pads) now has its right stick, its d-pad and its buttons where they belong. Before, the right stick's up and down could come from the wrong axis, the d-pad could do nothing, and the face buttons could be swapped.
+
+## 2026-11-28 · Auto-cast sees every buff
+
+- **Auto-cast buffs stop recasting when you carry many buffs**: a buff set to auto-cast (buff) is now seen as up even when it is your ninth buff or later (the game's own strip shows eight), so it is no longer cast again and again while it is on you. This needs the Buff Window (Extended > UI > HUD), on by default.
+
+## 2026-11-28 · Dyed shields
+
+- **Shield dyes show**: a shield dyed at the dyer now takes the dye's colour the way armour does. Before, a dye only tinted a shield's grey metal a quarter of the way, so a dark or deep colour left it looking undyed. Weapons are tinted as before.
+
+## 2026-11-28 · No speed-up jumping into walls
+
+- **Jumps keep your run speed**: jumping into a wall, a rock or up a slope no longer makes you slide along it faster and faster while you are in the air. In the air you now carry the speed you jumped with, as you do in the open.
+
+## 2026-11-28 · Quiet bank pages
+
+- **No din when turning a bank page**: turning the bank to its next or previous page plays its one click again, not a sound for every item leaving and arriving.
+
+## 2026-11-28 · Target rings on signs
+
+- **Rings at the sign, not in the dirt**: targeting a sign or a statue that the server stands an invisible body in (Isle of Dread's Graumord signpost), the target and con rings now sit up at its face instead of lying on the ground at its foot.
+
+## 2026-11-28 · Heroic Nagafen’s cinder pools
+
+- The damage circle around each cinder pool now has a bright red rim.
+
+## 2026-11-28 · Mercenary surnames
+
+- **Surnames for mercenaries**: on a server that has them, `/merc [name or 1-3] surname <surname>` gives your mercenary a surname, shown after its name on its name plate and in its details box, as a player's surname is; `/merc [name or 1-3] surname clear` takes it off.
+
+## 2026-11-27 · A merc's Master Class on its target window
+
+- **Master Class shown**: considering a mercenary that has a Master Class (Sorcerer, Templar and the like) now shows it where its class was, as a player's does; a healer's Defensive or Offensive stays beside it.
+
+## 2026-11-27 · Mobile defaults to 30 FPS
+
+- The Android app and mobile browsers now start at 30 FPS to reduce power use during play. You can choose 60 or Display under **Options > Extended > Graphics > Video > Frame Rate**. The game honors your saved choice.
+
+## 2026-11-27 · DPS meter: damage taken, every merc, how many lines
+
+- **Damage taken**: on a server that counts it, **DPS Meter Columns** has a new choice, **DPS + Taken**, showing the damage each player took a second (**DTPS**) beside their DPS, so a tank can see whether a change cuts what they take; **DPS Meter Sort** (or `/dps taken`) ranks the meter by it. A merc's damage taken is part of its owner's line, or its own row with **Mercs as Own Rows**.
+- **Every merc has a row**: with **Mercs as Own Rows** on, each merc out in your group shows on the meter from the start of the fight, even before it has done anything, so a healer merc no longer goes missing from the damage view.
+- **DPS Meter Lines** (Extended → UI → DPS Meter): how many rows the meter shows, **All** (as many as fit, the default) or **5** to **25**. The wheel and a click still page through the rest.
+
+## 2026-11-27 · Mouse buttons and the wheel in Key Bindings
+
+- In **Options → Controls** a row's key can now be a mouse input: the middle button (**Middle Mouse**), the side buttons (**Mouse 4**, **Mouse 5** and more) or the wheel (**Wheel Up**, **Wheel Down**): pick the row's key, then click or scroll. A wheel notch is one tap of the row (on Autorun it turns autorun on and off) and no longer zooms; an unbound wheel still zooms as before. Mouse binds work in the world only, not over the chat box, the minimap or an open window, and the left and right buttons stay as they are.
+
+## 2026-11-27 · Foliage Distance
+
+- A new **Foliage Distance** row in **Options → Extended → Graphics → Foliage** draws the grass and plants farther out: **Retail** (the game's, exactly as before, the default), **1.5x**, **2x** or **3x** (2x the most in the browser and on phones). Farther out the plants grow in gradually toward the edge as you run, instead of ending at a ring; 3x with 3x Foliage Density costs the most.
+
+## 2026-11-27 · Map camps show their creatures' levels
+
+- **The map's camps** show the levels of the creatures there now, not the guide's: the Salt Mine's siloths said 45-50 while they were 39-41.
+
+## 2026-11-27 · Cures are no longer auto-cast attacks
+
+- **Auto-cast** no longer turns a cure into an attack: right-clicking an Antidote, Curative, Purity or other spell that removes poison, disease or harmful effects used to make it an Attack (or a Buff) slot fired at your foe or at yourself for nothing; now it says it can't tell when to use it, and casting one at a friend no longer starts your auto-attack. Poison and disease attacks are auto-cast as before.
+
+## 2026-11-27 · Mouseover Casting for utility spells
+
+- **Mouseover Casting** (PC interface) now also sends your targeted **utility spells** to the pet or groupmate under the mouse: invisibility, illusions and glamours, cures (Antidote, Curative, Purity) and a few heals and buffs it missed before (Bind Wounds, Wild Growth, Forest's Succor, Tracker's Wisdom). Charms, lulls, calms, roots, pickpockets, gates and resurrections still go at your target, and auto-cast still never casts utility spells on its own.
+
+## 2026-11-27 · Mail an item with no message
+
+- A tell-gram that carries an item or tunar now sends with just a recipient and a subject: the message box can be left empty. Before, Send refused it (the only sign a red line in the chat behind the window), so the attachment seemed not to take. A gram with nothing attached still needs a message, as before.
+
+## 2026-11-27 · Field of View
+
+- A new **Field of View** slider in **Options > Extended > Graphics > Video** lets you see more of the world around you: from 45 up to 95 degrees in steps of 5. The original game's view, 55, is the default, so nothing changes until you move it.
+- It works in first and third person and as you move it. A wide window still shows more at the sides as before, and everything at the edges of the wider view is drawn: creatures, plants, name plates, shadows and effects. Targeting picks the same creature it always did.
+
+## 2026-11-27 · Feet on Slopes on stairs and steep ground
+
+- **Feet on Slopes** no longer flips your knees backwards or twitches your legs on stairs and steep ground: the knees stay bent forward, each foot follows a step up or down smoothly, and the fit no longer switches off and on between steps.
+
+## 2026-11-27 · Trade items to your mercenary
+
+- You can now hand items to **your own mercenary** with the ordinary trade: target it and press **Trade**, as you would with another player. The trade window opens at once with your merc already accepting; put in what you want it to have and accept. The items go into its inventory, the same as giving them through its own window (what its window would not take, it will not take here either, and it takes no tunar).
+- Another player's mercenary, a pet or an NPC still cannot be traded with. It needs the server's update (live).
+
+## 2026-11-27 · A custom race's looks at Customize Character
+
+- **Customize Character** (at character select) now shows a custom race's own appearance options, as at creation: its body variants, colours and textures. Pick and accept them there; colours you saved before come back when the body you pick has those parts. It needs the server's update (live).
+
+## 2026-11-27 · Crash reports say when the page ran out of memory
+
+- When the browser page stops with **"RuntimeError: unreachable"** because it was refused memory, its crash report now says how big the game's memory was and how much it had asked for, so the GMs can tell a game that grew out of control from a computer with no memory left to give (several windows multiboxing on one machine).
+- The page's memory line in the log now comes at once when the game's memory has grown a lot, not only every ten minutes, and on WebGL2 it no longer shows a falling, negative count of graphics buffers.
+
+## 2026-11-26 · Feet on the ground on hills
+
+- Characters no longer sink their feet into hills. Going up or down a slope (or standing across one), a troll's, an ogre's or anyone's uphill foot used to go into the ground, knee deep on a steep hill. Now each foot stands on the ground under it: the body is lowered to the downhill foot and the uphill knee bends. This is for you, other players and the NPCs that walk on two legs.
+- It is on by default. If you prefer the original game's look, turn off **Extended > Graphics > Characters > Feet on Slopes**.
+
+## 2026-11-26 · Windows: no crash at start in the OpenGL setup
+
+- On Windows the client no longer asks for OpenGL when it starts: it uses Vulkan or DirectX 12, as it already drew with. On some machines (an AMD Radeon Vega 8 among them) Windows' OpenGL setup could close the game while it was starting, even though the game draws with Vulkan.
+
+## 2026-11-26 · Bank pages from the bank window
+
+- At the banker, on the **Items** page, you can now turn your bank's page without typing **/bank next**: press **R1** for the next page and **L1** for the one before (**Page Down** and **Page Up** on the keyboard). With **Inventory Style** set to **Bags** there are **Page** buttons under the bank's grid too, to click or tap. The chat says which page you are on, and the bank's side starts again from its top.
+- On a server whose bank has no pages, the server just tells you so.
+
+## 2026-11-26 · A creature's details and loot chart
+
+- **Right-click a creature** to see its details in a window at the top of the screen: its level, class, how it cons to you and its hit points, then what it can drop, grouped as what it carries, its loot tables, its region's drops and quest items, each with its chance a kill (**every kill**, **common**, **uncommon** or **rare**, and the percent). The chances are read from the same tables its corpse rolls with, so the chart shows what *can* drop, not what will. Your own quest's items say so.
+- The mouse wheel scrolls a long chart; click its **x**, or press **Escape** or **△**, to close it. Townspeople, players, pets and corpses are right-clicked as before.
+- Only on servers that offer it (eqoaclassic's Heirloom); elsewhere a right-click is as it was.
+
+## 2026-11-26 · A kappa's shell over its robe
+
+- A **Kappa**'s shell stays its own: a robe, a tunic or a breastplate goes on its front, sides and arms, under the shell, instead of being stretched across the shell's back.
+
+## 2026-11-26 · A Wisp in its raiment shows no skin
+
+- A **Wisp** wearing its gear (Wisp's Raiment) no longer shows a human's skin through its armour or robe: where a robe or a tunic is cut open (a female Wisp's robe at the chest, a tunic's bare arms) there is nothing, as everywhere else on a Wisp.
+
+## 2026-11-26 · Surnames on name plates
+
+- On a server that has them, players can take a **surname** with `/surname <name>` from level 20. The client now shows it after the player's first name **over their head** and in the **details box** (□ on a player), for example *Cora Stoneheart*. Pets and mercenaries are unchanged. On a server without surnames nothing changes.
+
+## 2026-11-26 · See each merc on the DPS meter
+
+- New option **Mercs as Own Rows** under **Options → Extended → UI → DPS Meter** (off unless you turn it on). On, each mercenary gets its **own row** on the DPS meter again, for example *Kel (Dab's merc)*, in the mercs' purple, ranked with the players by damage, healing or power, and its figures are no longer counted in its owner's row. Off, mercs stay part of their owner's row as now. **Hide mercs** still hides them all.
+- It works in **Fight** and **Overall**. It needs the server's new update; on a server without it the row says so and the meter is as before.
+
+## 2026-11-26 · Feed your merc from its inventory
+
+- Food and drink you have given your **mercenary** now have a **Use** option in its inventory window (the **Carried** tab): the merc eats or drinks it right away, and gets the same health or power over time it would get eating or drinking on its own. A new meal replaces the one it is eating; a drink replaces the one it is drinking. Mercs with no power will not take a drink.
+- Typing works too: `/merc use <item>` (for example `/merc use elven wine`, or `/merc Kel use jerky` with several mercs). It needs the server's new update.
+
+## 2026-11-26 · M in a town opens the town's map
+
+- Pressing **M** while you are in a town or city (Freeport, Qeynos, Neriak, Halas, Oggok and the others the map knows) now opens the map zoomed in on that town, like picking it from **Places**. Press **M** again (✕ on a controller) for the world map as you left it, and **M** once more to close. Outside towns, M opens the world map as before.
+- Turn it off under **Options → Extended → UI → Map → Town Map First** if you would rather M always opened the world map.
+
+## 2026-11-26 · The compare box no longer covers your bags
+
+- With **Inventory Style** at **Bags**, the **Compare Gear** box now sits in the column to the right of the grid, at the bottom, instead of under the item you are on: it never covers the bag slots, so you can always see where you are in the row. In the Retail List it stays beside the list as before.
+
+## 2026-11-26 · Save and load the HUD layout from Options
+
+- **Options → Extended → UI → HUD Layout** now has **Save HUD Layout** and **Load HUD Layout**, beside **Move HUD** and **Reset HUD**, so you no longer need to type `/hud save` or `/hud load`.
+- **Save HUD Layout**: shows **New Layout** (saved as *Layout 1*, *Layout 2* and so on) or, with left and right, one of your saved layouts to save over. Press ✕ (or click) to keep the HUD as it is now; the page says what it was saved as.
+- **Load HUD Layout**: left and right pick a saved layout, ✕ puts it on the HUD. (It was called *HUD Layouts* under HUD Extras.) `/hud save`, `/hud load`, `/hud delete` and `/hud list` still work.
+
+## 2026-11-26 · Bank as bags, with a filter
+
+- With **Inventory Style** set to **Bags** (**Options → Extended → UI → Inventory**), the bank's **Items** page now shows your pack and your bank the same way: as grids of the items' icons, with stack counts, worn items framed in gold and what you cannot wear washed red, in your **Bag Sort** order. The selected item's description stays in the middle.
+- New **Filter** under the description: **All**, **Equipment**, **Gems**, **Crafting** or **Consumables**, on both sides at once. Press □ (or click the button) to change it.
+- Move around with the d-pad or arrows (right from your pack's last column goes to the bank, left from the bank's first column back), and ✕ or a click on the selected item moves it, the same as before. With **Retail List** the bank is unchanged.
+
+## 2026-11-26 · Quieter sound
+
+- The **Fx Volume** and **Music Volume** sliders under **Options → Sound** now go lower than before: below the old lowest step they go down in finer steps (half, a fifth, a tenth of it) before silence, so the game can be very quiet without being muted. Your saved volumes are kept as they were.
+- New **Master Volume** under **Options → Extended → Other → Sound**: turns the whole game's sound down (music, effects, ambience and the menus' sounds together), from 100% (as before) down to 1% and off, with finer steps near the bottom.
+
+## 2026-11-26 · Bestiary
+
+- New **Character → Bestiary** (on servers that keep one): every kind of creature you have fought, listed by the zone it comes from, with how many you have killed and the day you first met it. Creatures in a heroic dungeon are listed under that dungeon. Turn the pages with **←** and **→** (or click the ends of the page line), and leave with **△** (Escape). It starts counting from the server's update, so creatures you fought before are not in it yet.
+
+## 2026-11-26 · Drag the scroll bar's blue knob
+
+- In the **chat box**, with its history up (scrolled back), **press the blue knob on the scroll bar and drag it**: the history goes with the mouse (or your finger), from the oldest lines at the top of the bar to the newest at its foot, so a long history is a quick drag away. Let go at the foot and the chat is live again. A click on the bar **above or below the knob** pages the history older or newer.
+- In the game's **windows with a scroll bar** (the PS2-style windows, with the PC interface off), the same drag: hold the knob and move, and the list follows the pointer a row at a time.
+- The bars look as ever.
+
+## 2026-11-26 · No map on Night 4
+
+- On the Plane of Sky's **Night Chain 4**, the isle whose floor has squares that are not really there, the **minimap** no longer shows the floor: standing on the isle it is blank and says *The sky hides the way*. The **map** (M) shows the isle as a plain square, so neither gives away which squares are false. Everywhere else both are as before.
+
+## 2026-11-26 · Lore items at the auction house
+
+- **Lore** items can now be put up for auction at a banker, like any other item: they are no longer greyed out in the sell list. **No Trade** and **No Rent** items still cannot be sold there.
+- You still can only hold one of a Lore item: the auction house will not let you bid on or buy one while you already have one (in your pack, worn or in your bank), and tells you so.
+
+## 2026-11-26 · Track a faction on screen
+
+- New **Faction Tracker**: keep one faction's standing on screen while you play, without opening the faction window. It shows the faction's name and its standing as a **number** (red when negative, blue when positive), a **bar** (the faction window's own bar: red to the left, blue to the right), or **both**.
+- To pick a faction, open **Factions**, press **✕** on a faction to see its standing, then **✕ Track** (or click it). Press **✕** on the tracked faction again to stop. You can also type `/track faction <name>` (part of the name works, for example `/track faction militia`) and `/track off`.
+- The standing updates as it changes: kills, quests, everything that moves it. Your choice is kept for each character and is still there the next time you log in.
+- Settings are under **Options → Extended → UI → Faction Tracker**: **Faction Tracker** (off until you pick a faction) and **Faction Tracker Shows** (**Number**, **Bar** or **Both**). The tracker sits above the DPS meter on the right, and you can move it with **Move HUD**. It needs the server's new update; on a server without it nothing is shown.
+
+## 2026-11-26 · Click the Focus Target window to target it
+
+- A **left click** (or a tap) on the **Focus Target** window now makes your focus your current target, the same as the Target Focus key. A focus that has left your view or died is let go of already, so its window is not there to click. There is no new controller button: bind **Target Focus** to one under Controls if you want it on a pad.
+
+## 2026-11-26 · More foliage, and foliage that moves
+
+- New **Foliage** page under **Options → Extended → Graphics**, both off unless you choose them:
+- **Foliage Density**: **Retail** (the game's grass and plants, exactly as before), **2x** or **3x**. More plants grow on the same ground the game plants on, in the same mix, and the same ones every time you come back. The game's own plants are all still there; the extra ones are added among them. 3x costs the most on slower computers and phones.
+- **Foliage Reacts**: **On** makes the grass and plants lean away from you and from the players and creatures walking through them, and spring back slowly once they have passed.
+
+## 2026-11-26 · Yellow quest marks in the coach list
+
+- In a coachman's list of stops, the **?** that marks a stop on a quest you are doing is now drawn **yellow**, like the quest marks over NPCs' heads, and sits at the end of the line after the period (for example *Get me a horse to Aviak Village.* **?**). It follows **Quest Markers** under **Options → Extended → UI → Name Plates**: turned off, it stays white.
+
+## 2026-11-26 · Click a name in chat to send them a tell
+
+- On the **PC interface**, the name at the start of someone's chat line (a say, shout, tell, whisper, group, raid or guild line) lights up under the mouse: **click it** and the chat line opens with `/tell <Name> ` already typed, ready for your message. Tags such as **[GM]**, **[OG]**, **[HC]** or **[AFK]** and a raid's **[L]**/**[H]** are left out, so the tell reaches them. NPCs' lines and the server's notices are not clickable.
+
+## 2026-11-26 · Auto-cast takes the vampires' Feed
+
+- A vampire's **Feed** can now be marked for **auto-cast** with a right click, a long press or ○/E held on its quick slot, like any attack: it fires off its timer in a fight, at your target. Before, auto-cast said it could not tell when to use Feed.
+
+## 2026-11-26 · Guild roster rows and the minimap's name box
+
+- The **guild roster** no longer draws one member's name on top of the next: a member of a race the game has no short name for (a froglok) used to leave the rest of the list one line short. Each member now has a row of their own.
+- The box that names what is under the mouse on the **minimap** (an NPC's name, a camp, a coach) now always sits beside the minimap, never over it: to its left as before, or to its right when the minimap has been moved to the left of the screen.
+
+## 2026-11-25 · Hide mercs on the DPS meter
+
+- The **DPS meter** combines mercenary contributions with their owner's totals. The purple part of each bar shows the mercenary share. Turn on **Hide mercs** on the meter or under **Options → Extended → UI → DPS Meter** to exclude those contributions from Fight and Overall. The updated server sends the full breakdown for raids.
+
+## 2026-11-25 · Self-only spell targeting
+
+- Spells marked **Self** cast on you even when you have someone else selected. Casting keeps your current target selected.
+
+## 2026-11-25 · Target of Target health bar
+
+- Enable **Target of Target** under **Options → Extended → UI → HUD Extras**
+  to see the name and health of your current target's target in a smaller
+  version of the target bar. It starts off.
+  Use **Move HUD** to drag it into place or resize it from a corner in either
+  interface.
+
+## 2026-11-25 · Mercs on their own DPS meter lines
+
+- The **DPS meter** now gives each mercenary its own line, by its name and its owner's (for example *Kellasis (Cucumber's merc)*), with its own damage, healing and power given, ranked with the players by whatever the meter is sorted by. Merc lines are drawn a shade dimmer, with a fainter bar. Your own merc's line is tinted like your own. The pet row under your line now shows only your summoned or charmed pet. Overall keeps each merc apart, even if a player or another player's merc has the same name. This needs the server's new meter; on an older server the meter works as before.
+
+## 2026-11-25 · Bags inventory and Compare Gear
+
+- New **Inventory Style** under **Options → Extended → UI → Inventory**: **Retail List** (the game's tabbed list, as before) or **Bags**, which shows your whole pack as a grid of item icons, like the bags in EQ and most MMOs. Stacks show their count on the icon, worn items have a gold frame and a **W**, and gear your class cannot wear is tinted red. The grid shows how full your pack is (for example **16/40**).
+- In the bags, move with the d-pad or click an item, then press **X** (or click it again) for the same choices the list gives: equip or use, inspect, quick slot, move, destroy (and Link Item, Give to Merc and Hide Look where they apply). **Move** picks the item up: put it down on another slot with **X**. The mouse wheel scrolls a pack bigger than the grid.
+- **Bag Sort** lays the bags out by **Pack Order**, **Slot**, **Type** or **Name**: press **□** (Square) or click the Sort button over the grid to change it.
+- New **Compare Gear**: select or hover over a piece of gear you are not wearing and a box shows its stats next to what you are wearing in that slot, with the difference in **green** (better) or **red** (worse). It compares with exactly what wearing it would take off: a two-handed weapon against your weapon and shield, a ring against a free finger (nothing) or the ring it would replace. **Bags Only** (the default) shows it in the bags; **Always** in the Retail List too; or **Off**.
+
+## 2026-11-25 · Resize the minimap on the Controller interface
+
+- The **Controller interface's minimap** can now be made bigger or smaller, the way the PC interface's HUD pieces are: turn on **Move HUD** (**Options → Extended → UI → HUD Layout**, or type `/hud`), then drag the small grip at a corner of the minimap. Its size is kept for the Controller interface (the PC interface keeps its own), and **Reset HUD** puts it back.
+
+## 2026-11-25 · The web page starts again on older Edge and Chrome
+
+- On Edge or Chrome version 131 (and other browsers whose WebGPU is that age), the page stopped with "Cannot read properties of undefined (reading 'description')" as the game loaded. It now starts and plays; updating the browser is no longer needed for it.
+
+## 2026-11-25 · Wing beats stop with their creature
+
+- A flying creature's wing beat (bats, the winged fiends, the forest qex and others) no longer keeps flapping in your ears after the creature is gone: it stops when the creature leaves, when you port, coach or zone away, and when it flies out of earshot.
+
+## 2026-11-25 · Damage Taken colour, your own name plate, coach talk, minimap colours, faster sidestep
+
+- **Options → Extended → UI → Number Colors** has a new row, **Damage Taken**: the colour of the numbers when a creature (or anyone else) hits you. Default keeps the game's yellow.
+- **Options → Extended → UI → Name Plates → Own Name Plate**: turn it on to see your own name over your character, drawn like everyone else's. Off by default.
+- **Options → Extended → Other → Movement → Coach Talk on Arrival** (off by default): when a coach sets you down, you talk to the coachman there at once, his travel list open.
+- **Options → Extended → UI → Minimap Colors**: friendly NPCs' squares on the minimap are coloured by what they do: spell merchants, smiths, merchants, bankers, trainers, coachmen and quest givers, each with its own colour you can change (Default keeps the old colour). **Spell Merchants Shown → My Class** colours only the spell merchants who sell your class's spells. With a mouse, point at a square to see the NPC's name and what they do.
+- **Options → Extended → Other → Movement → Strafe Speed**: **Match Forward** makes sidestepping as fast as running forward. **Retail** (the default) keeps the game's slow sidestep.
+
+## 2026-11-25 · Untracked quests stay readable, flight sticks no longer turn you
+
+- A quest you take off the quest tracker now stays plainly listed in the **Quest Journal**, in dark grey: the light grey it was drawn in before matched the journal's background, so the quest looked gone.
+- A controller axis that sits off its middle from the moment it connects (a flight stick's throttle or slider, a wheel's pedal) no longer turns or moves your character on its own: it is ignored until you bring it back to its middle once. Ordinary gamepads work as before.
+
+## 2026-11-25 · Optional FPS display
+
+- The browser client hides its FPS counter by default. Toggle **Show FPS** under **Options → Extended → Graphics → Video** and choose **Save Changes** to keep your choice.
+
+## 2026-11-25 · Controller chat on touch browsers
+
+- Opening chat with a physical controller on a touch browser shows EQOA’s letter grid. Use the D-pad to move, ✕ to pick a letter, and R2 to send. Tap the chat box to use your device’s keyboard.
+
+## 2026-11-25 · Healing and power on the DPS meter
+
+- The **DPS meter** can now show **healing per second (HPS)** and **power given per second** beside the DPS, on a server that counts them. Pick **DPS Meter Columns** under **Options → Extended → UI → DPS Meter** (**DPS**, as before; **DPS + HPS**; or **DPS + HPS + Power**), and **DPS Meter Sort** to rank the list and draw its bars by damage, healing or power. Healing counts what your heals actually restored (no overhealing), your pet's and mercenary's heals included; power counts the power you gave others (Clarity, power songs and spells, a shared power tap), not your own.
+- Or type `/dps hps`, `/dps power` or `/dps damage` to rank by one (its column shown), and `/dps columns` to step through the columns.
+
+## 2026-11-25 · Character names up to 15 letters
+
+- A new character's **name can now be up to 15 letters** (it was 12), on a server that takes them. Names still need at least three letters, letters only.
+
+## 2026-11-25 · Focus Target
+
+- New **Focus Target**: target a creature and press **[** (or type **/focus**) to make it your focus. A small window above your target box then shows it all the time: its name in its con colour, its health and how far away it is, while you target other things. Press **]** (or type **/focus target**) to target your focus again in one press. Handy for healers watching the tank, tanks watching a loose add, or anyone keeping an eye on a named monster.
+- Press **[** again on the same target, or with nothing targeted, to let the focus go (or type **/focus clear**). The focus also goes by itself when the creature dies or leaves your view.
+- Both keys can be changed on the **Controls** page (**Set Focus** and **Target Focus**), and a controller button can be given to either; none is set by default. You can move the focus window like the rest of your HUD.
+- Fixed a crash when the graphics driver resets (Windows sometimes resets it, and a reset under several game windows could stop them all): the game now waits a moment for the graphics to come back and carries on where you were, as it already did after a sleep and wake.
+
+## 2026-11-25 · Auto Loot, Attack With Abilities, choose your tracked quests, debuffs in the target window, spell cooldowns after a fast click
+
+- New **Auto Loot** option under **Options → Extended → Other → General** (Off by default): with it on, opening a corpse takes every item on it for you, one after another, as if you had picked each one. **NO TRADE** items are left on the corpse so you never pick one up by accident, and so are Lore items you already carry and anything your pack has no room for: the loot window stays open showing what is left, for you to take or leave. A corpse it empties closes by itself. Coins come as they always do. It never takes from a raid corpse you are the master looter of. Servers that keep the game's own interface turn it off.
+- New **Attack With Abilities** option under **Options → Extended → Other → Combat** (Off by default): with it on, using an attack ability on a monster (a kick, a bash, a taunt, a strike or an attack spell) also starts your auto attack, just as pressing the attack button does, once the server has taken the ability. It never does for heals, buffs or spells on yourself or your group, nor on a friendly target, and does nothing if you are already attacking. With the attack button held to fight (the game's way), it stops when the monster dies, when you change target, or when you press attack and let go. Servers that keep the game's own interface turn it off.
+- **Choose which quests the quest tracker shows**: in the **Quest Journal**, pick a quest and press **□** (Square, or click the □ Untrack button at the bottom) to take it off the tracker under the minimap; press it again to put it back. Quests you untrack show grey in the journal. Every quest is tracked until you untrack it, each character keeps its own choice, and a quest you finish or drop is tracked again if you take it later.
+- Your **debuff icons** on a monster now show in your **target window**, beside its con and health, laid out like the tiny buff icons on your group members' bars: the same size, with the time left on each while **Buff Timers** is on, and its name and time when you hover the mouse over one. Prefer them under the monster's name as before? **Options → Extended → UI → Name Plates → Debuff Icons** now picks **Target Window** (the default), **Name Plate** or **Off**. If you had Debuff Icons on, they are now in the target window; if you had them off, they stay off.
+- Fixed the **Spell Cooldowns** sweep sometimes vanishing when you pressed a spell again right as it came ready: the spell had been cast and was really on its recast, but its icon showed it ready and pressing it did nothing. The icon now keeps the sweep and the lock until the recast is truly over.
+
+## 2026-11-25 · Smoother near the Freeport coach and its Christmas tree
+
+- The frame rate no longer drops near the **Freeport plaza's Christmas decorations** (the coach and the tree): their bulbs are now prepared once instead of every frame. They look the same as before.
+
+## 2026-11-25 · Item icons whole on the quick slots
+
+- The **item icons** on your quick slots now show the whole potion, gem or stone (they were cut off on the sides) and are drawn taller, filling more of the slot.
+
+## 2026-11-25 · Group members' buff names and timers
+
+- The tiny buff icons beside your **group members' bars** now work like your own Buff Window's: hover the mouse over one to see the buff's **name** and how long it has left, and each icon shows its **time left** ("45s", "12m", "2h"), in yellow in its last minute, counting down as you play. The numbers follow **Buff Timers** under **Options → Extended → UI → HUD Extras**, as your own buffs' do. Needs a server that sends them; on one that does not, the icons show as before.
+
+## 2026-11-25 · Your debuffs under the monsters' names
+
+- On a server that sends them, the debuffs, damage over time, roots and snares you (or your pet or mercenary) have on a monster now show as small icons under its name, with the time left on each while **Buff Timers** is on, so you can see when to cast them again. Only your own show, not other players'. **Options → Extended → UI → Name Plates → Debuff Icons** turns them off.
+
+## 2026-11-25 · Typing keeps the HUD, cooldowns on spell icons, HUD layouts, mouseover casting, melee in the Stat Window
+
+- In the **PC** interface, pressing **Enter** to chat no longer hides your HUD: you now type straight into the chat box, with everything else still on screen. To go back to the old full-screen typing window, turn **Inline Keyboard Chat** off under **Options → Extended → UI → Chat**. The Controller interface is unchanged.
+- **Wake on New Chat** (**Options → Extended → UI → Chat**) now wakes a faded chat box only for a line in the **tab you are looking at**: looting, experience and faction lines going to another tab just mark that tab as unread. Pick **Any Tab** on the same row to have every new line wake it, as before.
+- Hovering or clicking a buff in the **Buff Window** now shows its name box **right at the icon** (under it, or over it near the bottom of the screen), drawn on top of your ability bars and kept on screen, instead of under the buff bar where a moved bar could hide it.
+- Fixed a crash in the browser (seen in Firefox after hours with the tab in the background): when the browser takes the game's picture away mid-frame, that frame is now skipped instead of the game stopping.
+- The **item icons** on your quick slots (potions, gems and stones) are now drawn the shape of a spell icon, instead of a wide, short strip that did not fit the ability bar.
+- You can now type the **#** sign in chat and every other text box (it was ignored before). Pasting text with a # in it keeps it too.
+- An **item link's window** that is too short for the item's whole description now says **More** at its foot: press **□** (Square) with the chat history held to page through the rest (it starts over at the top after the end), or scroll the **mouse wheel** over the window.
+- The **minimap** no longer keeps switching between its inside view and the outside map in big halls and caves (seen in the raid dungeon): once it shows the inside view it stays there until you are really out under the sky.
+- **Spell cooldowns on your bars**: after you cast, the spell's icon on your ability bars darkens and clears like a clock hand sweeping round as it gets ready again, with the **seconds left** in its middle. Turn it off with **Spell Cooldowns** under **Options → Extended → UI → HUD Extras**.
+- **Hotkey Label Size %** under **Options → Extended → UI → Interface Size** (PC interface): make the key names on your spell bars smaller, down to 40%. It starts at 100%, as before.
+- **Save your HUD layouts**: type `/hud save fullscreen` (any name) to keep your HUD as it is now, every piece where you put it and its size, and the HUD Scale, then `/hud load fullscreen` to put it back, `/hud list` to see them and `/hud delete <name>` to remove one. Handy for one layout full screen and another for a half-screen window when multiboxing. You can also pick and load a saved layout with **HUD Layouts** under **Options → Extended → UI → HUD Extras**.
+- **Mouseover Casting** (PC interface) under **Options → Extended → Other → Combat**: with it on, a heal or buff cast from your bars goes to your **pet or groupmate (or their merc) under the mouse**, without changing your target. **Mouseover First** always takes the one under the mouse; **Target First** casts at your target when it is friendly and at the one under the mouse otherwise. Off by default.
+- **Capes** now rest on the shoulders of humans (and other races whose capes stood up above them) instead of floating a little above.
+- The **Stat Window** (F4 or `/stats`) now shows your real **offence and defence** on a server that sends them: **Melee**, how much one hit of your main hand does to a creature of your own level (or **Ranged**, one arrow, while a ranged weapon is equipped), and **Taken**, how much a creature of your own level hits you for after your AC and agility. They are the numbers the server's combat rolls use, and they update as your gear, buffs, stats and level change. They appear under your resists once the server has sent them; a server that does not send them shows the window as before.
+
+## 2026-11-24 · Buff names and timers, a Stat Window, item icons on the quick slots
+
+- Hover the mouse over a buff or debuff in the **Buff Window** to see its name and how long it has left, without clicking. Each of your buffs now also shows its **time left** on its icon ("45s", "12m", "2h"), in yellow in its last minute. Turn the numbers off with **Buff Timers** under **Options → Extended → UI → HUD Extras**.
+- New **Stat Window**: press **F4** (or type `/stats`) to show a small panel with your health and power, **HoT** and **PoT**, **AC**, your seven stats (with what your gear and buffs add, in green) and your six resists. It stays up as you play and updates as they change. Press F4 again or click its **X** to close it; type `/hud` to move or resize it. It is also under **Options → Extended → UI → HUD Extras**, and F4 can be changed on the Controls page.
+- Your **item quick slots** (potions and gems) now show the **item you prepared** on them instead of the plain gem or potion picture, on the Utility Bars and on the controller's quick menu, so a Spirit of the Wolf stone and a travel stone no longer look alike. Hover the mouse over a slot on the Utility Bars to see the item's name. To go back to the plain pictures, set **Item Slot Icons** to **Slot** under **Options → Extended → UI → HUD Extras**.
+
+## 2026-11-24 · Smaller HUD and name plates, Follow camera zoom, A/D turning
+
+- **HUD Scale %** under **Options → Extended → UI → Interface Size** now works in the Controller interface too: shrink the whole HUD down to 50% (or grow it to 150%) for more of the world on screen, without hiding it. Each piece shrinks toward its own corner of the screen, and clicking it still works. It starts at 100%, so nothing changes until you move it, and the Controller and PC interfaces each keep their own size.
+- **Nameplate Size %** in the same place now goes down to **30%**, where it stopped at 50%, and now works in the Controller interface too. It starts at 100%, and each interface keeps its own size.
+- The **Follow** camera (Options → Interface → 3rd Person Camera: Follow) now zooms with the **mouse wheel** (or a pinch), out as far as **Camera Distance** under **Extended → Other → Camera** allows. Zoom in past its closest to go into first person. It starts at the same distance as before.
+- New **A/D Keys** row under **Extended → Other → Camera**: **Strafe** (the default, as before) or **Turn**. On Turn, A and D turn your character left and right in first person and the Follow camera, and swing the camera round in the other cameras. While you steer with the mouse they still sidestep. A controller is unchanged.
+
+## 2026-11-24 · Zoom out again after a hill pulls the camera in
+
+- When a hill or wall behind you pulls the third-person camera in close to your character, scrolling the **mouse wheel** out now moves it back out right away, as far as there is room, even when your zoom was already at its widest. Before, the wheel did nothing until you stepped away or went into first person and back.
+
+## 2026-11-24 · Right click loots past your merc and pet
+
+- A **right click** (or a double click) on a corpse opens it even when your pet, your merc, a groupmate or a groupmate's merc stands in front of it: your own side no longer gets in the way. Anything else (a creature, a merchant, another player) still takes the click when it is nearer, as before. Small creatures such as goblins and their corpses are easier to click. A left click still targets whatever is nearest, and the controller's targeting is unchanged.
+
+## 2026-11-24 · Busy chat panes scroll back down
+
+- The mouse wheel reaches the newest line again in a busy chat pane, such as a detached **Combat** pane in a fight: each notch down now passes the lines that came in since the last one, and at the bottom the pane follows live chat again.
+
+## 2026-11-24 · Tab and R1 targeting in the PC interface
+
+- In the PC interface, **Tab** and **R1** pick the next target ahead of your character in the direction the camera looks, so zooming the camera in or out no longer changes which creature comes first. The Controller interface targets from the camera, as the PS2 did.
+
+## 2026-11-24 · Instanced duels in Neriak
+
+- **Community → Duel → Instanced duel** challenges the player you have selected to a private match in a sealed Neriak arena (Heirloom). Both fighters lose their buffs on arrival, a 60-second countdown runs once both have loaded, and everyone is restored to full health and mana at 1. Mind the four lava pockets. When the fight ends, each fighter goes back to where they started. Mr. Moogie's **Recent duels** lists the last ten results.
+
+## 2026-11-24 · Keyboard chat starts on Main
+
+- Press **Chat Expand** (**C** by default) on the keyboard to select **Main** immediately in either interface. While holding it, the first **Tab** moves to the next chat view.
+
+## 2026-11-24 · Chat Tabs settings
+
+- Choose where each kind of chat goes under **Options → Extended → UI → Chat Tabs**. All ten settings are on one page.
+
+## 2026-11-24 · Independent pet panel on PC
+
+- The pet's health and mana panel stays where you put it when a group member or mercenary joins or leaves. Type `/hud` to move the pet and group panels independently.
+
+## 2026-11-24 · Chat history controls
+
+- While holding **Chat Expand** (default **C**), tap **Tab** to cycle through chat tabs and panes from left to right, and use **Up** or **Down** to scroll the selected view one line at a time. In the PC interface each hold starts on **Main**; in the Controller interface it starts on the tab shown, as before.
+- In the PC interface, **Left** and **Right** scroll by the selected pane's configured number of lines. Hold **Shift** with either arrow for its usual item-link or channel action while chat is expanded. Buff navigation and raid prompts still get their arrow shortcuts first.
+- Mouse-wheel scrolling resumes live chat and releases the scrollbar when you reach the newest line.
+
+## 2026-11-24 · Rearrange spell gems on PC
+
+- On the desktop spell bars, hold the left mouse button for two seconds to pick up a gem. Left-click a slot to place it. An occupied slot hands its gem to your cursor. An empty slot completes the move.
+- Left-click empty space to return the gems to their original slots and cancel any unfinished swaps. Right-click empty space to unmemorize the gem you're carrying.
+
+## 2026-11-24 · Resizable PC HUD and chat fading
+
+- Type `/hud` and drag a gold corner arrow to size a HUD piece from 50% to 200%. The minimap, character and target frames, equipment switch bar, chat panes and other pieces each remember their size. Drag the body to move a piece. Click **Lock** at the top to finish.
+- To size all equipped spell rows together, use **F10 → Extended → UI → HUD Layout → Spell Bar Size %**. It adjusts the same setting as the spell bars' corner arrows.
+- Chat tabs sit against the top edge of their pane. **Resize** in the HUD editor changes the pane's width and line count. The corner arrows also scale its text.
+- Under **Extended → UI → Chat**, choose a **Chat Fade Delay** from 1 to 120 seconds, or leave it **Off**. After the delay each idle pane fades over one second. Hover, scroll or type to bring chat back. Enable **Wake on New Chat** if incoming messages should also reveal their pane.
+- PC windows such as the Start menu, Options, Inventory and NPC dialogue no longer show their title bar, zoom, **Pin**, **Reset** and resize corner during play. They keep the size, place and zoom you gave them, and still scroll when they need to. Type `/hud`, then open a window to change its layout again.
+
+## 2026-11-24 · Jump landings
+
+- Gnomes, dwarves, halflings, trolls and ogres no longer stand frozen and slide along the ground after a running jump: their standing landing now lasts as long as a human's, then the run or walk carries straight on.
+
+## 2026-11-23 · Spell gem artwork and PC window scrollbars
+
+- Equipped spells on the PC bars show their colored gem and spell symbol together, using the artwork assigned to each ability.
+- PC windows open with their contents visible. Narrowing a window can show a horizontal scrollbar, and shortening it can show a vertical one. The bars disappear when the contents fit again. The Spell Book list still responds to the mouse wheel.
+- Main and detached PC chat panes show the history scrollbar only while scrolling through more lines than the pane can display.
+- On the PC title screen, scroll through the Controls list with the wheel or arrow keys. The fixed window opens without a scrollbar.
+
+## 2026-11-23 · PC and Controller interfaces
+
+- Choose **PC** or **Controller** at the top of Options. Press **F10** from the title or in the world. In PC mode you can also click **Settings** or press Start on a controller. In Controller mode, use **Start → Options**. Switching saves the choice immediately and restores that interface's layout.
+- PC starts with four ten-slot spell bars at bottom center. Keys **1–9** and **0** activate equipped gems 1–10 on the bottom row. Choose one to four rows in **Extended → UI → HUD → Spell Bar Rows**. The Spell Book can equip up to 40 different gems on supporting servers. Hiding a bar preserves its spells, and a new assignment becomes active when the server confirms it.
+- Where the server supports weapon sets, the independent **Equipment Switch** bar offers your four prepared sets and bare hands. The item quick slots have their own bar.
+- Open **Options → Controls** to bind any visible bar and gem to its own key or combination. For example, assign **Shift+1** to Bar 2, Gem 1 and **Ctrl+2** to Bar 3, Gem 2. Choose **Save Changes**. For browser tab-switch combinations, use the game's fullscreen mode in a browser with keyboard lock.
+- In PC mode, drag the title bar to move Inventory, the Spell Book and other gameplay windows. Drag the bottom-right corner to resize width and height, or use **−** and **+** to scale the contents. Each window remembers its layout. **Pin** locks it and **Reset** restores its default layout after unpinning.
+- In PC chat, select a tab and click **Detach tab** to open it separately. **Dock** brings the same history back. Type `/hud` to drag and resize individual windows or pin a HUD piece in place.
+
+## 2026-11-23 · HUD size and keyboard chat
+
+- In Extended > UI > Interface Size, adjust the HUD and overhead names independently or choose the chat box's width and number of rows. You can also type `/hud` and drag **Resize** on the chat box. Drag the rest of the box to move it.
+- In Extended > UI > Chat, adjust the background opacity or turn on **Inline Keyboard Chat**. Press Enter to type in the chat box, Enter again to send, or Escape to cancel. A controller's chat button opens the usual keyboard.
+- Use `/sa` for Say, `/s` for Shout, `/g` for Group and `/gu` for Guild. Submit a shortcut by itself to select that channel for subsequent messages, or include a message to use it once. Use `/t Name message` for a tell and `/r message` to reply.
+
+## 2026-11-23 · Mercenaries of the newer races show their gear
+- A mercenary of one of the server's own races whose body has no armour of its own (the Jal'Raeth, the gargoyle, the dryad, the merfolk and the others) now shows its armour, its helm and its weapons as a player of that race does. Before, it was drawn bare, holding its weapons in the wrong place or not at all.
+
+## 2026-11-23 · 180 more hunting camps on the map
+- The map (M) shows about 180 more hunting camps: every sizeable group of creatures the server has that the map was missing, in Tunaria, the Rathe and Odus, each with its creatures' levels (for example the shriek camp in Wktaan's 4th Talon, the Isle of Dread's breath stealers, the Tomb of Kings' Holciel and the Tae Ew of Cazic-Thule), and Zentar's Keep's own hexbones and Bogman Village's rancidbone trolls.
+
+## 2026-11-23 · Lizardmen's helms fit their heads
+- A lizardman's helm is now bigger and sits further over the head, so the back and sides of the head and the jaw no longer poke through it. Before, every helm sat on top like a small cap, and on the strapped, bare and hierophant scales the head showed through the back and sides of it. The spines along the top and the snout still come out through the helm, as they are meant to.
+
+## 2026-11-23 · Sandstorms no longer flash clear
+- **A heavy sandstorm (or whiteout or snowstorm) no longer goes clear for a moment** when you turn the camera. The storm now thins and thickens smoothly: a storm that really ends fades out over a couple of seconds instead of vanishing in one frame.
+- **Walking under an arch, a palm or an awning in a storm** now eases the storm back over about a second instead of jumping between thick and thin.
+
+## 2026-11-23 · No more falling through blue space after dying in one world and waking in another
+- When you die and your bind point is in another world (or the server moves you to another world), you now wait on the loading screen until that world is in, standing still, then wake at your bind point. Before, especially in the web page, your character could be put back where you died but in the new world, with no ground under it, and fall through empty blue space until you logged out.
+- If the new world's files still have not come after half a minute, the game tries reading them once more. If that fails too, you are logged out where the server has you and told why, instead of being left on the loading screen or in the void.
+
+## 2026-11-22 · Your group's buffs on their bars, and a smaller buff bar when you have many
+- On a server that sends them, each group member's buffs now show as tiny icons on their bar in the group window, to the right of their health and power. Extended > UI > Group & Raid > Group Effects turns them off.
+- With more than eight buffs on you, the buff window's icons shrink a little so ten fit in a row (two rows hold twenty), instead of a second full-size row taking up more of the screen.
+
+## 2026-11-22 · Auto-cast fires damage spells that read like buffs
+- Marking a damage spell or debuff auto now makes it an attack, cast at your target in a fight, for spells whose description reads partly like a buff: Lightning Blast, Supernova, Lightning Nova, Lightning Storm, Lightning Maelstrom, Mana Blast, Dissipate, the bards' Blades, the alchemists' fire and mix potions, and others. Before, they were taken for buffs, cast at yourself, refused by the server, and switched off after three tries.
+- A slot still marked from before is switched off the old way once; mark it auto again (or type /autocast Lightning Blast attack) and it stays an attack.
+
+## 2026-11-22 · Web page: ✕ and □ on third-party PS4 controllers
+- In the web page, a PS4-style controller the browser has no layout for (a "DS4 Wired Controller" or another DualShock 4 copy, in Chrome or Edge on Windows and macOS, or Firefox on Windows) now has ✕, ○ and □ where they are printed. Before, its □ worked as ✕, its ✕ as ○ and its ○ as □, at logging in, in chat boxes and in the world. Controllers the browser knows, a real DualShock 4 included, are read as before.
+
+## 2026-11-22 · Frogloks jump higher
+- On a server with jumps, a froglok's jump goes twice as high as everyone else's (about its own height) and stays in the air a little longer. Every other race jumps as before. The server must allow the higher jump too: on one that does not yet, a froglok's higher jump is put back down.
+
+## 2026-11-22 · Your mercenary's commands in its details box
+- On a server that sends them, holding □ (Q) on your own mercenary lists its /merc commands under its name and level. Another player's mercenary and monsters still show only their name and level.
+
+## 2026-11-22 · Web page: a lost world no longer leaves you on the loading screen
+- In the web page, moving into one of the server's own worlds (the heroic dungeons, the Homelands) whose copy the browser had let go of now opens it again from the browser's storage and carries on.
+- If it still cannot be opened, you are logged out where the server has you and the page says why, instead of staying on "Loading, please wait" until the server drops you.
+- A second window of the page (another server, or a log in again) no longer deletes or rebuilds a world another window is playing in.
+- With "Remember my disc images" ticked, the disc picker opens with one click again; it no longer says "User activation required".
+- When one of the server's worlds cannot be built from your disc, the notice now says the real reason (a zone of your disc, or the built world, not matching the server's) instead of always blaming your disc.
+
+## 2026-11-22 · Every loot roll can be answered
+- With more than three loot rolls open, the roll strips now scroll, so no roll times out unseen. The d-pad or the arrow keys walk past the third strip, the mouse wheel over the strips (or a finger's drag on them) scrolls them, and "+N above" / "+N more" beside them can be clicked to page through.
+- A count turns red when a roll it hides has 15 seconds or less left.
+
+## 2026-11-22 · Quick chat after a server restart
+- When the server restarts and puts you back where you stood (or you respawn), an open quick-chat (L2) menu now closes, as on the PS2. It no longer stays open on the submenu you left it in, so your next press can't send a command from there by mistake, such as setting your pet to Passive.
+- L2 no longer opens the quick chat behind a loading screen, where it took your presses without showing them and used them all at once when the screen went away.
+
+## 2026-11-21 · Trolls, ogres, dwarves, gnomes and halflings land a jump standing
+- A troll, ogre, dwarf, gnome or halfling no longer doubles over into what looked like an attack as it lands a jump: it comes down from the jump and stands up, as the other races do.
+
+## 2026-11-21 · Two web page crashes fixed: switching tabs while looking with the mouse, and a graphics card that hangs
+- The web page no longer stops with "RefCell already borrowed" when you switch tabs, minimise the browser or resize its window while holding a mouse button to look around.
+- When the graphics card hangs in the web page, the game now waits longer for the browser to give its graphics back and carries on where you were instead of stopping after a minute. If the browser still refuses, the page says to reload it, and no longer switches you to WebGL2 for nothing.
+
+## 2026-11-21 · The web page recovers instead of stopping when Safari's graphics restart
+- In Safari (Mac, iPhone, iPad), the page no longer stops with "The client stopped: TypeError ... setVertexBuffer" when the browser's graphics restart in the middle of a frame. The game makes its graphics again and carries on, as it already did for the browser's other graphics errors.
+
+## 2026-11-21 · No crash when Windows takes the game's window away
+- The game no longer crashes on Windows when its window is minimised, moved to another monitor, or the display goes to sleep and wakes. It waits until the window is back, then carries on drawing.
+- After the graphics card's driver resets, the game no longer crashes setting its window up again.
+
+## 2026-11-21 · Follow takes group members only on the Live server
+- On the Live server, Follow (/follow and the quick command) follows members of your group only, as the original game did. Targeting anyone else says "You must target a group member to follow."
+- On the Heirloom Test Server, any player can still follow any player.
+
+## 2026-11-21 · Health as a number over the bars
+- A new option shows health as a percentage (for example "87%") over the health bars: each group member's, your pet's, your target's and your own, and at the right of each name in the raid list.
+- Turn it on in Options > Extended > UI > Group & Raid > Health Numbers. It is off until you turn it on.
+- A group member whose health the game does not know yet shows no number. Others' health is only known as a share, so it is shown as a percentage, not as hit points.
+
+## 2026-11-21 · Stacked spell bars stay put against the screen's edge
+- Stacked Spell Bars (and the Utility Bars) moved against the screen's edge are no longer pushed in when the name of a spell or item you select would run off the screen: the bars stay where you put them, and the name slides over to stay on the screen.
+
+## 2026-11-21 · Hide the Quest Helper with a key
+
+- Press U to hide or show the Quest Helper: the quest marks on the map and the minimap, and the quest tracker under the minimap. It stays as you leave it, the same as Options > Extended > Map > Quest Helper.
+- U can be moved to another key or a controller button in Options > Controls (the Quest Helper row).
+
+## 2026-11-20 · A gargoyle's left-hand weapon the right way up
+- A Gargoyle's weapon in the left hand was drawn upside down, its blade pointing at the ground. It is held
+  as the right hand's is now, mirrored, as every other race holds a weapon in its off hand.
+
+## 2026-11-20 · The play page shows how many are online
+- The page you start the game from in your browser now says how many players are in the world, on each
+  server, before you press Start (it updates every minute).
+
+## 2026-11-20 · The camera holds still on a diagonal run with the right mouse button
+- Holding the right mouse button while running with W and A or D (the diagonal) no longer makes the camera
+  shake left and right: it stays right behind your character, as it does running straight ahead.
+
+## 2026-11-20 · Both mouse buttons with A or D angle the run
+- Running with both mouse buttons held, A or D now angles your run a little to the left or right: your
+  character turns and runs that way with the ordinary running animation, not the sidestep, while the camera
+  keeps looking where you are looking. Let go of A or D and you run straight ahead again.
+
+## 2026-11-20 · Stacked Spell Bars with a controller: left and right along the bar, names shown
+- With Stacked Spell Bars on, the d-pad (and the arrow keys) now follow how the bars are laid out: left and right
+  move along the bar you are on, and up and down go to the bar above or below.
+- Playing with a controller, the name of the spell or item the selection is on shows just above the bars for a
+  while after you move it, as the old carousel showed it. With the keyboard and mouse the bars stay without it.
+
+## 2026-11-19 · Stacked Spell Bars stay stacked with a controller
+- With Stacked Spell Bars on, pressing anything on a controller no longer turns the bars back into the old
+  five-slot carousel: they stay stacked, and the d-pad walks and uses them as the arrow keys do. Only a finger
+  on a touch screen still brings back the carousel.
+
+## 2026-11-19 · Mail carries items and tunar
+- On a server that offers it, the mail's Compose window has two more rows: Attach, to pick an item from your pack
+  (and how many of a stack), and Tunar, to send coin with the letter. A letter that carries something goes to one
+  name. The server decides what can be mailed: No Trade, No Rent and worn items cannot, and a Lore item only to
+  someone who has none.
+- A letter that carries something shows "+" before its subject in the Inbox, and says what it carries under its
+  text. Choose Take from its options to put the item in your pack and the tunar in your purse; with a full pack it
+  stays on the letter. Deleting a letter before taking what it carries sends it back to whoever sent it.
+- On any other server the mail is as before.
+
+## 2026-11-19 · A tidier Hardcore and [OG] choice
+- The Hardcore and [OG] rows on the last page of character creation no longer spill past the panel. Each row
+  is now just its name and On or Off, with one short line under them saying what the row you are on means,
+  fitted to the panel. Creating with either on still asks you to confirm first and says it all.
+
+## 2026-11-19 · [OG] is chosen for each character
+- On a server with [OG] characters, the last page of character creation now has an "[OG]" row under the
+  stats (and under "Hardcore" where that is offered too): turn it on for a character that plays the game as
+  it was, with the basic upgrades only: no map, minimap or item links, and no mouse or touch in the world.
+  Creating with it on asks you to confirm first, since it can never be undone. With both rows shown, up and
+  down choose the row, left and right turn it; a click on a row turns it too.
+- [OG] used to be chosen for a whole account when the account was made. Now each character chooses for
+  itself, and character select shows "[OG]" under an [OG] character, as it shows "Hardcore".
+
+## 2026-11-19 · Item stats while you sell at the auction
+- When you put an item up for auction, the text beside your bank's list now shows the item's stat bonuses
+  (Strength, Stamina, AC and the rest) under its usual lines, so you can see what you are selling without
+  opening Inspect first. □ (Q on a keyboard) still opens the whole description with the item's text.
+
+## 2026-11-19 · The Christmas tree holds still
+- The Christmas tree's red ribbon and gold tinsel no longer flicker through the boughs as you move. They used
+  to turn with your view and cut into the tree along a line that crawled as you walked; now the ribbon lies flat
+  round the tree and both sit just outside its boughs, the same from wherever you look.
+
+## 2026-11-19 · Fungusmen show their armour
+- A fungusman who chose a skin (the bark) on the character page now shows the armour they wear again, on every
+  fungusman body: blue, red and pale. Until now the chosen skin was drawn over the armour and hid it, so only
+  fungusmen on the plain skin showed theirs. The same holds for any race whose chosen colours cover part of a
+  body.
+
+## 2026-11-19 · Crash reports are back
+- When the game crashes, a crash report goes to the eqoaclassic team so the crash can be found and fixed. In
+  the browser it is sent at once, even when the page stops before you log in, and the crash notice says it
+  was sent; the downloaded game sends it the next time it starts. A report holds the error, the game's last
+  log lines, your system and browser and its graphics: never your account name or password.
+
+## 2026-11-19 · White dye is white
+- Armour dyed White by an Armor Dyer now shows white, keeping its stitching, plates and trim. Until now White
+  left the armour exactly as undyed, in its own browns and greys. Undyed armour and every other dye look as
+  before. It needs the server's half too: on a server without it, White still looks undyed.
+
+## 2026-11-19 · Four stacked spell bars, in one column or two, and Utility Bars
+- **Stacked Spell Bars show every bar you have**: with Extended > UI > HUD > Ability Bars at 3 or 4, bars 3
+  and 4 stand above the chat box too, not only the first two.
+- **Spell Bar Layout** (Extended > UI > HUD Layout): Stacked puts them in one column, bar 1 on top; 2 Columns
+  puts bars 1 and 2 at the left and bars 3 and 4 beside them, side by side.
+- **Bars 3 and 4 take keys**: the Controls page has a row for each of their slots (Bar 3: slot 1 to Bar 4:
+  slot 5), as bars 1 and 2 have. A key put on one casts what is on that slot, whether the bars are stacked or
+  not.
+- **Move them anywhere**: turn on Move HUD (Extended > UI > HUD Layout, or /hud) and drag the Spell Bars, to
+  the left of the screen for example; they stay where you put them. They move as one block, even with Spell
+  Bar Opacity at 0.
+- **Utility Bars**: with Stacked Spell Bars on, your item quick slots (and your weapon sets with bare hands,
+  on a server that has them) are bars of their own too, no longer hidden away in the carousel. Utility Bar
+  Layout (Extended > UI > HUD Layout) puts them at the upper left, side by side as columns, or below, as rows
+  on the chat box under your spell bars. A click uses a slot, Move HUD moves them on their own, and the
+  Controls page has a key row for each item slot (Item slot 1 to 4) and each weapon set (Weapon set 1 to 4,
+  and bare hands).
+
+## 2026-11-18 · Auto Target leaves a healer alone
+- **Auto Target no longer takes a creature that heals you** (a familiar such as Healbot) for one fighting you:
+  only a hit on you or your side counts, never a heal.
+
 ## 2026-11-18 · Small bodies' shields and weapons at a distance
 - **A fairy's or a pixie's shield and weapons stay their size as you zoom out**: a Druid in Fey Mask (or a
   Fairy) held a shield that grew three times larger once the camera was a few steps back, and its weapons did
@@ -134,7 +780,7 @@ is put on the page by `.github/workflows/notes.yml`.
 ## 2026-11-17 · Ability quests in green
 - **Ability quests stand out on the map**: a quest that teaches your class a new ability now has a **green** "!"
   or "?" on the map and the minimap, its name green with "- Ability" after it on the mark's card, and green in the
-  quest tracker, so you can tell it from the other quests at a glance (thanks, Zerkziee). Needs the Heirloom Test
+  quest tracker, so you can tell it from the other quests at a glance (thanks to a player). Needs the Heirloom Test
   Server's update; elsewhere the client's own quest guide marks its class quests the same way.
 ## 2026-11-17 · A pet in a siege catapult
 - **Pets in a prop's body**: a server can dress a pet as a piece of scenery, such as Tunaria's siege catapult. It
@@ -1431,7 +2077,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   the green of his scales showing, though he wears the same green dragon as the Plane of Disease's twins. Each
   creature of the name is coloured, whichever spawn it is, a respawn too; what it holds keeps its own colours,
   and the light, the time of day and the fog fall on it as on any other.
-- Every other creature and character looks exactly as before. On a server that colours none (Sandstorm, or one
+- Every other creature and character looks exactly as before. On a server that colours none (the reference server, or one
   not updated) nothing changes, and a PS2 on the same server sees the plain green dragon.
 
 ## 2026-11-10 · Macros on a page of their own, as PCSX2 has them
@@ -1531,7 +2177,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   Default, so nothing changes until you pick a colour. Numbers on you that others made (a hit you take, a heal
   someone else gives you) always keep the game's colours.
 - It needs a server that marks its numbers: eqoaclassic's does from its update of the same day. On any other
-  server (Sandstorm, or one not updated) your numbers stay the game's colours whatever the rows say.
+  server (the reference server, or one not updated) your numbers stay the game's colours whatever the rows say.
 
 ## 2026-11-09 · No cape on a four-legged form
 - A cape is no longer drawn on a character turned into a four-legged animal (Leopard Form, the bear, wolf,
@@ -1554,7 +2200,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   row is your own buffs only again.
 - Clicking your pet's buff row targets your pet, as clicking its name does.
 - It is in Options > Extended > UI as Pet Effects, on by default. Off, your pet's buffs show nowhere, as on a
-  PS2. On a server that does not send them (Sandstorm), there is no row.
+  PS2. On a server that does not send them (the reference server), there is no row.
 
 ## 2026-11-09 · The Red Swarming Death's swarm looks as it does on a PS2
 - A necromancer's Red Swarming Death (and the Swarming Death, the Construct of Sorrows) is a cloud of red puffs
@@ -1667,7 +2313,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - The quest helper is back: a gold "!" on the map and the minimap at each quest giver you can take a quest from
   now, a "?" where a step of a quest you have is to be done, each with a card of the quest, and the quest tracker
   under the minimap ("slashed pawn belt: 0/2"); click the tracker to open your quest journal. On a server that
-  does not send quest marks (Sandstorm), the client works them out itself, marked "(guide)".
+  does not send quest marks (the reference server), the client works them out itself, marked "(guide)".
 - Both are in Options > Extended > Map, on by default: Map (the map, the minimap and the waypoints), Minimap,
   Map Markers, Quest Helper (the quest marks, the tracker and the guide) and Quest Tracker. Turn the Map and the
   Quest Helper off and the game is as it was without them.
@@ -1730,7 +2376,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - Space jumps now, on a server that has jumps (the Heirloom Test Server), and V still does. The attack (hold to
   attack, Auto Attack's toggle, a corpse's loot) is on G.
 - Wherever Space makes no jump it still does what it always did: on a server without jumps (the Live Server,
-  Sandstorm, eqoa.live) Space attacks, and with a window up it takes from a corpse, opens a trade's chat line and
+  the reference server, eqoa.live) Space attacks, and with a window up it takes from a corpse, opens a trade's chat line and
   casts a fishing line, as before.
 - Keys you moved on the Controls page (F1) stay where you put them. A macro you had put on G keeps G; the attack
   then has no key until you give it one there.
@@ -1772,7 +2418,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - The jump is on the Controls page (F1), where you can move it to another key. Every button of a controller is
   already one of the game's, so a controller has no jump button until you give it one there.
 - No jump in the water, in the air, while casting, frozen or rooted, or with a window up. A server without jumps
-  (Sandstorm, eqoa.live) never offers one, and there V does nothing. A PlayStation 2 cannot jump: it shows a
+  (the reference server, eqoa.live) never offers one, and there V does nothing. A PlayStation 2 cannot jump: it shows a
   jumping player on the ground, playing the fall for a moment.
 
 ## 2026-11-09 · Customise the new races
@@ -2060,7 +2706,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - A GM answers in Support's inbox in the start menu, and you are told in chat when one has.
 - With the report goes a short note of this program's own: its build, your system and graphics card,
   the frame rate, and where it showed you and your target. Nothing else, and no account name. A
-  server that does not take bug reports (Sandstorm, eqoa.live) is sent nothing, and F3 does nothing
+  server that does not take bug reports (the reference server, eqoa.live) is sent nothing, and F3 does nothing
   there.
 
 ## 2026-11-04 · 8BitDo controllers in the browser
@@ -2157,14 +2803,14 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - A problem report (F3) now says, for each creature round you, whether the server lets it be
   targeted: press F3 next to something you cannot target.
 
-## 2026-10-31 · Sound in a crowd, Sandstorm's boon, walking while casting
+## 2026-10-31 · Sound in a crowd, the reference server's boon, walking while casting
 - Sounds no longer cut out in a big fight or a crowd. When many creatures swing, get hit or cast
   at once, the game used to lose the sounds that did not fit its one message a frame to the sound
   chip (a PS2 does too, about one frame in ten of a 24-creature fight), and with more than the
   game's 24 creatures shown (NPC/PC Display) many more of them. Every sound now plays.
 - As on a PS2, creatures behind the camera or a wall no longer make their swing, hit and step
   sounds, and with more than 24 creatures shown only the 24 nearest you are heard.
-- When Sandstorm's boon throws everyone in Freeport into the sky, you fall at once now, as on a
+- When the reference server's boon throws everyone in Freeport into the sky, you fall at once now, as on a
   PS2. The game kept a second's loading screen for any trip of 200 or more, which held you in the
   air with nothing sent: to everyone else you hung there, and players thrown up after you landed
   on you and stood in the air. A long trip that loads a new place (Return Home, a coach to another
@@ -2213,11 +2859,11 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   the game's, and now matches it; the world's models, the sky's dome, water and the HUD are drawn
   as before.
 
-## 2026-10-30 · SOE's final patch features, recovered from the Corsten and Lostologist save states!
+## 2026-10-30 · SOE's final patch features, recovered from two retail characters' save states!
 - The game kept changing after the Frontiers disc, and its final client went with SOE's servers: no
-  disc ever had it. Two save states made in the live game, Corsten's and Lostologist's, still held it
+  disc ever had it. Two save states made in the live game by two retail characters still held it
   in the console's memory, and the features below were read out of it and rebuilt, as they worked
-  when the servers closed. They need a server that runs them (eqoaclassic does); on Sandstorm and
+  when the servers closed. They need a server that runs them (eqoaclassic does); on the reference server and
   other servers nothing changes, except for the lines that say "on every server".
 - **How close is it to SOE's?** Everything you see is SOE's own: each window's layout, text, keys and
   rules, and every message the client sends and reads, were read instruction by instruction out of
@@ -2261,7 +2907,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   end (on eqoaclassic a game master sets them). Each dyed piece is drawn in its colour on your
   character, on everyone near you and on the character select screen. Armour that is not dyed looks
   exactly as before.
-- **On every server, Sandstorm included:** buying a second Master Class while you have one is
+- **On every server, the reference server included:** buying a second Master Class while you have one is
   refused at once, with "You cannot possess more than one Master Class at a time." in red, where it
   used to only warn and then let you ask the server anyway.
 - On every server: destroying an item asks 'Destroy item "<its name>"?', so you can see which one
@@ -2278,9 +2924,9 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   everyone else is: on eqoaclassic a gnome is a little smaller than before (9 tenths). How you walk
   and what you bump into are as before.
 
-## 2026-10-29 · The who list in CM order on Sandstorm, as on a PS2
-- On Sandstorm the who list now shows players in the server's own order, highest combat masteries
-  first, whenever you open it again or press Update and nobody has come or gone since: Sandstorm's
+## 2026-10-29 · The who list in CM order on the reference server, as on a PS2
+- On the reference server the who list now shows players in the server's own order, highest combat masteries
+  first, whenever you open it again or press Update and nobody has come or gone since: the reference server's
   patch keeps the server's order then, as it does on a PS2. The first time you open it, and after
   L1 or R1 (left or right), it is sorted by the column as before.
 
@@ -2338,7 +2984,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 
 ## 2026-10-29 · Invisible walls stop you again
 - An invisible wall that the server puts up as a creature now stops you, as on the PS2.
-  Sandstorm uses them to keep players out of a place until a quest lets them through, and this
+  The reference server uses them to keep players out of a place until a quest lets them through, and this
   client let you walk straight through them: it made a creature solid only once it had a body
   to draw, and these have none.
 
@@ -2557,7 +3203,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - It goes where □ would put yours: the middle of the map once you have moved the map, else on
   your target, else where you stand, to call the group to you.
 - It reaches your group as a line in the group's chat, so it works on any server and a player
-  on a PS2 reads it too: "Dairine tells the group: Waypoint in Tunaria at x 24611, z 15502 near
+  on a PS2 reads it too: "Someone tells the group: Waypoint in Tunaria at x 24611, z 15502 near
   Freeport". One every few seconds.
 - The group's waypoint goes when you reach it, when the one who put it leaves the group or you
   do, or when you click it on the map. A newer one replaces it.
@@ -2610,7 +3256,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 
 ## 2026-10-26 · A server's patch in the browser too
 - In the browser the game now takes the server's patch, as the program does: on
-  Sandstorm, its damage colours, robes and armour, menus, words and the rest, where the
+  the reference server, its damage colours, robes and armour, menus, words and the rest, where the
   page played every server as the plain disc before. The patch comes from the server's
   own website (https), so a server whose site serves its patch files gives it; one that
   does not is played as before.
@@ -2676,7 +3322,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   show beside your own frame. Click a mark to mute someone, again to hear them.
 - The voices go through the server, never from player to player, so nobody sees your
   address. The keys are on the Controls page, to move as you like.
-- On a server without voice (Sandstorm), Voice Demo (same page) uses eqoaclassic's
+- On a server without voice (the reference server), Voice Demo (same page) uses eqoaclassic's
   voice server instead: a demo, open to anyone who knows your group's names or your
   room's name.
 - In the game itself (not the page) there is no echo cancelling yet: wear headphones
@@ -2694,8 +3340,8 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   kinds of sound commands were lost, and the log says when a voice played on with
   nothing left to stop it.
 
-## 2026-10-26 · Quest markers and the tracker on Sandstorm too
-- On a server that sends no quest markers or tracker of its own (Sandstorm), the game now
+## 2026-10-26 · Quest markers and the tracker on the reference server too
+- On a server that sends no quest markers or tracker of its own (the reference server), the game now
   makes its own from a guide built in: the quests of levels 1 to 20 of every home city's
   classes. A "!" at the NPC with your next quest, a "?" at whoever your quest wants next or
   where its creatures are, and the tracker under the minimap.
@@ -2725,7 +3371,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 ## 2026-10-26 · A quest tracker
 - Under the minimap, the quests you are on and what each one wants next, counted as you go:
   "Bat Eye: 1/3", "Orc Pawn: 2/3", "Speak with Kellina". A goal you have all of turns grey.
-  On a server that sends it (ours does; Sandstorm sends none).
+  On a server that sends it (ours does; the reference server sends none).
 - It has no box behind it, so the world shows through; when there is not room for all your
   quests it shows the first ones and how many more there are.
 - Click it to open your quest journal. Turn it off under Options > Extended > Quests >
@@ -2733,7 +3379,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 
 ## 2026-10-26 · Quest markers on the map
 - The map shows where your quests are, on a server that sends them (ours does;
-  Sandstorm sends none): a gold "!" at each NPC with a quest you can take now,
+  the reference server sends none): a gold "!" at each NPC with a quest you can take now,
   for your class, race and level, and a "?" where a quest you are on needs
   you: the NPC to see next, or the nearest places of the creatures to hunt.
 - Point at a mark (or tap it, or pan the map's cross onto it with a
@@ -2848,7 +3494,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 ## 2026-10-25 · Mana bars, rumble for PlayStation controllers, and multiboxing fixes
 - Mana bars: on a server that sends them (eqoaclassic does), each group member,
   your target and your target's target show a power bar under their health.
-  Options > Extended > UI > Mana Bars turns them off. Sandstorm doesn't send
+  Options > Extended > UI > Mana Bars turns them off. The reference server doesn't send
   anyone's power, so you won't see them there.
 - Target of Target now shows its health and power beside its name.
 - PS4 and PS5 controllers rumble on Windows now, as on a PlayStation 2: when you
@@ -2944,10 +3590,10 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   steers you as the right button does: you turn to where the camera looks and run
   that way. Standing still, it still looks round you without turning you.
 
-## 2026-10-25 · Vampires can go to Sanctuary on Sandstorm
-- On Sandstorm, a vampire's Sanctuary no longer answers "You can't go to Sanctuary
-  (memcard patch 0 outdated)". The game now tells Sandstorm it plays with
-  Sandstorm's own patch, as a PlayStation 2 with that patch does.
+## 2026-10-25 · Vampires can go to Sanctuary on the reference server
+- On the reference server, a vampire's Sanctuary no longer answers "You can't go to Sanctuary
+  (memcard patch 0 outdated)". The game now tells the reference server it plays with
+  the reference server's own patch, as a PlayStation 2 with that patch does.
 - What it sends with that is what the patch sends: no network adapter's address,
   an id the game makes once and keeps in that server's folder, and, with each
   ability you use, when you pressed its button and how long you held it the time
@@ -2980,9 +3626,9 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - Creatures with no body of their own, like the Ice Statue in Geyvax Cave, can be
   targeted with R1 (or the mouse), as on a PS2, and show their target rings.
 
-## 2026-10-25 · Coaches and ports no longer disconnect you on Sandstorm
+## 2026-10-25 · Coaches and ports no longer disconnect you on the reference server
 - A coach or a harbor to another world, a port, or Return Home no longer
-  disconnects you on Sandstorm with "This character has been modified by a
+  disconnects you on the reference server with "This character has been modified by a
   customer service representative". While the new place loaded, the game went on
   telling the server it stood where it had left; it now tells the server it has
   arrived only once it stands at the new place, as a PS2 does.
@@ -3024,7 +3670,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   controller button.
 - Options > Extended > UI > Target of Target (off unless you turn it on): beside your
   target's bar a second bar shows who your target is targeting. On eqoaclassic it
-  shows for players and monsters alike; Sandstorm sends it for players only, so
+  shows for players and monsters alike; the reference server sends it for players only, so
   there it shows when you target a player (your tank, say), not a monster.
 - Press F to target your target's target: the game's own Assist Target, the server
   telling the game whom to target. Clicking the Target of Target bar does the same.
@@ -3071,7 +3717,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - They go with the weapon sets: on eqoaclassic, pressing right goes through
   your ability bars, then the items, then the weapon sets.
 - The server keeps which ability is on which slot: eqoaclassic keeps the
-  extra bars, Sandstorm keeps only the game's two. If the server does not
+  extra bars, the reference server keeps only the game's two. If the server does not
   take an ability onto bar 3 or 4, the chat says so in red.
 
 ## 2026-10-24 · SOE's final toolbars: weapon sets, two potions and two gems
@@ -3129,11 +3775,11 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - A problem report (F3) now lists the controllers connected, how each is read
   and which game window reads it.
 
-## 2026-10-24 · Sandstorm: stacks at auction, guilds of 255
-- On Sandstorm, gems, crafting materials and anything else that stacks can
-  now be put up for auction from the bank, as Sandstorm's own patch lets a
+## 2026-10-24 · The reference server: stacks at auction, guilds of 255
+- On the reference server, gems, crafting materials and anything else that stacks can
+  now be put up for auction from the bank, as the reference server's own patch lets a
   PlayStation 2 do. The original game refuses anything that stacks.
-- On Sandstorm a guild can invite members until it has 255, as its patch
+- On the reference server a guild can invite members until it has 255, as its patch
   allows; the original game stops at 128.
 
 ## 2026-10-24 · Fixes from your reports
@@ -3238,7 +3884,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   (the game's) up to 1000, is how far away they are drawn: the game stops
   drawing a player race's body (most townsfolk) 100 away.
 - Who is in view is the server's choice, so NPC/PC Display works only on a
-  server that offers more: eqoaclassic does, up to 204 within 1000. Sandstorm
+  server that offers more: eqoaclassic does, up to 204 within 1000. The reference server
   and eqoa.live keep the game's 24. The view distance draws whatever the
   server sends that far on any server. In the world, with either row chosen,
   the line at the bottom of the page says what this server gives you.
@@ -3271,7 +3917,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   bar's title). The spell book's Memorize offers their slots too: its list of
   slots shows ten at a time, and moving past the tenth shows the next ten.
 - The server keeps which ability is on which slot, so the extra bars work
-  only on a server that keeps them: eqoaclassic does, Sandstorm keeps only
+  only on a server that keeps them: eqoaclassic does, the reference server keeps only
   the game's two bars. If the server does not take an ability onto bar 3 or
   4, the chat says so in red.
 - When the game offers a crash report as it starts, it now says how long ago
@@ -3281,14 +3927,14 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
 - A crash report waits until you send it or delete it (Not now keeps it), so
   one offered right after you restart for an update can be from hours before.
 
-## 2026-10-23 · The Who list as Sandstorm sorts it
-- On Sandstorm, the Who list sorts the way Sandstorm's patch does. L1 and R1
+## 2026-10-23 · The Who list as the reference server sorts it
+- On the reference server, the Who list sorts the way the reference server's patch does. L1 and R1
   (or left and right) change the column, and arrows mark the column it is
   sorted by. The highlight stays at its place in the list instead of
   jumping to follow the player.
 
-## 2026-10-23 · Sandstorm's player search, tall windows, a touch screen crash
-- On Sandstorm, the Group menu's Search opens Sandstorm's own search window.
+## 2026-10-23 · The reference server's player search, tall windows, a touch screen crash
+- On the reference server, the Group menu's Search opens the reference server's own search window.
   It starts on levels around your own (45 to 60 at level 60), not every
   level. Change the race, the class or the levels, then pick Search.
 - In the search window, pick a player to see where they are and their group.
@@ -3335,7 +3981,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   are kept in that server's own folder, so switching servers never mixes
   them. If a server's update service doesn't answer, the game plays with the
   files that server sent last time and says so.
-- On a server that sends its own patch, such as Sandstorm, the game plays as
+- On a server that sends its own patch, such as the reference server, the game plays as
   that patch makes it: its 30 armour colours, armour set 9 with its helm,
   robes 4 and 5, coloured damage numbers, the auction search up to level 60,
   and Search, Register and Unregister in the Group menu.
@@ -3411,7 +4057,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   search's rows are the game's black on parchment, the selected one blue.
 - When a new version comes out while you're playing, the game tells you in its
   own message box and asks whether to restart now. It works on any server,
-  Sandstorm included. Yes logs you out cleanly and starts the new version (sign
+  the reference server included. Yes logs you out cleanly and starts the new version (sign
   in again); No keeps you playing, and it asks again in half an hour. The box
   starts on No and never comes up while you're typing, fighting or in a menu.
 - In a browser, "Later" on the new-version notice asks again after half an hour.
@@ -3454,7 +4100,7 @@ Every loading tip is now a plain sentence ("You can type /stuck to return to you
   back from the dead, and arriving in another world, stand you where the
   server says too.
 - Speed spells work: Spirit of the Wolf makes you run faster, and a snare
-  slows you, by what the server says, as on a PS2 (on Sandstorm a run is
+  slows you, by what the server says, as on a PS2 (on the reference server a run is
   8.8 and 11.5 under Spirit of the Wolf). Before, you always ran at the same
   speed.
 - Invisibility shows: an invisible character's body is not drawn, yours too;

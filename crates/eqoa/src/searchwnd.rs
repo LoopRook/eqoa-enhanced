@@ -1,4 +1,4 @@
-//! A server's player search, in the window Sandstorm's S2 draws it in
+//! A server's player search, in the window the reference server's S2 draws it in
 //! (`s2`, `playersearch`). The Group menu's Search opens it over the game:
 //! a `VIUIWindow` 608 wide, titled by S2, that while it is open takes every
 //! key `VIWndGame` and the HUD's menus would have (S2 puts its handler in
@@ -726,7 +726,8 @@ impl Search {
             let c = UI_COLORS[(i == self.sel) as usize];
             w.text_box(vui, r, &e.name, 184, row, 110, 1, c, 2);
             w.text_box(vui, r, &race_short(art, e), 298, row, 84, 1, c, 2);
-            w.text_box(vui, r, &art.class_short[(e.class & 15) as usize], 386, row, 100, 1, c, 2);
+            let class = crate::classlabel::short(&e.name_string()).map_or_else(|| art.class_short[(e.class & 15) as usize].clone(), |s| s.encode_utf16().collect());
+            w.text_box(vui, r, &class, 386, row, 100, 1, c, 2);
             w.text_box(vui, r, &art.numbers[e.level as usize], 490, row, 92, 1, c, 2);
             if self.list_keys && i == self.sel {
                 w.tick_r(vui, r, 180, row, true);
@@ -827,7 +828,7 @@ impl Search {
 
 #[cfg(test)]
 pub mod testing {
-    /// The live S2 (Sandstorm's, not in the repository: `$EQOA_S2_BUILDS`,
+    /// The live S2 (the reference server's, not in the repository: `$EQOA_S2_BUILDS`,
     /// else beside it), parsed; a test without it skips.
     pub fn live() -> Option<crate::s2::Patch> {
         let root = std::env::var_os("EQOA_S2_BUILDS").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."));

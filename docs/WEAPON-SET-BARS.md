@@ -8,15 +8,16 @@ The native source is `gear.rs` (four sets plus bare hands, server availability,
 icons and badges), `hudmenu.rs` menu 3 (selection), and `Play::use_gear_set`
 (existing 0x0022 request). The owner explicitly chose **carousel selection**,
 not an inferred equipped set. All Lua indices are zero based, including bare
-hands at 4. Empty saved sets remain empty slots, as in the native menu.
+hands last. Empty saved sets remain empty slots, as in the native menu.
 
-`eqoa.WeaponSets` provides `IsAvailable()`, `GetCount()`, `GetSelected()`,
-`GetIcon(i)`, `GetBadge(i)`, `GetName(i)`, `IsEmpty(i)`, and `Use(i)`.
-Texture getters return the same texture/width/height tuple as Forge Icon.GetTexture.
-GetSelected is the native carousel's selected entry, even when another menu is up;
-it does not promise that the server equipped anything. Use returns whether a
-bounded request was queued; gameplay revalidates it and calls use_gear_set.
-Use neither confirms equipment nor invents cooldown/combat rules.
+(2026-11-30: this page is the history of the first design. The API was reshaped into the eqoa/1 style: the read is
+`eqoa.weapon_sets.get()` and the switch is `eqoa.actions.use_weapon_set(set)`; indices count from 1, bare hands is 5;
+the CamelCase `eqoa.WeaponSets` table described here is gone. See EQOA-API-SPEC.md, "Weapon sets".)
+
+The old `eqoa.WeaponSets` provided `IsAvailable()`, `GetCount()`, `GetSelected()`, `GetIcon(i)`, `GetBadge(i)`,
+`GetName(i)`, `IsEmpty(i)` and `Use(i)`. `GetSelected` was the native carousel's selected entry, even when another menu
+was up; it did not promise that the server equipped anything, and neither does `selected` now. The switch revalidates in
+gameplay and calls `use_gear_set`; it neither confirms equipment nor invents cooldown or combat rules.
 
 Implementation plan:
 
