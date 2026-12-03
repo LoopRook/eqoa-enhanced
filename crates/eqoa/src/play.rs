@@ -138,6 +138,10 @@ struct Puppet {
     /// The dyes the server says its body wears (`petdye`: a pet's, by its id
     /// and body): others, or none, rebuild it.
     petdye: Option<crate::petdye::PetDye>,
+    /// The colour its own emitters are drawn in (`petdye::particle_tint`): a
+    /// dyed pet's whose body is drawn by its particles alone
+    /// (`petdye::particles_only`, petition 3837), none for every other.
+    pet_particles: Option<[u8; 3]>,
     /// Its auras' particles (`aura::Worn`): a body whose tint asks for them
     /// (`aura::npc_particles`) and each worn piece's whose aura does
     /// (`aura::pieces`, `aura::helm_aura`), none for every other. Its shells
@@ -1548,6 +1552,10 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                             crate::petdye::apply(&mut model, d);
                         }
                     }
+                    // a dyed body drawn by its particles alone (the Red Swarming
+                    // Death): its own emitters in the dye's colour too (petition
+                    // 3837, `in_hand`)
+                    let pet_particles = petdye.filter(|_| crate::petdye::particles_only(&model, crate::particles::part_emitters(lib, e.drawn_model).len())).and_then(crate::petdye::particle_tint);
                     // a gingerbread man's icing (`toys::ice`: the body's aura, while the
                     // Gingerbread Man's illusion is shown)
                     if let Some(cs) = &sprite
@@ -1590,7 +1598,7 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                     if !trims.is_empty() {
                         g.renderer.set_trims(g.device, g.queue, &mut gpu, &model, &trims, &textures);
                     }
-                    let mut p = Puppet { id: e.id, model: e.drawn_model, look, sprite, anims, rand, gpu, attached, held, projectile, name_at: None, slot4_at: None, actor_m: Matrix44::identity(), centre: Matrix44::identity(), weapons, trail: Default::default(), first: true, shown: false, era, textures: crate::texpack::generation(), cape: None, lights: None, race_look, tint, petdye, aura, pieces, wisp, prop, player, plant: Default::default() };
+                    let mut p = Puppet { id: e.id, model: e.drawn_model, look, sprite, anims, rand, gpu, attached, held, projectile, name_at: None, slot4_at: None, actor_m: Matrix44::identity(), centre: Matrix44::identity(), weapons, trail: Default::default(), first: true, shown: false, era, textures: crate::texpack::generation(), cape: None, lights: None, race_look, tint, petdye, pet_particles, aura, pieces, wisp, prop, player, plant: Default::default() };
                     p.set_casts();
                     Some(p)
                 })
@@ -2334,7 +2342,13 @@ fn kept_plates<'a>(plates: &'a [Plate], view: &PlateView, view_proj: glam::Mat4,
         }
         queued.push((clip.w, min, max, ndc, p, fade));
     }
-    queued.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // nearest first, but a plate with a quest mark ahead of every plate
+    // without one: a quest giver behind a nearer creature whose plate meets
+    // his (a servant at his side) kept his plate and its mark, the nearer
+    // name dropped instead (Live petition 5758: the "!" over a giver with
+    // his servant in front of him was never drawn); among marked plates, and
+    // among unmarked ones, the game's order
+    queued.sort_by(|a, b| b.4.mark.is_some().cmp(&a.4.mark.is_some()).then(a.0.total_cmp(&b.0)));
     /// A kept plate: its depth, its rect's corners, where it is drawn, what.
     type Kept<'a> = (f32, (i32, i32), (i32, i32), glam::Vec3, &'a Plate, f32);
     let mut kept: Vec<Kept> = Vec::new();
@@ -2344,6 +2358,8 @@ fn kept_plates<'a>(plates: &'a [Plate], view: &PlateView, view_proj: glam::Mat4,
             kept.push((w, min, max, ndc, p, fade));
         }
     }
+    // drawn nearest first again, whatever went first above
+    kept.sort_by(|a, b| a.0.total_cmp(&b.0));
     if view.overlap {
         kept.reverse();
     }
@@ -3135,6 +3151,30 @@ mod name_plates {
         assert!(size_at(4.0) > size_at(18.0), "near {} far {}", size_at(4.0), size_at(18.0));
         assert_eq!(mark_size(1.0), MARK_SIZE * MARK_SCALE.1);
         assert_eq!(mark_size(1000.0), MARK_SIZE * MARK_SCALE.0);
+    }
+
+    /// A quest giver behind a nearer creature whose plate meets his (Live
+    /// petition 5758: a servant a step in front of his master, the names a
+    /// few pixels apart) keeps his plate and its "!", the nearer name dropped
+    /// with Overlapping Names at Hide; both drawn at Show, nearest over the
+    /// rest as before; a plate that meets neither is kept. The control: the
+    /// same plates unmarked, the farther one is dropped, as the game drops it.
+    #[test]
+    fn a_marked_plate_behind_a_nearer_one_keeps_its_mark() {
+        let proj = Mat4::from_cols(glam::Vec4::X, glam::Vec4::Y, glam::Vec4::new(0.0, 0.0, 1.0, 1.0), glam::Vec4::ZERO);
+        let view = PlateView::game(Vec3::ZERO);
+        let scene = |marked: bool| {
+            let servant = plate([0.1, 0.0, 6.75], "Spectral Servant");
+            let mut giver = plate([0.0, 0.0, 7.62], "Grand Defiler J`Narus");
+            giver.mark = marked.then_some(net::headmarks::TAKE);
+            let aside = plate([6.0, 0.0, 10.0], "Keeper Saxos");
+            [servant, giver, aside]
+        };
+        let shown = |view: &PlateView, plates: &[Plate]| labels_by(plates, view, proj, width, 12).into_iter().map(|l| l.text).collect::<Vec<_>>();
+        assert_eq!(shown(&view, &scene(true)), ["Grand Defiler J`Narus", "!", "Keeper Saxos"], "the giver and his mark kept");
+        let show = PlateView { overlap: true, ..view };
+        assert_eq!(shown(&show, &scene(true)), ["Keeper Saxos", "Grand Defiler J`Narus", "!", "Spectral Servant"], "Show: all, farthest first");
+        assert_eq!(shown(&view, &scene(false)), ["Spectral Servant", "Keeper Saxos"], "the control: unmarked, the farther dropped");
     }
 
     /// Zoomed out to 50 the plates round the player stay, measured from the
@@ -4130,6 +4170,17 @@ impl Play {
         // the reports (never in a release build)
         if crate::crashfile::test_panic_due(game_ms) {
             panic!("EQOA_CRASH_TEST: a crash on purpose, {game_ms} ms into play");
+        }
+        // an ability's lockout a second past its own time with no end heard
+        // (its end kept out as the last one's, 3012, was its own): its lock
+        // badge let go (petition 3821, `Cooldowns::overdue`)
+        for id in self.hud_menus.cooldowns.overdue(now as i64) {
+            if let Some(a) = self.abilities.get_mut(&id)
+                && a.lockout > 0
+            {
+                eprintln!("play: ability {id}'s lockout ran out with no 0x00CD end heard: let go");
+                a.lockout = 0;
+            }
         }
         for e in events {
             self.event_no += 1;
@@ -8934,13 +8985,37 @@ impl Play {
         if self.options.no_damage != 0 {
             return;
         }
+        // Mercenary Numbers off (Options > Game): the figure alone is not
+        // drawn; all that follows the hit above went as ever
+        let tag = if patch { None } else { net::session::number_tag(rest, tags) };
+        if self.merc_numbers_hidden() && self.merc_number(attacker, tag) {
+            return;
+        }
+        // the size of its kind (`numsize`)
+        let size = crate::numsize::scale(amount, Some(attacker) == me, &crate::settings::number_sizes());
         if Some(attacker) == me {
-            self.damage.add_colored(defender, amount, 0, rgb);
+            self.damage.add_sized(defender, amount, 0, rgb, size);
         } else if camera_mode != 0 && self.mode != 38
             && let Some(me) = me
         {
-            self.damage.add_colored(me, amount, 1, rgb);
+            self.damage.add_sized(me, amount, 1, rgb, size);
         }
+    }
+
+    /// Whether mercenaries' numbers are kept off the screen: Mercenary
+    /// Numbers off, on a server that has mercenaries (the only one whose
+    /// Options show the row).
+    fn merc_numbers_hidden(&self) -> bool {
+        !crate::settings::merc_numbers() && self.session.mercs.is_some()
+    }
+
+    /// Whether a mercenary made a number: the player's own merc's, or damage
+    /// by that merc's own pet (layout 3), as its tag says (a hit or a tick
+    /// comes from the player itself), or one from
+    /// another player's merc on the screen (its heal on the player,
+    /// untagged).
+    fn merc_number(&self, attacker: u32, tag: Option<net::session::NumberTag>) -> bool {
+        tag.is_some_and(|t| t.merc) || self.entities.slots.iter().flatten().any(|e| e.id == attacker && a_merc(e, self.session.mercs.as_ref()))
     }
 
     /// A 0x00DB as if the server had sent it (`EQOA_DAMAGE` in a playshot):
@@ -12302,9 +12377,12 @@ impl Play {
     }
 
     /// Number Colors: the server told to tag the numbers while a row is not
-    /// Default, and to stop when every one is (`numcolor::wanted`).
+    /// Default, and to stop when every one is (`numcolor::wanted`); also
+    /// while Mercenary Numbers is off, whose numbers the tags tell.
     fn agree_number_tags(&mut self) {
-        self.session.agree_number_tags(crate::numcolor::wanted(&crate::settings::number_colors()) || modplay::number_tags_wanted());
+        let want = crate::numcolor::wanted(&crate::settings::number_colors()) || self.merc_numbers_hidden() || modplay::number_tags_wanted();
+        self.session.agree_number_tags(want);
+        self.options_wnd.mercs = self.session.mercs.is_some();
     }
 
     /// The DPS Meter: the server told what the Extended row says (off, the
@@ -13146,9 +13224,11 @@ impl Play {
     /// and its sprite's own emitters (`particles::part_emitters`) under their
     /// nodes, run while the creature is rastered (`UpdateParticleEmitters`,
     /// from `VICSprite::Raster`), a player-only one on the player alone
-    /// (`SetIsPlayer`). An NPC whose tint names particles carries them too
-    /// (`aura::body_emitters`: its source's emitter on its nodes, the Sword
-    /// of Virtue's by default, in its glow's hue), run while it is rastered.
+    /// (`SetIsPlayer`), in a dyed pet's colour when its body is drawn by them
+    /// alone (`Puppet::pet_particles`, petition 3837). An NPC whose tint
+    /// names particles carries them too (`aura::body_emitters`: its source's
+    /// emitter on its nodes, the Sword of Virtue's by default, in its glow's
+    /// hue), run while it is rastered.
     pub fn in_hand(&self, lib: &Library, walker: &Walker, matrix: [[f32; 4]; 4]) -> Vec<crate::particles::InHand> {
         use crate::particles::{How, InHand, OWN};
         let mut out = Vec::new();
@@ -13175,7 +13255,7 @@ impl Play {
                     continue;
                 }
                 let how = How::Part { use_location: e.use_location, once: e.once };
-                out.push(InHand { key: (holder, OWN, p.model, k), world: Matrix44::mul(&n.world, centre), def: e.def, how, drawn: shown.unwrap_or(p.shown), tint: None });
+                out.push(InHand { key: (holder, OWN, p.model, k), world: Matrix44::mul(&n.world, centre), def: e.def, how, drawn: shown.unwrap_or(p.shown), tint: p.pet_particles });
             }
             // its auras' particles: sources looked up only for a body that wears some
             if !p.aura.is_empty() {
@@ -16438,6 +16518,44 @@ mod commands {
         assert_eq!(shown(&mut p, me)[0].color, yellow, "Default: the game's yellow");
     }
 
+    /// Number sizes (Heirloom petition 3807): the player's hit and heal, and
+    /// another's hit and heal on the player, each at its own row's size, what
+    /// the player does to itself its own; tagged (a pet's, a mercenary's) or
+    /// not, with nothing asked of the server for them. As they come, the
+    /// game's size (the control).
+    #[test]
+    fn each_kind_of_number_is_its_rows_size() {
+        crate::settings::testing::reset(false);
+        let sizes = |p: &mut Play| {
+            let me = p.self_id32().expect("the player's id");
+            let mut send = |attacker: u32, amount: i64, defender: u32, tag: Option<u8>| {
+                let mut w = net::stream::Writer::default();
+                w.u32(attacker).signed(amount).u32(defender);
+                if let Some(t) = tag {
+                    w.u8(t);
+                }
+                p.damage_indication_tagged(&w.data, 1, tag.is_some());
+            };
+            send(me, -40, 0x300, None); // a hit dealt
+            send(0x300, -40, me, None); // one taken
+            send(me, 25, 0x301, None); // a heal done
+            send(0x301, 25, me, None); // one taken
+            send(me, 25, me, None); // the player's own on itself
+            send(me, -40, 0x300, Some(0x81)); // its pet's hit
+            send(me, 25, me, Some(0x46)); // its mercenary's heal on it
+            let all = p.damage.step(33, |_| Some(crate::damage::Target { pos: [0.0; 3], slot4: None }));
+            all.iter().map(|s| s.size).collect::<Vec<_>>()
+        };
+        assert_eq!(sizes(&mut play()), [1.0; 7], "the control: as they come, the game's");
+        let mut c = crate::settings::client();
+        c.number_sizes = [50, 80, 150, 200];
+        c.number_colors = [0; crate::numcolor::ROWS];
+        crate::settings::set_client(c);
+        assert_eq!(sizes(&mut play()), [0.5, 0.8, 1.5, 2.0, 1.5, 0.5, 1.5]);
+        assert!(!crate::numcolor::wanted(&crate::settings::number_colors()), "no tags asked for");
+        crate::settings::testing::reset(false);
+    }
+
     /// What colours a number (`number_rgb`): a patch's three bytes when it
     /// colours them, whatever else is chosen, and no tag read then (the reference server's
     /// path as it was); else a tag's row's colour from a server that offered
@@ -16557,6 +16675,73 @@ mod commands {
         crate::settings::testing::reset(false);
     }
 
+    /// Mercenary Numbers off (Options > Game): its merc's hits, ticks, procs
+    /// and heals are not drawn, nor its merc's pet's hits, nor another player's merc's heal on it; its
+    /// own, its pet's, a player's heal and a hit taken are. The controls: On
+    /// draws all of them, and Off on a server with no mercenaries too.
+    #[test]
+    fn mercenary_numbers_off_hides_the_mercs_alone() {
+        crate::settings::testing::reset(false);
+        let (foe, pet, merc, others, healer) = (0x200, 0x300, 0x400, 0x500, 0x600);
+        let run = |shown: bool, mercs: bool| -> Vec<i32> {
+            let mut c = crate::settings::client();
+            c.merc_numbers = shown;
+            crate::settings::set_client(c);
+            let mut p = play();
+            p.session.number_tags_offer = true;
+            if mercs {
+                p.session.mercs = Some(net::session::Mercs { own: true, names: vec!["Ralthas".into(), "Kel".into()], ..Default::default() });
+            }
+            for (slot, id, name, p256) in [(1, others, "Kel", 3), (2, healer, "Kel", 0)] {
+                p.entities.slots[slot] = Some(net::entity::Entity {
+                    id,
+                    creature: Some(net::entity::Creature { name: name.into(), p256, ..Default::default() }),
+                    ..Default::default()
+                });
+            }
+            let me = p.self_id32().expect("the player's id");
+            p.pet_id = pet;
+            let mut tell = |attacker: u32, amount: i64, defender: u32, tag: Option<u8>| {
+                let mut w = net::stream::Writer::default();
+                w.u32(attacker).signed(amount).u32(defender);
+                if let Some(t) = tag {
+                    w.u8(t);
+                }
+                p.damage_indication(&w.data, 1);
+            };
+            // its merc's swing, spell, tick, shield and proc; its heal on the
+            // player and its heal over time's tick, on the player and a merc
+            for (k, tag) in (0x41..=0x45).enumerate() {
+                tell(me, -(101 + k as i64), foe, Some(tag));
+            }
+            tell(merc, 106, me, Some(0x46));
+            tell(me, 107, me, Some(0x47));
+            tell(me, 108, merc, Some(0x47));
+            tell(others, 109, me, None); // another's merc's heal
+            // its merc's pet's swing, spell, tick, shield and proc (layout 3)
+            for (k, tag) in (0xC1..=0xC5).enumerate() {
+                tell(me, -(110 + k as i64), foe, Some(tag));
+            }
+            // the rest: its own hit and heal, its pet's hit and heal, a
+            // player's heal (of a merc's name), a hit taken
+            tell(me, -1, foe, Some(0x01));
+            tell(me, 2, me, Some(0x06));
+            tell(me, -3, foe, Some(0x81));
+            tell(pet, 4, me, Some(0x86));
+            tell(healer, 5, me, None);
+            tell(foe, -6, me, None);
+            let all = |_| Some(crate::damage::Target { pos: [0.0; 3], slot4: None });
+            p.damage.step(33, all).iter().map(|s| s.amount).collect()
+        };
+        let rest = [-1, 2, -3, 4, 5, -6];
+        let mut every = vec![-101, -102, -103, -104, -105, 106, 107, 108, 109, -110, -111, -112, -113, -114];
+        every.extend(rest);
+        assert_eq!(run(true, true), every, "the control: On, every one");
+        assert_eq!(run(false, true), rest, "Off: all but the mercs'");
+        assert_eq!(run(false, false), every, "the control: no mercenaries on this server");
+        crate::settings::testing::reset(false);
+    }
+
     /// Number Colors asks the server for the tags while a row is not Default
     /// and stops it when every row is again (0x7E39), only once it offered
     /// them (0x7E38); the control: no offer, nothing asked.
@@ -16601,6 +16786,57 @@ mod commands {
         set(0, "orange");
         p.agree_number_tags();
         assert_eq!(answers(&mut p), vec![vec![0x39, 0x7E, 1]], "a row chosen: asked");
+        crate::settings::testing::reset(false);
+    }
+
+    /// Mercenary Numbers off asks for the tags with every colour Default, where
+    /// there are mercenaries alone (the control: nothing asked), and on again
+    /// stops them.
+    #[test]
+    fn mercenary_numbers_off_asks_the_server_for_the_tags() {
+        struct Rec(std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>);
+        impl net::session::Datagrams for Rec {
+            fn send_to(&mut self, d: &[u8], _: [u8; 4], _: u16) {
+                self.0.borrow_mut().push(d.to_vec());
+            }
+            fn recv_from(&mut self) -> Option<(Vec<u8>, [u8; 4], u16)> {
+                None
+            }
+        }
+        crate::settings::testing::reset(false);
+        let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let s = Session::connect_with(Box::new(Rec(sent.clone())), ([127, 0, 0, 1], 5000), ([127, 0, 0, 1], 10070), "test", [0; 32]).unwrap();
+        let mut p = Play::new(s, Player::default(), Box::default());
+        let answers = |p: &mut Play| -> Vec<Vec<u8>> {
+            p.session.flush();
+            let m = guaranteed(&sent.borrow()).into_iter().filter(|m| m.starts_with(&[0x39, 0x7E])).collect();
+            sent.borrow_mut().clear();
+            m
+        };
+        let set = |row: usize, key: &str| {
+            let mut c = crate::settings::client();
+            c.number_colors[row] = crate::numcolor::from_key(key).unwrap();
+            crate::settings::set_client(c);
+        };
+        let mercs = |on: bool| {
+            let mut c = crate::settings::client();
+            c.merc_numbers = on;
+            crate::settings::set_client(c);
+        };
+        set(6, "default");
+        set(7, "default");
+        mercs(false);
+        p.session.number_tags_offer = true;
+        p.agree_number_tags();
+        assert_eq!(answers(&mut p), vec![vec![0x39, 0x7E, 0]], "the control: a server with no mercenaries");
+        assert!(!p.options_wnd.mercs, "nor the row");
+        p.session.mercs = Some(Default::default());
+        p.agree_number_tags();
+        assert_eq!(answers(&mut p), vec![vec![0x39, 0x7E, 1]], "mercenaries: asked");
+        assert!(p.options_wnd.mercs, "and the row");
+        mercs(true);
+        p.agree_number_tags();
+        assert_eq!(answers(&mut p), vec![vec![0x39, 0x7E, 0]], "on again: stopped");
         crate::settings::testing::reset(false);
     }
 

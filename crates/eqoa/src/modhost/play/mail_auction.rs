@@ -554,11 +554,12 @@ fn mail_inbox_action(play: &mut Play, action: &A10Action) -> DispatchOutcome {
 }
 
 /// The names a To line stands for, as the game's compose sends them: the live client's list, or the disc's one name.
-/// `live` is the gram client's own (the server's offer of the live forms), as the compose window reads it.
-fn recipients(to: &str, live: bool) -> Vec<Vec<u8>> {
+/// `live` is the gram client's own (the server's offer of the live forms), as the compose window reads it; `realms`
+/// whether a name may carry its server's mark.
+fn recipients(to: &str, live: bool, realms: bool) -> Vec<Vec<u8>> {
     let w = crate::ui::wide(to);
     if live {
-        return crate::gram::parse_recipients(&w);
+        return crate::gram::parse_recipients(&w, realms);
     }
     // `Compose::select`: str16to8 into 24 bytes, then CapitalizeName
     let mut name: Vec<u8> = w.iter().take(23).map(|&c| if c < 256 { c as u8 } else { b'?' }).collect();
@@ -577,7 +578,7 @@ fn mail_send(play: &mut Play, action: &A10Action) -> DispatchOutcome {
         return e;
     }
     // the game's own checks, in its order (words 1632, 1808, 873)
-    let names = recipients(to, play.mail.grams.live);
+    let names = recipients(to, play.mail.grams.live, play.mail.grams.realms);
     if names.is_empty() {
         return refuse("invalid_argument", "to names nobody");
     }
@@ -972,7 +973,7 @@ fn carry_out_inner(play: &mut Play, act: &Act) -> Result<(), String> {
                     Some((*key, *count))
                 }
             };
-            let names = recipients(to, play.mail.grams.live);
+            let names = recipients(to, play.mail.grams.live, play.mail.grams.realms);
             if names.len() != 1 {
                 return Err("a mail that carries something goes to one name".into());
             }

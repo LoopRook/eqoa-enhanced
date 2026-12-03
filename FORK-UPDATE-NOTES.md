@@ -2,6 +2,11 @@
 
 Upstream changes remain in UPDATE-NOTES.md.
 
+## 2026-12-03 · Enhanced 0.8.1
+
+- **Synced with upstream (15 changes):** the bank sorts its bag items A-Z, Z-A or by type; Options > Game: Mercenary Numbers shows or hides mercenaries' numbers; damage and healing numbers can be resized (dealt and taken); mail to the other server keeps a name's server mark; the PC client asks for the faster graphics card; a Board of Memories form to register in; fixes to decorations and the String of Lights while the camera zooms, auto-cast's reading of buffs and attacks, spell cooldown lockouts, name plates with quest marks and pet dyes.
+- **For mod authors:** the mod docs link the example mods (https://github.com/LoopRook/eqoa-enhanced-suite): examples of the API in use, not finished products.
+
 ## 2026-12-02 · Enhanced 0.8.0
 
 ### One name for ImGui, for mod authors

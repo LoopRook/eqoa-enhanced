@@ -780,9 +780,6 @@ pub fn shot(lib: &Library, model: i32, words: &Words, out: &str) -> Result<(), S
     });
     // the String of Lights where the body has its cape now (`toys::placed`)
     let lit = lights.as_ref().map(|l| net::decor::Decor { strings: vec![crate::toys::placed(l, &cs, &centre, 0)], ..Default::default() });
-    if let Some(d) = &lit {
-        aura_batches.extend(crate::decorlights::batches_in(d, 0, ((lo + hi) * 0.5).to_array(), at));
-    }
     let mid = (lo + hi) * 0.5;
     let fov = 30f32.to_radians();
     let reach = ((hi.y - lo.y) * 0.5 / 0.86).max((hi.x - lo.x).max(hi.z - lo.z) * 0.5 / 0.7 / (w as f32 / h as f32)) / (fov * 0.5).tan();
@@ -942,7 +939,12 @@ pub fn shot(lib: &Library, model: i32, words: &Words, out: &str) -> Result<(), S
             r.decor = cords;
         }
         let draws: Vec<render::Draw> = std::iter::once(render::Draw::Model(&gpu)).chain(items.iter().map(|(g, _)| render::Draw::Model(g))).chain(cape.iter().map(render::Draw::Model)).chain(follower.iter().map(|(g, _)| render::Draw::Model(g))).collect();
-        let particles = (!aura_batches.is_empty()).then_some((v, p, aura_batches.as_slice(), &textures as &render::Textures));
+        let mut batches = aura_batches.clone();
+        // the lights' glows from this view's eye (drawn nearer it, `decorlights::lifted`)
+        if let Some(d) = &lit {
+            batches.extend(crate::decorlights::batches_in(d, 0, eye.to_array(), at));
+        }
+        let particles = (!batches.is_empty()).then_some((v, p, batches.as_slice(), &textures as &render::Textures));
         let rgba = render::capture(&device, &queue, &mut r, w, h, &view, &draws, particles);
         for y in 0..h as usize {
             let src = &rgba[y * w as usize * 4..(y + 1) * w as usize * 4];

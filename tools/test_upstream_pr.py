@@ -85,6 +85,26 @@ class CheckDiffTests(unittest.TestCase):
         self.assertTrue(up.check_diff(d, ["a.rs"]))
         self.assertEqual(up.check_diff(d, ["a.rs"], ["lua", "mlua"]), [])
 
+    def test_allow_urls_takes_out_only_the_exact_address(self):
+        url = "https://github.com/LoopRook/eqoa-enhanced-suite"
+        d = self.diff({"a.md": ("x\n", f"x\n[Example mods]({url}) written against this API.\n")})
+        self.assertTrue(up.check_diff(d, ["a.md"]), "without allow_urls the address is refused")
+        self.assertEqual(up.check_diff(d, ["a.md"], (), [url]), [], "the exact address passes")
+        # controls: the word elsewhere on the same line, another address, and a longer address still fail
+        same = self.diff({"a.md": ("x\n", f"x\n[Example mods]({url}) of Enhanced\n")})
+        self.assertTrue(up.check_diff(same, ["a.md"], (), [url]), "the word beside the address is still refused")
+        other = self.diff({"a.md": ("x\n", "x\nhttps://github.com/LoopRook/eqoa-enhanced\n")})
+        self.assertTrue(up.check_diff(other, ["a.md"], (), [url]), "another address is refused")
+
+    def test_a_spec_may_list_only_the_allowed_address(self):
+        d = Path(tempfile.mkdtemp())
+        base = {"message": "m", "allowed_files": ["a"], "allow_urls": ["https://github.com/LoopRook/eqoa-enhanced-suite"]}
+        (d / "ok.json").write_text(json.dumps(base), encoding="utf-8")
+        self.assertEqual(up.load_spec(d / "ok.json")["allow_urls"], base["allow_urls"])
+        (d / "bad.json").write_text(json.dumps({**base, "allow_urls": ["https://example.org/x"]}), encoding="utf-8")
+        with self.assertRaises(up.Refusal):
+            up.load_spec(d / "bad.json")
+
     def test_game_data_paths(self):
         for p in ["run/eqoa.iso", "Testing Resources/x.txt", "disc.iso", "mods/decrypted_module.rs", "keys/a.pem", "crates/eqoa/src/tests/loot_recording.hex"]:
             d = self.diff({p: ("a\n", "b\n")})

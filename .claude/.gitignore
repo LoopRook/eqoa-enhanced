@@ -1,0 +1,3 @@
+# Claude Code's own per-machine files; only settings.json, hooks/ and skills/ are shared
+scheduled_tasks.lock
+settings.local.json

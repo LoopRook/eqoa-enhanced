@@ -31,6 +31,14 @@ class SharedDocs(unittest.TestCase):
         self.assertEqual(self.found({"A.md": "text about a fortress, the zone Forkwatch and a reinforcement"}), [])
         self.assertEqual(self.found({"A.md": "the HUD piece `plain_play` and boxes of stats"}), [], "control: a neutral piece name")
 
+    def test_the_one_allowed_address_passes_and_the_words_still_fail_elsewhere(self):
+        url = "https://github.com/LoopRook/eqoa-enhanced-suite"
+        self.assertEqual(self.found({"A.md": f"[Example mods]({url}) written against this API."}), [], "the exact address passes")
+        # controls: the same words anywhere else, and a different address, still fail
+        self.assertTrue(self.found({"A.md": "Example mods of EQOA Enhanced"}), "the word elsewhere fails")
+        self.assertTrue(self.found({"A.md": "See https://github.com/LoopRook/eqoa-enhanced for it"}), "another address fails")
+        self.assertTrue(self.found({"A.md": f"[x]({url}) and then LoopRook says"}), "the allowed address does not excuse a word beside it")
+
     def test_round_labels_fail_and_ordinary_words_do_not(self):
         for text in ("(round A2)", "Round 8 added", "### Mail (round A10)", "from round A3 on", "round8"):
             self.assertTrue(self.found({"A.md": text}), text)

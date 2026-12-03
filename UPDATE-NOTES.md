@@ -5,6 +5,78 @@ in the same push as the changes it describes. The dev release's page shows them
 (`release/notes.sh`, from `.github/workflows/dev.yml`); an edit to this file alone
 is put on the page by `.github/workflows/notes.yml`.
 
+## 2026-12-02 · Sort your bank
+
+- With **Inventory Style** set to **Bags** (**Options → Extended → UI → Inventory**), the bank's **Items** page has a new **Sort** button under **Filter**. Click it, or press **○** on a controller, to go through **Bank Order**, **A-Z**, **Z-A** and **Type**. The bank remembers your choice.
+- **Type** puts gear first, grouped by where it is worn from head to feet (helms together, chest pieces together, legs together, boots together and so on, then weapons, shields and held items), A-Z within each group. Then come quest items, then gems, then everything else.
+- Quest items are the game's best guess: items a quest asks for, and NO TRADE items that are not food, drink, potions, scrolls or crafting parts.
+- Sorting only changes how the bank is shown to you. Nothing moves on the server, and taking an item out works as before. The inventory's side of the bank page keeps your **Bag Sort**.
+
+## 2026-12-02 · Dyes show on the swarm pets
+
+- **A dyed Red Swarming Death now shows its dye.** It is drawn as a cloud of particles, so the Pet Groomer's dye had almost nothing to colour; now its swarm takes the dye's colour. The same goes for the other swarm-bodied pets. A very dark dye gives a dim, dark swarm rather than an invisible one. Other pets look as before.
+
+## 2026-12-02 · Spell buttons that stayed dark
+
+- **A spell button no longer stays dark after its recast.** Sometimes, after a lag spike or a moment with the game in the background, a button kept its dark lock after the spell was ready again (it still cast). Now the lock clears on its own about a second after the recast ends.
+
+## 2026-12-02 · Freezes named in bug reports
+
+- **A bug report (F3 or /bug) now tells the GMs about your recent freezes**: if the game stood still for a second or more in the last half hour, the report says when, for how long and what the game was busy with. That helps track down freezes like Freeport's while the Turkey King is up. Send a report right after one. Nothing is sent unless you send a report.
+
+## 2026-12-02 · Auto-cast for the monk's Form of the Master
+
+- **Form of the Master can be set to auto-cast** like any other buff: right-click its row on a quick bar (long press on a touch screen). The client read "Form of" in its name as an illusion, and those can't be made auto. A form that changes how you look still can't.
+
+## 2026-12-02 · Hide mercenary numbers
+
+- **Mercenary Numbers**: a new switch in Options > Game, under Damage Numbers. Turn it Off to stop seeing your mercenaries' damage and healing numbers, damage from pets your mercenaries summon, and the heals other players' mercenaries land on you. Your own numbers, your pet's, and the hits you take stay, and the DPS meter still counts your mercenaries. It is On until you turn it off; pick Save Changes to keep it. Heals from pets your mercenaries summon, and other players' mercenaries' heals over time, still show. The switch is there only on servers with mercenaries. Hiding damage from your mercenaries' pets needs the server update that goes with this.
+
+## 2026-12-02 · No wait for the Christmas decorations' art (PC)
+
+- **The PC client now reads the Christmas decorations' art in the background**: the globes on Freeport's tree, the presents' wrapping paper and the tinsel. Before, the game stopped and waited while it read them from your disc on your first moment in the world, which could hold the picture still for a moment, longest on a hard drive. They look the same as before. The web page already read them in the background.
+
+## 2026-12-02 · Auto-cast for the kerran's Claw
+
+- **The kerran's Claw can be set to auto-cast** again like any other attack: right-click its row on a quick bar (long press on a touch screen). Its description says it hits harder "as it grows", and the client read that as a size spell, which can't be made auto.
+
+## 2026-12-01 · Resize damage and healing numbers
+
+- **You can now make the floating damage and healing numbers bigger or smaller**: go to **Extended > UI > Interface Size**. There are four sliders: **Damage Dealt %**, **Damage Taken %**, **Healing Done %** and **Healing Taken %**. Each goes from **50% to 200%**, starts at **100%** (the size they are now), and changes the next number you see.
+- Numbers from your pet and your mercenaries count as **Damage Dealt** and **Healing Done**. So does healing yourself.
+
+## 2026-12-01 · Laptops with two graphics chips
+
+- **The PC client now asks for the faster graphics card** when a computer has two, such as a gaming laptop. Before, it could use the slower built-in graphics instead, which can mean fewer frames a second in crowded places like Freeport. The web page hasn't changed.
+- Support reports show which card the game is using. Want the built-in graphics instead, to save battery? Set the environment variable `WGPU_POWER_PREF` to `low` before starting the game.
+
+## 2026-12-01 · Mail between Vanilla and Sandbox
+
+- **Mail works between the two servers**: write to **v.Name** for someone on Vanilla or **s.Name** for someone on Sandbox, the same names you use in tells. A name on its own still means someone on your server. **Reply** and **Reply All** go back to the right server, and one letter can go to people on both.
+- **Mail to the other server is text only**: items and tunar can't be sent there.
+- **The Board of Memories is one board on both servers**: you can see and write to everyone on it, and manage your own characters, from either server. Letters go to all of their characters that can get mail, on both. If someone shows a character from the other server, you'll see it as v.Name or s.Name.
+- **The board's window works after server updates again**: you no longer get the plain menus if you were online when the server was updated.
+- This needs the server update that comes with it.
+
+## 2026-12-01 · Christmas decorations: steady while you zoom
+
+- **The Christmas tree's lights and ornaments no longer flicker as you zoom**: the fir's needles used to cut each light's glow and bite into the glass ornaments, a different cut at every step of the zoom. The glows and ornaments now sit just in front of the boughs, the same size on screen. The same goes for the lights on Freeport's walls, the well and the stalls.
+
+## 2026-12-01 · String of Lights: steady while you zoom
+
+- **The String of Lights cape no longer flickers as you zoom the camera in and out**: the cape used to cut each bulb's glow with a hard edge wherever you looked along it (over the shoulders, round its sides, down its back from close above), a different cut at every step of the zoom. The glows now sit in front of the cape, the same size on screen.
+- **Its cord and bulbs hold still while the camera moves**: they were drawn a few millimetres off, a different way each time the camera moved, which made the thin cord and the small bulbs shimmer. Far out in the world (Freeport, for one) this showed most. The same steadiness reaches every other particle, spell bolt, weapon trail and holiday decoration.
+
+## 2026-11-30 · Quest marks over crowded givers
+
+- **A quest giver's "!" or "?" is no longer hidden by a creature standing in front of him**: with Overlapping Names at Hide (the default), a nearer name that overlapped the giver's used to win, and the giver's name went with his mark (Grand Defiler J`Narus behind his Spectral Servant, for one). Now the marked name is kept and the nearer one is hidden instead. Overlapping Names at Show draws both, as before.
+
+## 2026-11-30 · Board of Memories: a form to register
+
+- **Registering has a form**: choose **Register a character** at the Board of Memories and pick your old **server**, then type your **character name** and, if you like, your **guild**. Before, the board only asked for your name in chat, which was easy to miss, so it looked as if nothing happened. Pick **Another server** if yours isn't listed. If something can't be accepted, the form says why and keeps what you typed.
+- **Add an alt** uses the same form, with your main's server and guild filled in. Change them if your alt's were different.
+- This needs the server update that comes with it.
+
 ## 2026-11-30 · iPhone and iPad: no crash entering the world
 
 - **The page no longer stops on iPhones and iPads as you enter the world** with Sun Shadows or Light Shadows on ("setPipeline: validation failed"): on those devices both shadows are left off for now, whatever the options say, while we find which part Apple's browser refuses. Everything else draws as before.
