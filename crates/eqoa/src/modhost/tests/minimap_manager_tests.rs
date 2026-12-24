@@ -88,17 +88,17 @@ impl Rm {
     }
     /// What the native minimap shows of the entities: a dot per creature but corpses and the inactive.
     fn mini_view(&self) -> crate::map::mini::MiniView {
-        let dots: Vec<([f32; 2], [f32; 4])> = self
+        let dots: Vec<([f32; 2], [f32; 4], Option<crate::minimapcolor::Role>)> = self
             .play
             .entities
             .slots
             .iter()
             .flatten()
             .filter(|e| e.p18 & 2 == 0 && e.p19 != 0 && e.creature.is_some())
-            .map(|e| ([e.actor_pos[0], e.actor_pos[2]], RM_DOT))
+            .map(|e| ([e.actor_pos[0], e.actor_pos[2]], RM_DOT, None))
             .collect();
         let marks = crate::map::quests::mini_marks(&self.play.map.quests.marks);
-        crate::map::mini::MiniView { dots, target: None, marks, names: Vec::new() }
+        crate::map::mini::MiniView { dots, target: None, marks, names: Vec::new(), sizing_tip: false }
     }
     /// The target's pixel size: the window at the render scale.
     fn target_size(&self) -> (u32, u32) {

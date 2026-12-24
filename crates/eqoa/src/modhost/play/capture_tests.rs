@@ -2112,6 +2112,7 @@ fn non_item_target_cycle_interact_attack_cast_hotbar_move() {
         x08: 0,
         msg: 0x0806_0000,
         id: 501,
+        count: -1,
     };
 
     let host = Host::with_test_capabilities(&["eqoa.actions.*"]).unwrap();

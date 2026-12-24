@@ -105,7 +105,7 @@ fn add_key(inputs: &mut Vec<(i64, Input)>, at: i64, hold: i64, key: Key, text: O
                     logical_key: key.clone(),
                     state,
                     repeat: false,
-                    base: None,
+                    code: None,
                     text: if state.is_pressed() {
                         text.map(|ch| ch.to_string().into())
                     } else {

@@ -590,6 +590,7 @@ fn a_taken_mercenary_window_does_not_leave_the_way_back_to_the_roster() {
     p.session.merc_menu = true;
     hold(&host, TakeoverKind::MercItems);
     p.mode = crate::mercenarymenu::MODE;
+    LOCAL.with(|l| l.borrow_mut().pre_mode = p.mode); // what the game's event hook notes before it handles the packet
     open_merc(&mut p);
     assert_eq!(p.mode, crate::play::mercplay::ITEMS_MODE, "before: the game opened its window from the roster");
     post_event(&mut p);

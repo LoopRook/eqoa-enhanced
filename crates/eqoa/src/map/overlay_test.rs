@@ -71,6 +71,7 @@ fn frame(device: &wgpu::Device, queue: &wgpu::Queue, mini: bool, overlay: Option
         words: None,
         vui: Some(&vui),
         quest_marks: None,
+        quest_filters: false,
     };
     map.layers(&cx);
     if mini {

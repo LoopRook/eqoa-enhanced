@@ -413,7 +413,7 @@ fn native_search_bytes(a: &mut Auction, bank: &net::dump::Bank) -> Vec<u8> {
     let _ = w.open(&vui, &r, 0xA801_0000, a, bank, 0);
     let icon = |_: &net::dump::NetItem| 0;
     let can_use = |_: &net::dump::NetItem| true;
-    let v = View { bank, idle: true, searching: false, player: 1, now: 0, icon: &icon, can_use: &can_use, attack_words: &[] };
+    let v = View { bank, idle: true, searching: false, player: 1, now: 0, icon: &icon, can_use: &can_use, attack_words: &[], compare: None };
     let (mut cues, mut out) = (Vec::new(), Vec::new());
     // the form starts on its first row: Up goes round to Search, Enter presses it
     for k in [19, 13] {

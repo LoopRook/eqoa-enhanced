@@ -543,3 +543,28 @@ used. No budget changed; `reviewed_base` 706ddcc9 to 354ce978. Tests (`tools/syn
 lines (no client.bin, 2002 disc, live S2, captures or symlink privilege here; no decomp or oracle); Python tools
 310 passed. An earlier run without the disc link had four failures, all upstream tests that open `run/eqoa.iso`
 directly: link the disc in the sync worktree before the first run. Nothing was played.
+
+## 2026-12-24 sync
+
+Upstream range cbcb3202..db6fc7f5 (425 commits); `reviewed_base` db6fc7f5. Merge 9d2b6a58 plus follow-ups (folder
+menu, review fixes, compile fixes). CLAUDE.md did not change upstream (`docs/upstream/CLAUDE.md` unchanged).
+
+Thirteen hand-resolved files: dev.yml (the repository guard kept and joined to upstream's new cleanup condition),
+build.rs, audio.rs, main.rs, map/mod.rs (unions of one-line hooks and upstream's additions), hud.rs (upstream's pet
+stacking with the hide-UI end call), input.rs and station/api.rs + renderer.rs (upstream took our merged
+controller-focus and close-after-reply fixes: its version kept), mercplay.rs (the takeover wait plus upstream's
+roster return), play.rs (eight hunks; upstream's `map_group` and `compass_patches` carry the `active` fix), viewer.rs
+(eight; the update notice no longer unhides Hide UI), options.rs (upstream's folder menu taken whole, our page
+lookups reapplied).
+
+Upstream's Extended menu became folders of pages (`Category.folder`) and its ten first-menu folders are full
+(`FOLDER_MOST`): the Enhanced page is the one page of a folder of its own after upstream's, Options > Extended >
+Enhanced (`fork_ext/options.rs`, `modhost/options_page.rs` `folder_fits`). Fifteen non-test `CATEGORIES` reads in
+options.rs read `extra::pages()`.
+
+Review fixes (reviewer's report): `piece_shows` names upstream's new pieces; the layout record lists `map_tooltip`,
+`hit_row`, `taken_row` (additive, frozen); upstream's `test.yml` is guarded to upstream's repository; a mod taking
+a merc window drops upstream's roster return (test with control); the duplicate controller-focus test is out.
+Compile fixes after upstream's struct changes in fixtures and three call sites (`cycle_target`'s `feet`, `Info::cur`,
+`KeyIn::code`); `eqoa.client.display().render_scale` stays as the constant 1 (upstream removed the setting); the static
+marker catalogue leaves out upstream's new map ports (no `port` kind in `eqoa/1`).

@@ -105,9 +105,9 @@ pub(super) fn dispatch_broker_action(
                 let dir = glam::Vec3::NEG_Z;
                 let vp = crate::walker::projection_to(4.0 / 3.0, 300.0)
                     * glam::camera::rh::view::look_to_mat4(eye, dir, glam::Vec3::Y);
-                CachedCycleView { eye, dir, vp }
+                CachedCycleView { eye, dir, feet: eye.y, vp }
             });
-            play.cycle_target(*group, view.eye, view.dir, view.vp, view.vp);
+            play.cycle_target(*group, view.eye, view.dir, view.feet, view.vp, view.vp);
             DispatchOutcome::Completed { detail: None }
         }
         ActionKind::Interact => {

@@ -50,7 +50,7 @@ pub(crate) fn imgui(lua: &Lua, imgui: &Table) -> Result<()> {
         .set("eqoa.imgui", imgui.clone())?;
     bind(lua,"client","display",lua.create_function(|lua,()| {
         unsafe {if dear_imgui_rs::sys::igGetCurrentContext().is_null(){return error(lua,"eqoa.client.display","unavailable","no ImGui display context");}
-            let io=dear_imgui_rs::sys::igGetIO_Nil();lua.pack_multi((crate::modhost::api::record(lua,"eqoa.client.DisplayMetrics",&serde_json::json!({"width":(*io).DisplaySize.x as u32,"height":(*io).DisplaySize.y as u32,"render_scale":crate::settings::client().render_scale}))?,Value::Nil))}
+            let io=dear_imgui_rs::sys::igGetIO_Nil();lua.pack_multi((crate::modhost::api::record(lua,"eqoa.client.DisplayMetrics",&serde_json::json!({"width":(*io).DisplaySize.x as u32,"height":(*io).DisplaySize.y as u32,"render_scale":1}))?,Value::Nil))}
     })?)?;
     Ok(())
 }

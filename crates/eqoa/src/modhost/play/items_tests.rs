@@ -154,7 +154,7 @@ fn apply(p: &mut Play, event: Event) {
             crate::inventory::add_item(&mut p.dump.inventory, item, limit, crate::inventory::pack_cap());
         }
         Event::InvTook { slot, n, .. } => crate::inventory::took(&mut p.dump.inventory, *slot as usize, *n as i64),
-        Event::ItemHp { id, hp } => {
+        Event::ItemHp { id, hp, .. } => {
             if let Some(k) = crate::inventory::find(&p.dump.inventory, *id) {
                 crate::inventory::set_hp(&mut p.dump.inventory, k, *hp as i64);
             }
@@ -424,7 +424,7 @@ fn stack_quantity_item_hp_and_tunar_each_change_once_with_their_cause() {
     )
     .unwrap();
     // item hit points (0x0060) for the sword (wire key 11)
-    apply(&mut p, Event::ItemHp { id: 11, hp: 12 });
+    apply(&mut p, Event::ItemHp { id: 11, hp: 12, silent: false });
     native_events::dispatch(&h).unwrap();
     h.execute("assert(#log == 2 and log[2].cause == 'item_hp' and eqoa.inventory.get().items[1].current_hp == 12 and log[2].before.items[1].current_hp == 30)").unwrap();
     // tunar (0x0052)
@@ -432,7 +432,7 @@ fn stack_quantity_item_hp_and_tunar_each_change_once_with_their_cause() {
     native_events::dispatch(&h).unwrap();
     h.execute("assert(#log == 3 and log[3].cause == 'money' and log[3].changed == 'money' and eqoa.inventory.get().money == 1500)").unwrap();
     // an event that changes nothing in the bag says nothing (the sword's hit points are already 12)
-    apply(&mut p, Event::ItemHp { id: 11, hp: 12 });
+    apply(&mut p, Event::ItemHp { id: 11, hp: 12, silent: false });
     native_events::dispatch(&h).unwrap();
     h.execute("assert(#log == 3)").unwrap();
     // the stack's handle survived all of it
@@ -732,7 +732,7 @@ fn no_addon_means_no_item_copies_and_no_events() {
     let before_seq = CORE.with(|c| c.borrow().seq);
     for e in [
         Event::InvAdd(Box::new(potion().net())),
-        Event::ItemHp { id: 11, hp: 5 },
+        Event::ItemHp { id: 11, hp: 5, silent: false },
         opcode(0x0052, signed_bytes(9)),
         opcode(0x0018, list_bytes(&[Spec::new(2001, "Rat Pelt", 31)])),
     ] {
@@ -856,7 +856,7 @@ fn a_quiet_frame_does_no_stack_work_and_events_fire_once() {
     assert_eq!(items::take_builds(), 0, "frames with nothing changed copy no stacks");
     h.execute("assert(#log == 0)").unwrap();
     // hit points arrive by their event: one copy, one event; the frames after copy nothing
-    apply(&mut p, Event::ItemHp { id: 11, hp: 7 });
+    apply(&mut p, Event::ItemHp { id: 11, hp: 7, silent: false });
     assert_eq!(items::take_builds(), 1);
     p.host_snapshot(None);
     p.host_snapshot(None);
@@ -1045,7 +1045,7 @@ impl Play {
         let built = crate::itemmenu::build(&inv, [40; 4], &|_| 0, &|_| true);
         self.items.set_built(built);
         self.items.open(&vui, &r);
-        let info = crate::infotext::Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &self.stats.base, class: 0, level: 50, attack_words: &[] };
+        let info = crate::infotext::Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &self.stats.base, cur: None, class: 0, level: 50, attack_words: &[] };
         let (mut cues, mut out) = (Vec::new(), Vec::new());
         self.items.draw(&vui, &mut r, &info, &mut cues);
         for k in std::iter::repeat_n(key::RIGHT, tabs).chain(std::iter::repeat_n(key::DOWN, downs)) {
@@ -1069,12 +1069,12 @@ impl Play {
         let vui = crate::ui::Vui::new(Default::default(), Default::default(), vec![]);
         let mut r = Quiet;
         let inv = self.dump.inventory.clone();
-        let info = crate::infotext::Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &self.stats.base, class: 0, level: 50, attack_words: &[] };
+        let info = crate::infotext::Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &self.stats.base, cur: None, class: 0, level: 50, attack_words: &[] };
         let coin = self.dump.player.p34 as i32;
         let (can_use, icon) = (|_: &NetItem| true, |_: &NetItem| 0);
         let npcw = &mut self.npcw;
         let (merchant, shop) = crate::play::npcw::held::merchant_and_shop(npcw);
-        let view = crate::merchant::View { info: &info, shop, coin, can_use: &can_use, inv_icon: &icon };
+        let view = crate::merchant::View { info: &info, shop, coin, can_use: &can_use, inv_icon: &icon, compare: &|_| None };
         let (mut cues, mut out) = (Vec::new(), Vec::new());
         merchant.draw(&vui, &mut r, &view, &mut cues, &mut out);
         for k in keys {

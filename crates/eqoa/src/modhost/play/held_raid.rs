@@ -145,6 +145,7 @@ pub(super) fn run_strips(
                         _play.stats.stat[10],
                     ],
                     base: &_play.stats.base,
+                    cur: Some(&_play.stats.stat),
                     class: pl.class,
                     level: pl.level,
                     attack_words: &attack_words,
