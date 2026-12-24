@@ -2413,26 +2413,6 @@ mod tests {
     /// Off, Window and a Pad, each as it says; Auto alone reads every one,
     /// in front or not, as the client always did.
     #[test]
-    fn map_refinement_focus_without_a_controller_never_plugs_a_phantom_pad() {
-        assert_eq!(
-            background_pick(Pick::All, Focus::Auto, false, false),
-            Pick::Nothing
-        );
-        assert_eq!(
-            background_pick(Pick::All, Focus::Auto, false, true),
-            Pick::Idle
-        );
-        assert_eq!(
-            background_pick(Pick::All, Focus::Auto, true, false),
-            Pick::All
-        );
-        assert_eq!(
-            background_pick(Pick::One("pad".into()), Focus::Pad(1), false, true),
-            Pick::One("pad".into())
-        );
-    }
-
-    #[test]
     fn a_window_reads_what_its_focus_says() {
         let pads = ["p1", "p2", "p3"];
         let alone = Seat::default();

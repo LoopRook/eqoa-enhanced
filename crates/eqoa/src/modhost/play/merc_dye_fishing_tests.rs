@@ -581,6 +581,25 @@ fn a_held_mercenary_inventory_is_a_session_and_follows_the_servers_state() {
     host.execute("assert(eqoa.windows.session('mercenary_items') == nil and ev[#ev] == 'closed:mercenary_items:server', ev[#ev])").unwrap();
 }
 
+/// A mercenary window opened from the native roster and taken by a mod does not leave the way back to the roster
+/// set: closing an unrelated merc window afterwards does not pop the roster up. Negative control: without the clear
+/// (the `before` check) the flag is still set when the window is taken.
+#[test]
+fn a_taken_mercenary_window_does_not_leave_the_way_back_to_the_roster() {
+    let (mut p, host) = rig();
+    p.session.merc_menu = true;
+    hold(&host, TakeoverKind::MercItems);
+    p.mode = crate::mercenarymenu::MODE;
+    open_merc(&mut p);
+    assert_eq!(p.mode, crate::play::mercplay::ITEMS_MODE, "before: the game opened its window from the roster");
+    post_event(&mut p);
+    assert_eq!(p.mode, crate::mercenarymenu::MODE, "the roster stays as it was beside the mod's window");
+    // later, a merc window of the game's own from plain play, closed
+    p.mode = crate::play::mercplay::ITEMS_MODE;
+    p.mercenary_child_closed();
+    assert_eq!(p.mode, 0, "closing it does not pop the roster up");
+}
+
 /// Closing a held inventory window sends what the game's own close sends (0x7E73 7, the window's test pins the same
 /// bytes); `pass` and a released claim give the window back to the game (nothing is lost); asking for the window while
 /// a hidden session is up still gives the mod its session. Negative control: without the give, the passed window never

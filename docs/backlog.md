@@ -770,3 +770,7 @@ The FrontiersForge compatibility layer and the three bundled UIs made for it are
 ## Mod sound: MP3 and OGG on Linux and macOS (owner, 2026-11-28: backlog)
 
 On Linux and macOS `eqoa.sound` plays WAV only (a small mixer into the game's own audio stream, no new dependency); MP3 and OGG answer `unsupported` there, while Windows plays what its system player plays. Adding them is small work (a decoder library such as `symphonia`, about half a day with tests) but it is a new dependency in a client offered upstream, so it waits until a mod needs it or DabDavis has a view. The cleaner end state is one decoder path on all three systems.
+
+## Detached chat panes while a mod hides Chat (sync 2026-12-24 review, L5)
+
+While a mod hides the Chat part, the detached chat panes and the pane control stay drawn (`play.rs` chat draw: the hidden branch still draws the selection and pane control, and the detached panes have no `shows(Part::Chat)` check), but clicks on them are blocked, so they are visible and cannot be clicked. The same on develop before the sync; not a regression.

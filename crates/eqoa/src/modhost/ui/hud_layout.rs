@@ -37,9 +37,9 @@ type LayoutKey = ((u32, u32), HudState, [[f32; 2]; 5], [f32; 5], Extras);
 /// The pieces `eqoa.hud.layout()` gives a rectangle for beyond the five it always lists, under `pieces`, by the name
 /// `eqoa.hud.hide` has for the same thing (`quest_tracker`, `dps_meter`, `stat_window`, `effects`, `chat`, `breath`,
 /// `spell_bars`, `utility_bars`); a piece `hide` has no element for has `Piece`'s own name in snake_case (`chat1`,
-/// `chat2`, `chat3`, `settings`, `quick_menus`, `equipment_bar`, `target_info`, `raid_prompts`, `focus`). Each is there
+/// `chat2`, `chat3`, `settings`, `quick_menus`, `equipment_bar`, `target_info`, `raid_prompts`, `focus`, `map_tooltip`, `hit_row`, `taken_row`). Each is there
 /// only while the game draws it; a future piece is a new key.
-const EXTRA_PIECES: [(crate::hudlayout::Piece, &str); 17] = {
+const EXTRA_PIECES: [(crate::hudlayout::Piece, &str); 20] = {
     use crate::hudlayout::Piece::*;
     [
         (Quests, "quest_tracker"),
@@ -59,6 +59,9 @@ const EXTRA_PIECES: [(crate::hudlayout::Piece, &str); 17] = {
         (RaidPrompts, "raid_prompts"),
         (Stats, "stat_window"),
         (Focus, "focus"),
+        (MapTooltip, "map_tooltip"),
+        (HitRow, "hit_row"),
+        (TakenRow, "taken_row"),
     ]
 };
 

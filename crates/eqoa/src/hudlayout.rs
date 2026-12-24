@@ -812,6 +812,9 @@ pub fn piece_shows(piece: Piece) -> bool {
         Piece::QuickMenus => held(Part::AbilityBar) || (held(Part::SpellBars) && held(Part::UtilityBars)),
         Piece::SpellBars => held(Part::AbilityBar) || held(Part::SpellBars),
         Piece::UtilityBars | Piece::EquipmentBar => held(Part::AbilityBar) || held(Part::UtilityBars),
+        // Combat Text's Split Rows hide with the Damage part, the Map Tooltip with the minimap
+        Piece::HitRow | Piece::TakenRow => held(Part::Damage),
+        Piece::MapTooltip => held(Part::Minimap),
     }
 }
 

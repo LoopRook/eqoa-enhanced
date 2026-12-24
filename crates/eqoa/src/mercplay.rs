@@ -93,6 +93,11 @@ impl Play {
         self.merc.keys.clear();
     }
 
+    /// The way back to the native roster, dropped: a mod's window is not the roster's child.
+    pub(super) fn merc_return_native_clear(&mut self) {
+        self.merc.return_native = false;
+    }
+
     /// `DoAction`'s part: Dismiss Mercenary asks the server to send the
     /// player's merc away (0x7E5C). True when the message was its.
     pub(super) fn merc_action(&mut self, id: u32) -> bool {

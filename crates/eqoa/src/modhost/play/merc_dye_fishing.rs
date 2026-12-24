@@ -530,6 +530,8 @@ pub(crate) fn post_event(play: &mut Play) {
                 play.merc_items_open(false);
                 play.merc_book_open(false);
                 play.merc_keys_clear();
+                // the roster's window it was opened from does not take the mod's window back as its child
+                play.merc_return_native_clear();
             }
             LOCAL.with(|l| l.borrow_mut().merc_waits.retain(|(m, _)| *m != mode));
             hold_window(play, kind);

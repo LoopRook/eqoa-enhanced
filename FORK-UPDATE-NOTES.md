@@ -2,6 +2,10 @@
 
 Upstream changes remain in UPDATE-NOTES.md.
 
+## Unreleased
+
+- **The Enhanced page has its own folder in Extended's first menu:** it is now **Options > Extended > Enhanced** (it was under Other, which upstream's new folder menu no longer has). Open Mods Folder, Addon Manager and the mod toggles are on that page as before.
+
 ## 2026-12-03 · Enhanced 0.8.1
 
 - **Synced with upstream (15 changes):** the bank sorts its bag items A-Z, Z-A or by type; Options > Game: Mercenary Numbers shows or hides mercenaries' numbers; damage and healing numbers can be resized (dealt and taken); mail to the other server keeps a name's server mark; the PC client asks for the faster graphics card; a Board of Memories form to register in; fixes to decorations and the String of Lights while the camera zooms, auto-cast's reading of buffs and attacks, spell cooldown lockouts, name plates with quest marks and pet dyes.

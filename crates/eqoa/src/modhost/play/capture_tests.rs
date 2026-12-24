@@ -137,7 +137,7 @@ fn play_records_match_declared_fields() {
             local layout = eqoa.hud.layout()
             -- the other pieces: each only while the game draws it
             fields('hud.Layout', layout)
-            fields('hud.LayoutPieces', layout.pieces, 'quest_tracker dps_meter effects chat chat1 chat2 chat3 settings breath quick_menus spell_bars utility_bars equipment_bar target_info raid_prompts stat_window focus')
+            fields('hud.LayoutPieces', layout.pieces, 'quest_tracker dps_meter effects chat chat1 chat2 chat3 settings breath quick_menus spell_bars utility_bars equipment_bar target_info raid_prompts stat_window focus map_tooltip hit_row taken_row')
             fields('hud.PlayerLayout', layout.player)
             fields('hud.TargetLayout', layout.target)
             fields('hud.GroupMemberLayout', layout.group_members[1])

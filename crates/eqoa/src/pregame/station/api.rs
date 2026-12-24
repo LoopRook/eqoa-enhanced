@@ -229,7 +229,6 @@ impl Api {
             if msg.len() >= 4 {
                 self.busy = false;
             }
-            any = true;
             match auth::parse_reply(&msg) {
                 Some(Reply::SessionKey(k)) => {
                     self.key = k;

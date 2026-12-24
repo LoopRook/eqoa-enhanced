@@ -1248,7 +1248,7 @@ pub(in crate::modhost) fn nested_type(path: &str, key: &str) -> Option<&'static 
             "eqoa.hud.LayoutPieces",
             "quest_tracker" | "dps_meter" | "effects" | "chat" | "chat1" | "chat2" | "chat3"
             | "settings" | "breath" | "quick_menus" | "spell_bars" | "utility_bars"
-            | "equipment_bar" | "target_info" | "raid_prompts" | "stat_window" | "focus",
+            | "equipment_bar" | "target_info" | "raid_prompts" | "stat_window" | "focus" | "map_tooltip" | "hit_row" | "taken_row",
         ) => Some("eqoa.hud.Rect"),
         ("eqoa.hud.Layout", "pet") => Some("eqoa.hud.SinglePanelLayout"),
         (
@@ -1411,7 +1411,7 @@ fn install_fields(lua: &Lua) {
         ),
         (
             "eqoa.hud.LayoutPieces",
-            "quest_tracker dps_meter effects chat chat1 chat2 chat3 settings breath quick_menus spell_bars utility_bars equipment_bar target_info raid_prompts stat_window focus",
+            "quest_tracker dps_meter effects chat chat1 chat2 chat3 settings breath quick_menus spell_bars utility_bars equipment_bar target_info raid_prompts stat_window focus map_tooltip hit_row taken_row",
         ),
         ("eqoa.hud.PlayerLayout", "panel health power exp"),
         ("eqoa.hud.TargetLayout", "panel health power"),
