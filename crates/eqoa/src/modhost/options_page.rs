@@ -7,7 +7,7 @@
 //! which a descendant may use whatever its depth). A build with rows of its own attaches this file one level
 //! lower, as a child of its own page, and reuses the assembly here (`categories`, `dynamic_tables`, `rows`) with
 //! its rows passed in; the host's own page is then not used.
-use crate::options::{CATEGORIES, Category, EXTENDED_ITEMS, Group, Note, menus_fit, pages_fit};
+use crate::options::{CATEGORIES, Category, EXTENDED_ITEMS, FOLDER_MOST, Note, pages_fit, same};
 use crate::settings::ClientOptions;
 use vi::ui::{Vui, wide};
 
@@ -22,6 +22,33 @@ pub(crate) const fn categories<const M: usize>(upstream: &[Category], page: Cate
         i += 1;
     }
     all
+}
+
+/// The folder of the first menu the appended pages are listed in: a folder of their own, as upstream's ten
+/// (`FOLDER_MOST`) are all taken and each folder's pages come together.
+pub(crate) const F_ENHANCED: &[&str] = &["Enhanced"];
+
+/// Whether the pages after upstream's first `base` (which `folders_fit(CATEGORIES)` checks) are all in
+/// `F_ENHANCED`, a folder no upstream page has, each with a name of its own, and fit its menu (`FOLDER_MOST`).
+pub(crate) const fn folder_fits(cats: &[Category], base: usize) -> bool {
+    if cats.len() <= base || cats.len() - base > FOLDER_MOST {
+        return false;
+    }
+    let mut i = base;
+    while i < cats.len() {
+        if cats[i].folder.len() != 1 || !same(cats[i].folder[0], F_ENHANCED[0]) {
+            return false;
+        }
+        let mut j = 0;
+        while j < i {
+            if same(cats[j].name, cats[i].name) || (j < base && same(cats[j].folder[0], F_ENHANCED[0])) {
+                return false;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// The game's own rows, then `own`: every row the menu registers.
@@ -157,13 +184,13 @@ pub(crate) fn value_text(_vui: &Vui, _item: i32, _c: &ClientOptions) -> Option<V
 /// The host's rows alone, ahead of the active mods' toggle rows.
 const OWN: &[(i32, &str)] = crate::modhost::option_rows::ROWS;
 #[cfg(desktop)]
-const CATEGORY: Category = Category { name: "Mods & Addons", items: crate::modhost::option_rows::IDS, note: Note::None, group: Group::Other };
+const CATEGORY: Category = Category { name: "Mods & Addons", items: crate::modhost::option_rows::IDS, note: Note::None, folder: F_ENHANCED };
 #[cfg(desktop)]
 const PAGES: [Category; CATEGORIES.len() + 1] = categories(CATEGORIES, CATEGORY);
 #[cfg(desktop)]
 const _: () = assert!(pages_fit(&PAGES));
 #[cfg(desktop)]
-const _: () = assert!(menus_fit(&PAGES));
+const _: () = assert!(folder_fits(&PAGES, CATEGORIES.len()));
 
 /// The menu's categories: upstream's and the host's page.
 #[allow(dead_code)]
@@ -190,7 +217,7 @@ mod tests {
     use super::*;
 
     const fn page(items: &'static [i32]) -> Category {
-        Category { name: "Test", items, note: Note::None, group: Group::Other }
+        Category { name: "Test", items, note: Note::None, folder: F_ENHANCED }
     }
 
     /// The assembly keeps upstream's categories in order and puts the build's page last. Control: a page that
@@ -210,7 +237,8 @@ mod tests {
         let mut cats = CATEGORIES.to_vec();
         cats.push(page(crate::modhost::option_rows::IDS));
         assert!(pages_fit(&cats));
-        assert!(menus_fit(&cats));
+        assert!(folder_fits(&cats, CATEGORIES.len()));
+        assert!(!folder_fits(&CATEGORIES.to_vec(), CATEGORIES.len()), "control: no page appended");
         assert!(!rows(&[]).any(|&(i, _)| crate::modhost::option_rows::IDS.contains(&i)), "control: the game has none of them");
         assert_eq!(rows(crate::modhost::option_rows::ROWS).count(), rows(&[]).count() + crate::modhost::option_rows::ROWS.len());
     }

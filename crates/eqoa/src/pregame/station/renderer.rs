@@ -56,6 +56,24 @@ const RED: [f32; 4] = [0.909_803_9, 0.549_019_6, 0.223_529_41, 1.0];
 /// The Country list's choices (`sCountries`).
 const COUNTRIES: [&str; 3] = ["US - USA", "CA - Canada", "MX - Mexico"];
 
+/// The client's own (the user's words, 2026-12-09: "grey out all fields
+/// except username, password and email ... We dont want their name or address
+/// or anything"): Create User Name's fields greyed out where the pages are
+/// the disc's own, as they are when the server's patch could not be had (a
+/// page fetches it from the server's host over https, which a bare address
+/// has no certificate for). A greyed field cannot be reached, is not checked,
+/// and goes out empty. A server's own pages (go-eqoa-server's: a user name, a
+/// password and an e-mail) have none of them to grey.
+const UNUSED_CREATE: [&str; 3] = ["FirstName", "MiddleName", "LastName"];
+const UNUSED_CREATE2: [&str; 6] = ["Country", "PostalCode", "BirthMonth", "BirthDay", "BirthYear", "Gender"];
+
+/// The help panel of the pages with their fields greyed.
+const CREATE_HELP: &str = "Choose a user name and a password, and enter the password twice. Next you give your e-mail address. The greyed fields are not needed.";
+const CREATE2_HELP: &str = "Enter your e-mail address: we send a link to it to verify your account. The greyed fields are not needed.";
+
+/// Create Account with no e-mail address.
+const EMAIL_NEEDED: &str = "Enter your e-mail address. We send a link to it to verify your account.";
+
 pub struct Renderer {
     pub focus: Focus,
     /// `m_editor`: the editor the pages' texts open
@@ -85,6 +103,9 @@ pub struct Renderer {
     saved_login: String,
     saved_password: String,
     pub save_account: bool,
+    /// a password was typed on the login page since it loaded: it is the
+    /// player's own, not the one filled in with the saved name
+    password_typed: bool,
     billing: Billing,
     account: Account,
     pub logged_in: bool,
@@ -119,6 +140,9 @@ pub struct Renderer {
     pub saving: Option<(String, String, bool)>,
 }
 
+/// Log In with an empty password box (the client's own words).
+const NO_PASSWORD: &str = "Enter this account's password.";
+
 impl Renderer {
     /// `VIWndGenericRenderer()` at `now`.
     pub fn new(now: i64, words: StringTable, language: i32) -> Renderer {
@@ -145,6 +169,7 @@ impl Renderer {
             saved_login: String::new(),
             saved_password: String::new(),
             save_account: false,
+            password_typed: false,
             billing: Billing::default(),
             account: Account::default(),
             logged_in: false,
@@ -338,6 +363,7 @@ impl Renderer {
         let a = self.account.clone();
         let creating = has("IDCreate") || has("IDCREATE");
         if has("login") {
+            self.password_typed = false;
             let p = self.page_mut().unwrap();
             if save {
                 p.set_text("StationName", &login);
@@ -356,10 +382,18 @@ impl Renderer {
             for (n, v) in [("StationName", &a.name), ("StationPassword", &a.password), ("StationPassword2", &a.password), ("FirstName", &a.first), ("MiddleName", &a.middle), ("LastName", &a.last)] {
                 p.set_text(n, v);
             }
+            if p.grey_out(&UNUSED_CREATE) {
+                p.set_wrapped_text(CREATE_HELP);
+                p.select("StationName");
+            }
         } else if has("IDCreat2") || has("IDCREAT2") {
             let p = self.page_mut().unwrap();
             for (n, v) in [("Country", &a.country), ("PostalCode", &a.postal), ("BirthDay", &a.day), ("BirthMonth", &a.month), ("BirthYear", &a.year), ("Gender", &a.gender), ("EmailAddress", &a.email)] {
                 p.set_text(n, v);
+            }
+            if p.grey_out(&UNUSED_CREATE2) {
+                p.set_wrapped_text(CREATE2_HELP);
+                p.select("EmailAddress");
             }
         }
     }
@@ -436,6 +470,9 @@ impl Renderer {
                 self.open(1300, None);
                 self.say(758);
                 match (self.text_of("StationName"), self.text_of("StationPassword")) {
+                    // The client's own: no account has an empty password, and
+                    // each one sent counts toward the server's login limit.
+                    (Some(_), Some(p)) if p.is_empty() => self.dialog.set_text8(NO_PASSWORD),
                     (Some(n), Some(p)) => {
                         eprintln!("[station] login pressed for {n}");
                         self.dialog.confirm = true;
@@ -451,11 +488,18 @@ impl Renderer {
                     return;
                 }
                 let [name, pw, pw2, first, middle, last] = std::array::from_fn(|k| f[k].clone().unwrap());
+                // a greyed field (`UNUSED_CREATE`) is not checked: it goes out empty
+                let greyed = |r: &Self, n: &str| r.page().is_some_and(|p| p.greyed(n));
+                let (check_first, check_last) = (!greyed(self, "FirstName"), !greyed(self, "LastName"));
                 let mut ok = self.check_name(&name, "StationNameLabel");
                 ok &= self.check_name(&pw, "Password1Label");
                 ok &= self.check_name(&pw2, "Password2Label");
-                ok &= self.check_name(&first, "FirstNameLabel");
-                ok &= self.check_name(&last, "LastNameLabel");
+                if check_first {
+                    ok &= self.check_name(&first, "FirstNameLabel");
+                }
+                if check_last {
+                    ok &= self.check_name(&last, "LastNameLabel");
+                }
                 let valid = |s: &str| s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
                 if !valid(&name) {
                     self.open(1294, None);
@@ -487,12 +531,24 @@ impl Renderer {
                 }
                 let [country, postal, day, month, year, gender] = std::array::from_fn(|k| f[k].clone().unwrap());
                 let email = f[6].clone();
-                let mut ok = self.check_name(&country, "CountryLabel");
-                ok &= self.check_name(&postal, "PostalCodeLabel");
-                ok &= self.check_name(&day, "BirthDayLabel");
-                ok &= self.check_name(&month, "BirthMonthLabel");
-                ok &= self.check_name(&year, "BirthYearLabel");
-                ok &= self.check_name(&gender, "GenderLabel");
+                // a greyed field (`UNUSED_CREATE2`) is not checked: it goes out empty
+                let checked: [bool; 6] = std::array::from_fn(|k| !self.page().is_some_and(|p| p.greyed(UNUSED_CREATE2[k])));
+                let mut ok = true;
+                let labelled = [(&country, "CountryLabel"), (&postal, "PostalCodeLabel"), (&month, "BirthMonthLabel"), (&day, "BirthDayLabel"), (&year, "BirthYearLabel"), (&gender, "GenderLabel")];
+                for (k, (v, label)) in labelled.into_iter().enumerate() {
+                    if checked[k] {
+                        ok &= self.check_name(v, label);
+                    }
+                }
+                // the client's own: the e-mail is the account's, and needed
+                // (the server keeps it as the account's address and mails it
+                // the link that verifies it)
+                if email.as_deref().is_none_or(|e| e.trim().is_empty()) {
+                    // titled "E-mail Address"
+                    self.open(1253, None);
+                    self.dialog.set_text(&wide(EMAIL_NEEDED));
+                    return;
+                }
                 if self.email_refused(email.as_deref().unwrap_or("")) {
                     return;
                 }
@@ -923,7 +979,7 @@ impl Renderer {
 
     fn on_reply(&mut self, r: Reply, now: i64) {
         match r {
-            Reply::Login { result, uid, accstat, subtime, gamefeatures, .. } => self.on_validate_login(result, uid, accstat, subtime, gamefeatures),
+            Reply::Login { result, s12, uid, accstat, subtime, gamefeatures, .. } => self.on_validate_login(result, &s12, uid, accstat, subtime, gamefeatures),
             Reply::Created { success, text, .. } => {
                 if !self.dialog.is_open() {
                     return;
@@ -1137,9 +1193,10 @@ impl Renderer {
         }
     }
 
-    /// `OnValidateLogin`: the login's answer.
-    fn on_validate_login(&mut self, result: i32, uid: i32, accstat: i32, subtime: i32, gamefeatures: i32) {
-        eprintln!("[station] login reply: result {result}, account {uid}, status {accstat}, features {gamefeatures:#x}");
+    /// `OnValidateLogin`: the login's answer. A refusal says the server's
+    /// reason when it sends one (`why`, the client's own: the game shows word
+    /// 1394 whatever the text).
+    fn on_validate_login(&mut self, result: i32, why: &str, uid: i32, accstat: i32, subtime: i32, gamefeatures: i32) {
         let status = self.xe64;
         let mut expansion = false;
         self.login_status = -1;
@@ -1152,7 +1209,11 @@ impl Renderer {
         }
         self.dialog.confirm = false;
         if result != 0 {
-            self.say(1394);
+            if why.is_empty() {
+                self.say(1394);
+            } else {
+                self.dialog.set_text8(why);
+            }
             return;
         }
         self.features = gamefeatures;
@@ -1476,7 +1537,12 @@ impl Renderer {
                     self.editor.password = password;
                     self.editor.set_max_length(max_len);
                     self.editor.title = wide(&title);
-                    self.editor.set_text(&wide(&text));
+                    // A password box opens empty (the client's own; the game
+                    // opens it on what it holds): under its stars a saved
+                    // password could not be seen, and typing added to it, so
+                    // the two went out as one (work #3585). `edit_done` keeps
+                    // the old one when nothing is typed.
+                    self.editor.set_text(&if password { Vec::new() } else { wide(&text) });
                     self.focus = Focus::Editor;
                     self.editor.focus(now);
                     self.editor_visible = true;
@@ -1511,11 +1577,38 @@ impl Renderer {
             return;
         }
         let text: String = self.editor.text.iter().map(|&c| if c < 256 { c as u8 as char } else { '?' }).collect();
+        let done = done && !(self.editor.password && text.is_empty());
+        let before = self.text_of("StationName");
         if let Some(p) = self.pages.last_mut() {
             p.message(if done { 259 } else { 260 }, Some(&text));
         }
+        if self.page_name().to_ascii_lowercase().contains("login") {
+            if done && self.editor.password {
+                self.password_typed = true;
+            } else if !self.password_typed {
+                self.name_changed(before);
+            }
+        }
         self.editor_visible = false;
         self.focus = Focus::Renderer;
+    }
+
+    /// The login page's name changed from `before` with no password typed:
+    /// the password in the box came with the saved name and is no other
+    /// account's, so it goes (the client's own: the game sends it with the new
+    /// name, a wrong password each try). The saved name typed again has its
+    /// password back. Names are compared as the server does, in any case.
+    fn name_changed(&mut self, before: Option<String>) {
+        let now = self.text_of("StationName");
+        let (Some(before), Some(now)) = (before, now) else { return };
+        let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+        if same(&before, &now) {
+            return;
+        }
+        let password = if self.save_account && same(&now, &self.login) { self.password.clone() } else { String::new() };
+        if let Some(p) = self.page_mut() {
+            p.set_text("StationPassword", &password);
+        }
     }
 }
 
@@ -1785,6 +1878,76 @@ mod tests {
     /// STATION's frames on (the "Saving" box meanwhile); the next run's login
     /// page is filled and its Log In selected. The control: unticked, the
     /// login keeps nothing and the next page is empty.
+    /// A saved password is typed over, not added to; a box finished with
+    /// nothing typed keeps it; the name's box still opens on the name.
+    #[test]
+    fn a_password_box_opens_empty() {
+        let Some(d) = disc() else { return };
+        let mut t = T::new(&d, ("bob", "oldpass1", true));
+        let edit = |t: &mut T, field: &str, typed: &str| {
+            t.r.pages.last_mut().unwrap().select(field);
+            t.key(134);
+            assert_eq!(t.r.focus, Focus::Editor, "{field} opens the editor");
+            for c in typed.chars() {
+                let now = t.now;
+                let _ = t.r.editor.key(&t.vui, &mut NullRaster, c as i32, now, &mut t.cues);
+            }
+            t.r.edit_done(true);
+            t.text(field).unwrap()
+        };
+        assert_eq!(edit(&mut t, "StationPassword", ""), "oldpass1", "nothing typed");
+        assert_eq!(edit(&mut t, "StationPassword", "newpass2"), "newpass2");
+        assert_eq!(edit(&mut t, "StationName", "2"), "bob2", "the control");
+    }
+
+    /// Another account's name takes the saved password out of the box, and Log
+    /// In then sends nothing until one is typed; the saved name typed again
+    /// brings it back. The controls: a name finished unchanged (or in another
+    /// case) keeps it, and a password typed before the name stays.
+    #[test]
+    fn another_name_does_not_keep_the_saved_password() {
+        let Some(d) = disc() else { return };
+        let mut t = T::new(&d, ("bob", "oldpass1", true));
+        t.type_in("StationName", "BOB");
+        assert_eq!(t.text("StationPassword").as_deref(), Some("oldpass1"), "the same name");
+        t.type_in("StationName", "bob2");
+        assert_eq!(t.text("StationPassword").as_deref(), Some(""), "another name");
+        let mut from = t.f.sent().len();
+        t.r.pages.last_mut().unwrap().select("LogInButton");
+        t.key(134);
+        assert_eq!(t.dialog(), NO_PASSWORD);
+        assert!(t.sent(&mut from).is_empty(), "an empty password is not sent");
+
+        let mut t = T::new(&d, ("bob", "oldpass1", true));
+        t.type_in("StationName", "bob2");
+        t.type_in("StationName", "bob");
+        assert_eq!(t.text("StationPassword").as_deref(), Some("oldpass1"), "the saved name again");
+        t.type_in("StationPassword", "newpass2");
+        t.type_in("StationName", "bob2");
+        assert_eq!(t.text("StationPassword").as_deref(), Some("newpass2"), "typed before the name");
+        let mut from = t.f.sent().len();
+        t.r.pages.last_mut().unwrap().select("LogInButton");
+        t.key(134);
+        assert!(!t.sent(&mut from).is_empty(), "a typed password is sent");
+    }
+
+    /// A refusal shows the server's reason; one with none, the game's word.
+    #[test]
+    fn a_refused_login_says_why() {
+        let Some(d) = disc() else { return };
+        for (why, shown) in [("The name or password was not accepted.", None), ("", Some(1394))] {
+            let mut t = T::new(&d, ("bob", "oldpass1", true));
+            t.r.pages.last_mut().unwrap().select("LogInButton");
+            t.key(134);
+            let mut reply = login_reply(1, 0, 0, 0);
+            // the reply's text, after its length, type, a word and the result
+            reply[16..16 + why.len()].copy_from_slice(why.as_bytes());
+            t.f.say(Got::Data(reply));
+            t.frames(1);
+            assert_eq!(t.dialog(), shown.map_or_else(|| why.to_string(), |w| t.word(w)));
+        }
+    }
+
     #[test]
     fn save_account_keeps_the_login_for_the_next_run() {
         let Some(d) = disc() else { return };
@@ -1822,13 +1985,106 @@ mod tests {
         crate::settings::testing::reset(false);
     }
 
-    /// Create User Name: IDCreate.xml with its dialog, the form's checks,
-    /// IDCreat2.xml with the disc's region's country, and the request as
-    /// `CreateAccount` makes it; the success logs the new account in. The
-    /// controls: passwords that differ and a US postal code that is not five
-    /// digits send nothing.
+    /// go-eqoa-server's Create User Name pages as it serves them with e-mail
+    /// on (tcp/stationpages.go), shortened: the fields no player fills in
+    /// kept as hidden texts (no cell) holding values that pass.
+    const SERVED_IDCREATE: &str = r#"<PS2GUIPage gridWidth="3" gridHeight="4">
+	<Text name="FirstName" val="x"><Position x="0" y="0"/></Text>
+	<Text name="MiddleName" val="x"><Position x="0" y="0"/></Text>
+	<Text name="LastName" val="x"><Position x="0" y="0"/></Text>
+	<Text name="StationNameLabel" val="User Name"><Position x="30" y="103"/></Text>
+	<Text name="StationName" val=""><ButtonPos x="0" y="0"/><Position x="230" y="100"/><Size width="162" height="25"/></Text>
+	<Text name="Password1Label" val="Password"><Position x="30" y="141"/></Text>
+	<Text name="StationPassword" val=""><ButtonPos x="0" y="1"/><Position x="230" y="138"/><Size width="162" height="25"/><Password mode="true"/></Text>
+	<Text name="Password2Label" val="Re-enter Password"><Position x="30" y="178"/></Text>
+	<Text name="StationPassword2" val=""><ButtonPos x="0" y="2"/><Position x="230" y="175"/><Size width="162" height="25"/><Password mode="true"/></Text>
+	<Button val="Continue" alignment="center" action="ContinueAcctCreate"><ButtonPos x="0" y="3"/><Position x="140" y="220"/><Size width="162" height="28"/></Button>
+	<Text val="Choose a user name and a password."><Position x="450" y="118"/><Size width="187" height="250"/><Wrap mode="true"/></Text>
+	<Selector><Image imageType="BluePointerR"/></Selector>
+</PS2GUIPage>
+"#;
+    const SERVED_IDCREAT2: &str = r#"<PS2GUIPage gridWidth="3" gridHeight="2">
+	<Text name="Country" val="US - USA"><Position x="0" y="0"/></Text>
+	<Text name="PostalCode" val="00000"><Position x="0" y="0"/></Text>
+	<Text name="BirthMonth" val="Jan"><Position x="0" y="0"/></Text>
+	<Text name="BirthDay" val="1"><Position x="0" y="0"/></Text>
+	<Text name="BirthYear" val="1977"><Position x="0" y="0"/></Text>
+	<Text name="Gender" val="x"><Position x="0" y="0"/></Text>
+	<Text name="EmailAddressLabel" val="E-mail Address"><Position x="30" y="103"/></Text>
+	<Text name="EmailAddress" val=""><ButtonPos x="0" y="0"/><Position x="230" y="100"/><Size width="162" height="25"/></Text>
+	<Button val="Create Account" alignment="center" action="SubmitAcctCreate"><ButtonPos x="0" y="1"/><Position x="140" y="220"/><Size width="162" height="28"/></Button>
+	<Text val="Required."><Position x="450" y="118"/><Size width="187" height="250"/><Wrap mode="true"/></Text>
+	<Selector><Image imageType="BluePointerR"/></Selector>
+</PS2GUIPage>
+"#;
+
+    /// The control for the greying: a server's own Create User Name pages
+    /// (a user name, the passwords, then an e-mail) are as the server sent
+    /// them, nothing greyed and their help kept, and the request carries its
+    /// hidden fields' values, as before.
     #[test]
-    fn a_new_account_from_the_pages() {
+    fn a_servers_own_create_pages_are_left_as_sent() {
+        let Some(mut d) = disc() else { return };
+        crate::settings::testing::reset(false);
+        d.pak = pak_with(&d.pak, "data/ui/IDCreate.xml", SERVED_IDCREATE.as_bytes());
+        d.pak = pak_with(&d.pak, "data/ui/IDCreat2.xml", SERVED_IDCREAT2.as_bytes());
+        let mut t = T::new(&d, ("", "", false));
+        let mut at = 0;
+        t.down(4);
+        t.key(134);
+        assert_eq!(t.page(), "data/ui/IDCreate.xml");
+        t.key(134);
+        t.frames(3);
+        let p = t.r.page().unwrap();
+        assert!(UNUSED_CREATE.iter().all(|n| !p.greyed(n) && p.text(n) == Some("x")), "nothing greyed");
+        assert!(p.objs.iter().any(|o| o.text.as_deref() == Some("Choose a user name and a password.")), "the server's help");
+        t.type_in("StationName", "newbie");
+        t.type_in("StationPassword", "newpass1");
+        t.type_in("StationPassword2", "newpass1");
+        t.down(1);
+        assert_eq!(selected(&t), "ContinueAcctCreate");
+        t.key(134);
+        assert_eq!(t.page(), "data/ui/IDCreat2.xml");
+        let p = t.r.page().unwrap();
+        assert!(UNUSED_CREATE2.iter().all(|n| !p.greyed(n)), "nothing greyed");
+        assert!(p.objs.iter().any(|o| o.text.as_deref() == Some("Required.")), "the server's help");
+        t.type_in("EmailAddress", "newbie@example.com");
+        t.down(1);
+        t.key(134);
+        let a = net::auth::Account {
+            name: "newbie".into(),
+            password: "newpass1".into(),
+            first: "x".into(),
+            middle: "x".into(),
+            last: "x".into(),
+            country: "US - USA".into(),
+            postal: "00000".into(),
+            day: "1".into(),
+            month: "Jan".into(),
+            year: "1977".into(),
+            gender: "x".into(),
+            email: "newbie@example.com".into(),
+        };
+        assert_eq!(t.sent(&mut at), net::auth::create_account(&a));
+        crate::settings::testing::reset(false);
+    }
+
+    /// The selected object's action (a button's), or its name.
+    fn selected(t: &T) -> String {
+        let p = t.r.page().unwrap();
+        let o = &p.objs[p.grid.selected().unwrap()];
+        o.action.clone().unwrap_or_else(|| o.name.clone())
+    }
+
+    /// Create User Name on the disc's own pages (the server's patch not had):
+    /// IDCreate.xml with its dialog, every field but the user name and the
+    /// passwords greyed (out of the pad's reach, empty, unchecked) and the
+    /// help saying so; IDCreat2.xml likewise with the e-mail alone; the
+    /// request as `CreateAccount` makes it, the greyed fields empty and the
+    /// e-mail in it; the success logs the new account in. The controls:
+    /// passwords that differ and a missing e-mail send nothing.
+    #[test]
+    fn a_new_account_from_the_discs_pages_asks_a_name_a_password_and_an_email() {
         let Some(d) = disc() else { return };
         crate::settings::testing::reset(false);
         let mut t = T::new(&d, ("", "", false));
@@ -1840,12 +2096,25 @@ mod tests {
         t.key(134);
         t.frames(3);
         assert!(!t.r.dialog.is_open());
+        {
+            let p = t.r.page().unwrap();
+            for n in UNUSED_CREATE {
+                assert!(p.greyed(n), "{n} greyed");
+                assert_eq!(p.text(n), Some(""), "{n} empty");
+            }
+            for n in ["StationName", "StationPassword", "StationPassword2"] {
+                assert!(!p.greyed(n), "the control: {n} kept");
+            }
+            assert_eq!(p.objs[p.find("FirstNameLabel").unwrap()].text_color[..3], [0.5; 3], "its label grey");
+            assert!(p.objs.iter().any(|o| o.text.as_deref() == Some(CREATE_HELP)), "the help says so");
+        }
+        assert_eq!(selected(&t), "StationName");
+        t.down(3);
+        assert_eq!(selected(&t), "ContinueAcctCreate", "the pad: the user name, the passwords, Continue");
         t.type_in("StationName", "newbie");
         t.type_in("StationPassword", "newpass1");
         t.type_in("StationPassword2", "secret13");
-        t.type_in("FirstName", "Van");
-        t.type_in("LastName", "Lane");
-        t.r.pages.last_mut().unwrap().select("LastName");
+        t.r.pages.last_mut().unwrap().select("StationPassword2");
         t.down(1);
         t.key(134);
         assert_eq!(t.dialog(), t.word(1314), "the control: the passwords differ");
@@ -1853,38 +2122,33 @@ mod tests {
         t.key(134);
         t.frames(3);
         t.type_in("StationPassword2", "newpass1");
-        t.r.pages.last_mut().unwrap().select("LastName");
+        t.r.pages.last_mut().unwrap().select("StationPassword2");
         t.down(1);
         t.key(134);
-        assert_eq!(t.page(), "data/ui/IDCreat2.xml");
-        assert_eq!(t.text("Country").as_deref(), Some("US - USA"), "the disc's region");
-        t.type_in("PostalCode", "1234");
-        t.r.pages.last_mut().unwrap().select("EmailAddress");
+        assert_eq!(t.page(), "data/ui/IDCreat2.xml", "on without a first or a last name");
+        {
+            let p = t.r.page().unwrap();
+            for n in UNUSED_CREATE2 {
+                assert!(p.greyed(n), "{n} greyed");
+                assert_eq!(p.text(n), Some(""), "{n} empty");
+            }
+            assert!(!p.greyed("EmailAddress"));
+            assert!(p.objs.iter().any(|o| o.text.as_deref() == Some(CREATE2_HELP)), "the help says so");
+        }
+        assert_eq!(selected(&t), "EmailAddress");
         t.down(1);
+        assert_eq!(selected(&t), "SubmitAcctCreate");
         t.key(134);
-        assert_eq!(t.dialog(), t.word(1354), "the control: not a zip code");
+        assert_eq!(t.dialog(), EMAIL_NEEDED, "the control: no e-mail");
         assert_eq!(t.sent(&mut at), Vec::<u8>::new());
         t.key(134);
         t.frames(3);
-        t.type_in("PostalCode", "12345");
+        t.type_in("EmailAddress", "newbie@example.com");
         t.r.pages.last_mut().unwrap().select("EmailAddress");
         t.down(1);
         t.key(134);
-        let a = net::auth::Account {
-            name: "newbie".into(),
-            password: "newpass1".into(),
-            first: "Van".into(),
-            middle: String::new(),
-            last: "Lane".into(),
-            country: "US - USA".into(),
-            postal: "12345".into(),
-            day: "1".into(),
-            month: "Jan".into(),
-            year: "1977".into(),
-            gender: "Male".into(),
-            email: String::new(),
-        };
-        assert_eq!(t.sent(&mut at), net::auth::create_account(&a));
+        let a = net::auth::Account { name: "newbie".into(), password: "newpass1".into(), email: "newbie@example.com".into(), ..Default::default() };
+        assert_eq!(t.sent(&mut at), net::auth::create_account(&a), "a name, a password and an e-mail; nothing else");
         assert_eq!(t.dialog(), t.word(758));
         // created: the new account logs in
         t.says(framed(41, 276, |b| b[12..16].copy_from_slice(&1u32.to_be_bytes())));
@@ -2013,7 +2277,7 @@ mod tests {
     fn forgot_password_opens_our_page_on_our_server() {
         let Some(d) = disc() else { return };
         crate::settings::testing::reset(false);
-        for server in ["eqoaclassic.com", "104.238.144.159"] {
+        for server in ["eqoaclassic.com", "217.77.4.245", "209.145.51.219", "104.238.144.159"] {
             crate::openurl::testing::take();
             let mut t = T::at(&d, ("", "", false), server);
             t.down(5);

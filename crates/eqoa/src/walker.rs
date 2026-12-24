@@ -158,6 +158,13 @@ pub struct Walker {
     in_jump: bool,
     /// Feet on Slopes' fit of the character's legs (`feet`).
     plant: crate::feet::Plant,
+    /// Whether the character treads the ground as it was last posed (on a
+    /// floor, out of liquid, alive, not in a jump or flying): Footprints'
+    /// (`footprints`).
+    pub treads: bool,
+    /// Freecam's camera while the mode is on (`freecam`): the view
+    /// drawn is its, the game's camera going on under it.
+    pub freecam: Option<crate::freecam::Cam>,
 }
 
 /// A jump's start speed upward (units a second): with the walk's own integrator,
@@ -510,7 +517,7 @@ impl Walker {
         cam.set_orbit_distance(dist);
         cam.set_orbit_angle_behind();
         let eye = cam.process(&mut scene);
-        Walker { cam, scene, eye, sprite: None, anims: AnimScene::default(), rand: Rand(1), shake: 0, reach: Default::default(), kept: None, rewound: false, given: None, scale: F::ONE, flying: false, noclip: false, fly_tilt: None, frame_s: 0.0, jump_asked: None, jump_arc: JumpArc::HUMAN, in_jump: false, plant: Default::default() }
+        Walker { cam, scene, eye, sprite: None, anims: AnimScene::default(), rand: Rand(1), shake: 0, reach: Default::default(), kept: None, rewound: false, given: None, scale: F::ONE, flying: false, noclip: false, fly_tilt: None, frame_s: 0.0, jump_asked: None, jump_arc: JumpArc::HUMAN, in_jump: false, plant: Default::default(), treads: false, freecam: None }
     }
 
     /// `Respawn`'s placing: the character stood at `pos` (on the ground
@@ -638,6 +645,7 @@ impl Walker {
         // foot as drawn; on a floor, out of liquid, not in a jump or flying
         let p = &self.cam.walk.phys;
         let can = !self.flying && !self.in_jump && !cs.dead && !sea && p.flags & ON_FLOOR != 0 && p.flags & flags::LIQUID == 0;
+        self.treads = can;
         self.plant.plant(cs, &model, can, self.anims.time, &mut crate::feet::world_ground(&mut self.scene));
         cs.h.set_blend_matrices();
         (model.to_cols(), cs.h.blend.iter().map(|m| m.to_cols()).collect())
@@ -735,8 +743,60 @@ impl Walker {
         } else {
             self.cam.effect.sample = next;
         }
+        self.freecam_frame(dt_s);
         self.keep_left();
         changed
+    }
+
+    /// Freecam (`freecam`): its camera begun as the mode comes on,
+    /// where the game's view is; stepped a frame `dt` seconds long on what
+    /// the viewer asked of it (`App::sticks`); and the view drawn made its,
+    /// but under the start menu's framing (camera style 1), which shows the
+    /// character as ever. Gone as the mode goes, the game's view drawn
+    /// again. A camera that cannot stay (the body moved out of its reach)
+    /// turns the mode off.
+    fn freecam_frame(&mut self, dt: f32) {
+        if !crate::freecam::on() {
+            self.freecam = None;
+            return;
+        }
+        let head = self.head();
+        let game = self.eye;
+        let actor = self.cam.walk.parm64;
+        let scene = &mut self.scene;
+        let c = self.freecam.get_or_insert_with(|| crate::freecam::Cam::start(&game, head, scene, actor));
+        c.under = game;
+        if !c.step(scene, head, actor, dt) {
+            self.freecam = None;
+            crate::freecam::set(false);
+            return;
+        }
+        if self.cam.camera_mode != 1 {
+            self.eye = c.eye();
+        }
+    }
+
+    /// Whether Freecam's view is the one drawn (`freecam`): its
+    /// camera up, and no start menu framing the character (camera style 1).
+    pub fn freecam_drawn(&self) -> bool {
+        self.freecam.is_some() && self.cam.camera_mode != 1
+    }
+
+    /// The character's head, where Freecam's reach is measured from and the
+    /// follow camera looks from (`render::Renderer::set_camera_focus`):
+    /// the walk's place as drawn, the camera's target height over it.
+    pub(crate) fn head(&self) -> Vec3 {
+        let p = &self.cam.walk.phys;
+        Vec3::new(p.position.x.0, (p.position.y + self.cam.target_height + p.height_offset).0, p.position.z.0)
+    }
+
+    /// Freecam ended here (a death): the game's view drawn again at
+    /// once, the mode off.
+    pub fn end_freecam(&mut self) {
+        if let Some(c) = self.freecam.take() {
+            self.eye = c.under;
+        }
+        crate::freecam::set(false);
     }
 
     /// The walk put back where the last console frame left it (`Kept`),

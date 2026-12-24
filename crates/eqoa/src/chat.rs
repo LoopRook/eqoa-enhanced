@@ -36,8 +36,9 @@
 //! chat_tabs`); a tab is there while a kind goes to it, each its own ring of
 //! lines (`Tabs`), named by `/tabname` or after its first kind. With a tab the
 //! box's open view shows the tabs' names over it, the one shown lit and one
-//! with lines unread green; a click shows another (`click_tab`), as `/tab`
-//! does. With every kind Main's, as by default, nothing is drawn or kept apart:
+//! with lines unread green, and a red dot on one with someone's tell unread
+//! (the client's own: a tell was hard to see come in); a click shows another
+//! (`click_tab`), as `/tab` does, and puts its dot out. With every kind Main's, as by default, nothing is drawn or kept apart:
 //! the game's box.
 
 use std::cell::RefCell;
@@ -88,6 +89,7 @@ impl Channel {
 /// existing history, including tabs which are currently hidden.
 #[derive(Clone, Debug)]
 struct Message {
+    channel: Kind,
     text: Vec<u16>,
     color: [f32; 4],
     time: u32,
@@ -99,6 +101,8 @@ struct Message {
 
 #[derive(Clone, Debug, Default)]
 pub struct ChatLine {
+    // Kept separately from the UTF-16 text and from the age flag (kind).
+    channel: Option<Kind>,
     pub text: Vec<u16>,
     pub color: [f32; 4],
     /// 1 while it is fresh (`Age` clears it after 20 s).
@@ -186,7 +190,7 @@ impl ChatText {
 
     pub fn reset(&mut self) {
         self.messages.clear();
-        self.lines = (0..LINES).map(|_| ChatLine { text: Vec::new(), color: [1.0; 4], kind: 0, time: 0, seq: 0, links: Vec::new(), name: None }).collect();
+        self.lines = (0..LINES).map(|_| ChatLine { text: Vec::new(), color: [1.0; 4], kind: 0, time: 0, seq: 0, links: Vec::new(), name: None, channel: None }).collect();
         self.head = 0;
         self.tail = 0;
     }
@@ -227,7 +231,7 @@ impl ChatText {
     /// `AddText`: wraps at the width, at most 63 characters a line, at the
     /// last space when there is one; a continuation line starts with a
     /// space. `width` measures a run of text in the font. (The game's lines
-    /// all come through `add_text_named`, links or none.)
+    /// all come through `add_channel`, links or none.)
     #[cfg(test)]
     pub fn add_text(&mut self, s: &[u16], c: [f32; 4], now: u32, width: impl Fn(&[u16]) -> i32) {
         self.add_text_linked(s, c, now, width, &[]);
@@ -245,9 +249,14 @@ impl ChatText {
     /// `add_text_linked` for a line with its speaker's name (`speaker`, the
     /// client's): its place in `s` (UTF-16 units), kept on the line's first row
     /// (`ChatLine::name`) where the row holds it whole.
+    #[cfg(test)]
     pub fn add_text_named(&mut self, s: &[u16], c: [f32; 4], now: u32, width: impl Fn(&[u16]) -> i32, links: &[net::itemlink::ChatLink], name: Option<(u16, u16)>) {
-        self.wrap(s, c, now, width, links, name);
-        self.remember(Message { text: s.to_vec(), color: c, time: now, links: links.to_vec(), name, end_seq: self.seq });
+        self.add_channel(s, c, now, width, links, name, kind_of(&String::from_utf16_lossy(s), c));
+    }
+
+    fn add_channel(&mut self, s: &[u16], c: [f32; 4], now: u32, width: impl Fn(&[u16]) -> i32, links: &[net::itemlink::ChatLink], name: Option<(u16, u16)>, channel: Kind) {
+        self.wrap(s, c, now, width, links, name, channel);
+        self.remember(Message { text: s.to_vec(), color: c, time: now, links: links.to_vec(), name, channel, end_seq: self.seq });
     }
 
     fn remember(&mut self, message: Message) {
@@ -263,13 +272,13 @@ impl ChatText {
         self.reset();
         self.width = width - 30;
         for mut m in messages {
-            self.wrap(&m.text, m.color, m.time, measure, &m.links, m.name);
+            self.wrap(&m.text, m.color, m.time, measure, &m.links, m.name, m.channel);
             m.end_seq = self.seq;
             self.remember(m);
         }
     }
 
-    fn wrap(&mut self, s: &[u16], c: [f32; 4], now: u32, width: impl Fn(&[u16]) -> i32, links: &[net::itemlink::ChatLink], name: Option<(u16, u16)>) {
+    fn wrap(&mut self, s: &[u16], c: [f32; 4], now: u32, width: impl Fn(&[u16]) -> i32, links: &[net::itemlink::ChatLink], name: Option<(u16, u16)>, channel: Kind) {
         self.src.clear();
         self.name = name;
         self.spans = links
@@ -288,7 +297,7 @@ impl ChatText {
                 }
                 if at(s, pos) == b'\n' as u16 && at(s, pos + 1) != 0 {
                     pos += 1;
-                    self.add_line(c, now);
+                    self.add_line(c, now, channel);
                     space = 0;
                     w = 0;
                     n = 1;
@@ -314,24 +323,25 @@ impl ChatText {
                 self.src.truncate(space);
                 pos -= n - space - 1;
             }
-            self.add_line(c, now);
+            self.add_line(c, now, channel);
             space = 0;
             n = 1;
             self.lines[self.tail].text = vec![b' ' as u16];
             self.src = vec![usize::MAX];
             w = 0;
         }
-        self.add_line(c, now);
+        self.add_line(c, now, channel);
         self.spans.clear();
         self.name = None;
     }
 
     /// `AddLine`: the line at the tail is finished; the ring moves on.
-    fn add_line(&mut self, c: [f32; 4], now: u32) {
+    fn add_line(&mut self, c: [f32; 4], now: u32, channel: Kind) {
         let links = self.row_links();
         // the speaker's name, on the line's first row, whole there
         let name = self.name.take().filter(|&(a, n)| n > 0 && a as usize + n as usize <= self.lines[self.tail].text.len());
         let l = &mut self.lines[self.tail];
+        l.channel = Some(channel);
         l.name = name;
         l.color = c;
         l.kind = 1;
@@ -526,7 +536,7 @@ pub const TABS: usize = 3;
 /// A tab's name's most characters.
 pub const TAB_NAME_MOST: usize = 8;
 /// How many kinds of line there are (`Kind`).
-pub const KINDS: usize = 10;
+pub const KINDS: usize = 11;
 
 /// What a line in the chat box is, for the tabs (ticket 1951).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -535,7 +545,7 @@ pub enum Kind {
     Say,
     /// tells and whispers, to the player and from it
     Tells,
-    /// the group's chat and the raid's
+    /// the group's chat
     Group,
     Guild,
     Shouts,
@@ -547,10 +557,23 @@ pub enum Kind {
     Experience,
     /// the rest: the server's notices, the client's own lines
     System,
+    Raid,
 }
 
 impl Kind {
-    pub const ALL: [Kind; KINDS] = [Kind::Say, Kind::Tells, Kind::Group, Kind::Guild, Kind::Shouts, Kind::Combat, Kind::Loot, Kind::Rolls, Kind::Experience, Kind::System];
+    // One glyph in the row margin, even for a wrapped or linked line.
+    fn marker(self) -> u16 {
+        match self {
+            Self::Say => b'S', Self::Tells => b'T', Self::Group => b'G',
+            Self::Guild => b'U', Self::Shouts => b'!', Self::Combat => b'C',
+            Self::Loot => b'L', Self::Rolls => b'#', Self::Experience => b'X',
+            Self::System => b'*', Self::Raid => b'R',
+        }.into()
+    }
+    pub const ALL: [Kind; KINDS] = [
+        Kind::Say, Kind::Tells, Kind::Group, Kind::Guild, Kind::Shouts, Kind::Combat,
+        Kind::Loot, Kind::Rolls, Kind::Experience, Kind::System, Kind::Raid,
+    ];
 
     /// Its name in client.opt (`chat_tab.<key>`).
     pub fn key(self) -> &'static str {
@@ -565,6 +588,7 @@ impl Kind {
             Kind::Rolls => "rolls",
             Kind::Experience => "experience",
             Kind::System => "system",
+            Kind::Raid => "raid",
         }
     }
 
@@ -581,6 +605,7 @@ impl Kind {
             Kind::Rolls => "Rolls",
             Kind::Experience => "Experience",
             Kind::System => "System",
+            Kind::Raid => "Raid",
         }
     }
 
@@ -613,15 +638,22 @@ fn rgb(c: [f32; 4]) -> [u8; 3] {
 /// and colours them (go-eqoa-server's and the reference server's: a tell in (255, 127,
 /// 255), the group's in (.5, .5, 1), the guild's in (.25, 1, .8), a shout
 /// "<name> shouts: ", a roll "<name> rolls N (a to b)." in gold or orange; a
-/// say "<name>: "), the rest by their words.
+/// say "<name>: "). A raid line starts with its speaker and " tells the raid: ".
 pub fn kind_of(text: &str, color: [f32; 4]) -> Kind {
-    let c = rgb(color);
     let low = text.to_lowercase();
+    if low.split_once(RAID_SPEECH).is_some_and(|(name, _)| {
+        // The server can mask a speaker's name through its profanity filter.
+        let name = plain_name(name);
+        !name.is_empty() && !name.contains(|ch: char| ch == ':' || ch.is_whitespace())
+    }) {
+        return Kind::Raid;
+    }
+    let c = rgb(color);
     let has = |words: &[&str]| words.iter().any(|w| low.contains(w));
     if c == [255, 127, 255] || has(&[" tells you, '", " whispers, '"]) || low.starts_with("you told ") || low.starts_with("you whisper to ") {
         return Kind::Tells;
     }
-    if c == [128, 128, 255] || has(&[" tells the group", " tells the raid"]) {
+    if c == [128, 128, 255] || has(&[" tells the group"]) {
         return Kind::Group;
     }
     if c == [64, 255, 204] || has(&[" tells the guild"]) {
@@ -661,6 +693,16 @@ pub fn kind_of(text: &str, color: [f32; 4]) -> Kind {
     Kind::System
 }
 
+/// Whether a Tells line (`Kind::Tells`) is someone's tell or whisper to the
+/// player, what lights its tab's red dot: not the player's own as the server
+/// echoes it ("You told Ann, '...'", "You whisper to Ann, '...'") nor its
+/// automatic answer to one ("Automated reply: Ann has flagged themselves
+/// AFK."), go-eqoa-server's `handlers/chat.go` and `afk.go`.
+fn tell_to_player(text: &str) -> bool {
+    let low = text.trim_start().to_lowercase();
+    !["you told ", "you whisper to ", "automated reply: "].iter().any(|own| low.starts_with(own))
+}
+
 /// The tags a drawn name may carry before it (go-eqoa-server's
 /// `entity.nameTags`, and a raid line's leader's and helper's marks): a tell
 /// goes to the name without them (`entity.PlainName`).
@@ -671,7 +713,8 @@ const NAME_TAGS: [&str; 8] = ["[GM]", "[Test]", "[OG]", "[HC]", "[Banner]", "[AF
 /// the raid's, the guild's, a shout, and a say's or the guild handler's
 /// "Name: " (`SAID`, which is held to more, as the server's own notices are
 /// worded so too).
-const SPEECH: [&str; 8] = [" tells you, '", " whispers, '", " tells the group: ", " tells the raid: ", " tells the guild: ", " shouts: ", " says, '", " says out of character, '"];
+const RAID_SPEECH: &str = " tells the raid: ";
+const SPEECH: [&str; 8] = [" tells you, '", " whispers, '", " tells the group: ", RAID_SPEECH, " tells the guild: ", " shouts: ", " says, '", " says out of character, '"];
 const SAID: &str = ": ";
 
 /// Words a server's notice starts with as a say starts with its speaker's name
@@ -762,11 +805,15 @@ pub fn speaker(text: &str, color: [f32; 4]) -> Option<(u16, u16)> {
 }
 
 /// The tabs: the rings of the tabs not shown (the one shown is `WndChat::text`),
-/// which is shown, which have lines unread, where the last frame drew each name.
+/// which is shown, which have lines unread, which have a tell unread (`told`),
+/// where the last frame drew each name.
 struct Tabs {
     parked: Vec<Option<ChatText>>,
     active: usize,
     unread: [bool; TABS + 1],
+    /// someone's tell or whisper to the player came in while the tab was not
+    /// shown (`tell_to_player`): its red dot, until the tab is shown
+    told: [bool; TABS + 1],
     hits: Vec<([i32; 4], usize)>,
     /// each kind's tab (0 Main) and the tabs' names, as the settings have them
     routes: [u8; KINDS],
@@ -775,7 +822,7 @@ struct Tabs {
 
 impl Default for Tabs {
     fn default() -> Self {
-        Tabs { parked: (0..=TABS).map(|_| None).collect(), active: 0, unread: [false; TABS + 1], hits: Vec::new(), routes: [0; KINDS], names: [['\0'; TAB_NAME_MOST]; TABS] }
+        Tabs { parked: (0..=TABS).map(|_| None).collect(), active: 0, unread: [false; TABS + 1], told: [false; TABS + 1], hits: Vec::new(), routes: [0; KINDS], names: [['\0'; TAB_NAME_MOST]; TABS] }
     }
 }
 
@@ -801,6 +848,41 @@ impl Tabs {
         }
         let first = self.routes.iter().position(|&r| r as usize == t).map_or("Tab", |k| Kind::ALL[k].label());
         first.chars().take(TAB_NAME_MOST).collect()
+    }
+}
+
+/// The red dot's colour and its rim's.
+const TELL_DOT: [f32; 4] = [1.0, 0.16, 0.12, 1.0];
+const TELL_DOT_RIM: [f32; 4] = [0.08, 0.0, 0.0, 1.0];
+
+/// How wide the red dot is beside a name `h` high: 6 at the game's 21, growing
+/// with Chat Text Size.
+fn tell_dot_size(h: i32) -> i32 {
+    (h * 2 / 7).max(4)
+}
+
+/// An octagon `d` across from (`x`, `y`) as three quads (fan order): its top,
+/// its middle, its bottom.
+fn octagon(x: f32, y: f32, d: f32) -> [[[f32; 2]; 4]; 3] {
+    let c = (d * 0.3).round();
+    [
+        [[x + c, y], [x + d - c, y], [x + d, y + c], [x, y + c]],
+        [[x, y + c], [x + d, y + c], [x + d, y + d - c], [x, y + d - c]],
+        [[x, y + d - c], [x + d, y + d - c], [x + d - c, y + d], [x + c, y + d]],
+    ]
+}
+
+/// The red dot on a tab with a tell unread (the client's own: tells were hard
+/// to see come in): a red octagon `d` across from (`x`, `y`) over a dark rim a
+/// pixel wider all round, which keeps the strip between it and the tab's edges
+/// black on a see-through backdrop and parts it from the name's last letter.
+fn draw_tell_dot(ui: &mut dyn crate::ui::Layout, x: i32, y: i32, d: i32) {
+    let (x, y, d) = (x as f32, y as f32, d as f32);
+    for q in octagon(x - 1.0, y - 1.0, d + 2.0) {
+        ui.solid(3, TELL_DOT_RIM, q);
+    }
+    for q in octagon(x, y, d) {
+        ui.solid(3, TELL_DOT, q);
     }
 }
 
@@ -918,6 +1000,8 @@ pub struct WndChat {
     pub opacity: u8,
     pub typing: bool,
     row_height: i32,
+    /// Chat Text Size the rows were last wrapped at (`set_text_size`).
+    text_size: u8,
     /// The chat tabs (the module's doc).
     tabs: Tabs,
     /// Detached tabs own their original history and their own interaction state.
@@ -956,7 +1040,7 @@ impl WndChat {
     /// `Init`: the window is 462 wide and lines wrap at its width less 45.
     pub fn new() -> Self {
         let size = ChatSize::ORIGINAL;
-        WndChat { mode: 0, height: 0, target: 0, lines: 0, text: ChatText::new(size.wrap_width()), window: Window::default(), scroll: 0, top: 0, bottom: 0, history_held: false, held: 0, repeat: 0.0, cues: Vec::new(), shown: Vec::new(), sel: None, drag: None, bar: None, bar_grip: None, told: None, wheel: 0.0, following: false, arrived: 0, down_gap: f32::INFINITY, link_hits: Vec::new(), show_links: true, walk: None, name_hits: Vec::new(), click_names: false, pointer: None, always: false, size, opacity: 75, typing: false, row_height: 17, tabs: Tabs::default(), panes: std::array::from_fn(|_| None), pane_title: None, control_hit: None, last_activity: None, hovered: false, wake_on_message: false, wake_any_tab: false, pc_tabs: false }
+        WndChat { mode: 0, height: 0, target: 0, lines: 0, text: ChatText::new(size.wrap_width()), window: Window::default(), scroll: 0, top: 0, bottom: 0, history_held: false, held: 0, repeat: 0.0, cues: Vec::new(), shown: Vec::new(), sel: None, drag: None, bar: None, bar_grip: None, told: None, wheel: 0.0, following: false, arrived: 0, down_gap: f32::INFINITY, link_hits: Vec::new(), show_links: true, walk: None, name_hits: Vec::new(), click_names: false, pointer: None, always: false, size, opacity: 75, typing: false, row_height: 17, text_size: crate::settings::CHAT_TEXT_GAME, tabs: Tabs::default(), panes: std::array::from_fn(|_| None), pane_title: None, control_hit: None, last_activity: None, hovered: false, wake_on_message: false, wake_any_tab: false, pc_tabs: false }
     }
 
     /// A pointer action or active interaction restores this pane without
@@ -1014,6 +1098,22 @@ impl WndChat {
         self.set_scroll(self.scroll);
     }
 
+    /// Chat Text Size (`settings::chat_text_size`): a new size wraps every
+    /// line kept again, the box's and its parked tabs', with `measure` (the
+    /// raster's widths at that size, `ui::TextScale`), as a new width does.
+    pub fn set_text_size(&mut self, size: u8, measure: impl Fn(&[u16]) -> i32) {
+        if self.text_size == size { return; }
+        self.text_size = size;
+        let width = self.size.wrap_width();
+        for ring in std::iter::once(&mut self.text).chain(self.tabs.parked.iter_mut().flatten()) {
+            ring.rewrap(width, &measure);
+        }
+        self.sel = None;
+        self.drag = None;
+        self.told = None;
+        self.set_scroll(self.scroll);
+    }
+
     /// The tabs as the settings have them now (each kind's tab, the names):
     /// a tab no kind goes to any more is not drawn, and shown, Main is.
     pub fn set_tabs(&mut self, routes: [u8; KINDS], names: [[char; TAB_NAME_MOST]; TABS]) {
@@ -1043,28 +1143,65 @@ impl WndChat {
     /// `add_line` with the line's speaker's name (`speaker`), a click on which
     /// opens a tell to it.
     pub fn add_line_named(&mut self, text: &str, c: [f32; 4], now: u32, width: impl Fn(&[u16]) -> i32, links: &[net::itemlink::ChatLink], name: Option<(u16, u16)>) {
-        let t = self.tabs.routes[kind_of(text, c).index()] as usize;
+        let kind = kind_of(text, c);
+        let t = self.tabs.routes[kind.index()] as usize;
         let wide: Vec<u16> = text.encode_utf16().collect();
         if t > 0 && let Some(pane) = self.panes[t - 1].as_mut() {
             if self.wake_on_message { pane.activity(now); }
             let at_end = pane.scroll == 1 && pane.bottom == pane.text.end();
             let seq = pane.text.seq;
-            pane.text.add_text_named(&wide, c, now, width, links, name);
+            pane.text.add_channel(&wide, c, now, width, links, name, kind);
             if at_end && !pane.selecting() { pane.set_scroll(1); }
             else if pane.scroll == 1 { pane.arrived += (pane.text.seq - seq) as usize; }
         } else if t == self.tabs.active {
             if self.wake_on_message { self.activity(now); }
             let seq = self.text.seq;
-            self.text.add_text_named(&wide, c, now, width, links, name);
+            self.text.add_channel(&wide, c, now, width, links, name, kind);
             if self.scroll == 1 { self.arrived += (self.text.seq - seq) as usize; }
         } else {
             // a tab not shown is marked unread; only Any Tab wakes Main for
             // it (Heirloom petition 2953)
             if self.wake_on_message && self.wake_any_tab { self.activity(now); }
             let ring = self.tabs.parked[t].get_or_insert_with(|| ChatText::new(self.size.wrap_width()));
-            ring.add_text_named(&wide, c, now, width, links, name);
+            ring.add_channel(&wide, c, now, width, links, name, kind);
             self.tabs.unread[t] = true;
+            if kind == Kind::Tells && tell_to_player(text) {
+                self.tabs.told[t] = true;
+            }
         }
+    }
+
+    /// A line for the box the player is looking at, whatever tab its kind
+    /// goes to: the pane holding the history (`cycle_history` took R2's hold
+    /// there), else the tab shown. A held history the player has not scrolled
+    /// back (only lines that came in since lie past its view) moves on to the
+    /// newest lines and shows it; one scrolled back stays where it is. The
+    /// chat mode's word, an answer to a key pressed with R2 held
+    /// (`Play::group_changed`, Heirloom petition 4282: R2 Channel Switch did
+    /// "nothing" with tabs on, its word sent to Say's tab, and under R2's
+    /// held view out of sight until R2 was let go).
+    pub fn add_line_here(&mut self, text: &str, c: [f32; 4], now: u32, width: impl Fn(&[u16]) -> i32, links: &[net::itemlink::ChatLink], name: Option<(u16, u16)>) {
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        let here = self.history_mut();
+        here.activity(now);
+        let follow = here.scroll == 1 && here.rows_below() <= here.arrived;
+        let seq = here.text.seq;
+        here.text.add_channel(&wide, c, now, width, links, name, kind_of(text, c));
+        if follow && !here.selecting() {
+            here.set_scroll(1);
+        } else if here.scroll == 1 {
+            here.arrived += (here.text.seq - seq) as usize;
+        }
+    }
+
+    /// The rows past the held history's view (0 on its newest lines).
+    fn rows_below(&self) -> usize {
+        let (mut n, mut i) = (0, self.bottom);
+        while i != self.text.end() && n < LINES {
+            n += 1;
+            i = ChatText::next(i);
+        }
+        n
     }
 
     /// The tab shown (0 Main).
@@ -1084,6 +1221,7 @@ impl WndChat {
             return false;
         }
         self.tabs.unread[t] = false;
+        self.tabs.told[t] = false;
         if t == self.tabs.active {
             return true;
         }
@@ -1115,6 +1253,7 @@ impl WndChat {
             pane.pane_title = Some(self.tabs.name(t));
             pane.always = true;
             self.tabs.unread[t] = false;
+            self.tabs.told[t] = false;
             self.panes[t - 1] = Some(Box::new(pane));
         } else {
             let Some(pane) = self.panes[t - 1].take() else { return false };
@@ -1210,7 +1349,9 @@ impl WndChat {
 
     /// The tabs' names over the box while it is open (with a tab besides Main):
     /// the one shown light yellow and underlined, one with lines unread green,
-    /// the rest grey, each noted for a click (`click_tab`).
+    /// the rest grey, each noted for a click (`click_tab`); one with someone's
+    /// tell unread (`Tabs::told`) has a red dot in its top right corner
+    /// besides (`draw_tell_dot`).
     fn draw_tabs(&mut self, vui: &Vui, ui: &mut dyn crate::ui::Layout) {
         self.tabs.hits.clear();
         let shown: Vec<_> = self.tabs.shown().into_iter().filter(|&t| t == 0 || self.panes[t - 1].is_none()).collect();
@@ -1250,6 +1391,12 @@ impl WndChat {
             vui.draw_string_ex(ui, &name, x, y, color, true);
             if t == self.tabs.active {
                 ui.fill_fan(color, [[x, y + h - 5], [x + w, y + h - 5], [x + w, y + h - 4], [x, y + h - 4]]);
+            }
+            if self.tabs.told[t] {
+                // inside the tab's top right corner: its rim on the tab's top
+                // and right edges, a pixel of black between them and the red
+                let d = tell_dot_size(h);
+                draw_tell_dot(ui, x + w + 3 - d, y, d);
             }
             self.tabs.hits.push(([x - 4, y - 1, x + w + 4, y + h - 3], t));
             x += w + 14;
@@ -1386,23 +1533,30 @@ impl WndChat {
         self.cues.push(if self.bottom == before { 9 } else { 11 });
     }
 
+    /// A held key repeats while it moves the view. Its first blocked step
+    /// rings the boundary bell and ends the repeat until the next press.
+    fn scroll_key_step(&mut self, key: i32) {
+        let before = self.bottom;
+        if matches!(key, 19 | 138) {
+            self.scroll_up();
+        } else {
+            self.scroll_down();
+        }
+        if self.bottom == before {
+            self.held = 0;
+        }
+    }
+
     /// `OnKeyDown`: up and down scroll, and repeat while held. False for a
     /// key it passes up to the game window (only L3, 146).
     pub fn key_down(&mut self, key: i32) -> bool {
         self.held = 0;
         match key {
-            19 | 138 => {
-                if self.scroll != 1 { self.set_scroll(1); }
+            19 | 138 | 20 | 139 => {
+                if matches!(key, 19 | 138) && self.scroll != 1 { self.set_scroll(1); }
                 self.held = key;
                 self.repeat = 0.45;
-                self.scroll_up();
-            }
-            20 | 139 => {
-                if self.scroll == 1 {
-                    self.held = key;
-                    self.repeat = 0.45;
-                }
-                self.scroll_down();
+                self.scroll_key_step(key);
             }
             146 => return false,
             _ => {}
@@ -1433,11 +1587,7 @@ impl WndChat {
             self.repeat -= dt;
             if self.repeat <= 0.0 {
                 self.repeat = 0.05;
-                if matches!(self.held, 138 | 19) {
-                    self.scroll_up();
-                } else {
-                    self.scroll_down();
-                }
+                self.scroll_key_step(self.held);
             }
         }
         if self.mode != 0 {
@@ -1466,6 +1616,7 @@ impl WndChat {
         self.shown.clear();
         self.link_hits.clear();
         self.name_hits.clear();
+        let vision = crate::accessibility::current();
         let mut row = (self.lines - 1).max(0);
         let mut i = ChatText::prev(it);
         let stop = ChatText::prev(self.text.first());
@@ -1475,9 +1626,25 @@ impl WndChat {
                 && l.text[0] != 0
                 && (self.scroll == 1 || (self.scroll == 0 && l.kind == 1) || self.fixed())
             {
-                let (text, color, seq, name) = (l.text.clone(), l.color, l.seq, l.name);
+                let channel = l.channel.unwrap_or(Kind::System);
+                let color = vision.color(crate::accessibility::channel(channel)).unwrap_or(l.color);
+                let (text, seq, name) = (l.text.clone(), l.seq, l.name);
                 let links = if self.show_links { l.links.clone() } else { Vec::new() };
                 let (mid, step) = (self.window.row_center(vui, ui, row)[1], h - 4);
+                // Use the margin, never insert a prefix into copied or clickable text.
+                let tags = vision.cue(crate::accessibility::Cue::Chat);
+                // The rightmost 13 pixels of the original frame can fall
+                // outside 4:3. ChatText reserves 30 pixels after the wrap.
+                let right = self.window.size[0] - 40;
+                if vision.contrast || tags {
+                    let x = self.window.top_left()[0];
+                    let left = if vision.contrast { 23 } else { right };
+                    let top = mid - step/2;
+                    vui.fill_rectangle(ui, [[x+left, top], [x+right+17, top+step]], [0.0,0.0,0.0,1.0]);
+                }
+                if tags {
+                    self.window.text_box(vui, ui, &[channel.marker()], right, row, 17, 1, [1.0;4], 8 | 2);
+                }
                 if links.is_empty() {
                     self.window.text_box(vui, ui, &text, 25, row, self.window.size[0] - 45, 1, color, 0);
                 } else {
@@ -1855,8 +2022,13 @@ impl WndChat {
                 x += self.window.text_width(vui, ui, run);
             }
             let run = &text[a..b];
-            self.window.text(vui, ui, run, x, row, crate::itemlink::COLOR, 0);
+            let vision = crate::accessibility::current();
+            let link_color = if vision.contrast { [1.0, 1.0, 0.55, 1.0] } else { crate::itemlink::COLOR };
+            self.window.text(vui, ui, run, x, row, link_color, 0);
             let w = self.window.text_width(vui, ui, run);
+            if vision.cue(crate::accessibility::Cue::Chat) {
+                vui.fill_rectangle(ui, [[x0+x,y[1]-1], [x0+x+w,y[1]]], link_color);
+            }
             self.link_hits.push(LinkHit { rect: [x0 + x, y[0], x0 + x + w, y[1]], id: l.id, inst: l.inst });
             x += w;
             at = b;
@@ -2006,9 +2178,14 @@ mod tests {
             ("You told Ann, 'hi'", rgb(255, 127, 255), Kind::Tells),
             ("Ann whispers, 'psst'", rgb(255, 127, 255), Kind::Tells),
             ("Ann tells the group: pull", rgb(128, 128, 255), Kind::Group),
+            ("Ann tells the raid: pull", rgb(255, 140, 0), Kind::Raid),
+            ("[L] Ann tells the raid: Bob whispers, 'pull'", rgb(255, 200, 40), Kind::Raid),
+            ("[H] Ann tells the raid: hold", rgb(255, 170, 110), Kind::Raid),
+            ("**** tells the raid: ready", rgb(255, 140, 0), Kind::Raid),
             ("Ann: the guild's line", rgb(64, 255, 204), Kind::Guild),
             ("Powerbrick shouts: yrs?", rgb(63, 255, 63), Kind::Shouts),
             ("Ann rolls 42 (1 to 100).", rgb(255, 215, 64), Kind::Rolls),
+            ("Ann rolls 42 (1 to 100).", rgb(255, 140, 0), Kind::Rolls),
             ("You receive 1200 XP.", white, Kind::Experience),
             ("Your death left an experience debt of 50 (50 owed in all).", white, Kind::Experience),
             ("You have looted a Rusty Sword.", white, Kind::Loot),
@@ -2024,6 +2201,8 @@ mod tests {
         // the controls: a say quoting a shout is a say; a tell's words in
         // another colour are still a tell
         assert_eq!(kind_of("Bob: Ann shouts: hi", white), Kind::Say);
+        assert_eq!(kind_of("Bob: Ann tells the raid: hi", white), Kind::Say);
+        assert_eq!(kind_of("Bob tells the group: Ann tells the raid: hi", rgb(128, 128, 255)), Kind::Group);
         assert_eq!(kind_of("Ann tells you, 'hi'", white), Kind::Tells);
         // petitions 2271 and 5262: a say (or a quick chat's line said) with
         // a combat, loot or experience word in it is a say; the controls:
@@ -2084,6 +2263,207 @@ mod tests {
         c.set_tabs([0; KINDS], names);
         assert_eq!(c.tab(), 0);
         assert_eq!(c.tab_names().len(), 1);
+    }
+
+    /// Heirloom petition 4282: the chat mode's word (R2 Channel Switch's
+    /// answer) goes to the box the player is looking at, whatever tab its kind
+    /// goes to, and a held history on its newest lines moves on to show it;
+    /// one scrolled back stays put. A detached pane holding the history gets
+    /// it. The control: routed as any other line, "Chat Mode: Say." (a say to
+    /// `kind_of`) went to Say's tab, and under the held view a line for the tab
+    /// shown stayed out of sight.
+    #[test]
+    fn the_chat_modes_word_shows_in_the_box_looked_at() {
+        let last = |t: &ChatText| plain(&t.line(ChatText::prev(t.end())).unwrap().text);
+        let tell = [1.0, 127.0 / 255.0, 1.0, 1.0];
+        let mut c = WndChat::new();
+        let mut routes = [0u8; KINDS];
+        routes[Kind::Tells.index()] = 1;
+        routes[Kind::Say.index()] = 2;
+        c.set_tabs(routes, [['\0'; TAB_NAME_MOST]; TABS]);
+        assert_eq!(kind_of("Chat Mode: Shout.", [1.0; 4]), Kind::Say, "the word reads as a say");
+        for k in 0..8 {
+            c.add_line(&format!("Ann tells you, 'line {k}'"), tell, 0, width, &[]);
+        }
+        assert!(c.show_tab(1));
+        // a pad in the Controller interface: R2 holds the tab shown
+        c.begin_history(false);
+        assert_eq!((c.tab(), c.scroll), (1, 1));
+        // the control: routed
+        c.add_line("Chat Mode: Say.", [1.0; 4], 0, width, &[]);
+        assert!(c.tabs.unread[2], "routed to Say's tab");
+        c.add_line("Bob tells you, 'meanwhile'", tell, 0, width, &[]);
+        assert_ne!(c.bottom, c.text.end(), "a line for the tab shown stays under the held view");
+        // for the box looked at: in the tab shown, the view on the newest lines
+        c.add_line_here("Chat Mode: Shout.", [1.0; 4], 0, width, &[], None);
+        assert_eq!(last(&c.text), "Chat Mode: Shout.");
+        assert_eq!((c.bottom == c.text.end(), c.arrived), (true, 0), "shown under R2's hold");
+        assert_eq!(c.tabs.parked[2].as_ref().map(|t| t.count()), Some(1), "Say's tab has the control's line alone");
+        // scrolled back two rows: the view stays, the word below it
+        for _ in 0..2 {
+            c.key_down(138);
+            c.key_up(138);
+        }
+        let bottom = c.bottom;
+        c.add_line_here("Chat Mode: Guild.", [1.0; 4], 0, width, &[], None);
+        assert_eq!(last(&c.text), "Chat Mode: Guild.");
+        assert_eq!((c.bottom, c.arrived), (bottom, 1), "scrolled back: left where it is");
+        c.end_history();
+        // not held: the tab shown's line as it comes
+        c.add_line_here("Chat Mode: Say.", [1.0; 4], 0, width, &[], None);
+        assert_eq!((c.tab(), last(&c.text)), (1, "Chat Mode: Say.".to_string()));
+        // a detached pane holding the history
+        assert!(c.show_tab(0));
+        assert!(c.set_detached(1, true));
+        c.pane_mut(1).unwrap().hold_history();
+        c.add_line_here("Chat Mode: Shout.", [1.0; 4], 0, width, &[], None);
+        let pane = c.pane(1).unwrap();
+        assert_eq!((last(&pane.text), pane.bottom == pane.text.end()), ("Chat Mode: Shout.".to_string(), true));
+        assert_eq!(c.text.count(), 0, "not Main's");
+    }
+
+    /// What `solid` drew: each quad's colour and corners (the red dot's).
+    struct Solids(Vec<([f32; 4], [[f32; 2]; 4])>);
+
+    impl crate::ui::Layout for Solids {
+        fn solid(&mut self, _: i32, c: [f32; 4], q: [[f32; 2]; 4]) {
+            self.0.push((c, q));
+        }
+    }
+    impl Raster for Solids {
+        fn blit(&mut self, _: u32, _: u32, _: [i32; 2], _: [i32; 2], _: [i32; 2], _: i32, _: f32) {}
+        fn stretch_blit(&mut self, _: u32, _: u32, _: [i32; 2], _: [i32; 2], _: [i32; 2], _: [i32; 2], _: i32, _: f32) {}
+        fn fill_fan(&mut self, _: [f32; 4], _: [[i32; 2]; 4]) {}
+        fn blit_full(&mut self, _: u32, _: u32, _: [i32; 2], _: i32, _: f32) {}
+        fn draw_string(&mut self, _: [i32; 2], _: [f32; 4], _: &[u16]) {}
+        fn draw_centered_string(&mut self, _: [i32; 2], _: [f32; 4], _: &[u16], _: u32) {}
+        fn string_width(&self, s: &[u16]) -> i32 {
+            s.len() as i32 * 8
+        }
+        fn point_size(&self) -> i32 {
+            21
+        }
+        fn viewport(&self) -> [i32; 4] {
+            [0, 0, 640, 448]
+        }
+        fn set_viewport(&mut self, _: [i32; 4]) {}
+    }
+
+    /// A tell to the player into a tab not shown puts a red dot in that tab's
+    /// top right corner, a pixel of black between it and the tab's edges,
+    /// besides the green its unread lines give it; the
+    /// player's own tell, the server's AFK answer to it and another kind's
+    /// line give none. The tab shown (a click, `/tab`'s `show_tab`, a detach)
+    /// puts it out, and a tell into the tab shown lights none. With tells sent
+    /// to Main, Main's tab gets it. The control: no tabs, no dot.
+    #[test]
+    fn a_tell_to_the_player_lights_its_tabs_red_dot_until_shown() {
+        let tell = [1.0, 127.0 / 255.0, 1.0, 1.0];
+        let dots = |c: &mut WndChat| {
+            for _ in 0..3 {
+                frame(c, 0.1);
+            }
+            let mut r = Solids(Vec::new());
+            c.draw(&vui(), &mut r, 0, 0.1);
+            r.0.into_iter().filter(|(col, _)| *col == TELL_DOT || *col == TELL_DOT_RIM).collect::<Vec<_>>()
+        };
+        // the left, right, top and bottom of the quads in colour `col`
+        let span = |quads: &[([f32; 4], [[f32; 2]; 4])], col: [f32; 4]| {
+            let ps: Vec<[f32; 2]> = quads.iter().filter(|(c, _)| *c == col).flat_map(|(_, q)| *q).collect();
+            let low = |i: usize| ps.iter().map(|p| p[i]).fold(f32::MAX, f32::min);
+            let high = |i: usize| ps.iter().map(|p| p[i]).fold(f32::MIN, f32::max);
+            [low(0), high(0), low(1), high(1)]
+        };
+        // the red a pixel in from the tab's top and right edges, the rim on
+        // them (the strip between black), all of it inside the tab
+        let in_corner = |quads: &[([f32; 4], [[f32; 2]; 4])], tab: [i32; 4]| {
+            let ([l, r, t, _], [rl, rr, rt, rb]) = (span(quads, TELL_DOT), span(quads, TELL_DOT_RIM));
+            assert_eq!([r, t], [tab[2] as f32 - 1.0, tab[1] as f32 + 1.0], "the red a pixel in from the right and top of {tab:?}");
+            assert_eq!([rr, rt], [tab[2] as f32, tab[1] as f32], "the rim on those edges");
+            assert!(rl >= tab[0] as f32 && rb <= tab[3] as f32, "the rim inside the tab: {rl}..{rr}, {rt}..{rb} of {tab:?}");
+            assert_eq!(r - l, tell_dot_size(21) as f32, "6 across at the game's font");
+        };
+        let mut c = WndChat::new();
+        c.always = true;
+        c.add_line("Ann tells you, 'psst'", tell, 0, width, &[]);
+        assert!(dots(&mut c).is_empty(), "the control: no tabs, no dot");
+
+        let mut routes = [0u8; KINDS];
+        routes[Kind::Tells.index()] = 1;
+        routes[Kind::Combat.index()] = 2;
+        c.set_tabs(routes, [['\0'; TAB_NAME_MOST]; TABS]);
+        c.add_line("You told Ann, 'hi'", tell, 0, width, &[]);
+        c.add_line("Automated reply: Ann has flagged themselves AFK.", tell, 0, width, &[]);
+        c.add_line("You hit a rat for 4 damage.", [1.0; 4], 0, width, &[]);
+        assert!(c.tabs.unread[1] && c.tabs.unread[2], "both tabs green");
+        assert_eq!(c.tabs.told, [false; TABS + 1], "the player's own lines and a hit: no dot");
+        assert!(dots(&mut c).is_empty());
+
+        c.add_line("Bob tells you, 'invite me'", tell, 0, width, &[]);
+        c.add_line("Cid whispers, 'over here'", tell, 0, width, &[]);
+        assert_eq!(c.tabs.told, [false, true, false, false], "Tells' tab alone");
+        let dot = dots(&mut c);
+        assert_eq!(dot.len(), 6, "one dot: an octagon's three quads over its rim's three");
+        let tab = c.tabs.hits.iter().find(|(_, t)| *t == 1).unwrap().0;
+        in_corner(&dot, tab);
+
+        // a click on the tab: shown, its dot out
+        assert!(c.click_tab([(tab[0] + 1) as f32, (tab[1] + 1) as f32]));
+        assert_eq!(c.tab(), 1);
+        assert!(!c.tabs.told[1]);
+        assert!(dots(&mut c).is_empty(), "out once shown");
+        c.add_line("Bob tells you, 'thanks'", tell, 0, width, &[]);
+        assert!(!c.tabs.told[1], "a tell into the tab shown: no dot");
+
+        // `/tab` shows a tab by `show_tab`: the same
+        assert!(c.show_tab(0));
+        c.add_line("Bob tells you, 'one more'", tell, 0, width, &[]);
+        assert!(c.tabs.told[1]);
+        assert!(c.show_tab(1) && !c.tabs.told[1], "/tab puts it out");
+
+        // a detached tab is shown in its own pane: its dot out
+        assert!(c.show_tab(0));
+        c.add_line("Bob tells you, 'still there?'", tell, 0, width, &[]);
+        assert!(c.set_detached(1, true));
+        assert!(!c.tabs.told[1], "detached: out");
+        assert!(c.set_detached(1, false));
+        assert!(!c.tabs.told[1], "docked again: still out");
+
+        // tells sent to Main while another tab is shown: Main's dot
+        routes[Kind::Tells.index()] = 0;
+        c.set_tabs(routes, [['\0'; TAB_NAME_MOST]; TABS]);
+        assert!(c.show_tab(2));
+        c.add_line("Dee tells you, 'hey'", tell, 0, width, &[]);
+        assert_eq!(c.tabs.told, [true, false, false, false]);
+        let dot = dots(&mut c);
+        let main = c.tabs.hits.iter().find(|(_, t)| *t == 0).unwrap().0;
+        assert_eq!(dot.len(), 6);
+        in_corner(&dot, main);
+        assert!(c.show_tab(0) && !c.tabs.told[0]);
+    }
+
+    #[test]
+    fn raid_chat_follows_its_own_route() {
+        let mut routes = [0; KINDS];
+        routes[Kind::Raid.index()] = 1;
+        routes[Kind::Group.index()] = 2;
+        routes[Kind::System.index()] = 3;
+        let mut c = WndChat::new();
+        c.set_tabs(routes, [['\0'; TAB_NAME_MOST]; TABS]);
+        let lines = [
+            ("Ann tells the raid: pull", [1.0, 140.0 / 255.0, 0.0, 1.0], 1),
+            ("Ann tells the group: wait", [0.5, 0.5, 1.0, 1.0], 2),
+            ("The DPS meter is on.", [1.0; 4], 3),
+        ];
+        for (text, color, _) in lines {
+            c.add_line(text, color, 0, |s| s.len() as i32 * 8, &[]);
+        }
+        assert_eq!(c.text.count(), 0, "each line is routed out of Main");
+        for (text, _, tab) in lines {
+            assert!(c.show_tab(tab));
+            assert_eq!(c.text.count(), 1);
+            assert_eq!(plain(&c.text.line(c.text.first()).unwrap().text), text);
+        }
     }
 
     #[test]
@@ -2184,6 +2564,35 @@ mod tests {
         assert!(!is_shout("Powerbrick says: yrs?", green, "Gnolie"), "no shout in it");
         assert!(!is_shout(" shouts: nameless", green, "Gnolie"), "no name");
         assert!(!is_shout("Powerbrick shouts: yrs?", [64.0 / 255.0, 1.0, 63.0 / 255.0, 1.0], "Gnolie"), "a colour a step off");
+    }
+
+    #[test]
+    fn holding_a_scroll_key_rings_once_at_each_end_of_history() {
+        let mut c = WndChat::new();
+        for i in 0..8 {
+            c.text.add_text(&crate::ui::wide(&format!("line {i}")), [1.0; 4], 0, width);
+        }
+        c.hold_history();
+        let v = vui();
+        let hold = |c: &mut WndChat| {
+            for frame in 1..=40 {
+                c.draw(&v, &mut Rows, frame * 50, 0.05);
+            }
+        };
+        hold(&mut c);
+        assert!(c.cues.is_empty(), "opening history alone is quiet");
+        for key in [138, 139] {
+            c.key_down(key);
+            hold(&mut c);
+            assert_eq!(c.cues, [11, 11, 11, 9], "one tick per line and one bell at the boundary, key {key}");
+            c.key_up(key);
+            c.cues.clear();
+            c.key_down(key);
+            hold(&mut c);
+            assert_eq!(c.cues, [9], "a fresh press at the boundary gives feedback once");
+            c.key_up(key);
+            c.cues.clear();
+        }
     }
 
     /// The history holds the last 1,000 lines, and R2's scroll goes back
@@ -2327,6 +2736,61 @@ mod tests {
         let input = c.input_rect(&vui(), &Rows);
         assert!(c.shown.iter().all(|r| r.bottom <= input[1]));
         assert!(input[3] <= 448 && input[0] >= 0);
+    }
+
+    /// Chat Text Size (`set_text_size` with `ui::TextScale`): a larger size
+    /// wraps the history again into more rows, the box's and a parked tab's,
+    /// each row taller and the box with them, a row's hit band and the typed
+    /// line's place on the taller rows; the game's size back gives the game's
+    /// rows. The same size again wraps nothing.
+    #[test]
+    fn chat_text_size_rewraps_and_grows_the_rows() {
+        use crate::ui::TextScale;
+        let mut c = WndChat::new();
+        let mut routes = [0; KINDS];
+        routes[Kind::Tells.index()] = 1;
+        c.set_tabs(routes, [['\0'; TAB_NAME_MOST]; TABS]);
+        let say = "Ann says, 'a long line of chat that runs well past the width of the box, and on a little more'";
+        let tell = "Bob tells you, 'another long line, for the tab that is not shown now, and a little more'";
+        c.add_line(say, [1.0; 4], 0, width, &[]);
+        c.add_line(tell, [1.0; 4], 0, width, &[]);
+        c.always = true;
+        let (v, mut r) = (vui(), Rows);
+        let draw = |c: &mut WndChat, r: &mut Rows, scale: f32| {
+            for _ in 0..30 {
+                c.draw(&v, &mut TextScale::new(&mut *r, scale), 0, 0.1);
+            }
+        };
+        draw(&mut c, &mut r, 1.0);
+        let (game_rows, game_row, game_height) = (c.text.count(), c.row_height, c.window.size[1]);
+        assert_eq!(game_row, 17);
+        let game_parked = c.tabs.parked[1].as_ref().unwrap().count();
+
+        let scale = 28.0 / 21.0;
+        let big = |s: &[u16]| TextScale::width_at(width(s), scale);
+        c.set_text_size(28, big);
+        draw(&mut c, &mut r, scale);
+        assert!(c.text.count() > game_rows, "{} rows at 28, {game_rows} at 21", c.text.count());
+        assert_eq!(c.row_height, 24, "Chat Text Size less 4");
+        assert!(c.window.size[1] > game_height);
+        let shown = &c.shown[0];
+        assert_eq!(shown.bottom - shown.top, 24, "a row's hit band");
+        assert!(c.tabs.parked[1].as_ref().unwrap().count() > game_parked, "the parked tab's too");
+        c.typing = true;
+        draw(&mut c, &mut r, scale);
+        let input = c.input_rect(&v, &TextScale::new(&mut r, scale));
+        assert_eq!(input[3] - input[1], 24);
+        assert!(c.shown.iter().all(|s| s.bottom <= input[1]), "the typed line under the rows");
+        c.typing = false;
+
+        let at_28 = c.text.count();
+        c.set_text_size(28, width);
+        assert_eq!(c.text.count(), at_28, "the same size: nothing wrapped again");
+        c.set_text_size(crate::settings::CHAT_TEXT_GAME, width);
+        draw(&mut c, &mut r, 1.0);
+        assert_eq!((c.text.count(), c.row_height, c.window.size[1]), (game_rows, game_row, game_height));
+        assert!(c.show_tab(1));
+        assert_eq!(c.text.count(), game_parked);
     }
 
     #[test]
@@ -3008,6 +3472,24 @@ mod tests {
         net::itemlink::ChatLink { start: start as u16, len: len as u16, id }
     }
 
+    /// Rewrapping should keep a message's original channel on every row.
+    #[test]
+    fn accessibility_preserves_chat_links_speakers_and_channel_on_rewrap() {
+        let line = crate::ui::wide("Bob tells the group: loot Sword today");
+        let mut t = ChatText::new(170);
+        t.add_channel(&line,[1.0;4],1,width,&[link(26,5,7)],Some((0,3)),Kind::Group);
+        for w in [170,420] {
+            t.rewrap(w,&width);
+            assert!((0..t.count()).all(|k| t.lines[k].channel == Some(Kind::Group)));
+            assert_eq!(t.lines[0].name, Some((0,3)));
+            assert_eq!(t.messages[0].text, line);
+            assert!(t.lines.iter().any(|l| l.links.iter().any(|r| r.id == 7)));
+        }
+        let mut marks = Kind::ALL.map(|k| k.marker());
+        marks.sort();
+        assert!(marks.windows(2).all(|p| p[0] != p[1]));
+    }
+
     /// A line's links keep their place through `AddText`'s wrap: each row holds
     /// its part of a link that wrapped, under one number, and the rows' words are
     /// the plain line's character for character. The control: the same line
@@ -3059,6 +3541,16 @@ mod tests {
         let beside = [h.rect[0] as f32 - 20.0, on[1]];
         assert!(c.press(beside, (2.0, 2.0)));
         assert_eq!(c.release(false), Let::Click(2.0, 2.0), "the line beside it");
+        let saved = crate::settings::client();
+        let mut contrast = saved;
+        contrast.vision.contrast = true;
+        crate::settings::set_client(contrast);
+        r.0.clear();
+        c.draw(&v, &mut r, 0, 0.1);
+        assert_eq!(c.link_hits[0].rect, h.rect, "the tag must not shift a click");
+        assert!(c.press(on, (1.0, 1.0)));
+        assert_eq!(c.release(false), Let::Link(42, "Rusty Sword".into()));
+        crate::settings::set_client(saved);
         c.show_links = false;
         r.0.clear();
         c.draw(&v, &mut r, 0, 0.1);

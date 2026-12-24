@@ -204,6 +204,7 @@ pub fn corner_view_proj(size: (u32, u32)) -> glam::Mat4 {
 pub fn view(size: (u32, u32)) -> render::View {
     render::View {
         view_proj: corner_view_proj(size),
+        camera: None,
         eye: glam::Vec3::ZERO,
         sun_dir: glam::Vec3::splat(-0.577),
         sun: glam::Vec3::splat(0.8),
@@ -213,7 +214,7 @@ pub fn view(size: (u32, u32)) -> render::View {
         clear: glam::Vec3::ZERO,
         sky_view_proj: None,
         sky_fog: 0.0,
-        storm_fog: false,
+        storm_fog: 0.0,
         lights: None,
     }
 }

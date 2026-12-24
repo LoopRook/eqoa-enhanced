@@ -28,6 +28,12 @@ fn effect_names(mut channel: Vec<String>, set: Option<&[net::buffs::Line]>) -> V
     channel
 }
 
+/// The ms left of each of the player's effects as the buff window's set says,
+/// those with an end kept (`net::buffs::NO_END` none).
+fn effect_left(set: Option<&[net::buffs::Line]>) -> Vec<(String, i64)> {
+    set.unwrap_or_default().iter().filter(|l| l.whose == net::buffs::ON_PLAYER && !l.name.is_empty() && l.left_ms != net::buffs::NO_END).map(|l| (l.name.clone(), l.left_ms as i64)).collect()
+}
+
 impl Play {
     /// The player's side besides itself: its pet, its group, its raid.
     fn auto_friends(&self) -> Vec<u32> {
@@ -50,6 +56,13 @@ impl Play {
         self.entities.slots.iter().flatten().find(|e| e.id == id).is_some_and(|e| e.p18 & 2 == 0 && e.creature.as_ref().is_some_and(|c| c.state != 14))
     }
 
+    /// A fallen group member can still receive a resurrection during the respawn delay.
+    fn targeting_fallen_group_member(&self) -> bool {
+        self.group_member(self.target) && self.entities.slots.iter().flatten()
+            .find(|e| e.id == self.target && self.in_scene(e))
+            .is_some_and(|e| e.creature.as_ref().is_some_and(|c| c.p256 == 2 && (e.p18 & 2 != 0 || c.state == 14)))
+    }
+
     /// Whether creature `id` is one the player may fight: an NPC's plate (not a
     /// player's, not a pet's: a charmed creature is one), not a merchant's,
     /// a banker's or a trainer's (their `npc_flags`), or the player's duel's.
@@ -69,16 +82,67 @@ impl Play {
         Some(self.session.pet_effects.iter().filter(|e| e.left_ms > gone).map(|e| (e.name.clone(), (e.left_ms - gone) as i64)).collect())
     }
 
-    /// The ability `id` used as a press uses it, at `target`.
+    /// Whether the character's auto heals go to its group (Extended > Combat >
+    /// Auto-Cast Group Heals, on by default; a cleric, a druid or a shaman
+    /// alone: `autocast::heals_group`, Heirloom petition 3915).
+    fn auto_group_heals(&self) -> bool {
+        crate::settings::auto_heal_group() && autocast::heals_group(self.dump.player.class as u8)
+    }
+
+    /// Who of the player's side an auto heal may go to (Group Heals): the
+    /// group's members (a merc in the group is one) in this world, their
+    /// health from channel 0x40, else their plate's, and the player's own
+    /// mercs in view; not the player, not one lying dead. Each how far from
+    /// `at` (the place last sent) to where the server last put it, as the
+    /// server measures a heal's reach.
+    fn auto_mates(&self, me: Option<u32>, at: glam::Vec3) -> Vec<autocast::Mate> {
+        let now = self.session.now();
+        let effects = |id: u32| self.session.effects_of(id, now).into_iter().map(|e| e.name).collect::<Vec<String>>();
+        let entity = |id: u32| self.entities.slots.iter().flatten().find(|e| e.id == id);
+        let mut out: Vec<autocast::Mate> = Vec::new();
+        for m in self.group.members[..self.group.count()].iter().filter(|m| Some(m.id) != me) {
+            let e = entity(m.id).filter(|e| self.in_scene(e));
+            if e.is_some_and(|e| e.creature.as_ref().is_some_and(|c| c.state == 14)) {
+                continue;
+            }
+            let pos = e.map(|e| e.pos).or_else(|| (m.active && m.x == self.world_id()).then_some(m.pos));
+            let hp = if m.active && m.hp_known != 0 { Some(m.hp) } else { e.map(|e| e.p19) };
+            if let (Some(pos), Some(hp)) = (pos, hp) {
+                out.push(autocast::Mate { id: m.id, hp, distance: at.distance(glam::Vec3::from(pos)), effects: effects(m.id) });
+            }
+        }
+        for e in self.entities.slots.iter().flatten() {
+            let Some(c) = e.creature.as_ref() else { continue };
+            if Some(e.id) == me || out.iter().any(|m| m.id == e.id) || c.state == 14 || !self.in_scene(e) || !self.own_merc(&c.name) {
+                continue;
+            }
+            out.push(autocast::Mate { id: e.id, hp: e.p19, distance: at.distance(glam::Vec3::from(e.pos)), effects: effects(e.id) });
+        }
+        out
+    }
+
+    /// The ability `id` used as a press uses it, at `target`: 0x0032 with a
+    /// press's bytes after the target (`use_skill_tail`), so Auto Weapon Swap
+    /// takes up the ability's weapon set for an auto cast too.
     fn auto_send(&mut self, id: i64, target: u32, kind: Kind) {
         let Some(slot) = self.abilities.get(&id).map(|a| a.slot) else { return };
         eprintln!("autocast: {} {:?} slot {slot} at {target:#x}", kind.word(), self.abilities.get(&id).map_or("", |a| a.name.as_str()));
+        // Attack With Abilities (petition 3015) as a press has it: an attack
+        // ability at the hostile target starts the auto-attack once the
+        // server's lockout for it comes (Heirloom 3918: auto-cast Disrupt
+        // Death never started it); a slot the player set as an attack is one
+        // whatever its words (Heirloom 3930: Torment Death, "Magical energy
+        // assaults undead creatures", read as no kind)
+        self.attack.ability_sent = self.abilities.get(&id).filter(|a| crate::settings::attack_abilities() && !self.auto_attack && target == self.target && (kind == Kind::Attack || super::starts_attack(a)) && self.hostile(target)).map(|_| (id, target, self.session.now())).or(self.attack.ability_sent);
         let mut w = net::stream::Writer::op(0x0032);
         w.u32(self.ability_token).u8(slot as u8).u32(target);
-        if crate::s2::get().use_skill_record {
-            w.bytes(&self.presses.tail());
-        }
+        self.use_skill_tail(&mut w);
         self.session.send(&w.data);
+    }
+
+    /// What the server lets auto-cast use, as it last said.
+    fn auto_limits(&mut self) {
+        self.autocast.limits = self.session.automation.as_ref().map(|a| autocast::Limits { off: a.off, kinds: a.kinds.clone() });
     }
 
     /// One of the game's frames, the player where `walker` has it
@@ -92,12 +156,15 @@ impl Play {
     /// cast.
     fn auto_frame_at(&mut self, at: glam::Vec3) {
         self.autocast.character(self.player.server_id, &self.dump.player.name);
+        self.autocast.group_heals = self.auto_group_heals();
+        self.auto_limits();
         let ms = self.session.now() as i64;
         let channel: Vec<String> = (0..self.effects.count.clamp(0, 8) as usize).map(|i| String::from_utf16_lossy(&self.effects.name[i])).collect();
         let set = self.session.buffs_on().then(|| self.session.buffs_left(self.session.now()));
         let names = effect_names(channel, set.as_deref());
+        let left = effect_left(set.as_deref());
         self.autocast.effects(&names, ms);
-        self.hud_menus.auto = if crate::settings::auto_cast() { self.autocast.on.keys().copied().collect() } else { Vec::new() };
+        self.hud_menus.auto = if crate::settings::auto_cast() { self.autocast.on_here().into_iter().collect() } else { Vec::new() };
         if let Some(id) = self.autocast.held_long(ms)
             && let Some(a) = self.abilities.get(&id).cloned()
         {
@@ -115,18 +182,39 @@ impl Play {
         let self_e = me.and_then(|me| self.entities.slots.iter().flatten().find(|e| e.id == me));
         let dead = self.is_dead() || self_e.and_then(|e| e.creature.as_ref()).is_some_and(|c| c.state == 14);
         let invisible = self_e.and_then(|e| e.creature.as_ref()).is_some_and(|c| c.flags262 & 1 != 0);
-        // auto targeting: none, or a dead one, and a creature fighting the side
-        if crate::settings::auto_target() && !dead && !self.window_up() {
+        // auto targeting: none, or a dead one, and a creature fighting the side;
+        // with Auto Target Swap (petition 3921) a friendly one too, for a
+        // creature fighting the player itself; never the player's own self
+        // (Heirloom petition 4357: a cleric targeting herself to heal was
+        // swapped back to her duel opponent, who got the heal)
+        if crate::settings::auto_target() && !dead && !self.window_up() && !self.targeting_fallen_group_member() {
             let gone = self.target == u32::MAX || !self.auto_alive(self.target);
+            let friend = !gone && crate::settings::auto_target_swap() && Some(self.target) != me && self.entities.slots.iter().flatten().find(|e| e.id == self.target).is_some_and(|e| !self.auto_hostile(e));
+            let friends = self.auto_friends();
             let seen: Vec<Seen> = self
                 .entities
                 .slots
                 .iter()
                 .flatten()
-                .filter(|e| Some(e.id) != me && e.id != self.pet_id)
-                .map(|e| Seen { id: e.id, npc: self.auto_hostile(e), alive: self.auto_alive(e.id), distance: at.distance(glam::Vec3::from(e.actor_pos)) })
+                .filter(|e| Some(e.id) != me && e.id != self.pet_id && self.in_scene(e))
+                .map(|e| Seen {
+                    id: e.id,
+                    npc: self.auto_hostile(e),
+                    // NPCs publish their enemy to observers even when only the victim gets the hit message.
+                    targeting_friend: e.creature.as_ref().is_some_and(|c| c.p256 == 0 && !matches!(c.target, 0 | u32::MAX)
+                        && Some(c.target) != me && friends.contains(&c.target)),
+                    alive: self.auto_alive(e.id),
+                    distance: at.distance(glam::Vec3::from(e.actor_pos)),
+                })
                 .collect();
-            if let Some(id) = self.autocast.pick_target(ms, gone, &seen) {
+            let pick = if friend {
+                self.autocast.swap_target(ms, &seen)
+            } else {
+                // A selected group member can leave the entity stream and return on a new slot.
+                let outside_view = gone && self.target != u32::MAX && self.group_member(self.target) && !self.sees_entity(self.target);
+                self.autocast.pick_target(ms, gone && !outside_view, &seen)
+            };
+            if let Some(id) = pick {
                 eprintln!("autotarget: {id:#x} ({})", self.entities.slots.iter().flatten().find(|e| e.id == id).and_then(|e| e.creature.as_ref()).map_or("", |c| c.name.as_str()));
                 self.target = id;
                 self.target_info = None;
@@ -138,7 +226,18 @@ impl Play {
         if !crate::settings::auto_cast() || self.autocast.on.is_empty() {
             return;
         }
-        let foe = self.entities.slots.iter().flatten().find(|e| e.id == self.target).filter(|e| Some(e.id) != me && self.auto_hostile(e) && self.auto_alive(e.id)).map(|e| Foe { distance: at.distance(glam::Vec3::from(e.actor_pos)) });
+        // a cast's reach as the server measures it (`autocast::Foe`): from the
+        // place last sent (0x40) to the creature's as the server gave it, not
+        // the drawn ones, with a large creature's allowance
+        let sent = glam::Vec3::from(self.last_pos);
+        let foe = self
+            .entities
+            .slots
+            .iter()
+            .flatten()
+            .find(|e| e.id == self.target)
+            .filter(|e| Some(e.id) != me && self.auto_hostile(e) && self.auto_alive(e.id))
+            .map(|e| Foe { distance: sent.distance(glam::Vec3::from(e.pos)), reach: autocast::reach_extra(e.creature.as_ref().map_or(0, |c| c.npc_flags)) });
         let timer = self.session.timer();
         let now = autocast::Now {
             ms,
@@ -149,17 +248,22 @@ impl Play {
             hp: self.stats.stat[7],
             hp_max: self.stats.stat[8],
             power: self.stats.stat[9],
+            alchemist_pack: (self.dump.player.class == 14 && me.is_some()).then_some(self.dump.inventory.items.as_slice()),
             has_pet: self.pet_id != u32::MAX,
             pet: (self.pet_id != u32::MAX).then_some(self.pet_id),
             pet_effects: self.auto_pet_effects(),
             attacking: self.auto_attack,
             foe,
             effects: names,
+            left,
             bars: self.pc_slot_capacity().map_or_else(|| self.ability_bars(), |slots| slots / 5),
             carried: self.carried_gem(),
+            group_heals: self.autocast.group_heals,
+            mates: if self.autocast.group_heals { self.auto_mates(me, sent) } else { Vec::new() },
+            take_turns: crate::settings::auto_take_turns(),
         };
         if let Some(c) = self.autocast.choose(&self.abilities, &now) {
-            let target = if c.at_self { me.unwrap_or(self.target) } else { self.target };
+            let target = c.at.unwrap_or(if c.at_self { me.unwrap_or(self.target) } else { self.target });
             self.auto_send(c.id, target, c.kind);
         }
     }
@@ -175,20 +279,24 @@ impl Play {
             return false;
         }
         self.autocast.character(self.player.server_id, &self.dump.player.name);
+        self.autocast.group_heals = self.auto_group_heals();
+        self.auto_limits();
         let mut line = self.autocast.toggle(&a);
         if !crate::settings::auto_cast() {
-            line.push_str(" (Auto-Cast is off: Extended > Combat, or /autocast on.)");
+            line.push_str(&format!(" (Auto-Cast is off: {}, or /autocast on.)", crate::options::path_of(78).unwrap_or_default()));
         }
         self.cues.push(crate::sound::Cue::Ui(11));
         self.add_chat(line, [1.0; 4]);
-        self.hud_menus.auto = self.autocast.on.keys().copied().collect();
+        self.hud_menus.auto = self.autocast.on_here().into_iter().collect();
         true
     }
 
     /// ○ or E pressed or let go in play: held a second on a bar's ability,
     /// its auto turns (`auto_frame`).
+    /// A ○ a macro holds (`macro_circle`, the player's pad not holding it)
+    /// is no hold (Heirloom petition 4859: a macro's press turned the auto).
     pub(super) fn auto_use_held(&mut self, down: bool) {
-        let id = if down && (self.mode == 0 || self.mode == 38) { self.hud_menus.selected_ability() } else { None };
+        let id = if down && !self.macro_circle && (self.mode == 0 || self.mode == 38) { self.hud_menus.selected_ability() } else { None };
         self.autocast.hold(id, down, self.session.now() as i64);
     }
 
@@ -202,6 +310,8 @@ impl Play {
             return;
         }
         self.autocast.character(self.player.server_id, &self.dump.player.name);
+        self.autocast.group_heals = self.auto_group_heals();
+        self.auto_limits();
         let lines: Vec<String> = match crate::autocast::command(arg) {
             Command::Help => vec![crate::autocast::HELP.to_string()],
             Command::System(on) => {
@@ -219,7 +329,7 @@ impl Play {
                     .autocast
                     .on
                     .iter()
-                    .filter_map(|(id, k)| self.abilities.get(id).map(|a| (a.slot, format!("  {}{} ({}{})", if a.valid != 0 && (0..40).contains(&a.slot) { format!("{}: ", a.slot + 1) } else { String::new() }, a.name, k.word(), if a.valid == 0 { ", not on a bar" } else { "" }))))
+                    .filter_map(|(id, k)| self.abilities.get(id).map(|a| (a.slot, format!("  {}{} ({}{})", if a.valid != 0 && (0..40).contains(&a.slot) { format!("{}: ", a.slot + 1) } else { String::new() }, a.name, k.word(), if self.autocast.kind_here(*id, *k).is_none() { ", off on this server" } else if a.valid == 0 { ", not on a bar" } else { "" }))))
                     .collect();
                 v.sort();
                 let mut out = vec![format!("Auto-cast is {}; {} auto slot{}.{}", if crate::settings::auto_cast() { "on" } else { "off" }, v.len(), if v.len() == 1 { "" } else { "s" }, if crate::settings::auto_target() { " Auto target is on." } else { "" })];
@@ -237,9 +347,10 @@ impl Play {
                         self.autocast.set(a.id, None);
                         vec![format!("Auto-cast off: {}.", a.name)]
                     }
+                    Some(Some(k)) if self.autocast.kind_here(a.id, k).is_none() => vec![autocast::not_here(&a.name)],
                     Some(Some(k)) => {
                         self.autocast.set(a.id, Some(k));
-                        vec![format!("Auto-cast on: {} ({}, {}).", a.name, k.word(), k.when_for(&a))]
+                        vec![format!("Auto-cast on: {} ({}, {}).", a.name, k.word(), k.when_for(&a, self.autocast.group_heals))]
                     }
                 },
             },
@@ -307,8 +418,89 @@ mod tests {
         (p, sent)
     }
 
+    /// ○ held a second on a bar's ability turns its auto, but not a ○ a
+    /// macro holds (Heirloom petition 4859: a macro's ○ held a second turned
+    /// it). The control: the same hold from the player's own pad turns it.
+    #[test]
+    fn a_macros_circle_turns_no_auto() {
+        let held = |macro_circle: bool| {
+            let (mut p, _) = rig(&[ability(12, 0, "Shroud of Death", 2)]);
+            p.hud_menus.defs[0] = crate::hudmenu::MenuDef { count: 1, entries: vec![crate::hudmenu::Entry { icon2: 5, x08: -1, msg: 0x8060000, id: 12, ..Default::default() }] };
+            p.hud_menus.menus[0].sel = 0;
+            p.mode = 0;
+            p.macro_circle = macro_circle;
+            p.auto_use_held(true);
+            p.autocast.held_long(p.session.now() as i64 + crate::autocast::HOLD_MS)
+        };
+        assert_eq!(held(false), Some(12), "the control: the player's hold");
+        assert_eq!(held(true), None, "a macro's ○");
+    }
+
     fn ability(id: i64, slot: i64, name: &str, scope: i64) -> net::dump::Ability {
         net::dump::Ability { id, slot, valid: 1, name: name.into(), scope, power_cost: 10, cast_time: 1, range: 30.0, ..Default::default() }
+    }
+
+    /// On a server that limits what the client does by itself (`net::session::
+    /// OP_AUTOMATION`), only what it calls the player's own buff goes, whatever kind
+    /// the player gave each: Roar, a heal by the server's word, named a buff,
+    /// never does. The controls: with no limits each goes, and with an
+    /// exemption from heals Roar goes too. The marks are kept.
+    #[test]
+    fn a_limited_server_casts_only_what_it_allows() {
+        let run = |automation: Option<net::session::Automation>| {
+            let (mut p, sent) = rig(&[ability(1, 0, "Roar", 0), ability(2, 1, "Strength", 0), ability(3, 2, "Mana Flow", 2), ability(4, 3, "New Spell", 0)]);
+            for id in 1..=4 {
+                p.autocast.set(id, Some(Kind::Buff));
+            }
+            p.session.automation = automation;
+            let mut slots = Vec::new();
+            for _ in 0..6 {
+                p.autocast.free_now();
+                p.auto_frame_at(glam::Vec3::ZERO);
+                slots.extend(uses(&mut p, &sent).into_iter().map(|u| u.0));
+            }
+            slots.sort();
+            slots.dedup();
+            let shown = p.hud_menus.auto.len();
+            assert_eq!(p.autocast.on.len(), 4, "the marks are kept");
+            assert_eq!(shown, slots.len(), "the marks drawn are those that go");
+            slots
+        };
+        let limits = |off| Some(net::session::Automation { off, splits: true, kinds: std::sync::Arc::new([(1, 5), (2, 1), (3, 6)].into()) });
+        assert_eq!(run(None), [0, 1, 2, 3], "the control: no limits");
+        assert_eq!(run(limits(0x3F)), [1], "the player's own buff alone; a spell not named is not cast");
+        assert_eq!(run(limits(0x3F & !crate::settings::automation::HEALS)), [0, 1], "exempt from heals");
+    }
+
+    /// `/autocast` on such a server turns no slot it keeps off, and says why.
+    #[test]
+    fn autocast_says_what_a_limited_server_keeps_off() {
+        let (mut p, _) = rig(&[ability(1, 0, "Roar", 0), ability(2, 1, "Strength", 0)]);
+        p.session.automation = Some(net::session::Automation { off: 0x3F, splits: true, kinds: std::sync::Arc::new([(1, 5), (2, 1)].into()) });
+        p.autocast_command("Roar buff");
+        p.autocast_command("Roar");
+        assert!(p.autocast.on.is_empty());
+        p.autocast_command("Strength buff");
+        assert_eq!(p.autocast.on.keys().copied().collect::<Vec<_>>(), [2]);
+    }
+
+    /// The auto-cast bit sent beside the limits, for a client that cannot read them,
+    /// turns nothing off here: Coach Talk and the rest it takes along stay. The control:
+    /// the bit alone (`world.vanilla_ui`) does.
+    #[test]
+    fn the_limits_leave_what_the_auto_cast_bit_takes() {
+        use crate::settings::qol;
+        let (mut p, _) = rig(&[]);
+        p.session.qol_off = qol::AUTO_CAST | qol::FOLLOW_GROUP_ONLY;
+        p.server_ui();
+        assert!(qol::off(qol::AUTO_CAST), "the control");
+        p.session.automation = Some(net::session::Automation { off: 0x3F, splits: true, ..Default::default() });
+        p.server_ui();
+        assert!(!qol::off(qol::AUTO_CAST) && qol::off(qol::FOLLOW_GROUP_ONLY));
+        assert!(crate::settings::automation::off(crate::settings::automation::MACRO_REPEAT));
+        p.autotarget_command("on");
+        assert!(crate::settings::auto_target(), "Auto Target still turns on");
+        crate::settings::set_client(Default::default());
     }
 
     /// The 0x0032s sent since the last look: (slot, target).
@@ -329,6 +521,74 @@ mod tests {
 
     fn creature(id: u32, p256: u8, at: [f32; 3]) -> net::entity::Entity {
         net::entity::Entity { id, kind: net::entity::TYPE_CREATURE, p18: 1, actor_pos: at, pos: at, creature: Some(net::entity::Creature { p256, name: format!("c{id:x}"), ..Default::default() }), ..Default::default() }
+    }
+
+    /// Heirloom petition 3915: a cleric's auto heal (cast at a target) goes
+    /// to a group member below half health, as a press at it would (its
+    /// 0x0032 names the member), and to the player's own merc out of the
+    /// group; the player full. The controls: a ranger's stays the player's
+    /// (nothing sent, the player full), and Auto-Cast Group Heals off the
+    /// cleric's too; the member above half, nothing.
+    #[test]
+    fn a_priests_auto_heal_goes_to_the_low_group_member_or_merc() {
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+        let setup = |class: u8, member_hp: u8| {
+            let (p, sent) = rig(&[ability(4, 1, "Celestial Healing", 1)]);
+            // boxed: the four `Play`s this test makes, each kept in its frame
+            // until the end, took all but the last ~100 KB of a test
+            // thread's 2 MB in a debug build
+            let mut p = Box::new(p);
+            p.dump.player.class = class as _;
+            p.player.name = "Healer".into();
+            p.group.in_group = true;
+            p.group.members = vec![
+                crate::group::Member { id: 0x100, name: "Healer".into(), active: true, hp_known: 1, hp: 255, ..Default::default() },
+                crate::group::Member { id: 0x200, name: "Tank".into(), active: true, hp_known: 1, hp: member_hp, ..Default::default() },
+            ];
+            p.entities.slots[6] = Some(creature(0x200, 2, [5.0, 0.0, 0.0]));
+            p.autocast.set(4, Some(Kind::Heal));
+            (p, sent)
+        };
+        let (mut p, sent) = setup(9, 90);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!(uses(&mut p, &sent), [(1, 0x200)], "the cleric heals the tank at 35%");
+        let (mut p, sent) = setup(1, 90);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(uses(&mut p, &sent).is_empty(), "control: a ranger's heal stays its own");
+        crate::settings::set_client(crate::settings::ClientOptions { auto_heal_group: false, ..Default::default() });
+        let (mut p, sent) = setup(9, 90);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(uses(&mut p, &sent).is_empty(), "control: Auto-Cast Group Heals off");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+        let (mut p, sent) = setup(9, 200);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(uses(&mut p, &sent).is_empty(), "the tank at 78%: nothing");
+        // the player's own merc, out of the group, by its plate's health
+        let mut merc = creature(0x300, 3, [8.0, 0.0, 0.0]);
+        merc.p19 = 50;
+        merc.creature.as_mut().unwrap().name = "Carian".into();
+        p.entities.slots[7] = Some(merc);
+        p.session.mercs = Some(net::session::Mercs { own: true, names: vec!["Carian".into()], owners: vec!["Healer".into()], classes: vec![(0, 0)] });
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!(uses(&mut p, &sent), [(1, 0x300)], "its merc at 20%");
+    }
+
+    #[test]
+    fn an_alchemist_brews_at_self_and_keeps_the_selected_target() {
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+        let a = net::dump::Ability { desc: "SELF Summons Acidic Potion".into(), ..ability(7, 2, "Acidic Mixture", 0) };
+        let (mut p, sent) = rig(&[a]);
+        p.dump.player.class = 14;
+        p.entities.slots[5] = Some(creature(0x300, 0, [5.0, 0.0, 0.0]));
+        p.target = 0x300;
+        p.autocast_command("3");
+        assert_eq!(p.autocast.on.get(&7), Some(&Kind::Potion));
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!(uses(&mut p, &sent), [(2, 0x100)]);
+        assert_eq!(p.target, 0x300);
+        assert!(!p.auto_attack);
+        p.autocast_command("Acidic Mixture");
+        assert!(!p.autocast.on.contains_key(&7));
     }
 
     /// An attack slot in a fight sends the press's 0x0032 (the token, its
@@ -368,6 +628,71 @@ mod tests {
         assert_eq!(uses(&mut p, &sent), [(2, 0x300)], "hit: a fight");
     }
 
+    /// Auto Weapon Swap (jibrish, 2026-12-08: "It works perfectly if manually
+    /// hitting the ability, but does not work on autocast"): an auto cast's
+    /// 0x0032 ends as a press's does, with the byte that asks the server for
+    /// the ability's weapon set when the option is on (`use_skill_tail`). The
+    /// controls: off, the game's bytes alone; on a patch whose 0x0032 carries
+    /// S2's record of the pad, the record alone after the target.
+    #[test]
+    fn an_auto_cast_asks_for_auto_weapon_swap_as_a_press_does() {
+        let cast = |on: bool, rules: crate::s2::Rules| -> Vec<u8> {
+            crate::settings::set_client(crate::settings::ClientOptions { auto_weapon_swap: on, ..Default::default() });
+            let (p, sent) = rig(&[ability(7, 2, "True Shot", 1)]);
+            let mut p = Box::new(p);
+            p.entities.slots[5] = Some(creature(0x300, 0, [5.0, 0.0, 0.0]));
+            p.target = 0x300;
+            p.auto_attack = true;
+            p.autocast.set(7, Some(Kind::Attack));
+            crate::s2::with_rules(rules, || p.auto_frame_at(glam::Vec3::ZERO));
+            p.session.flush();
+            let found = guaranteed(&sent.borrow()).into_iter().find(|m| m.starts_with(&[0x32, 0x00]));
+            found.expect("an auto cast's 0x0032")
+        };
+        let game = [0x32, 0x00, 0x55, 0, 0, 0, 2, 0x00, 0x03, 0, 0];
+        assert_eq!(cast(false, crate::s2::Rules::retail()), game, "the control: off, the game's bytes alone");
+        let on = cast(true, crate::s2::Rules::retail());
+        assert_eq!(on[..11], game[..], "the game's bytes first");
+        assert_eq!(on[11..], [AUTO_WEAPON_SWAP], "then the byte a press sends");
+        let record = cast(true, crate::s2::Rules { use_skill_record: true, ..crate::s2::Rules::retail() });
+        assert_eq!((record.len(), &record[..11]), (22, &game[..]), "the record alone after the target");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+    }
+
+    /// 2026-12-07 (True Shot, Manticore Tail): an attack's reach is measured
+    /// as the server measures it, from the place last sent (0x40) to the
+    /// creature's as the server gave it (`pos`), not the drawn ones, with a
+    /// large creature's 3; past it nothing is sent for the server to refuse.
+    /// The controls: drawn 29 off (inside the 30), the server's 33 sends
+    /// nothing; the same creature large (npc flags 0x400) is reached; the
+    /// player's sent place 4 nearer reaches it too.
+    #[test]
+    fn an_auto_attack_reaches_from_the_places_the_server_has() {
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+        let setup = |flags: u16, sent: [f32; 3]| {
+            let (p, sent_bytes) = rig(&[ability(7, 0, "True Shot", 1)]);
+            let mut p = Box::new(p);
+            let mut foe = creature(0x300, 0, [33.0, 0.0, 0.0]);
+            foe.actor_pos = [29.0, 0.0, 0.0];
+            foe.creature.as_mut().unwrap().npc_flags = flags;
+            p.entities.slots[5] = Some(foe);
+            p.target = 0x300;
+            p.auto_attack = true;
+            p.last_pos = sent;
+            p.autocast.set(7, Some(Kind::Attack));
+            (p, sent_bytes)
+        };
+        let (mut p, sent) = setup(0, [0.0; 3]);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(uses(&mut p, &sent).is_empty(), "the server's 33 past its 30, though drawn at 29");
+        let (mut p, sent) = setup(0x400, [0.0; 3]);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!(uses(&mut p, &sent), [(0, 0x300)], "a large creature: 30 + 3");
+        let (mut p, sent) = setup(0, [4.0, 0.0, 0.0]);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!(uses(&mut p, &sent), [(0, 0x300)], "the place sent 4 nearer: 29");
+    }
+
     /// Heirloom petition 3540: a buff past the strip's eight (Celebration of Nife
     /// landing ninth) shows only in the buff window's set; auto-cast reads it
     /// there and holds the slot. The controls: the strip's names first, once
@@ -376,7 +701,7 @@ mod tests {
     #[test]
     fn a_buff_past_the_strips_eight_counts_as_up() {
         use net::buffs::{Line, NO_END, ON_PET, ON_PLAYER};
-        let line = |whose, name: &str| Line { whose, removable: true, id: 1, icon: 2, left_ms: NO_END, name: name.into() };
+        let line = |whose, name: &str| Line { whose, removable: true, id: 1, icon: 2, left_ms: NO_END, name: name.into(), stacks: 0 };
         let strip: Vec<String> = (1..=8).map(|i| format!("Buff {i}")).collect();
         let set = [line(ON_PLAYER, "buff 3"), line(ON_PLAYER, "Celebration of Nife"), line(ON_PET, "Pet Ward"), line(ON_PLAYER, "")];
         let names = effect_names(strip.clone(), Some(&set));
@@ -495,6 +820,133 @@ mod tests {
         crate::settings::set_client(crate::settings::ClientOptions::default());
     }
 
+    #[test]
+    fn group_attacker_without_a_personal_damage_message() {
+        crate::settings::set_client(crate::settings::ClientOptions { auto_target: true, ..Default::default() });
+        let (mut p, sent) = rig(&[]);
+        p.group.in_group = true;
+        p.group.members = vec![
+            crate::group::Member { id: 0x100, active: true, ..Default::default() },
+            crate::group::Member { id: 0x200, active: true, ..Default::default() },
+        ];
+        p.entities.slots[4] = Some(creature(0x200, 2, [6.0, 0.0, 0.0]));
+        let mut attacker = creature(0x300, 0, [8.0, 0.0, 0.0]);
+        attacker.creature.as_mut().unwrap().target = 0x201;
+        p.entities.slots[5] = Some(attacker);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(targets(&mut p, &sent).is_empty(), "an unrelated fight");
+
+        p.entities.slots[5].as_mut().unwrap().creature.as_mut().unwrap().target = 0x200;
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!(targets(&mut p, &sent), vec![0x300], "the NPC fighting our group member");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+    }
+
+    #[test]
+    fn group_cycle_keeps_a_fallen_player_targeted_under_attack() {
+        use crate::group::Member;
+        let saved = crate::settings::client();
+        for swap in [false, true] {
+            crate::settings::set_client(crate::settings::ClientOptions { auto_target: true, auto_target_swap: swap, ..Default::default() });
+            let (mut p, sent) = rig(&[]);
+            p.group.in_group = true;
+            p.group.members = vec![
+                Member { id: 0x100, active: true, ..Default::default() },
+                Member { id: 0x200, active: true, ..Default::default() },
+            ];
+            let mut fallen = creature(0x200, 2, [3.0, 0.0, 0.0]);
+            fallen.creature.as_mut().unwrap().state = 14;
+            p.entities.slots[4] = Some(fallen);
+            p.entities.slots[5] = Some(creature(0x300, 0, [8.0, 0.0, 0.0]));
+            let identity = glam::Mat4::IDENTITY;
+            for _ in 0..2 {
+                p.cycle_target(true, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, identity, identity);
+            }
+            assert_eq!(targets(&mut p, &sent), vec![0x100, 0x200], "L1 selects the fallen member");
+            p.auto_hit(0x300, 0x100);
+            p.auto_frame_at(glam::Vec3::ZERO);
+            assert!(targets(&mut p, &sent).is_empty(), "keep the resurrection target, Swap={swap}");
+            assert_eq!(p.target, 0x200);
+
+            // Explicitly clearing the target lets Auto Target take the attacker again.
+            p.target = u32::MAX;
+            p.auto_frame_at(glam::Vec3::ZERO);
+            assert_eq!(targets(&mut p, &sent), vec![0x300]);
+        }
+        crate::settings::set_client(saved);
+    }
+
+    /// Auto Target Swap's rig (petition 3921): Auto Target on, Swap `swap`,
+    /// a creature 0x300 8 off, the player's merc 0x400 2 off and targeted.
+    fn swap_rig(swap: bool) -> (Play, std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>) {
+        crate::settings::set_client(crate::settings::ClientOptions { auto_target: true, auto_target_swap: swap, ..Default::default() });
+        let (mut p, sent) = rig(&[]);
+        p.entities.slots[5] = Some(creature(0x300, 0, [8.0, 0.0, 0.0]));
+        p.entities.slots[6] = Some(creature(0x400, 3, [2.0, 0.0, 0.0]));
+        p.target = 0x400;
+        (p, sent)
+    }
+
+    /// Petition 3921: with Auto Target Swap on, a merc targeted (a friend) is
+    /// left for the creature hitting the player. The control: Swap off (the
+    /// default) keeps the merc.
+    #[test]
+    fn auto_target_swap_leaves_a_friend_for_the_players_attacker() {
+        let (mut p, sent) = swap_rig(false);
+        p.auto_hit(0x300, 0x100);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(targets(&mut p, &sent).is_empty() && p.target == 0x400, "control: Swap off, the merc kept");
+        drop(p);
+        let (mut p, sent) = swap_rig(true);
+        p.auto_hit(0x300, 0x100);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!((targets(&mut p, &sent), p.target), (vec![0x300], 0x300), "the merc left for the attacker");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+    }
+
+    /// Heirloom petition 4357: Auto Target Swap never leaves the player's own
+    /// self-target (a heal on herself) for the creature hitting her; the
+    /// control: a merc targeted is left, as before.
+    #[test]
+    fn auto_target_swap_keeps_the_player_targeting_herself() {
+        let (mut p, sent) = swap_rig(true);
+        p.entities.slots[0] = Some(creature(0x100, 2, [0.0; 3]));
+        p.auto_hit(0x300, 0x100);
+        p.target = 0x100;
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(targets(&mut p, &sent).is_empty() && p.target == 0x100, "herself kept");
+        p.target = 0x400;
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!((targets(&mut p, &sent), p.target), (vec![0x300], 0x300), "control: the merc left for the attacker");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+    }
+
+    /// Petition 3921: a creature that hit only the group leaves the friend
+    /// targeted (a healer on its tank), and a foe targeted is never left.
+    #[test]
+    fn auto_target_swap_keeps_a_foe_and_ignores_the_groups_attackers() {
+        let (mut p, sent) = swap_rig(true);
+        p.group.in_group = true;
+        p.group.members = vec![crate::group::Member { id: 0x500, name: "Mate".into(), active: true, ..Default::default() }];
+        p.auto_hit(0x300, 0x500);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(targets(&mut p, &sent).is_empty() && p.target == 0x400, "it hit only the group: the merc kept");
+        // a foe targeted stays, though another hits the player
+        p.entities.slots[7] = Some(creature(0x301, 0, [1.0, 0.0, 0.0]));
+        p.target = 0x301;
+        p.auto_hit(0x300, 0x100);
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert!(targets(&mut p, &sent).is_empty() && p.target == 0x301, "a foe kept");
+        // a merchant (npc_flags 1) is a friend: left
+        let mut shop = creature(0x401, 0, [3.0, 0.0, 0.0]);
+        shop.creature.as_mut().unwrap().npc_flags = 1;
+        p.entities.slots[8] = Some(shop);
+        p.target = 0x401;
+        p.auto_frame_at(glam::Vec3::ZERO);
+        assert_eq!((targets(&mut p, &sent), p.target), (vec![0x300], 0x300), "the merchant left");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+    }
+
     /// Auto Target, from 0x00DB as it comes: a creature whose figure on the
     /// player is a heal (positive: a familiar's, petition 2378, Healbot) is
     /// never taken, the one that hit it (negative) is.
@@ -557,5 +1009,42 @@ mod tests {
         assert!(crate::settings::auto_cast_file().contains("7=attack"), "kept");
         assert!(p.auto_point(row(0)));
         assert!(p.autocast.on.is_empty(), "and off again");
+    }
+
+    #[test]
+    fn selected_group_member_returns_after_leaving_view() {
+        let saved = crate::settings::client();
+        for swap in [false, true] {
+            for clear_manually in [false, true] {
+                crate::settings::set_client(crate::settings::ClientOptions { auto_target: true, auto_target_swap: swap, ..Default::default() });
+                let (mut p, sent) = rig(&[]);
+                p.group.in_group = true;
+                p.group.members = vec![crate::group::Member { id: 0x200, active: true, ..Default::default() }];
+                let member = creature(0x200, 2, [3.0, 0.0, 0.0]);
+                p.entities.slots[4] = Some(member.clone());
+                p.target_id(0x200);
+                assert_eq!(targets(&mut p, &sent), [0x200]);
+                p.entities.slots[4] = None;
+                p.entities.slots[5] = Some(creature(0x300, 0, [8.0, 0.0, 0.0]));
+                p.auto_hit(0x300, 0x100);
+                p.auto_frame_at(glam::Vec3::ZERO);
+                assert_eq!(p.target, 0x200);
+                assert!(p.target_name().is_none());
+                assert!(targets(&mut p, &sent).is_empty());
+
+                // The HUD can resolve the same ID on a different stream slot.
+                p.entities.slots[8] = Some(member);
+                assert_eq!(p.target_name().as_deref(), Some("c200"));
+                p.entities.slots[8] = None;
+                if clear_manually {
+                    p.clear_target();
+                } else {
+                    p.group.clear();
+                }
+                p.auto_frame_at(glam::Vec3::ZERO);
+                assert_eq!(targets(&mut p, &sent), [0x300]);
+            }
+        }
+        crate::settings::set_client(saved);
     }
 }

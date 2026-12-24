@@ -19,6 +19,7 @@ pub mod headmarks;
 pub mod hidelook;
 pub mod itemlink;
 pub mod mercwin;
+pub mod mercmenu;
 pub mod mobdetails;
 pub mod npctint;
 pub mod petdye;

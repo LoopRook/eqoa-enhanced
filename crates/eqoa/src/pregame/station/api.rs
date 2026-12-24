@@ -169,7 +169,6 @@ impl Api {
                         // the reply before the close wins, and do not call a
                         // deliberate close a lost connection
                         let answered = self.parse(events);
-                        eprintln!("[station] stream closed");
                         self.stream = None;
                         self.up = false;
                         self.rx.clear();
@@ -213,8 +212,9 @@ impl Api {
         self.parse(events);
     }
 
-    /// The whole messages in `rx`: what the server said, `true` when one was
-    /// taken.
+    /// The whole messages in `rx`: what the server said, `true` when a reply
+    /// was among them (the handshake's session key is none: a close after it
+    /// alone is still a lost connection).
     fn parse(&mut self, events: &mut Vec<Event>) -> bool {
         let mut any = false;
         while self.rx.len() >= 4 {
@@ -235,7 +235,10 @@ impl Api {
                     self.key = k;
                     self.have_key = true;
                 }
-                Some(r) => events.push(Event::Reply(r)),
+                Some(r) => {
+                    events.push(Event::Reply(r));
+                    any = true;
+                }
                 None => {}
             }
         }
