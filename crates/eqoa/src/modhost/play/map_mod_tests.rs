@@ -510,7 +510,7 @@ fn search_selects_live_with_dots_follows_and_falls_back_to_known() {
     }
     h.execute("local s=require('search');assert(#s.catalog>1000 and #s.journal==3)")
         .unwrap();
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     type_text(&h, "MPOG Bat");
     settle(&h);
     h.execute("local s=require('search');assert(s.open and s.query=='MPOG Bat');assert(#s.rows==1 and s.rows[1].count==2 and s.rows[1].detail=='Spawned nearby: 2; levels 15-16')").unwrap();
@@ -549,7 +549,7 @@ fn search_selects_live_with_dots_follows_and_falls_back_to_known() {
         "lost live entity falls back to nearest recorded spawn"
     );
     clear_guide_needs_a_key_of_the_players(&h, vm);
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     for _ in 0..8 {
         key(&h, Key::Named(NamedKey::Backspace));
     }
@@ -562,7 +562,7 @@ fn search_selects_live_with_dots_follows_and_falls_back_to_known() {
     input::set_modifiers((false, false, true));
     key(&h, Key::Named(NamedKey::F4));
     input::set_modifiers((false, false, false));
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     for _ in 0..13 {
         key(&h, Key::Named(NamedKey::Backspace));
     }
@@ -599,7 +599,7 @@ fn search_group_departure_places_and_unicode_editor_limit() {
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     key(&h, Key::Named(NamedKey::Tab));
     type_text(&h, "Group Friend");
     settle(&h);
@@ -614,7 +614,7 @@ fn search_group_departure_places_and_unicode_editor_limit() {
     settle(&h);
     assert!(guides::target_for(vm).is_none());
     h.execute("assert(require('search').guide==nil)").unwrap();
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     for _ in 0..12 {
         key(&h, Key::Named(NamedKey::Backspace));
     }
@@ -625,7 +625,7 @@ fn search_group_departure_places_and_unicode_editor_limit() {
     key(&h, Key::Named(NamedKey::Enter));
     assert!(guides::target_for(vm).is_some());
     clear_guide_needs_a_key_of_the_players(&h, vm);
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     for _ in 0..9 {
         key(&h, Key::Named(NamedKey::Backspace));
     }
@@ -695,7 +695,7 @@ fn search_lists_inactive_group_member_as_unavailable() {
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     key(&h, Key::Named(NamedKey::Tab));
     type_text(&h, "Absent Friend");
     settle(&h);
@@ -748,13 +748,13 @@ fn search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
     let scratch = Scratch::new();
     let (h, a) = search_host(&scratch);
     h.run_addon(&a).unwrap();
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     super::begin_iteration(&mut p, true);
     p.host_snapshot(None);
     settle(&h);
     assert!(
         p.map.open,
-        "F2 must reveal the M map when there is no minimap"
+        "Insert must reveal the M map when there is no minimap"
     );
     h.execute("assert(require('search').open)").unwrap();
     key(&h, Key::Named(NamedKey::Escape));
@@ -763,7 +763,7 @@ fn search_f2_opens_map_with_minimap_off_and_obeys_map_master() {
     options.map = false;
     crate::settings::set_client(options);
     p.host_snapshot(None);
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     super::begin_iteration(&mut p, true);
     settle(&h);
     assert!(!p.map.open);
@@ -898,7 +898,7 @@ fn map_search_creature_results_come_within_a_few_frames_and_the_index_is_built_o
     let built = count(&h);
     assert!(built >= 1, "the name index was built after the load");
     assert!(h.lua.load("return #require('search').npc_cache >= 8000").eval::<bool>().unwrap(), "one entry per name");
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     type_text(&h, "Fixture 77");
     let mut frames = 0;
     while !ready(&h) && frames < 30 {
@@ -912,8 +912,8 @@ fn map_search_creature_results_come_within_a_few_frames_and_the_index_is_built_o
     type_text(&h, "1");
     key(&h, Key::Named(NamedKey::Backspace));
     settle(&h);
-    key(&h, Key::Named(NamedKey::F2));
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
+    key(&h, Key::Named(NamedKey::Insert));
     settle(&h);
     assert_eq!(count(&h), built, "typing and opening the panel do not rebuild the index");
     assert!(ready(&h), "and the list is there after the reopening");
@@ -944,7 +944,7 @@ fn fix_moving_world_finishes_search_and_enter() {
     // Inject a catalogue large enough to require several bounded build slices.
     h.execute("local s=require('search'); local v={};for i=1,8000 do v['Fixture '..i]={world={0},pos={{i,0,i}}} end;s.load(v,'catalog')").unwrap();
     settle(&h);
-    key(&h, Key::Named(NamedKey::F2));
+    key(&h, Key::Named(NamedKey::Insert));
     type_text(&h, "Moving test bat");
     key(&h, Key::Named(NamedKey::Enter));
     for i in 0..40 {
@@ -1272,7 +1272,7 @@ fn fix_busy_world_max_journal_cost_and_incremental_queries() {
         if phase == 1 {
             key(
                 &h,
-                winit::keyboard::Key::Named(winit::keyboard::NamedKey::F2),
+                winit::keyboard::Key::Named(winit::keyboard::NamedKey::Insert),
             );
             for _ in 0..160 {
                 step(&h, 1.); peak = peak.max(h.lua.used_memory());
@@ -1384,7 +1384,7 @@ fn fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
     j.run_addon(&ja).unwrap();
     key(
         &h,
-        winit::keyboard::Key::Named(winit::keyboard::NamedKey::F2),
+        winit::keyboard::Key::Named(winit::keyboard::NamedKey::Insert),
     );
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while std::time::Instant::now() < deadline {
@@ -1415,7 +1415,7 @@ fn fix_shared_reload_is_lazy_and_retries_late_journal_owner() {
     h.execute("local s=require('search');assert(shared_seen>0,'shared save workload did not run');assert(not s.open and #s.journal==1,'closed shared change must not reload the journal')").unwrap();
     key(
         &h,
-        winit::keyboard::Key::Named(winit::keyboard::NamedKey::F2),
+        winit::keyboard::Key::Named(winit::keyboard::NamedKey::Insert),
     );
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while std::time::Instant::now() < deadline {

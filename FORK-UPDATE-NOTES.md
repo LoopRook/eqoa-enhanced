@@ -5,6 +5,7 @@ Upstream changes remain in UPDATE-NOTES.md.
 ## Unreleased
 
 - **The Enhanced page has its own folder in Extended's first menu:** it is now **Options > Extended > Enhanced** (it was under Other, which upstream's new folder menu no longer has). Open Mods Folder, Addon Manager and the mod toggles are on that page as before.
+- **Map Search opens with Insert:** F2 is now the game's Freecam, so Map Search's default key moved to Insert. If you had rebound it, you keep your own key.
 
 ## 2026-12-03 · Enhanced 0.8.1
 

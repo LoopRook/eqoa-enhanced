@@ -561,10 +561,10 @@ fn round_minimap_carries_the_search_button_and_box_when_the_search_mod_is_on_bod
     let Some(mut rm) = Rm::new(true) else { return };
     rm.frames(4);
     assert!(rm.state::<bool>("round_minimap.shown"), "round minimap up beside the search mod");
-    crate::modhost::ui::input::route_mod_key(&Key::Named(NamedKey::F2), true, false, false, true, false);
+    crate::modhost::ui::input::route_mod_key(&Key::Named(NamedKey::Insert), true, false, false, true, false);
     let t = rm.frames(4);
     let search = lua(&rm.manager, "eqoa_map_search");
-    assert!(search.load("return require('search').open").eval::<bool>().unwrap(), "F2 opens the search box over the round minimap (the stock one is hidden)");
+    assert!(search.load("return require('search').open").eval::<bool>().unwrap(), "Insert opens the search box over the round minimap (the stock one is hidden)");
     let pixels = pixels_again(&rm.gpu, &t);
     assert!(pixels.chunks_exact(4).filter(|p| p[0] > 150 && p[1] < 80 && p[2] < 90).count() > 100, "the red search controls render");
     rm_png(&pixels, "r4-minimap-search.png");
@@ -1361,7 +1361,7 @@ fn round_minimap_search_button_and_box_keep_the_native_sizes_at_every_scale_body
         let note = format!("window {win:?} at {scale}x (k {k:.3})");
         assert!((get("require('search').button_rect.w") - 20.0 * k).abs() < 0.6, "{note}: button width");
         assert!((get("require('search').button_rect.h") - 20.0 * k).abs() < 0.6, "{note}: button height");
-        crate::modhost::ui::input::route_mod_key(&Key::Named(NamedKey::F2), true, false, false, true, false);
+        crate::modhost::ui::input::route_mod_key(&Key::Named(NamedKey::Insert), true, false, false, true, false);
         rm.frames(4);
         assert!(search.load("return require('search').open").eval::<bool>().unwrap(), "{note}: opened");
         let (w, h) = (get("require('search').panel_rect.w"), get("require('search').panel_rect.h"));

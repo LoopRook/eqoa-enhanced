@@ -344,7 +344,7 @@ jobs:
   # keeps them (a day at most), for its failed jobs to be run again.
   cleanup:
     needs: [build, android, publish]
-    if: always() && github.repository == 'DabDavis/eqoa-rust-client-vanilla' && (needs.publish.result == 'success' || github.ref != 'refs/heads/master')
+    if: always() && github.repository == 'DabDavis/eqoa-rust-client-vanilla' && !(github.ref == 'refs/heads/master' && needs.publish.result != 'success')
     permissions:
       actions: write
     runs-on: ubuntu-24.04

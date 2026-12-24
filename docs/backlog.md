@@ -774,3 +774,7 @@ On Linux and macOS `eqoa.sound` plays WAV only (a small mixer into the game's ow
 ## Detached chat panes while a mod hides Chat (sync 2026-12-24 review, L5)
 
 While a mod hides the Chat part, the detached chat panes and the pane control stay drawn (`play.rs` chat draw: the hidden branch still draws the selection and pane control, and the detached panes have no `shows(Part::Chat)` check), but clicks on them are blocked, so they are visible and cannot be clicked. The same on develop before the sync; not a regression.
+
+## Map port markers
+
+eqoa/1: a `port` marker kind for upstream's map ports (left out of the 2026-12-24 sync; the static marker catalogue filters `Marker::Port`).
