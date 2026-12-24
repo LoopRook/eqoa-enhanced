@@ -1049,15 +1049,15 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
     assert!(crate::modhost::controls::set_key(
         "eqoa_stats_box",
         "toggle",
-        "f2"
+        "insert"
     ));
     crate::modhost::ui::input::route_mod_key(&b, true, false, false, true, false);
     crate::modhost::api::events::dispatch(&stats).unwrap();
     stats
         .execute("assert(eqoa.options.get('stats_box') == true)")
         .unwrap();
-    let f8 = Key::Named(NamedKey::F2);
-    crate::modhost::ui::input::route_mod_key(&f8, true, false, false, true, false);
+    let ins = Key::Named(NamedKey::Insert);
+    crate::modhost::ui::input::route_mod_key(&ins, true, false, false, true, false);
     crate::modhost::api::events::dispatch(&stats).unwrap();
     stats
         .execute("assert(eqoa.options.get('stats_box') == false)")
@@ -1071,7 +1071,7 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
     stats
         .execute("assert(eqoa.input.capture_text(true))")
         .unwrap();
-    crate::modhost::ui::input::route_mod_key(&f8, true, false, false, true, true);
+    crate::modhost::ui::input::route_mod_key(&ins, true, false, false, true, true);
     crate::modhost::ui::input::route_mod_key(&y, true, false, false, true, true);
     crate::modhost::api::events::dispatch(&stats).unwrap();
     crate::modhost::api::events::dispatch(&tot).unwrap();
@@ -1086,7 +1086,7 @@ fn fresh_hud_mod_load_defaults_and_live_stats_key_and_menu_wiring() {
         (true, false, true, false),
         (false, true, true, false),
     ] {
-        crate::modhost::ui::input::route_mod_key(&f8, true, repeat, synthetic, plain, keyboard);
+        crate::modhost::ui::input::route_mod_key(&ins, true, repeat, synthetic, plain, keyboard);
         crate::modhost::api::events::dispatch(&stats).unwrap();
         stats
             .execute("assert(eqoa.options.get('stats_box') == false)")

@@ -304,6 +304,8 @@ mod tests {
             page.dedup();
             assert_eq!(page.len(), n, "a row is listed twice in the interface with pc={pc}");
         }
+        // the client's rows on the game's own Sound page (`SOUND_ROWS`, since sync 2026-12-24) are on no category
+        listed.extend(super::super::SOUND_ROWS.iter().copied());
         listed.sort_unstable();
         listed.dedup();
         assert_eq!(listed, registered);

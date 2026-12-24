@@ -184,7 +184,7 @@ impl ControlsPage {
     }
 
     fn clear_key(&mut self, cues: &mut Vec<i32>) {
-        if self.col != 0 || !Self::bindable(self.row, self.col) {
+        if self.col != 0 || !Self::bindable(self.row, self.col) || self.row >= ROWS.len() as i32 {
             return;
         }
         let mut b = crate::settings::binds();
@@ -470,7 +470,7 @@ impl ControlsPage {
         let legend = format!("|x Change   |V|v Column   |t {}", vui.words.get(217, vui.language));
         let clear_x = width - 40 - KEY_W;
         w.text_box(vui, r, &wide(&legend), 40, rows - 1, clear_x - 56, 1, UI_COLORS[0], 0);
-        if self.col == 0 && Self::bindable(self.row, self.col)
+        if self.col == 0 && Self::bindable(self.row, self.col) && self.row < ROWS.len() as i32
             && b.profile_key(self.row as usize, pc).is_some_and(|s| !s.is_empty())
         {
             w.draw_frame(vui, r, clear_x, rows - 1, KEY_W, 1, 0x40);

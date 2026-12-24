@@ -114,9 +114,9 @@
       "reason": "One hook into fork_ext/app_icon_ico for the owner-supplied program icon: stage the chosen .ico in OUT_DIR and feed its images to the unchanged SIZES/dib/ico/resources path. Stack and linker behavior unchanged. 4a prep item 8 (2026-11-29): the host's one cfg name, `desktop` (windows, linux, macos), is set by two lines here and replaces 'not wasm32' for the host, so Android, which has no Lua or Dear ImGui window code, builds without it."
     },
     "crates/eqoa/src/bindpage.rs": {
-      "added": 7,
-      "deleted": 3,
-      "reason": "Part B fix round: restore upstream test lines and the native map-open condition; tightened to measured. round 3: one hook so mod-owned keys show on Controls; offset by stage C removing the stats_box row (binds.rs) and the hardcoded B key (viewer.rs) Round 4 Part B: tightened to measured divergence after replacing native search/journal with bundled mods."
+      "added": 9,
+      "deleted": 5,
+      "reason": "Part B fix round: restore upstream test lines and the native map-open condition; tightened to measured. round 3: one hook so mod-owned keys show on Controls; offset by stage C removing the stats_box row (binds.rs) and the hardcoded B key (viewer.rs) Round 4 Part B: tightened to measured divergence after replacing native search/journal with bundled mods. Sync 2026-12-24: upstream's Clear key button (profile_key on the selected row) must not reach a mod's row or Defaults, which come after ROWS: two guards `row < ROWS.len()` (+2/-2). Measured +9/-5."
     },
     "crates/eqoa/src/binds.rs": {
       "added": 0,
