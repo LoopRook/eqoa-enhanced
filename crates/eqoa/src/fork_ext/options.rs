@@ -20,7 +20,7 @@ const PAGES: [Category; super::CATEGORIES.len() + 1] = host::categories(super::C
 // (`WndOptions::extended_window`)
 const _: () = assert!(super::pages_fit(&PAGES));
 // the Enhanced page has a folder of its own in the first menu (upstream's ten are taken, sync 2026-12-24)
-const _: () = assert!(host::folder_fits(&PAGES, super::CATEGORIES.len()));
+const _: () = assert!(host::folder_fits(&PAGES, super::CATEGORIES.len(), F_ENHANCED));
 /// The rows of the Enhanced page ahead of the Mods & Addons rows: one per Enhanced HUD toggle (the Stats Box's row,
 /// 2000, went with the mod when it left the bundle on 2026-11-27).
 const HUD_ROWS: usize = 5;
@@ -63,13 +63,15 @@ const ITEM_ARRAY: [(i32, &str); ROW_COUNT] = crate::modhost::option_rows::join_r
 const ID_COUNT: usize = OWN_HUD_IDS.len() + crate::modhost::option_rows::IDS.len();
 const ID_ARRAY: [i32; ID_COUNT] = crate::modhost::option_rows::join_ids(OWN_HUD_IDS, crate::modhost::option_rows::IDS);
 pub(super) const ITEMS: &[(i32, &str)] = &ITEM_ARRAY;
+/// The folder of the first menu the Enhanced page is listed in.
+const F_ENHANCED: &[&str] = &["Enhanced"];
 pub(super) const CATEGORY: Category = Category {
     name: "Enhanced",
     items: &ID_ARRAY,
     note: Note::None,
     // listed in a folder of its own, after upstream's (its ten folders are taken, sync 2026-12-24):
     // Options > Extended > Enhanced
-    folder: host::F_ENHANCED,
+    folder: F_ENHANCED,
 };
 /// The registered rows: upstream's and the fork's own.
 pub(super) fn items() -> impl Iterator<Item = &'static (i32, &'static str)> {
@@ -153,13 +155,13 @@ mod tests {
     #[test]
     fn a_host_with_no_enhanced_rows_still_builds_a_menu() {
         const ALONE: [i32; crate::modhost::option_rows::IDS.len()] = crate::modhost::option_rows::join_ids(&[], crate::modhost::option_rows::IDS);
-        let page = Category { name: "Mods", items: &ALONE, note: Note::None, folder: host::F_ENHANCED };
+        let page = Category { name: "Mods", items: &ALONE, note: Note::None, folder: F_ENHANCED };
         let with_own = Category { items: CATEGORY.items, ..page };
         assert!(with_own.items.len() > page.items.len(), "control: the build's rows are more");
         let mut pages = super::super::CATEGORIES.to_vec();
         pages.push(page);
         assert!(super::super::pages_fit(&pages));
-        assert!(host::folder_fits(&pages, super::super::CATEGORIES.len()));
+        assert!(host::folder_fits(&pages, super::super::CATEGORIES.len(), F_ENHANCED));
         #[cfg(desktop)]
         assert_eq!(page.items, &[1053]);
     }
@@ -358,10 +360,10 @@ mod tests {
         // Extended's folders (upstream, sync 2026-12-24): the Enhanced page is the one page of the last
         // folder of the first menu, and is in no other folder
         let tops = super::super::top_folders();
-        let enhanced = tops.iter().position(|&f| f == host::F_ENHANCED[0]).unwrap();
+        let enhanced = tops.iter().position(|&f| f == F_ENHANCED[0]).unwrap();
         assert_eq!(enhanced, tops.len() - 1, "Enhanced's folder last in the first menu");
-        assert_eq!(super::super::lone(host::F_ENHANCED), Some(first), "its one page");
-        assert!((0..first).all(|i| cats[i].folder != host::F_ENHANCED), "in no other folder");
+        assert_eq!(super::super::lone(F_ENHANCED), Some(first), "its one page");
+        assert!((0..first).all(|i| cats[i].folder != F_ENHANCED), "in no other folder");
         w.grp_sel = enhanced as i32;
         w.key(
             &vui,

@@ -24,24 +24,24 @@ pub(crate) const fn categories<const M: usize>(upstream: &[Category], page: Cate
     all
 }
 
-/// The folder of the first menu the appended pages are listed in: a folder of their own, as upstream's ten
+/// The folder of the first menu the host's own page is listed in: a folder of its own, as upstream's ten
 /// (`FOLDER_MOST`) are all taken and each folder's pages come together.
-pub(crate) const F_ENHANCED: &[&str] = &["Enhanced"];
+pub(crate) const F_HOST: &[&str] = &["Mods & Addons"];
 
 /// Whether the pages after upstream's first `base` (which `folders_fit(CATEGORIES)` checks) are all in
-/// `F_ENHANCED`, a folder no upstream page has, each with a name of its own, and fit its menu (`FOLDER_MOST`).
-pub(crate) const fn folder_fits(cats: &[Category], base: usize) -> bool {
+/// `folder`, a folder no upstream page has, each with a name of its own, and fit its menu (`FOLDER_MOST`).
+pub(crate) const fn folder_fits(cats: &[Category], base: usize, folder: &[&str]) -> bool {
     if cats.len() <= base || cats.len() - base > FOLDER_MOST {
         return false;
     }
     let mut i = base;
     while i < cats.len() {
-        if cats[i].folder.len() != 1 || !same(cats[i].folder[0], F_ENHANCED[0]) {
+        if cats[i].folder.len() != 1 || !same(cats[i].folder[0], folder[0]) {
             return false;
         }
         let mut j = 0;
         while j < i {
-            if same(cats[j].name, cats[i].name) || (j < base && same(cats[j].folder[0], F_ENHANCED[0])) {
+            if same(cats[j].name, cats[i].name) || (j < base && same(cats[j].folder[0], folder[0])) {
                 return false;
             }
             j += 1;
@@ -184,13 +184,13 @@ pub(crate) fn value_text(_vui: &Vui, _item: i32, _c: &ClientOptions) -> Option<V
 /// The host's rows alone, ahead of the active mods' toggle rows.
 const OWN: &[(i32, &str)] = crate::modhost::option_rows::ROWS;
 #[cfg(desktop)]
-const CATEGORY: Category = Category { name: "Mods & Addons", items: crate::modhost::option_rows::IDS, note: Note::None, folder: F_ENHANCED };
+const CATEGORY: Category = Category { name: "Mods & Addons", items: crate::modhost::option_rows::IDS, note: Note::None, folder: F_HOST };
 #[cfg(desktop)]
 const PAGES: [Category; CATEGORIES.len() + 1] = categories(CATEGORIES, CATEGORY);
 #[cfg(desktop)]
 const _: () = assert!(pages_fit(&PAGES));
 #[cfg(desktop)]
-const _: () = assert!(folder_fits(&PAGES, CATEGORIES.len()));
+const _: () = assert!(folder_fits(&PAGES, CATEGORIES.len(), F_HOST));
 
 /// The menu's categories: upstream's and the host's page.
 #[allow(dead_code)]
@@ -217,7 +217,7 @@ mod tests {
     use super::*;
 
     const fn page(items: &'static [i32]) -> Category {
-        Category { name: "Test", items, note: Note::None, folder: F_ENHANCED }
+        Category { name: "Test", items, note: Note::None, folder: F_HOST }
     }
 
     /// The assembly keeps upstream's categories in order and puts the build's page last. Control: a page that
@@ -237,8 +237,8 @@ mod tests {
         let mut cats = CATEGORIES.to_vec();
         cats.push(page(crate::modhost::option_rows::IDS));
         assert!(pages_fit(&cats));
-        assert!(folder_fits(&cats, CATEGORIES.len()));
-        assert!(!folder_fits(&CATEGORIES.to_vec(), CATEGORIES.len()), "control: no page appended");
+        assert!(folder_fits(&cats, CATEGORIES.len(), F_HOST));
+        assert!(!folder_fits(&CATEGORIES.to_vec(), CATEGORIES.len(), F_HOST), "control: no page appended");
         assert!(!rows(&[]).any(|&(i, _)| crate::modhost::option_rows::IDS.contains(&i)), "control: the game has none of them");
         assert_eq!(rows(crate::modhost::option_rows::ROWS).count(), rows(&[]).count() + crate::modhost::option_rows::ROWS.len());
     }
