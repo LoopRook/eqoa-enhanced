@@ -257,7 +257,7 @@ fn the_call_lines_stand_where_the_game_is() {
     let rest = &frame[handled..];
     assert!(rest.find("for e in events").is_none() && rest.find("match e {").is_none(), "handled last in the loop");
     assert!(rest.find("self.agree_entity_view();").is_some_and(|end| rest[..end].matches('}').count() >= 2), "the loop ends after it");
-    assert!(body_of(source, "fn add_chat(&mut self, text: String").contains("o.text(&text, color, self.speaker_of(&text, color));"));
+    assert!(body_of(source, "fn add_chat_to(&mut self, text: String").contains("o.text(&text, color, self.speaker_of(&text, color));"));
     assert!(body_of(source, "pub fn art_changed(&mut self, era: esf::Era)").contains("o.art_changed();"));
     let hit = body_of(source, "fn damage_indication_tagged(");
     let guide = at(&hit, "self.guide.hit(");
