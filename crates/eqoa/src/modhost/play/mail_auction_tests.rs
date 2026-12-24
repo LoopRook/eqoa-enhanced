@@ -2028,7 +2028,7 @@ mod mods {
     }
 
     /// What the action sends for `script`, from a fresh rig (the same page number). One rig per frame: the game's state is large, and
-    /// two rigs in one test frame overflowed the 2 MB test stack once upstream's sync 2026-12-24 grew it.
+    /// two rigs in one test frame overflowed the 2 MB test stack once the game's state grew.
     #[inline(never)]
     fn what_the_action_sends(script: &str) -> Vec<u8> {
         let (mut p, host) = super::auction_rig();
