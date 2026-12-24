@@ -2027,19 +2027,24 @@ mod mods {
         assert_eq!(state_of(&r, "return tostring(require('eqoa_auction_state').layout.search[2].w > 60)"), "true");
     }
 
+    /// What the action sends for `script`, from a fresh rig (the same page number). One rig per frame: the game's state is large, and
+    /// two rigs in one test frame overflowed the 2 MB test stack once upstream's sync 2026-12-24 grew it.
+    #[inline(never)]
+    fn what_the_action_sends(script: &str) -> Vec<u8> {
+        let (mut p, host) = super::auction_rig();
+        let (ok, code, reason) = act(&mut p, &host, script);
+        assert!(ok, "{code} {reason}");
+        sent().last().cloned().unwrap()
+    }
+
     /// The Search tab has Seller and Price (from, to) boxes that reach the search, typed in and released
     /// as the Name and Level boxes are (Tab moves on, Enter searches, a click elsewhere ends the typing).
     #[test]
     fn auction_seller_and_price_boxes_reach_the_search() {
         // what the action itself sends for the same fields, from a fresh rig (the same page number)
-        let (mut p, host) = super::auction_rig();
-        let (ok, code, reason) = act(&mut p, &host, "return eqoa.actions.auction_search({name = 'Iron', seller = 'Zed', min_price = 100, max_price = 900})");
-        assert!(ok, "{code} {reason}");
-        let want = sent().last().cloned().unwrap();
-        let (mut p2, host2) = super::auction_rig();
-        let (ok, code, reason) = act(&mut p2, &host2, "return eqoa.actions.auction_search({name = 'Iron'})");
-        assert!(ok, "{code} {reason}");
-        assert_ne!(sent().last().unwrap(), &want, "control: the seller and the prices change the bytes");
+        let want = what_the_action_sends("return eqoa.actions.auction_search({name = 'Iron', seller = 'Zed', min_price = 100, max_price = 900})");
+        let bare = what_the_action_sends("return eqoa.actions.auction_search({name = 'Iron'})");
+        assert_ne!(bare, want, "control: the seller and the prices change the bytes");
         let mut r = auction_rig_mod();
         let n = sent().len();
         let (x, y) = au_hit(&r, "box name");
