@@ -123,13 +123,15 @@ pub(crate) fn static_markers(world: i32) -> std::rc::Rc<Vec<Json>> {
     thread_local! { static CACHE: std::cell::RefCell<BTreeMap<i32,std::rc::Rc<Vec<Json>>>> = const { std::cell::RefCell::new(BTreeMap::new()) }; }
     CACHE.with(|c| c.borrow_mut().entry(world).or_insert_with(|| {
         let mut out = Vec::new();
-        for m in markers::of_world(world) {
+        // the catalogue keeps its camps and coaches: the map's ports are not in it (eqoa/1 names no `port` kind)
+        for m in markers::of_world(world).into_iter().filter(|m| !matches!(m, markers::Marker::Port(_))) {
             let at = m.at();
             let (kind,name,lo,hi) = match m {
                 markers::Marker::Camp(i) => { let c = &markers_data::CAMPS[i]; ("camp",c.name,Some(c.levels.0),Some(c.levels.1)) },
                 markers::Marker::Coach(i) => ("coach",markers_data::COACHES[i].coachman,None,None),
+                markers::Marker::Port(_) => continue,
             };
-            out.push(json!({"kind":kind,"name":name,"x":at[0],"z":at[1],"level_min":lo,"level_max":hi,"label":match m { markers::Marker::Camp(_) => format!("{name} (XP camp)"), markers::Marker::Coach(i) => format!("{} - {name} (coach)",markers_data::COACHES[i].town) }}));
+            out.push(json!({"kind":kind,"name":name,"x":at[0],"z":at[1],"level_min":lo,"level_max":hi,"label":match m { markers::Marker::Camp(_) => format!("{name} (XP camp)"), markers::Marker::Coach(i) => format!("{} - {name} (coach)",markers_data::COACHES[i].town), markers::Marker::Port(_) => unreachable!() }}));
         }
         for (_,t) in markers::towns_of(world) { out.push(json!({"kind":"town","name":t.name,"x":t.at[0],"z":t.at[1],"label":null})); }
         std::rc::Rc::new(out)
@@ -303,6 +305,7 @@ impl Map {
             words: None,
             vui: Some(vui),
             quest_marks: None,
+            quest_filters: false,
         };
         map.layers(&cx);
         if mini {
@@ -327,7 +330,7 @@ impl Map {
     pub(crate) fn mini_frame_again(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,size:(u32,u32),at:[f32;3],view:&mini::MiniView,color:[f32;4]){
         let real=real_ui();let blank=esf::Library::new();let vui_blank=crate::pointer::testing::vui();
         let (lib,vui)=real.as_ref().map_or((&blank,&vui_blank),|r|(&r.lib,&r.vui));
-        let cx=Context{lib,device,queue,format:wgpu::TextureFormat::Rgba8Unorm,size,dt:0.,player:Some((at,0.)),world:0,origin:[0.;2],group:Vec::new(),in_group:false,target:None,sticks:[0.;4],keyboard:true,words:None,vui:Some(vui),quest_marks:None};
+        let cx=Context{lib,device,queue,format:wgpu::TextureFormat::Rgba8Unorm,size,dt:0.,player:Some((at,0.)),world:0,origin:[0.;2],group:Vec::new(),in_group:false,target:None,sticks:[0.;4],keyboard:true,words:None,vui:Some(vui),quest_marks:None,quest_filters:false};
         self.mini_frame(&cx,view);
         // the stand-in fills the piece where the game draws it: moved and grown by HUD Scale, as the layout says
         let layout=crate::modhost::ui::hud_layout::hud_layout_json(size);

@@ -222,6 +222,7 @@ fn tip_text(play: &Play, it: &NetItem, theirs: bool) -> String {
         inv: &play.dump.inventory,
         hp: [play.stats.stat[7], play.stats.stat[8], play.stats.stat[9], play.stats.stat[10]],
         base: &play.stats.base,
+        cur: Some(&play.stats.stat),
         class: pl.class,
         level: pl.level,
         attack_words: &attack_words,

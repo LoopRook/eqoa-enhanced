@@ -83,11 +83,15 @@
 //! player may take, a "?" where a step is to be done, each with a card of its
 //! quests that answers the pointer as a marker's does and before it. J (R3 on
 //! a pad, the Quests button) shows or hides them, as Extended's Quest Markers
-//! does.
+//! does; on a server that takes a quest filter it opens the Quests list
+//! instead (`quests::FilterList`): every quest, Spells, Armour, New Places,
+//! Epic & Path, Hunt & Gather, Weres & Vampires, or Hide Quests.
 
 #[cfg(desktop)]
 #[path = "../modhost/map_api.rs"]
 pub(crate) mod extension;
+// the names of a world's dark corners (`beyond`: Tunaria's south-west, "Frontiers")
+pub mod beyond;
 pub mod build;
 pub mod cells;
 pub mod chrome;
@@ -102,6 +106,7 @@ mod markers_data;
 // the minimap, in play under the quick menus (`mini`)
 pub mod mini;
 pub mod picture;
+mod ports;
 // the list of places another world or a town is shown from (`places`)
 pub mod places;
 pub mod quests;
@@ -139,6 +144,18 @@ const PLAY_DELAY: Duration = Duration::from_secs(5);
 /// overview texel (15.6 units) is more than two pixels across.
 const MAX_TILES: usize = 40;
 const TILE_SCALE: f32 = 2000.0 / 128.0 / 2.0;
+/// The most tiles a window's limit (`tile_limit`) goes to (180 MB).
+const MOST_TILES: usize = 128;
+
+/// The tiles held for a `size` window: as many as its cells at the scale
+/// tiles are first wanted (`TILE_SCALE`), a row and a column more for the
+/// edges, at least `MAX_TILES` and at most `MOST_TILES` (Heirloom 4571: a
+/// 3440x1440 window shows 15 by 7 cells there, and held only the 40 nearest
+/// the middle, the rest the overview's coarse picture: grainy).
+fn tile_limit(size: (u32, u32)) -> usize {
+    let across = |px: u32| (px as f32 * TILE_SCALE / cells::CELL).ceil() as usize + 1;
+    (across(size.0) * across(size.1)).clamp(MAX_TILES, MOST_TILES)
+}
 
 /// A zoom step (L1, R1, + and -, a wheel's notch), and the right stick's
 /// and the held keys' zoom and pan a second at full push.
@@ -224,6 +241,9 @@ pub struct Context<'a> {
     /// Quest Markers off; `None` with neither (the guide's first seconds in
     /// the world)
     pub quest_marks: Option<&'a [net::session::QuestMark]>,
+    /// the server takes a quest filter (`net::session::QUEST_MARKS_FILTERS`):
+    /// the Quests button opens the Quests list (`quests::FilterList`)
+    pub quest_filters: bool,
 }
 
 /// A world's map.
@@ -294,6 +314,7 @@ pub struct Map {
     /// where the chrome's buttons and the pad's glyphs were drawn (frame
     /// points), for a pointer
     buttons: Vec<chrome::Button>,
+    button_taps: crate::touch::Taps,
     glyphs: Glyphs,
     /// zoom steps waiting for the window's size (a key before a frame)
     steps: i32,
@@ -305,6 +326,11 @@ pub struct Map {
     waypoints_read: bool,
     /// the quest marks the server sent and the one a finger tapped (`quests`)
     pub quests: quests::QuestMarks,
+    /// the Quests list (its filters, `quests::FilterList`), and whether the
+    /// server takes a filter (`Context::quest_filters`): without, the
+    /// Quests button shows or hides the marks as before
+    pub quest_list: quests::FilterList,
+    quest_filters: bool,
     /// the marker whose card a finger tapped up (`click`), and whether the
     /// mouse is over the map (its cursor's card); `hover_world`, a world
     /// point taken as the pointer's (`mapshot`'s `EQOA_MAP_HOVER`)
@@ -368,6 +394,14 @@ pub struct Map {
     player_at: Option<[f32; 2]>,
     town: Option<usize>,
     town_back: Option<View>,
+    /// the camp level filter (Heirloom petition 3889, `markers::fits`): a
+    /// creature level, the camps whose levels hold it lit and the rest faded;
+    /// and whether the map asked Play's edit box for one (`take_level_ask`)
+    pub camp_level: Option<u8>,
+    level_ask: bool,
+    /// while the edit box asks the level: whether the map followed the
+    /// player, for its return (`resume`)
+    pub level_follow: Option<bool>,
 }
 
 /// O on a keyboard while the map is up (`keyboard`): the group's waypoint at
@@ -378,9 +412,19 @@ pub const KEY_GROUP: i32 = 0x7E31_0001;
 /// row's index past `KEY_PLACE_ROW`.
 pub const KEY_PLACES: i32 = 0x7E31_0002;
 pub const KEY_PLACE_ROW: i32 = 0x7E32_0000;
+/// A row of the Quests list taken (a click on it), the row's index past it
+/// (`quests::rows`).
+pub const KEY_QUEST_ROW: i32 = 0x7E33_0000;
 /// M on a keyboard while the map is up: on the town's map (Town Map First)
 /// the world's view, else the map closed (as △).
 pub const KEY_M: i32 = 0x7E31_0003;
+/// L on a keyboard and the Level button (Heirloom petition 3889): a
+/// creature level asked in the edit box, the camps for it lit
+/// (`Map::camp_level`). No pad key has it (every one is the map's): the
+/// button, or `/camplevel`.
+pub const KEY_LEVEL: i32 = 0x7E31_0004;
+/// The highest level the filter takes.
+pub const LEVEL_MAX: u8 = 75;
 
 impl Map {
     /// Opens the map on the player's area (the view it was last left at, or
@@ -444,9 +488,11 @@ impl Map {
     /// Closes the map; its tiles leave the GPU (they come back from the
     /// cache when it is opened again), the overview stays.
     pub fn close(&mut self) {
+        self.button_taps.forget();
         self.town = None;
         self.town_back = None;
         self.places.open = false;
+        self.quest_list.open = false;
         // the player's own world's map again (`places`)
         self.unpick();
         self.open = false;
@@ -502,13 +548,18 @@ impl Map {
             return false;
         }
         let hold = |held: &mut [bool; 6], i: usize| held[i] = down;
-        // the list of places takes the keys it moves by while it is up
+        // the list of places takes the keys it moves by while it is up, as
+        // the Quests list does (its own key, R3, closing it)
         if self.places.open && self.places_key(k, down) {
+            return true;
+        }
+        if self.quest_list.open && self.quest_list_key(k, down) {
             return true;
         }
         match k {
             KEY_PLACES | key::START if down => self.toggle_places(),
             k if down && (KEY_PLACE_ROW..KEY_PLACE_ROW + 0x1_0000).contains(&k) => self.take_place((k - KEY_PLACE_ROW) as usize),
+            k if down && (KEY_QUEST_ROW..KEY_QUEST_ROW + 0x1_0000).contains(&k) => self.take_quest_row((k - KEY_QUEST_ROW) as usize),
             key::TRIANGLE if down => self.close(),
             // M: from the town's map the world's view, else closed
             KEY_M if down => {
@@ -525,8 +576,15 @@ impl Map {
             }
             key::SQUARE => self.square_key(down),
             KEY_GROUP if down => self.group_square(),
+            KEY_LEVEL if down => self.level_ask = true,
             key::CIRCLE if down => self.toggle_markers(),
-            key::R3 if down => self.toggle_quests(),
+            key::R3 if down => {
+                if self.quest_filters && crate::settings::quest_helper() {
+                    self.toggle_quest_list();
+                } else {
+                    self.toggle_quests();
+                }
+            }
             key::SELECT if down => self.toggle_towns(),
             key::L3 if down => self.suggest(),
             key::R1 if down => self.steps -= 1,
@@ -581,6 +639,7 @@ impl Map {
     /// The pointer left, or the window lost the focus (□ let go with it: no
     /// release comes for it).
     pub fn let_go(&mut self) {
+        self.button_taps.forget();
         self.press = None;
         self.held = [false; 6];
         self.pointer_seen = false;
@@ -640,12 +699,54 @@ impl Map {
     /// nothing on the map itself (a drag pans it, a click is `click`'s).
     pub fn point(&self, f: [f32; 2], finger: bool) -> Vec<i32> {
         let slop = if finger { pointer::FINGER } else { 0.0 };
-        let on = |r: [i32; 4], s: f32| f[0] >= r[0] as f32 - s && f[0] < r[2] as f32 + s && f[1] >= r[1] as f32 - s && f[1] < r[3] as f32 + s;
-        let button = |s: f32| self.buttons.iter().rev().find(|b| on(b.0, s)).map(|b| b.1);
-        match self.glyphs.at(f, slop).or_else(|| button(0.0)).or_else(|| button(slop)) {
+        match self.glyphs.at(f, slop).or_else(|| self.button_at(f, 0.0)).or_else(|| self.button_at(f, slop)) {
             Some(k) => vec![k],
             None => Vec::new(),
         }
+    }
+
+    fn button_at(&self, [x, y]: [f32; 2], slop: f32) -> Option<i32> {
+        self.buttons.iter().rev().find(|(r, _)| {
+            x >= r[0] as f32 - slop && x < r[2] as f32 + slop &&
+            y >= r[1] as f32 - slop && y < r[3] as f32 + slop
+        }).map(|b| b.1)
+    }
+
+    /// The map's buttons in a `size` window's pixels while it is up (none
+    /// shut): where a tap is theirs (`touch_button`), which the touch pad,
+    /// drawn over the map, leaves clear (`TouchPad::under_map`).
+    pub fn button_rects(&self, size: (u32, u32)) -> Vec<[f32; 4]> {
+        if !self.open {
+            return Vec::new();
+        }
+        let window = |x: f32, y: f32| render::ui::window_from_frame(size, [x, y]);
+        self.buttons.iter().map(|(r, _)| {
+            let (a, b) = (window(r[0] as f32, r[1] as f32), window(r[2] as f32, r[3] as f32));
+            [a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])]
+        }).collect()
+    }
+
+    /// A visible map button owns its tap even when a virtual pad button lies underneath.
+    pub fn touch_button(&mut self, id: u64, phase: crate::touch::Phase, at: [f32; 2], size: (u32, u32)) -> bool {
+        if !self.open {
+            return false;
+        }
+        let frame = |px| render::ui::frame_from_window(size, px);
+        let owns = match phase {
+            crate::touch::Phase::Started => self.button_at(frame(at), 0.0).is_some(),
+            _ => self.button_taps.tracks(id),
+        };
+        if !owns {
+            return false;
+        }
+        if let Some(start) = self.button_taps.touch(id, phase, at, size)
+            && let Some(key) = self.button_at(frame(start), 0.0)
+            && self.button_at(frame(at), 0.0).or_else(|| self.button_at(frame(at), pointer::FINGER)) == Some(key)
+        {
+            self.key(key, true);
+            self.key(key, false);
+        }
+        true
     }
 
     /// A click or a tap at window pixel `s` on the map itself (not on its
@@ -911,6 +1012,65 @@ impl Map {
         crate::say(&format!("map: quest marks {}", if on { "shown" } else { "hidden" }));
     }
 
+    /// R3 (J on a keyboard, the Quests button) on a server that takes a
+    /// quest filter: the Quests list opened on what is shown (the list of
+    /// places closed), or closed.
+    fn toggle_quest_list(&mut self) {
+        if self.quest_list.open {
+            self.quest_list.open = false;
+            return;
+        }
+        self.places.open = false;
+        self.quest_list.show(crate::settings::quest_markers(), crate::settings::quest_filter());
+        self.held = [false; 6];
+    }
+
+    /// A key while the Quests list is up: up and down move it, ✕ takes the
+    /// row, △ and R3 close it. Whether it took the key.
+    fn quest_list_key(&mut self, k: i32, down: bool) -> bool {
+        match k {
+            key::UP | key::DOWN => {
+                if down {
+                    self.quest_list.step(if k == key::UP { -1 } else { 1 });
+                }
+                true
+            }
+            key::CROSS => {
+                if down {
+                    self.take_quest_row(self.quest_list.sel);
+                }
+                true
+            }
+            key::TRIANGLE | key::R3 => {
+                if down {
+                    self.quest_list.open = false;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The Quests list's row `i` taken: a filter shows the marks with it (the
+    /// server told by Play's `agree_quests`), Hide Quests hides them; kept
+    /// either way, and the list closed.
+    fn take_quest_row(&mut self, i: usize) {
+        let Some(&row) = quests::rows().get(i) else { return };
+        self.quest_list.open = false;
+        self.quests.pinned = None;
+        let (kept, said) = match row {
+            quests::Row::Show(f) => (crate::settings::set_quest_filter(f), format!("map: quests: {}", f.label())),
+            quests::Row::Hide => {
+                self.quests.set(&[]);
+                (crate::settings::set_quest_markers(false), "map: quest marks hidden".to_string())
+            }
+        };
+        match kept {
+            Ok(()) => crate::say(&said),
+            Err(e) => crate::say(&format!("{said}, not kept: {e}")),
+        }
+    }
+
     /// The towns' names shown or hidden (T, Select), and kept.
     fn toggle_towns(&mut self) {
         let on = !crate::settings::map_towns();
@@ -1119,6 +1279,11 @@ impl Map {
     /// its name (`play::mapsuggest`).
     pub fn take_suggest(&mut self) -> Option<community::Spot> {
         self.community.take_spot()
+    }
+
+    /// Whether the map asked for a camp level (`KEY_LEVEL`), once.
+    pub fn take_level_ask(&mut self) -> bool {
+        std::mem::take(&mut self.level_ask)
     }
 
     /// Whether the map follows the player.
@@ -1341,6 +1506,7 @@ impl Map {
             self.places.open = false;
             return;
         }
+        self.quest_list.open = false;
         let rows = self.place_rows();
         let at = match &self.shown {
             Some(s) => places::Row::World(s.index),
@@ -1551,12 +1717,22 @@ impl Map {
             self.hold(cx.dt);
         }
         self.quests.set(cx.quest_marks.unwrap_or_default());
+        self.quest_filters = cx.quest_filters;
+        if !self.quest_filters {
+            self.quest_list.open = false;
+        }
         self.community.frame(self.open);
         self.read_waypoints();
         self.arrive(cx.player, cx.world);
         let name = cx.lib.files.get(WORLD_FILE).map(|f| f.0.clone()).unwrap_or_default();
         let era = cx.lib.era_of(WORLD_FILE);
-        let r = renew(self.layers.as_ref().map(|l| l.view), cx.lib.view(), self.home.as_ref().or(self.world.as_ref()).map(|w| (w.name.as_str(), w.era)), &name, era);
+        let mut r = renew(self.layers.as_ref().map(|l| l.view), cx.lib.view(), self.home.as_ref().or(self.world.as_ref()).map(|w| (w.name.as_str(), w.era)), &name, era);
+        // HD Map turned on or off: the world's map made again at the new
+        // detail, from its own cache, looking where it was
+        if !r.world && self.home.is_none() && self.world.as_ref().is_some_and(|w| w.builder.tile != cells::tile_px()) {
+            r.world = true;
+            r.keep_view = true;
+        }
         if r.layers || r.world {
             // the player's world again first (`places`): a new world, or the
             // art turned, makes it again
@@ -1622,7 +1798,10 @@ impl Map {
 
     /// The layers, made with the first frame.
     fn layers(&mut self, cx: &Context) {
-        if self.layers.is_some() {
+        if let Some(l) = self.layers.as_mut() {
+            // a texture pack's stand-ins read since, as the HUD's layer
+            // takes them (the same pictures: `texpack::picture`)
+            l.assets.poll(&mut l.ui, cx.device, cx.queue);
             return;
         }
         let mut map = MapLayer::new(cx.device, cx.format);
@@ -1680,9 +1859,12 @@ impl Map {
         }
         let ranges: Vec<(u64, usize)> = (0..lib.zone_count(WORLD_FILE)).map(|z| lib.zone_range(WORLD_FILE, z).unwrap_or((0, 0))).collect();
         let key = cells::cache_key(&name, &c.data, &ranges);
+        let tile = cells::tile_px();
+        let key = if tile == TILE { key } else { cells::hd_key(&key) };
         let store = store::open(&key);
         let source = source(lib);
-        let builder = Builder::new(WORLD_FILE, &bounds, store, source);
+        let mut builder = Builder::new(WORLD_FILE, &bounds, store, source);
+        builder.tile = tile;
         let overview = self.layers.as_mut().map(|l| {
             let (w, h) = builder.cells.overview_size();
             l.map.texture(cx.device, w.max(1), h.max(1), OVERVIEW_LEVELS)
@@ -1710,15 +1892,16 @@ impl Map {
             if !wanted.contains(&zi) || w.tiles.contains_key(&zi) {
                 continue;
             }
-            let t = l.map.texture(cx.device, TILE, TILE, render::map::full_chain(TILE, TILE));
-            l.map.write(cx.queue, t, [0, 0], TILE, TILE, &px);
+            let n = w.builder.tile;
+            if px.len() != (n * n * 4) as usize {
+                continue;
+            }
+            let t = l.map.texture(cx.device, n, n, render::map::full_chain(n, n));
+            l.map.write(cx.queue, t, [0, 0], n, n, &px);
             w.tiles.insert(zi, (t, frame));
         }
-        // the least lately wanted let go past the limit
-        while w.tiles.len() > MAX_TILES {
-            let Some((&zi, &(t, _))) = w.tiles.iter().min_by_key(|(_, (_, used))| *used) else { break };
+        for t in let_go(&mut w.tiles, frame, tile_limit(cx.size)) {
             l.map.free(t);
-            w.tiles.remove(&zi);
         }
     }
 
@@ -1894,6 +2077,21 @@ impl Map {
                 names.push((f(mid), n));
             }
         }
+        // the dark corners to name (`beyond`), in frame units, placed clear of the chrome once it is laid out
+        let corners: Vec<(Vec<[f32; 4]>, &str)> = beyond::of_world(w.index)
+            .map(|a| {
+                let pieces = a
+                    .rects
+                    .iter()
+                    .map(|&r| {
+                        let r = rect_of(r);
+                        let (p, q) = (f([r[0], r[1]]), f([r[2], r[3]]));
+                        [p[0], p[1], q[0], q[1]]
+                    })
+                    .collect();
+                (pieces, a.name)
+            })
+            .collect();
         // the waypoint's distance under its diamond, while the player is in its world
         let waypoint = self.waypoints.get(&w.index).copied();
         if let (Some(at), Some((p, _)), true) = (waypoint, cx.player, cx.world == w.index) {
@@ -1933,12 +2131,22 @@ impl Map {
             keyboard: cx.keyboard,
             progress: (built < of).then_some((built, of)),
             quests: cx.quest_marks.map(|_| crate::settings::quest_markers()),
+            quest_filter: Some(crate::settings::quest_filter()).filter(|f| self.quest_filters && *f != quests::Filter::All).map(quests::Filter::label),
+            quest_list: self.quest_list.open.then(|| {
+                let (shown, filter) = (crate::settings::quest_markers(), crate::settings::quest_filter());
+                let rows = quests::rows().into_iter().map(|r| (quests::row_label(r).to_string(), r == if shown { quests::Row::Show(filter) } else { quests::Row::Hide })).collect();
+                chrome::Places { rows, sel: self.quest_list.sel, top: 0 }
+            }),
             pointer,
             notice: opening.or_else(|| self.community.notice_now().map(str::to_string)),
             group: cx.in_group,
             travel: self.travel,
             places: place_rows,
             town: self.town.is_some(),
+            filter: self.camp_level.map(|n| {
+                let here = markers::of_world(w.index).filter(|&m| markers::fits(m, n)).count();
+                format!("Camps for level {n}: {here} on this map lit ({}Level to change)", if cx.keyboard { "L or " } else { "" })
+            }),
         };
         let fallback;
         let vui = match cx.vui {
@@ -1960,6 +2168,18 @@ impl Map {
                 }
             }
         }
+        // the dark corners' names in the middle of what is shown of them, clear of the chrome (`beyond`)
+        if !corners.is_empty() {
+            let panels = chrome::footprint(&l.assets.raster(ui), vui, &c);
+            let h = font.map_or(16.0, |f| f.0);
+            let window = [c.corners[0][0], c.corners[0][1], c.corners[1][0], c.corners[1][1]];
+            for (pieces, n) in corners {
+                let tw = font.map_or(0, |(_, fo)| ui.fonts[fo].string_width(&vi::ui::wide(n))) as f32;
+                if let Some(at) = pieces.into_iter().find_map(|block| beyond::place(block, window, tw, h, &panels)) {
+                    c.names.push((at, n.to_string()));
+                }
+            }
+        }
         // where the chrome will go, for what keeps clear of it
         let footprint = chrome::footprint(&l.assets.raster(ui), vui, &c);
         // the names, then the group and the player over them, then the rest
@@ -1978,8 +2198,9 @@ impl Map {
                 }
             }
             markers::draw_routes(ui, white, &pieces, half * k, shade * k);
+            let level = self.camp_level;
             let shown: Vec<(markers::Marker, [f32; 2])> = markers::of_world(w.index)
-                .filter(|m| m.shown_at(v.scale))
+                .filter(|&m| m.shown_at(v.scale) || level.is_some_and(|n| markers::fits(m, n)))
                 .map(|m| (m, v.to_window(size, m.at())))
                 .filter(|(_, p)| p[0] >= lo[0] && p[1] >= lo[1] && p[0] <= hi[0] && p[1] <= hi[1])
                 .map(|(m, p)| (m, f(p)))
@@ -1990,8 +2211,9 @@ impl Map {
                     markers::draw_horseshoe(ui, white, icon, p, r * k, o * k);
                 }
             }
+            markers::draw_ports(ui, &l.assets, vui, white, font, &shown, v.scale);
             let camps: Vec<(markers::Marker, [f32; 2])> = shown.iter().copied().filter(|(m, _)| matches!(m, markers::Marker::Camp(_))).collect();
-            markers::draw_badges(ui, &l.assets, vui, white, font, &camps, v.scale);
+            markers::draw_badges(ui, &l.assets, vui, white, font, &camps, v.scale, level);
             // the community's pins (`community`) over the camps
             let pins: Vec<(community::Kind, [f32; 2])> = self
                 .community
@@ -2076,14 +2298,15 @@ impl Map {
         // under the group and the player; the quests to take first, so a step
         // of the player's own ("?") is drawn over a "!" beside it
         let (lo, hi) = ([-40.0, -40.0], [size.0 as f32 + 40.0, size.1 as f32 + 40.0]);
-        let mut marks: Vec<(u8, bool, [f32; 2])> = self
+        let mut marks: Vec<quests::Shown> = self
             .quests
             .of_world(w.index)
-            .map(|(_, m)| (m.kind, m.ability(), v.to_window(size, [m.x, m.z])))
-            .filter(|(_, _, p)| p[0] >= lo[0] && p[1] >= lo[1] && p[0] <= hi[0] && p[1] <= hi[1])
-            .map(|(kind, ability, p)| (kind, ability, f(p)))
+            .map(|(_, m)| (m.kind, m.ability(), m.later(), v.to_window(size, [m.x, m.z])))
+            .filter(|(_, _, _, p)| p[0] >= lo[0] && p[1] >= lo[1] && p[0] <= hi[0] && p[1] <= hi[1])
+            .map(|(kind, ability, later, p)| (kind, ability, later, f(p)))
             .collect();
-        marks.sort_by_key(|&(kind, _, _)| kind != 1);
+        // the quests to take first, those for later under them
+        marks.sort_by_key(|&(kind, _, later, _)| (kind != 1, !later));
         let (r, o) = view::quest_radius(size);
         quests::draw_marks(ui, &l.assets, vui, white, &marks, r * k, o * k);
         // the group's members, their compass colours (1 green, 2 blue, 3 cyan, the rest yellow)
@@ -2217,6 +2440,26 @@ fn budget(b: (Duration, f32), dt: f32) -> Duration {
 /// The tiles worth having for view `v` in a `size` window: the cells it
 /// shows, nearest its middle first, while an overview texel would be more
 /// than two pixels across.
+/// The tiles let go past `limit` (`tile_limit`; their textures, to free): the least
+/// lately wanted first, never one wanted this frame or the last (`frame`;
+/// the asks stamp after the pictures are taken): the view's 40 and the
+/// minimap's zones together could pass the limit, and a tile let go while on
+/// screen was asked for again the next frame and made again, over and over,
+/// the overview's coarse picture showing between (Heirloom 4565: a
+/// 3440-wide window, the map grainy and a 1.2 s frame every 2 s).
+fn let_go(tiles: &mut BTreeMap<usize, (usize, u64)>, frame: u64, limit: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    while tiles.len() > limit {
+        let Some((&zi, &(t, used))) = tiles.iter().min_by_key(|(_, (_, used))| *used) else { break };
+        if used + 1 >= frame {
+            break;
+        }
+        tiles.remove(&zi);
+        out.push(t);
+    }
+    out
+}
+
 fn wanted_tiles(cells: &cells::Cells, v: View, size: (u32, u32)) -> Vec<usize> {
     if v.scale > TILE_SCALE {
         return Vec::new();
@@ -2234,7 +2477,7 @@ fn wanted_tiles(cells: &cells::Cells, v: View, size: (u32, u32)) -> Vec<usize> {
         })
         .collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0));
-    out.into_iter().take(MAX_TILES).map(|(_, zi)| zi).collect()
+    out.into_iter().take(tile_limit(size)).map(|(_, zi)| zi).collect()
 }
 
 /// How a keyboard key works the map while it is up, by its name (the
@@ -2265,6 +2508,8 @@ pub fn keyboard(name: &str) -> Option<(i32, Hold)> {
         "n" => (key::L3, Hold::Once),
         // P: the list of places (`places`)
         "p" => (KEY_PLACES, Hold::Once),
+        // L: the camp level filter (petition 3889)
+        "l" => (KEY_LEVEL, Hold::Once),
         "+" | "=" | "pageup" => (key::R1, Hold::Step),
         "-" | "_" | "pagedown" => (key::L1, Hold::Step),
         "up" | "w" => (key::UP, Hold::Held),

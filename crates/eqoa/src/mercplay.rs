@@ -18,6 +18,8 @@
 //! is asked (0x7E73, 0x7E76) and shown only when the state comes back.
 
 use super::Play;
+#[path = "mercenaryplay.rs"]
+mod native;
 
 /// The entry's message (none of the game's: its high half our opcode).
 pub const MSG_DISMISS_MERC: u32 = 0x7E5C_0001;
@@ -30,10 +32,29 @@ pub const ENTRY: &str = "Dismiss Merc";
 pub const ITEMS_MODE: i32 = 61;
 pub const SPELLS_MODE: i32 = 62;
 
+/// Whose a merc in the world is, for Extended > Mercenaries > Visibility's
+/// rows (`Play::merc_kind`): hired by no one in the player's group or raid,
+/// the player's group's, or the raid's other groups'.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MercKind {
+    Others,
+    Group,
+    Raid,
+}
+
 /// The start menu's entry as last set, and the merc's windows.
 #[derive(Default)]
 pub struct MercPlay {
     menu: Option<bool>,
+    native_offer: Option<bool>,
+    pub(crate) native: crate::mercenarymenu::MercenaryMenu,
+    pub(crate) native_data: Option<net::mercmenu::Menu>,
+    native_asked: u32,
+    native_edit: Option<(net::mercmenu::Menu, u8)>,
+    return_native: bool,
+    portrait: Option<crate::pregame::figure::Figure>,
+    portrait_key: Option<(u32, vi::cust::Look, [u32; 3])>,
+    portrait_height: f32,
     /// the merc's inventory as the server last sent it (0x7E74)
     pub window: Option<net::mercwin::MercWindow>,
     /// its book and ten slots as last sent (0x7E77)
@@ -42,12 +63,18 @@ pub struct MercPlay {
     items: crate::itemmenu::ItemMenu,
     /// the spell window: the player's spell book over the merc's
     book: crate::spellbook::SpellBook,
+    /// the spell window's saved sets (`mercsets`), and its Sets button's hit
+    sets: crate::mercsets::SetsPanel,
+    sets_hits: crate::pointer::Hits,
     /// the windows to open with the next HUD frame, which has the raster
     items_open: bool,
     book_open: bool,
     keys: Vec<(i32, bool)>,
     /// an ask on its way (its answer 0x7E75 lets the window ask again)
     pub waiting: bool,
+    /// Others' Mercs as the server was last told it (`agree_hide_mercs`):
+    /// none until the first frame in a world with mercs
+    others_told: Option<bool>,
 }
 
 impl Play {
@@ -66,9 +93,15 @@ impl Play {
         self.merc.keys.clear();
     }
 
+    /// The way back to the native roster, dropped: a mod's window is not the roster's child.
+    pub(super) fn merc_return_native_clear(&mut self) {
+        self.merc.return_native = false;
+    }
+
     /// `DoAction`'s part: Dismiss Mercenary asks the server to send the
     /// player's merc away (0x7E5C). True when the message was its.
     pub(super) fn merc_action(&mut self, id: u32) -> bool {
+        if self.native_mercenary_action(id) { return true; }
         if id != MSG_DISMISS_MERC {
             return false;
         }
@@ -85,11 +118,14 @@ impl Play {
     /// player's merc is out.
     pub(super) fn merc_menu(&mut self) {
         let on = self.session.mercs.as_ref().is_some_and(|m| m.own);
-        if self.merc.menu == Some(on) {
+        let native = self.session.merc_menu;
+        if self.merc.menu == Some(on) && self.merc.native_offer == Some(native) {
             return;
         }
         let Some(s) = self.start.as_mut() else { return };
         s.set_merc(on);
+        s.set_native_mercenaries(native);
+        self.merc.native_offer = Some(native);
         s.menu.main.refit(&s.menus);
         self.merc.menu = Some(on);
     }
@@ -109,10 +145,126 @@ impl Play {
         Some(format!("<{owner}'s Mercenary>"))
     }
 
+    /// Whether Mercenary Names (Mercenaries > Visibility) hides the creature's plate: a
+    /// creature whose name is drawn as a merc's (`Play::name_color`), on Hide
+    /// All, or on Hide Others when it is not the player's own (`own_merc`).
+    /// Never a merc's pet, an NPC or a player of a merc's name, and nothing
+    /// on a server that names no mercs.
+    pub(super) fn merc_name_hidden(&self, c: &net::entity::Creature) -> bool {
+        use crate::settings::MercNames;
+        let hide = crate::settings::merc_names();
+        if hide == MercNames::Show || self.name_color(c) != super::MERC_COLOR {
+            return false;
+        }
+        hide == MercNames::All || !self.own_merc(&c.name)
+    }
+
     /// Whether a creature of that name is the player's own merc: a merc
     /// whose hirer the server names as the player (0x7E5B's layout 2 or 3).
     pub(super) fn own_merc(&self, name: &str) -> bool {
         self.session.mercs.as_ref().and_then(|m| m.owner(name)).is_some_and(|o| !o.is_empty() && o == self.player.name)
+    }
+
+    /// Which of Extended > Mercenaries > Visibility's rows covers a creature
+    /// (`merc_hidden`): none for one not drawn as a merc (`Play::name_color`,
+    /// so nothing on a server that names no mercs) and none for the player's
+    /// own (`own_merc`), always drawn. The group's: a member of the player's
+    /// group (`group_member`), one hired by a member (the server's hirer,
+    /// 0x7E5B's layout 2), or one of the raid's roster under the player's
+    /// group number (0x7E1A: a merc's group is its hirer's). The raid's: any
+    /// other of the raid's roster, or one hired by a raid member. Others':
+    /// every other merc, and every merc whose hirer is not said.
+    pub(super) fn merc_kind(&self, e: &net::entity::Entity) -> Option<MercKind> {
+        let c = e.creature.as_ref()?;
+        if self.name_color(c) != super::MERC_COLOR || self.own_merc(&c.name) {
+            return None;
+        }
+        let owner = self.session.mercs.as_ref().and_then(|m| m.owner(&c.name));
+        let me = self.self_id32();
+        let my_group = self.group.raid.iter().find(|m| Some(m.id) == me).map(|m| m.group).filter(|&g| g != 0);
+        // a raid roster row that is this merc, or its hirer
+        let is_row = |m: &net::session::RaidMember| if m.merc { m.id == e.id } else { owner == Some(m.name.as_str()) };
+        let group = self.group_member(e.id)
+            || owner.is_some_and(|o| self.group.members[..self.group.count()].iter().any(|m| m.name == o))
+            || self.group.raid.iter().any(|m| my_group == Some(m.group) && is_row(m));
+        if group {
+            return Some(MercKind::Group);
+        }
+        Some(if self.group.raid.iter().any(is_row) { MercKind::Raid } else { MercKind::Others })
+    }
+
+    /// Whether Extended > Mercenaries > Visibility hides the creature in the
+    /// world, by the rows as `shown` has them (`settings::mercs_shown`: others',
+    /// the group's, the raid's): its body, gear, cape, shadow and name plate
+    /// not drawn, its casts not played, the mouse and the crosshair passing it
+    /// by, and walked through. Its rows (group, raid list) and L1's cycle still
+    /// reach it, to heal or buff it.
+    pub(super) fn merc_hidden_by(&self, e: &net::entity::Entity, shown: (bool, bool, bool)) -> bool {
+        if shown == (true, true, true) {
+            return false;
+        }
+        match self.merc_kind(e) {
+            Some(MercKind::Others) => !shown.0,
+            Some(MercKind::Group) => !shown.1,
+            Some(MercKind::Raid) => !shown.2,
+            None => false,
+        }
+    }
+
+    /// `merc_hidden_by` the rows as they are now.
+    pub(super) fn merc_hidden(&self, e: &net::entity::Entity) -> bool {
+        self.merc_hidden_by(e, crate::settings::mercs_shown())
+    }
+
+    /// Others' Mercs and go-eqoa-server's `/hide mercs` and `/show mercs`
+    /// (petition 1858, 2026-11-12): the same mercs (others' players', not the
+    /// player's own, its group's nor its raid's), which the server then sends
+    /// no more, their pets with them, kept by character and hidden by default
+    /// (as the row). A change of the row is told as the command once the
+    /// Options window is closed (a change put back by Triangle tells nothing),
+    /// and the server answers it in chat as a typed one. On entering a world
+    /// Shown is told (this character may have them hidden there, as every new
+    /// one has); Hidden is not (the row hides them here whatever the server
+    /// sends, `merc_hidden`). On a server with no mercs, nothing.
+    pub(super) fn agree_hide_mercs(&mut self) {
+        if self.session.mercs.is_none() {
+            self.merc.others_told = None;
+            return;
+        }
+        let hidden = !crate::settings::mercs_shown().0;
+        let tell = match self.merc.others_told {
+            None => !hidden,
+            // (mode 34: the Options window, `VIWndGame`'s)
+            Some(told) => told != hidden && self.mode != 34,
+        };
+        if tell {
+            let line = if hidden { "/hide mercs" } else { "/show mercs" };
+            eprintln!("play: Others' Mercs {} ({line})", if hidden { "Hidden" } else { "Shown" });
+            self.session.say(line, u32::MAX);
+        }
+        if tell || self.merc.others_told.is_none() {
+            self.merc.others_told = Some(hidden);
+        }
+    }
+
+    /// A typed line that is go-eqoa-server's `/hide mercs` or `/show mercs`
+    /// (its spellings: "/hide", "#hide", "/show" or "#show", then "mercs",
+    /// any case): Others' Mercs set to match and kept, as the server is told
+    /// by the line itself (nothing more sent for it, `agree_hide_mercs`).
+    pub(super) fn note_typed_hide_mercs(&mut self, text: &str) {
+        let (word, rest) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+        if !rest.trim().eq_ignore_ascii_case("mercs") {
+            return;
+        }
+        let hide = match word.to_ascii_lowercase().as_str() {
+            "/hide" | "#hide" => true,
+            "/show" | "#show" => false,
+            _ => return,
+        };
+        crate::settings::keep_merc_others(!hide);
+        if self.merc.others_told.is_some() {
+            self.merc.others_told = Some(hide);
+        }
     }
 
     /// Whether `TargetCentre` (the crosshair: the manual camera all the way
@@ -130,12 +282,13 @@ impl Play {
     /// The menus came again (a CLIENT image read): the entry is put in again.
     pub(super) fn merc_menu_again(&mut self) {
         self.merc.menu = None;
+        self.merc.native_offer = None;
         self.merc_menu();
     }
 
     /// A merc's window has the keys.
     pub fn merc_win_owns(&self) -> bool {
-        self.mode == ITEMS_MODE || self.mode == SPELLS_MODE
+        matches!(self.mode, ITEMS_MODE | SPELLS_MODE | crate::mercenarymenu::MODE)
     }
 
     /// A key for the merc's window up, handled with the next HUD frame.
@@ -147,32 +300,43 @@ impl Play {
     pub fn merc_win_point(&mut self, f: [f32; 2]) -> Vec<i32> {
         match self.mode {
             ITEMS_MODE => self.merc.items.point(f),
+            SPELLS_MODE if self.merc.sets.visible => self.merc.sets.point(f),
+            SPELLS_MODE if crate::mercsets::on_button(&self.merc.sets_hits, f) => vec![crate::pointer::key::L2],
             SPELLS_MODE => self.merc.book.point(f),
+            crate::mercenarymenu::MODE => self.merc.native.point(f),
             _ => Vec::new(),
         }
+    }
+
+    /// The spell window's Sets panel is typing a set's name (it takes the
+    /// keyboard as an edit box does).
+    pub fn merc_win_typing(&self) -> bool {
+        self.mode == SPELLS_MODE && self.merc.sets.typing()
     }
 
     /// Whether a window may open over what is up: play, or the merc's box the
     /// player answered (its menu's Inventory, Spells) and the NPC's words.
     fn merc_win_may_open(&self) -> bool {
-        matches!(self.mode, 0 | 7 | 9 | ITEMS_MODE | SPELLS_MODE)
+        matches!(self.mode, 0 | 7 | 9 | ITEMS_MODE | SPELLS_MODE | crate::mercenarymenu::MODE)
     }
 
     /// The windows' opcodes (0x7E74, 0x7E75, 0x7E77); true when handled.
     pub(super) fn merc_win_opcode(&mut self, op: u16, data: &[u8]) -> bool {
         use net::mercwin::{GONE, MercSpells, MercWindow, OPEN, OP_MERC_SPELLS_STATE, OP_MERC_WINDOW_RESULT, OP_MERC_WINDOW_STATE};
         match op {
+            net::mercmenu::STATE => self.native_mercenary_data(data),
             OP_MERC_WINDOW_STATE => match MercWindow::read(data) {
                 Some(w) => {
                     eprintln!("play: {}'s inventory, {} records (flags {})", w.name, w.records.len(), w.flags);
                     if w.flags & GONE != 0 {
                         self.merc.window = None;
                         if self.mode == ITEMS_MODE {
-                            self.mode = 0;
+                            self.mercenary_child_closed();
                         }
                         return true;
                     }
                     if w.flags & OPEN != 0 && self.merc_win_may_open() && !super::modplay::merc_open_waits(self, ITEMS_MODE) {
+                        self.merc.return_native |= self.mode == crate::mercenarymenu::MODE;
                         self.merc.items_open = true;
                         self.merc.keys.clear();
                         self.mode = ITEMS_MODE;
@@ -186,15 +350,21 @@ impl Play {
                     eprintln!("play: {}'s spells, {} in its book, slots {:?}", s.name, s.spells.len(), s.slots);
                     if s.flags & GONE != 0 {
                         self.merc.spells = None;
+                        self.merc.sets.visible = false;
                         if self.mode == SPELLS_MODE {
-                            self.mode = 0;
+                            self.mercenary_child_closed();
                         }
                         return true;
                     }
                     if s.flags & OPEN != 0 && self.merc_win_may_open() && !super::modplay::merc_open_waits(self, SPELLS_MODE) {
+                        self.merc.return_native |= self.mode == crate::mercenarymenu::MODE;
                         self.merc.book_open = true;
                         self.merc.keys.clear();
                         self.mode = SPELLS_MODE;
+                    }
+                    match &s.sets {
+                        Some(sets) => self.merc.sets.refresh(sets),
+                        None => self.merc.sets.visible = false,
                     }
                     self.merc.spells = Some(s);
                 }
@@ -255,9 +425,11 @@ impl Play {
                 self.session.send(&net::mercwin::ask(slot, net::mercwin::ASK_CLOSE, 0, 0));
             }
             self.merc.book.visible = false;
+            self.merc.sets.visible = false;
             return;
         }
         match self.mode {
+            crate::mercenarymenu::MODE => self.run_native_mercenary(vui, r),
             ITEMS_MODE => self.run_merc_items(vui, r),
             _ => self.run_merc_spells(vui, r),
         }
@@ -265,7 +437,7 @@ impl Play {
 
     fn run_merc_items<R: crate::ui::Layout>(&mut self, vui: &vi::ui::Vui, r: &mut R) {
         let Some(w) = self.merc.window.clone() else {
-            self.mode = 0;
+            self.mercenary_child_closed();
             return;
         };
         self.merc.items.tabs = Some(crate::mercwnd::tabs(&w));
@@ -294,6 +466,7 @@ impl Play {
                 inv: &v.list,
                 hp: [w.hp as i32, w.max_hp as i32, w.power as i32, w.max_power as i32],
                 base: &v.base,
+                cur: None,
                 class,
                 level,
                 attack_words: &attack_words,
@@ -309,7 +482,7 @@ impl Play {
         for o in outs {
             if o == crate::itemmenu::ItemOut::Back {
                 // △ at the list: the window closed (said at the next frame), back to play
-                self.mode = 0;
+                self.mercenary_child_closed();
                 continue;
             }
             if let Some(a) = crate::mercwnd::ask_of(&o, &v) {
@@ -324,7 +497,7 @@ impl Play {
         use crate::spellbook::Out;
         use net::mercwin::{SPELLS_CLEAR, SPELLS_SET, spells_ask};
         let Some(slot) = self.merc.spells.as_ref().map(|s| s.slot) else {
-            self.mode = 0;
+            self.mercenary_child_closed();
             return;
         };
         let now = vui.time;
@@ -334,11 +507,49 @@ impl Play {
         }
         let abilities = self.merc_abilities();
         let class = self.merc.spells.as_ref().map_or(0, |s| s.class as i32);
+        let sets = self.merc.spells.as_ref().and_then(|s| s.sets.clone());
         let mut out = Vec::new();
+        let mut asks = Vec::new();
         for (k, down) in std::mem::take(&mut self.merc.keys) {
-            out.extend(self.merc.book.key(&abilities, 2, k, down, now));
+            match &sets {
+                // the Sets panel up has the keys (`mercsets`)
+                Some(sets) if self.merc.sets.visible => self.merc.sets.key(vui, &*r, sets, k, down, now, &mut asks),
+                // L2 (Z, the Sets button) opens it, on a server that keeps them
+                Some(_) if k == crate::pointer::key::L2 => {
+                    if down {
+                        self.merc.sets.open();
+                        asks.push(crate::mercsets::SetsOut::Sound(13));
+                    }
+                }
+                _ => out.extend(self.merc.book.key(&abilities, 2, k, down, now)),
+            }
         }
         out.extend(self.merc.book.draw(vui, r, &abilities, class, 2, now));
+        self.merc.sets_hits.clear();
+        if let Some(sets) = &sets {
+            r.anchor(render::ui::Anchor::Middle);
+            crate::mercsets::draw_button(vui, r, &mut self.merc.sets_hits);
+            let class_name = crate::infotext::CLASS_SHORT.get(class as usize).map_or_else(String::new, |&id| vui.words.get(id, vui.language).to_string());
+            let mut cues = Vec::new();
+            self.merc.sets.draw(vui, r, sets, &class_name, now, &mut cues);
+            self.cues.extend(cues.into_iter().map(crate::sound::Cue::Ui));
+        }
+        for a in asks {
+            use crate::mercsets::SetsOut;
+            use net::mercwin::{SPELLS_DELETE, SPELLS_LOAD, SPELLS_SAVE, spells_rename_ask, spells_set_ask};
+            let msg = match a {
+                SetsOut::Sound(n) => {
+                    self.cues.push(crate::sound::Cue::Ui(n));
+                    continue;
+                }
+                SetsOut::Save(n) => spells_set_ask(slot, SPELLS_SAVE, &n),
+                SetsOut::Load(n) => spells_set_ask(slot, SPELLS_LOAD, &n),
+                SetsOut::Delete(n) => spells_set_ask(slot, SPELLS_DELETE, &n),
+                SetsOut::Rename(from, to) => spells_rename_ask(slot, &from, &to),
+            };
+            eprintln!("play: the merc's spell sets: ask {} (0x7E76)", msg[3]);
+            self.session.send(&msg);
+        }
         for o in out {
             match o {
                 Out::Sound(n) => self.cues.push(crate::sound::Cue::Ui(n)),
@@ -355,7 +566,7 @@ impl Play {
                 Out::Send003A(..) => self.add_chat("A mercenary keeps its book in its own order.".into(), [1.0, 0.25, 0.25, 1.0]),
                 Out::Close => {
                     self.merc.book.visible = false;
-                    self.mode = 0;
+                    self.mercenary_child_closed();
                 }
             }
         }
@@ -499,6 +710,37 @@ mod tests {
         p.session.mercs = Some(Mercs { own: false, names: vec!["Ralthas".into()], owners: vec!["Lonewulf".into()], ..Default::default() });
         assert_eq!(p.merc_tag(&merc).as_deref(), Some("<Lonewulf's Mercenary>"));
         assert_eq!((p.merc_tag(&pet), p.merc_tag(&npc)), (None, None));
+    }
+
+    /// Mercenary Names (Mercenaries > Visibility): Show hides no merc's plate; Hide
+    /// Others hides another's merc's and keeps the player's own; Hide All
+    /// hides both. The controls: a merc's pet, an NPC of a merc's name and a
+    /// player keep theirs throughout, and with no word from the server
+    /// nothing is a merc.
+    #[test]
+    fn mercenary_names_hides_the_mercs_plates() {
+        use crate::settings::MercNames;
+        crate::settings::testing::reset(false);
+        let mut p = play();
+        p.player.name = "Lonewulf".into();
+        let who = |name: &str, p256: u8| net::entity::Creature { name: name.into(), p256, ..Default::default() };
+        let (mine, theirs, pet, npc, player) = (who("Ralthas", 3), who("Brann", 3), who("Fire Elemental", 3), who("Kel", 0), who("Groupmate", 2));
+        let set = |m: MercNames| {
+            let mut c = crate::settings::client();
+            c.merc_names = m;
+            crate::settings::set_client(c);
+        };
+        let hidden = |p: &Play| [&mine, &theirs, &pet, &npc, &player].map(|c| p.merc_name_hidden(c));
+        set(MercNames::All);
+        assert_eq!(hidden(&p), [false; 5], "the control: no word from the server, no mercs");
+        p.session.mercs = Some(Mercs { own: true, names: vec!["Ralthas".into(), "Brann".into(), "Kel".into()], owners: vec!["Lonewulf".into(), "Groupmate".into(), "Someone".into()], ..Default::default() });
+        set(MercNames::Show);
+        assert_eq!(hidden(&p), [false; 5], "Show: every one drawn");
+        set(MercNames::Others);
+        assert_eq!(hidden(&p), [false, true, false, false, false], "Hide Others: the player's own merc stays");
+        set(MercNames::All);
+        assert_eq!(hidden(&p), [true, true, false, false, false], "Hide All: no merc's");
+        crate::settings::testing::reset(false);
     }
 
     /// □ on a merc (the owner, 2026-11-12): its details box shows its class
@@ -675,5 +917,135 @@ mod window_tests {
         assert_eq!(p.merc.keys.len(), 1, "the keys stay until asked");
         p.merc_keys_clear();
         assert!(p.merc.keys.is_empty());
+    }
+
+    /// Unmemorize on a slotted spell's popup asks its slot emptied (spell 0
+    /// on its slot); Unmemorize All asks the ten cleared (0x7E76's 3).
+    #[test]
+    fn the_spell_window_unmemorizes() {
+        let mut p = crate::play::liveplay::tests::play();
+        let mut slots = [0; SLOTS];
+        slots[1] = 951;
+        p.merc_win_opcode(net::mercwin::OP_MERC_SPELLS_STATE, &spells_body(OPEN | SET, &[(950, 5, -1), (951, 8, 1)], slots));
+        let (vui, mut r) = (vui(), NullRaster);
+        p.run_merc_windows(&vui, &mut r);
+        // the second row (951, on slot 1), its popup, Unmemorize (third)
+        press(&mut p, 139);
+        press(&mut p, 134);
+        press(&mut p, 139);
+        press(&mut p, 139);
+        press(&mut p, 134);
+        assert_eq!(sent(&p), vec![vec![0x76, 0x7E, 1, 2, 1, 0, 0, 0, 0]], "slot 1 emptied");
+        // its popup again, Unmemorize All (fourth)
+        press(&mut p, 134);
+        for _ in 0..3 {
+            press(&mut p, 139);
+        }
+        press(&mut p, 134);
+        assert_eq!(sent(&p).last(), Some(&vec![0x76, 0x7E, 1, 3]), "the ten cleared");
+    }
+
+    /// The Sets panel (`mercsets`) on a server that sends the sets: L2 (Z,
+    /// the Sets button) opens it; a set's Load asks its load; Save as New Set
+    /// takes a typed name and asks the save; Save Over, Rename (typed) and
+    /// Delete (asked again: Keep it first) ask theirs; △ backs out. Nothing
+    /// changes until the state comes back; a set gone with it takes the panel
+    /// back to the list.
+    #[test]
+    fn the_spell_window_saves_and_loads_sets() {
+        use net::mercwin::testing::sets_tail;
+        let mut p = crate::play::liveplay::tests::play();
+        let mut slots = [0; SLOTS];
+        slots[0] = 950;
+        let mut b = spells_body(OPEN | SET, &[(950, 5, 0)], slots);
+        b.extend(sets_tail(10, &[("Nukes", slots)]));
+        p.merc_win_opcode(net::mercwin::OP_MERC_SPELLS_STATE, &b);
+        let (vui, mut r) = (vui(), NullRaster);
+        p.run_merc_windows(&vui, &mut r);
+        assert_eq!(p.window_point(crate::pointer::testing::mid(crate::mercsets::BUTTON)), vec![crate::pointer::key::L2], "the Sets button is L2");
+        let (l2, up, down, cross, tri) = (141, 138, 139, 134, 132);
+        press(&mut p, l2);
+        assert!(p.merc.sets.visible && sent(&p).is_empty());
+        // Nukes, Load
+        press(&mut p, down);
+        press(&mut p, cross);
+        press(&mut p, cross);
+        assert_eq!(sent(&p), vec![net::mercwin::spells_set_ask(1, net::mercwin::SPELLS_LOAD, "Nukes")]);
+        assert!(!p.merc.sets.visible, "down after a load");
+        // Save as New Set, typed
+        press(&mut p, l2);
+        press(&mut p, cross);
+        assert!(p.merc_win_typing());
+        for c in "Raid  Night".chars() {
+            press(&mut p, c as i32);
+        }
+        press(&mut p, 13);
+        assert!(!p.merc_win_typing());
+        assert_eq!(sent(&p).last(), Some(&net::mercwin::spells_set_ask(1, net::mercwin::SPELLS_SAVE, "Raid Night")));
+        // Nukes: Save Over
+        press(&mut p, l2);
+        press(&mut p, down);
+        press(&mut p, cross);
+        press(&mut p, down);
+        press(&mut p, cross);
+        assert_eq!(sent(&p).last(), Some(&net::mercwin::spells_set_ask(1, net::mercwin::SPELLS_SAVE, "Nukes")));
+        // Nukes: Rename, its name in the box: two letters off, "ed" typed
+        press(&mut p, l2);
+        press(&mut p, down);
+        press(&mut p, cross);
+        press(&mut p, down);
+        press(&mut p, down);
+        press(&mut p, cross);
+        assert!(p.merc_win_typing());
+        press(&mut p, 8);
+        press(&mut p, 8);
+        for c in "ed".chars() {
+            press(&mut p, c as i32);
+        }
+        press(&mut p, 13);
+        assert_eq!(sent(&p).last(), Some(&net::mercwin::spells_rename_ask(1, "Nukes", "Nuked")));
+        // Nukes: Delete, then Keep it (the first): nothing; again, Delete
+        let n = sent(&p).len();
+        press(&mut p, l2);
+        press(&mut p, down);
+        press(&mut p, cross);
+        for _ in 0..3 {
+            press(&mut p, down);
+        }
+        press(&mut p, cross);
+        press(&mut p, cross);
+        assert_eq!(sent(&p).len(), n, "Keep it asks nothing");
+        assert!(p.merc.sets.visible, "back at the list");
+        press(&mut p, down);
+        press(&mut p, cross);
+        for _ in 0..3 {
+            press(&mut p, down);
+        }
+        press(&mut p, cross);
+        press(&mut p, up);
+        press(&mut p, cross);
+        assert_eq!(sent(&p).last(), Some(&net::mercwin::spells_set_ask(1, net::mercwin::SPELLS_DELETE, "Nukes")));
+        // a set's page, the set gone in the state: the list again; △ closes
+        // the panel, a second △ the window
+        press(&mut p, down);
+        press(&mut p, cross);
+        let mut b = spells_body(SET, &[(950, 5, 0)], slots);
+        b.extend(sets_tail(10, &[]));
+        p.merc_win_opcode(net::mercwin::OP_MERC_SPELLS_STATE, &b);
+        assert_eq!(p.merc.spells.as_ref().and_then(|s| s.sets.as_ref()).map(|s| s.list.len()), Some(0));
+        press(&mut p, tri);
+        assert!(!p.merc.sets.visible && p.mode == SPELLS_MODE, "△ took the panel down, the window up");
+    }
+
+    /// A server before the sets: no Sets; L2 reaches the book (nothing asked).
+    #[test]
+    fn no_sets_from_an_older_server() {
+        let mut p = crate::play::liveplay::tests::play();
+        p.merc_win_opcode(net::mercwin::OP_MERC_SPELLS_STATE, &spells_body(OPEN, &[(950, 5, -1)], [0; SLOTS]));
+        let (vui, mut r) = (vui(), NullRaster);
+        p.run_merc_windows(&vui, &mut r);
+        press(&mut p, 141);
+        assert!(!p.merc.sets.visible && sent(&p).is_empty());
+        assert!(p.window_point(crate::pointer::testing::mid(crate::mercsets::BUTTON)) != vec![crate::pointer::key::L2], "no button");
     }
 }

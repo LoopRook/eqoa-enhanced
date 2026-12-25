@@ -1004,9 +1004,9 @@ mod tests {
         let vui = test_vui();
         let mut menus = crate::hudmenu::HudMenus::default();
         menus.stacked = true;
-        let item = Entry { icon_back: -1, art: -1, icon2: -1, x08: -1, msg: 0x2030000, id: 3 };
+        let item = Entry { icon_back: -1, art: -1, icon2: -1, x08: -1, msg: 0x2030000, id: 3, count: -1 };
         menus.defs[2] = MenuDef { count: 1, entries: vec![item] };
-        let bars = Bars { abilities: 2, gear: false };
+        let bars = Bars { abilities: 2, gear: false, second_item_bar: false };
         clear_claims();
         let mut r = BlitRecorder::default();
         menus.draw_utility(&vui, &mut r, bars, UtilityLayout::UpperLeft, UPPER_LEFT_AT);

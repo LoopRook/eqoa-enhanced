@@ -361,6 +361,13 @@ pub fn want_text(on: bool, controller_chat: bool) {
     }
 }
 
+/// Settings Transfer's Copy Settings Code (`acctsettings`): the text on the
+/// clipboard through the page (`window.eqoaCopyText`, main.js); whether the
+/// page took it (it has a way to the clipboard).
+pub fn copy_text(text: &str) -> bool {
+    page_function("eqoaCopyText").and_then(|f| f.call1(&JsValue::NULL, &JsValue::from_str(text)).ok()).is_some_and(|v| v.is_truthy())
+}
+
 /// A touch landed inside the controller-opened chat editor.
 pub fn focus_touch_text() {
     if let Some(f) = page_function("eqoaFocusTouchText") {
@@ -387,7 +394,7 @@ pub fn field_cut() {
 }
 
 /// Paste: the browser's `paste` event's text into the edit box on the screen, as
-/// `editbox::paste_chars` lets it.
+/// `EditBox::paste` lets it.
 #[wasm_bindgen]
 pub fn field_paste(text: String) {
     if crate::editbox::field_up() {
@@ -432,6 +439,24 @@ pub fn has_touch_keyboard() -> bool {
 /// Escape.
 pub fn pointer_locked() -> bool {
     web_sys::window().and_then(|w| w.document()).and_then(|d| d.pointer_lock_element()).is_some()
+}
+
+/// Keep the art on the canvas rule, below the inline cursor: none that
+/// hides it during camera drags. Removing that override restores this image.
+pub fn set_pc_cursor(window: &winit::window::Window, frame: Option<(&[u8], [u16; 2])>) {
+    use winit::platform::web::WindowExtWebSys;
+    let Some(canvas) = window.canvas() else { return };
+    let style = canvas.style();
+    let url = frame.and_then(|(png, [x, y])| {
+        let binary: String = png.iter().copied().map(char::from).collect();
+        let data = web_sys::window()?.btoa(&binary).ok()?;
+        Some(format!("url(data:image/png;base64,{data}) {x} {y}, auto"))
+    });
+    if let Some(value) = url {
+        let _ = style.set_property("--eqoa-cursor", &value);
+    } else {
+        let _ = style.remove_property("--eqoa-cursor");
+    }
 }
 
 /// The cursor hidden over the window's canvas (`cursor: none`, as winit
@@ -560,12 +585,18 @@ pub fn disconnected(text: &str) {
 }
 
 /// What the disc image `file` is (`discs::describe`): `[ok, line]`, ok when
-/// it is the Frontiers disc the client is made for. The page's login card
-/// shows the line when the image is picked.
+/// it is the Frontiers disc the client is made for, all of it
+/// (`discs::cut_short`). The page's login card shows the line when the image
+/// is picked.
 #[wasm_bindgen]
 pub async fn disc_id(file: web_sys::File) -> Result<JsValue, JsValue> {
     let disc = WebDisc::open(file).await.map_err(|e| JsValue::from_str(&e))?;
-    let (ok, line) = crate::discs::describe(disc.boot().await.as_deref());
+    let (mut ok, mut line) = crate::discs::describe(disc.boot().await.as_deref());
+    // a copy cut short names itself right, so its bytes are judged apart
+    if let Some(warning) = disc.cut_short().await {
+        ok = false;
+        line = format!("{line} {warning}");
+    }
     Ok(js_sys::Array::of2(&ok.into(), &line.into()).into())
 }
 
@@ -863,12 +894,15 @@ async fn gfx_on(canvas: web_sys::HtmlCanvasElement, again: Option<wgpu::Backend>
     let mobile = web_sys::window()
         .and_then(|w| js_sys::Reflect::get(&w, &"eqoaMobile".into()).ok())
         .is_some_and(|v| v.is_truthy());
+    // the device's Graphics Preset: recommended, and a new install's kept
+    // (`settings::note_device`); a page's WebGPU names no card
+    crate::settings::note_device(&crate::presets::Device { name: &info.name, chip: crate::presets::Chip::of(info.device_type), page: true, mobile, gl: info.backend == wgpu::Backend::Gl });
     let rate = crate::settings::FrameRate::browser_default(mobile, info.backend == wgpu::Backend::Gl, page_flag("uncapped"));
     crate::settings::set_platform_rate(rate);
     // the rate the page keeps (the options' Frame Rate, else the platform's)
     match crate::settings::frame_rate() {
-        crate::settings::FrameRate::Thirty => status("drawn at 30 frames a second (Options > Extended > Graphics > Video > Frame Rate)"),
-        crate::settings::FrameRate::Sixty => status("drawn at 60 frames a second (Options > Extended > Graphics > Video > Frame Rate)"),
+        crate::settings::FrameRate::Thirty => status(&format!("drawn at 30 frames a second (Options > {} > Frame Rate Limit)", crate::options::path_of(14).unwrap_or_default())),
+        crate::settings::FrameRate::Sixty => status(&format!("drawn at 60 frames a second (Options > {} > Frame Rate Limit)", crate::options::path_of(14).unwrap_or_default())),
         crate::settings::FrameRate::Display => {}
     }
     let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
@@ -1125,9 +1159,9 @@ pub fn give_up(why: &str) {
     }
     let lighting = crate::settings::client();
     let heavy = if lighting.dynamic_lighting && (lighting.light_shadows || lighting.sun_shadows) {
-        " If it happens again, turn off Light Shadows and Sun Shadows (Options, Extended, Lighting): they ask the most of the graphics card."
+        format!(" If it happens again, turn off Light Shadows and Sun Shadows (Options > {}): they ask the most of the graphics card.", crate::options::path_of(53).unwrap_or_default())
     } else {
-        ""
+        String::new()
     };
     crash("The graphics stopped", &format!("{why}.{heavy}"));
 }
@@ -1413,6 +1447,7 @@ pub async fn boot(file: web_sys::File, opts: JsValue) -> Result<(), JsValue> {
             }
         }
         let bgm = crate::bgm::Bgm::new(&disc.entries);
+        crate::jukebox::set_disc(&disc.entries);
         let fetch = {
             let (bgm, file) = (bgm.clone(), disc.file());
             Box::new(move || bgm::fetch(&bgm, &file))
@@ -1491,15 +1526,7 @@ fn world_loader(disc: &WebDisc) -> crate::pregame::host::WorldLoader {
                 }
                 // a server's patch's own art (`s2`: the reference server's ss-art.csf,
                 // robes 4 and 5), out of the server's folder, as natively
-                let rules = crate::s2::get();
-                if let Some(b) = rules.folder_bytes(&rules.art_file) {
-                    match esf::Container::open(b) {
-                        Ok(c) => {
-                            lib.add(rules.art_file.to_uppercase(), c);
-                        }
-                        Err(e) => log(&format!("s2: {}: {e:?}", rules.art_file)),
-                    }
-                }
+                crate::s2::get().load_patch_art(&mut lib, |message| log(&message));
                 // the disc's art that draws everywhere (`discart`), as natively
                 let art = d.disc_art(&lib).await;
                 crate::discart::add(&mut lib, &art);

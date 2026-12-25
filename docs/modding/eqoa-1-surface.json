@@ -6191,12 +6191,15 @@
         "eqoa.hud.LayoutPieces.effects",
         "eqoa.hud.LayoutPieces.equipment_bar",
         "eqoa.hud.LayoutPieces.focus",
+        "eqoa.hud.LayoutPieces.hit_row",
+        "eqoa.hud.LayoutPieces.map_tooltip",
         "eqoa.hud.LayoutPieces.quest_tracker",
         "eqoa.hud.LayoutPieces.quick_menus",
         "eqoa.hud.LayoutPieces.raid_prompts",
         "eqoa.hud.LayoutPieces.settings",
         "eqoa.hud.LayoutPieces.spell_bars",
         "eqoa.hud.LayoutPieces.stat_window",
+        "eqoa.hud.LayoutPieces.taken_row",
         "eqoa.hud.LayoutPieces.target_info",
         "eqoa.hud.LayoutPieces.utility_bars"
       ],
@@ -6250,6 +6253,16 @@
     },
     {
       "children": [],
+      "path": "eqoa.hud.LayoutPieces.hit_row",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.hud.LayoutPieces.map_tooltip",
+      "status": "supported"
+    },
+    {
+      "children": [],
       "path": "eqoa.hud.LayoutPieces.quest_tracker",
       "status": "supported"
     },
@@ -6276,6 +6289,11 @@
     {
       "children": [],
       "path": "eqoa.hud.LayoutPieces.stat_window",
+      "status": "supported"
+    },
+    {
+      "children": [],
+      "path": "eqoa.hud.LayoutPieces.taken_row",
       "status": "supported"
     },
     {
@@ -12832,7 +12850,7 @@
     "eqoa.map.waypoint"
   ],
   "metadata": {
-    "generated_utc": "2026-12-02",
+    "generated_utc": "2026-12-24",
     "platform": "windows-x86_64"
   },
   "schema_version": 1

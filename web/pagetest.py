@@ -285,6 +285,26 @@ class Page:
         return (r or {}).get("result", {}).get("value")
 
 
+async def oldgpu(a, page, check, base):
+    """A WebGPU with no GPUAdapter.info (before Chrome 121): the client died on
+    it as the disc was read (reports 2026-11-25 on); it draws on WebGL2."""
+    hook = await page.call("Page.addScriptToEvaluateOnNewDocument", source="if (self.GPUAdapter) delete GPUAdapter.prototype.info;")
+    await page.open(base)
+    has = await page.js("!!navigator.gpu && !('info' in GPUAdapter.prototype)")
+    check("the stand-in browser has WebGPU and no adapter info", has is True, str(has))
+    said = await page.until("document.getElementById('gfx-state').textContent")
+    check("the card says WebGL2 and why", "too old" in (said or ""), str(said))
+    if Path(a.iso).exists():
+        await page.pick(a.iso)
+        await page.until("!document.getElementById('go').disabled")
+        await page.gesture("document.getElementById('go').click()")
+        on = await page.until("window.eqoaClientGraphics", 60)
+        check("the client starts, on WebGL2", "WebGL" in (on or "") or "Gl" in (on or ""), str(on))
+        bad = [l for l in page.lines if "reading 'description'" in l]
+        check("nothing read the missing info", not bad, "; ".join(bad[:2]))
+    await page.call("Page.removeScriptToEvaluateOnNewDocument", identifier=hook["identifier"])
+
+
 async def gpuguard(page, check, url):
     """gpuguard.js on a real device: Safari's InvalidStateError from a lost
     device's calls (petitions 5074, 5076, 5105, 5106) made by its simulate."""
@@ -404,6 +424,9 @@ async def tests(a, site, base, page):
     if a.only == "gpuguard":
         await gpuguard(page, check, base + "?later=3000")
         return failed
+    if a.only == "oldgpu":
+        await oldgpu(a, page, check, base)
+        return failed
 
     notices = "JSON.stringify([...document.querySelectorAll('#notices .notice')].map(n => n.dataset.key))"
     q = "?later=3000"
@@ -469,6 +492,7 @@ async def tests(a, site, base, page):
     await page.js("[...document.querySelectorAll('#notices .notice button')].find(b => b.textContent === 'Reload').click()")
     check("Reload brings the newest", await page.reloaded() == "d" * 12)
 
+
     # version.json moves on and the page stays behind (a cache keeping it):
     # one reload, then a problem, not a reload every minute
     site.deploy("e" * 12, page=False)
@@ -480,6 +504,31 @@ async def tests(a, site, base, page):
     stale = await page.until(f"{notices}.includes('problem:stale-page')", 5)
     check("a reload that brings the old page is a problem, not a loop", still == "d" * 12 and bool(stale) and await page.stayed())
     site.deploy("e" * 12)
+
+    # in the game (`?ingame`): never reloaded by itself, untouched gate or not;
+    # one short line, Reload asks once more, What's new opens the notes
+    await page.open(base + q + "&ingame")
+    await page.stay()
+    site.deploy("7" * 12, notes="## 2099-01-02 · Another test section\n- Another bullet\n")
+    await page.js("eqoaCheckUpdate()")
+    shown = await page.until(f"{notices}.includes('update')", 5)
+    await asyncio.sleep(1.5)
+    text = await page.js(told)
+    check("in the game a new build is told, never loaded by itself", bool(shown) and await page.stayed() and await page.js("window.eqoaBuild") == "e" * 12)
+    check("in the game the notice is one short line", text == "A new version is ready \u2014 reload when you are ready.", repr(text))
+    btn = "(t) => [...document.querySelectorAll('#notices .notice button')].find(b => b.textContent === t)"
+    await page.js(f"({btn})('What\u2019s new').click()")
+    text = await page.js(told)
+    check("What's new opens the notes", "Another test section" in text, repr(text[-120:]))
+    await page.js(f"({btn})('Reload\u2026').click()")
+    text = await page.js(told)
+    check("Reload asks once more", "Reload now?" in text and await page.stayed(), repr(text))
+    await page.js(f"({btn})('Not yet').click()")
+    check("Not yet keeps the game", await page.stayed() and "ready" in await page.js(told))
+    await page.js(f"({btn})('Reload\u2026').click()")
+    await page.js(f"({btn})('Reload now').click()")
+    check("Reload now brings the newest", await page.reloaded() == "7" * 12)
+    await page.open(base + q)
 
     # ---- pointer: the mouse look's pointer lock refused (winit drops the
     # promise the browser answers with) is no problem of the page's (F3
@@ -550,6 +599,18 @@ async def tests(a, site, base, page):
     await page.pick(a.iso)
     line = await page.until("document.getElementById('iso-what').className.includes('ok') && document.getElementById('iso-what').textContent", 10)
     check("the Frontiers disc is named", bool(line) and "SLUS-20744" in line, str(line))
+    # the same disc cut short, as a copy that stopped early leaves it: its
+    # first 32 MB (the directory, SYSTEM.CNF) and a length short of its end
+    cut = site.root / "cut.iso"
+    with open(a.iso, "rb") as whole, open(cut, "wb") as f:
+        f.write(whole.read(32 << 20))
+        f.truncate(2_500_000_000)
+    await page.pick(cut)
+    line = await page.until("document.getElementById('iso-what').className.includes('warn') && document.getElementById('iso-what').textContent", 10)
+    check("a disc image cut short is warned of, still named", bool(line) and "SLUS-20744" in line and "cut short" in line and "2,500,000,000 of its 3,056,369,664 bytes" in line, str(line))
+    await page.pick(a.iso)
+    line = await page.until("document.getElementById('iso-what').className.includes('ok') && document.getElementById('iso-what').textContent", 10)
+    check("the whole disc picked after it is named with no warning", bool(line) and "cut short" not in line, str(line))
     if a.other_iso:
         await page.pick(a.other_iso)
         line = await page.until("document.getElementById('iso-what').className.includes('warn') && document.getElementById('iso-what').textContent", 10)
@@ -765,7 +826,9 @@ async def tests(a, site, base, page):
     went = await page.until("window.__submitted", 10)
     check("Start asks the browser for the kept disc in its click and starts with it", went == "remembered.iso", str(went))
     await page.call("Page.removeScriptToEvaluateOnNewDocument", identifier=hook["identifier"])
-    # a picker that can't start in the kept image's folder opens without it
+    # the picker is given no start folder (entry 1323: a start in a kept image
+    # that had moved failed, and a second try had no activation left), so a
+    # picker that can't start in one still opens
     await page.open(base + q)
     await page.until(f"({picked}) === 'remembered.iso'", 10)
     await page.js(stub_js)
@@ -780,8 +843,8 @@ async def tests(a, site, base, page):
     await page.gesture("document.getElementById('iso').click()")
     name = await page.until(f"({picked}) === 'picked-again.iso' && ({picked})", 10)
     starts = await page.js("JSON.stringify(window.__picks.map((p) => p.startIn))")
-    check("a start where the kept image was that fails is tried once more without it",
-          name == "picked-again.iso" and starts == "[true,false]", f"{name} {starts}")
+    check("the picker is asked once, with no start folder, and the pick is taken",
+          name == "picked-again.iso" and starts == "[false]", f"{name} {starts}")
     await page.js("document.getElementById('remember').click()")
     await asyncio.sleep(0.3)
     check("unticked, it is forgotten (control)", await page.js(kept_js) is False)
@@ -1219,7 +1282,7 @@ if __name__ == "__main__":
     ap.add_argument("--other-iso", help="a disc image other than Frontiers, for the disc check's other half")
     ap.add_argument("--iso-2002", help="the EverQuest Online Adventures (USA) disc image, for the 2002 checks")
     ap.add_argument("--serve", action="store_true", help="only serve the site")
-    ap.add_argument("--only", choices=["gpuguard"], help="run one scenario alone")
+    ap.add_argument("--only", choices=["gpuguard", "oldgpu"], help="run one scenario alone")
     ap.add_argument("--http-port", type=int, default=0)
     ap.add_argument("--port", type=int, default=9335)
     ap.add_argument("--profile", default="~/.cache/eqoa-rs-web/pagetest/profile")

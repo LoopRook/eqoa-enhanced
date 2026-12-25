@@ -71,7 +71,7 @@ fn terrain_draws_the_overview_and_a_known_point_lands_on_its_pixel() {
     map_terrain::release_vm(7001);
     let size = (640, 448);
     let lib = esf::Library::new();
-    let cx = Context { lib: &lib, device: &device, queue: &queue, format: render::TARGET_FORMAT, size, dt: 0.0, player: None, world: 0, origin: [0.0; 2], group: Vec::new(), in_group: false, target: None, sticks: [0.0; 4], keyboard: true, words: None, vui: None, quest_marks: None };
+    let cx = Context { lib: &lib, device: &device, queue: &queue, format: render::TARGET_FORMAT, size, dt: 0.0, player: None, world: 0, origin: [0.0; 2], group: Vec::new(), in_group: false, target: None, sticks: [0.0; 4], keyboard: true, words: None, vui: None, quest_marks: None, quest_filters: false };
     let mut map = crate::map::testing::up(size);
     map.layers(&cx);
     // no overview texture yet: nothing to draw from (the negative control: the source says so, not a blank picture)
@@ -202,7 +202,7 @@ fn a_view_draws_the_tiles_keeps_its_handle_while_redrawn_and_a_view_change_is_ch
     };
     let size = (640, 448);
     let lib = esf::Library::new();
-    let cx = Context { lib: &lib, device: &device, queue: &queue, format: render::TARGET_FORMAT, size, dt: 0.0, player: None, world: 0, origin: [0.0; 2], group: Vec::new(), in_group: false, target: None, sticks: [0.0; 4], keyboard: true, words: None, vui: None, quest_marks: None };
+    let cx = Context { lib: &lib, device: &device, queue: &queue, format: render::TARGET_FORMAT, size, dt: 0.0, player: None, world: 0, origin: [0.0; 2], group: Vec::new(), in_group: false, target: None, sticks: [0.0; 4], keyboard: true, words: None, vui: None, quest_marks: None, quest_filters: false };
     let mut map = crate::map::testing::up(size);
     map.layers(&cx);
     let (cells, freeport) = {

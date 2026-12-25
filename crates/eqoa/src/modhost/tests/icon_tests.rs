@@ -1098,6 +1098,7 @@ fn icon_cache_prefetch_set_follows_game_state_lists() {
             x08: 44444,
             msg: 0,
             id: 0,
+            count: -1,
         }];
 
         let mut effects = net::dump::Effects::default();

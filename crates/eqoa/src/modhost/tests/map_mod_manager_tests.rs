@@ -262,7 +262,7 @@ fn manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
             manager.diagnostics()
         );
     }
-    input::route_mod_key(&Key::Named(NamedKey::F2), true, false, false, true, false);
+    input::route_mod_key(&Key::Named(NamedKey::Insert), true, false, false, true, false);
     // Keep callbacks/data/UI through Manager; no direct calls to model functions.
     for _ in 0..90 {
         manager.flush_pending_fonts(&mut gpu.context);
@@ -374,7 +374,7 @@ fn manager_map_mods_large_journal_gpu_captures_and_frame_cost_body() {
         !crate::modhost::ui::pointer::observe(&wheel, (1024, 768)),
         "closed search must release the world"
     );
-    input::route_mod_key(&Key::Named(NamedKey::F2), true, false, false, true, false);
+    input::route_mod_key(&Key::Named(NamedKey::Insert), true, false, false, true, false);
     for _ in 0..3 {
         begin_again(&mut gpu);
         native_core::presentation();

@@ -17,6 +17,12 @@
 //! effects go to the pad (`rumbles`: `VIClient`'s `Rumble`, which the client
 //! always hands the effect system). The effects run on a particle system of
 //! their own, not the world's.
+//!
+//! How many play at once is the client's own Spell Effects (`set_limit`,
+//! Extended > Graphics > Lighting): the game's 24 playbacks and 2,000
+//! particles at 24, as a PS2 plays them; above it more of each
+//! (`particles_for`), the player's own first (`SpellSystem::play_ranked`,
+//! `System::thin`). A new `Spells` is the game's until told.
 
 use esf::{Library, Ref};
 use render::billboard::{Batch, Strips};
@@ -29,6 +35,13 @@ use vi::hsprite::AnimScene;
 use vi::particle::{Color, Definition, System};
 use vi::spell::{SpellEffect, SpellScene, SpellSystem};
 use vi::vect::Vect3;
+
+/// The particles the spells' system holds for `playbacks` at once: the
+/// game's 2,000 for its 24, in step above (Spell Effects: 64, 5,333; 96,
+/// 8,000), rounded.
+pub fn particles_for(playbacks: usize) -> usize {
+    (playbacks * 2000 + 12) / 24
+}
 
 /// The player's actor.
 pub const SELF: i32 = 1000;
@@ -46,6 +59,9 @@ pub struct Body<'a> {
     pub centre: Matrix44<Ee>,
     pub attack: [i32; 2],
     pub projectile: [Option<u32>; 2],
+    /// A Wisp's wisp (`wisp::Rig`): the actions it owns (`wisp::owns`), the
+    /// triggers and slots of the last of them, are its rather than the body's.
+    pub wisp: Option<&'a mut crate::wisp::Rig>,
 }
 
 /// The attack types a creature's sprite holds for its two hands
@@ -191,6 +207,8 @@ struct Made {
     scale: F<Ee>,
     pan: bool,
     attenuation: i32,
+    /// the caster of the effect that made it (-1 unknown: always heard)
+    caster: i32,
 }
 
 /// A cast to play: the effect's DictID, the cast time, the caster, the
@@ -242,6 +260,9 @@ pub struct Spells {
     /// its sprite, its own voice), and each sound sprite's wave on the device
     playing: BTreeMap<i32, i32>,
     waves: HashMap<i32, i32>,
+    /// The casters whose effects' sounds are heard ([`Spells::hear_only`]),
+    /// `None` for every one.
+    heard: Option<std::collections::HashSet<i32>>,
     /// this frame's drawing
     pub batches: Vec<Batch>,
     pub strips: Vec<Strips>,
@@ -284,6 +305,7 @@ impl Spells {
             lightning: vi::hash::hash_resource_id("lightning.tga") as i32,
             playing: BTreeMap::new(),
             waves: HashMap::new(),
+            heard: None,
             batches: Vec::new(),
             strips: Vec::new(),
             flying: Vec::new(),
@@ -365,6 +387,19 @@ impl Spells {
         format!("{} spell effects, {} played, {} particles, {} bolt frames drawn, {} projectiles in flight, {} meshes on {} animated sprites", self.sys.effects.len(), self.played, self.sys.particle_count(&self.ps), self.bolts, self.flying.len(), self.meshes.len(), self.posed.len())
     }
 
+    /// Spell Effects: at most `n` playbacks at once and their particles
+    /// (`particles_for`), the player's own first above the game's 24
+    /// (`SpellSystem::play_ranked`, `System::thin`); grown at once, and
+    /// lowered, what runs plays out. At 24, the game's.
+    pub fn set_limit(&mut self, n: usize) {
+        if self.sys.limit() == n {
+            return;
+        }
+        self.sys.set_limit(n);
+        self.ps.set_limit(particles_for(n));
+        self.ps.thin = n > vi::spell::PLAYBACKS;
+    }
+
     /// An effect's DictID by its place in the files, for trying one out.
     pub fn nth(&self, i: usize) -> Option<u32> {
         self.sys.effects.get(i).map(|e| e.id)
@@ -377,6 +412,18 @@ impl Spells {
 
     pub fn index_of(&self, effect: u32) -> Option<usize> {
         self.by_dict.get(&effect).copied()
+    }
+
+    /// Only the effects of these casters make their sounds heard (`None`:
+    /// every one's). The console is sent the casts of its 24 entities alone
+    /// (the server sends a 0x00B1 only to those who see its caster), so with
+    /// more shown (NPC/PC Display) the sounds of casts it would never have
+    /// had, a crowd's combat arts at a training ground 140 away whose
+    /// target sounds carry 150 (250 for the arrows), are left unheard, as
+    /// a creature's own are past its 24 (`play::heard_slots`); their sights
+    /// still play (Heirloom petitions 5040, 5043).
+    pub fn hear_only(&mut self, casters: Option<std::collections::HashSet<i32>>) {
+        self.heard = casters;
     }
 
     /// The playbacks running (a cast is one until its effect ends).
@@ -483,7 +530,7 @@ impl Spells {
         let mut sc = Scene { bodies, made: &mut self.made, next: &mut self.next, sprites: &mut self.sprites, null: self.null, models: &self.models, time, camera, rumbles: &mut self.rumbles };
         for (c, caster, target, targets) in casts {
             let Some(&i) = self.by_dict.get(&c.effect) else { continue };
-            if self.sys.play(i, c.time, *caster, *target, targets, &mut sc) != -1 {
+            if self.sys.play_ranked(i, c.time, *caster, *target, targets, &mut sc, &mut self.ps) != -1 {
                 self.played += 1;
             }
         }
@@ -536,7 +583,7 @@ impl Spells {
     /// of its side of the camera; one no longer heard is stopped, as the
     /// sound of an actor the effect released (`VISoundSprite::Release`).
     fn hear(&mut self, eye: &Eye<Ee>, v: &mut dyn Voices) {
-        let found = query_emitters(&self.made, &self.sprites, eye);
+        let found = query_emitters(&self.made, &self.sprites, eye, self.heard.as_ref());
         let cp = eye.position;
         for &actor in &found {
             let m = &self.made[&actor];
@@ -632,13 +679,18 @@ const EMITTERS: usize = 32;
 /// scale), keyed as `VISprite::QueryEmitters` keys it (that radius over its
 /// distance from the camera), in the multimap's order (ascending, an equal
 /// key after the ones before it) and at most 32, the smallest dropped.
-fn query_emitters(made: &BTreeMap<i32, Made>, sprites: &[Sprite], eye: &Eye<Ee>) -> Vec<i32> {
+/// With `heard`, an actor whose caster is not among them is not found
+/// ([`Spells::hear_only`]).
+fn query_emitters(made: &BTreeMap<i32, Made>, sprites: &[Sprite], eye: &Eye<Ee>, heard: Option<&std::collections::HashSet<i32>>) -> Vec<i32> {
     use std::cmp::Ordering::{Equal, Greater, Less};
     let cp = eye.position;
     let mut found: Vec<(F<Ee>, i32)> = Vec::new();
     for (&actor, m) in made {
         let Some(sp) = sprites.get(m.sprite as usize) else { continue };
         if sp.ty != 9 || sp.wave.is_none() {
+            continue;
+        }
+        if heard.is_some_and(|h| m.caster != -1 && !h.contains(&m.caster)) {
             continue;
         }
         let r = m.scale * sp.radius;
@@ -742,6 +794,10 @@ impl SpellScene<Ee> for Scene<'_, '_, '_> {
     /// actor's centre transform, as last posed.
     fn slot_world_transform(&self, actor: i32, node: i32) -> Matrix44<Ee> {
         let Some(b) = self.body(actor) else { return self.actor_transform(actor) };
+        // a Wisp's spell on its wisp: the slot on the wisp (`wisp::Rig::slot`)
+        if let Some(m) = b.wisp.as_ref().filter(|w| w.wisps()).and_then(|w| w.slot(node, &b.centre)) {
+            return m;
+        }
         let Some((cs, _, _)) = &b.sprite else { return b.transform };
         let n = cs.node_ids.get(node as usize).copied().unwrap_or(-1);
         match cs.h.nodes.get(n.max(0) as usize).filter(|_| n >= 0) {
@@ -750,41 +806,77 @@ impl SpellScene<Ee> for Scene<'_, '_, '_> {
         }
     }
 
+    /// A Wisp's action (`wisp::owns`: all but a swing) plays on its wisp
+    /// (`wisp::Rig`), not its body; a swing on its body, its slots the
+    /// body's while it plays (`wisp::Rig::swing`).
     fn set_action(&mut self, actor: i32, id: i32) -> i32 {
-        match self.body_mut(actor).and_then(|b| b.sprite.as_mut()) {
-            Some((cs, anims, rand)) => cs.set_action(id, anims, rand),
-            None => -1,
+        let Some(b) = self.body_mut(actor) else { return -1 };
+        let Some((cs, anims, rand)) = b.sprite.as_mut() else { return -1 };
+        match b.wisp.as_deref_mut() {
+            Some(w) if crate::wisp::owns(id) => {
+                w.swing = None;
+                w.cs.set_action(id, &w.anims, &mut w.rand)
+            }
+            Some(w) => {
+                let h = cs.set_action(id, anims, rand);
+                w.swing = Some(h);
+                h
+            }
+            None => cs.set_action(id, anims, rand),
         }
     }
 
     fn set_attack_action(&mut self, actor: i32, slot: i32, alt: bool) -> i32 {
         let Some(b) = self.body_mut(actor) else { return -1 };
         let Some(id) = vi::spell::attack_action(b.attack, slot, alt) else { return -1 };
-        match b.sprite.as_mut() {
+        let h = match b.sprite.as_mut() {
             Some((cs, anims, rand)) => cs.set_action(id, anims, rand),
-            None => -1,
+            None => return -1,
+        };
+        if let Some(w) = b.wisp.as_deref_mut() {
+            w.swing = Some(h);
         }
+        h
     }
 
     fn set_weapon_trail(&mut self, _actor: i32, _id: i32, _color: Color<Ee>) {}
 
+    /// A Wisp's spell finds its wisp's triggers (from `wisp::RIG_TRIGGERS`),
+    /// as the world's wisps time theirs, but while its body swings.
     fn find_trigger(&self, actor: i32, hash: u32) -> Option<i32> {
-        let (cs, _, _) = self.body(actor)?.sprite.as_ref()?;
+        let b = self.body(actor)?;
+        if let Some(w) = b.wisp.as_ref().filter(|w| w.wisps()) {
+            return w.cs.h.find_trigger(hash as i32).map(|i| i as i32 + crate::wisp::RIG_TRIGGERS);
+        }
+        let (cs, _, _) = b.sprite.as_ref()?;
         cs.h.find_trigger(hash as i32).map(|i| i as i32)
     }
 
     fn reset_trigger(&mut self, actor: i32, i: i32) {
-        if let Some((cs, _, _)) = self.body_mut(actor).and_then(|b| b.sprite.as_mut()) {
+        let Some(b) = self.body_mut(actor) else { return };
+        if i >= crate::wisp::RIG_TRIGGERS {
+            if let Some(w) = b.wisp.as_deref_mut() {
+                w.cs.h.reset_trigger((i - crate::wisp::RIG_TRIGGERS) as usize);
+            }
+        } else if let Some((cs, _, _)) = b.sprite.as_mut() {
             cs.h.reset_trigger(i as usize);
         }
     }
 
     fn has_tripped(&self, actor: i32, i: i32) -> bool {
-        self.body(actor).and_then(|b| b.sprite.as_ref()).is_some_and(|(cs, _, _)| cs.h.triggers.get(i as usize).is_some_and(|t| t.tripped != 0))
+        let Some(b) = self.body(actor) else { return false };
+        if i >= crate::wisp::RIG_TRIGGERS {
+            return b.wisp.as_ref().and_then(|w| w.cs.h.triggers.get((i - crate::wisp::RIG_TRIGGERS) as usize)).is_some_and(|t| t.tripped != 0);
+        }
+        b.sprite.as_ref().is_some_and(|(cs, _, _)| cs.h.triggers.get(i as usize).is_some_and(|t| t.tripped != 0))
     }
 
     fn is_action_complete(&self, actor: i32, action: i32) -> bool {
-        self.body(actor).and_then(|b| b.sprite.as_ref()).is_none_or(|(cs, _, _)| cs.is_action_complete(action))
+        let Some(b) = self.body(actor) else { return true };
+        if action >= crate::wisp::RIG_ACTIONS {
+            return b.wisp.as_ref().is_none_or(|w| w.cs.is_action_complete(action));
+        }
+        b.sprite.as_ref().is_none_or(|(cs, _, _)| cs.is_action_complete(action))
     }
 
     fn item_projectile(&self, actor: i32, slot: usize) -> i32 {
@@ -798,7 +890,7 @@ impl SpellScene<Ee> for Scene<'_, '_, '_> {
     fn create_actor(&mut self, at: Vect3<Ee>, hpr: Vect3<Ee>, scale: F<Ee>, sprite: i32) -> i32 {
         let id = *self.next;
         *self.next += 1;
-        self.made.insert(id, Made { sprite, at, hpr, scale, pan: true, attenuation: 0 });
+        self.made.insert(id, Made { sprite, at, hpr, scale, pan: true, attenuation: 0, caster: -1 });
         id
     }
 
@@ -852,6 +944,12 @@ impl SpellScene<Ee> for Scene<'_, '_, '_> {
         if let Some(m) = self.made.get_mut(&actor) {
             m.pan = pan;
             m.attenuation = attenuation;
+        }
+    }
+
+    fn sound_caster(&mut self, actor: i32, caster: i32) {
+        if let Some(m) = self.made.get_mut(&actor) {
+            m.caster = caster;
         }
     }
 
@@ -1059,8 +1157,8 @@ mod tests {
                 cs.h.process(0, &anims);
                 let centre = cs.h.calc_trans_about_center(&actor, &anims);
                 let mut bodies = vec![
-                    Body { actor: SELF, sprite: Some((&mut cs, &anims, &mut rand)), transform: actor, centre, attack: [11, 7], projectile },
-                    Body { actor: 1, sprite: None, transform: target, centre: target, attack: [11, 11], projectile: [None; 2] },
+                    Body { actor: SELF, sprite: Some((&mut cs, &anims, &mut rand)), transform: actor, centre, attack: [11, 7], projectile, wisp: None },
+                    Body { actor: 1, sprite: None, transform: target, centre: target, attack: [11, 11], projectile: [None; 2], wisp: None },
                 ];
                 let casts = if t == 0 { vec![(Cast { effect: range1, time: 0, caster: 0, target: 1, targets: Vec::new() }, SELF, 1, Vec::new())] } else { Vec::new() };
                 sp.frame(&mut bodies, &casts, SELF, None, t, &Eye::default(), &lib, None);
@@ -1098,6 +1196,104 @@ mod tests {
         assert!(fly([None, None]).iter().all(Vec::is_empty), "the control must fail");
     }
 
+    /// A Wisp's spell on its wisp (the owner, 2026-12-08: "wisps still cast
+    /// as if they are a human, not a wisp, please use the existing wisp
+    /// animations instead"; SKIPs without the disc). A disc effect whose
+    /// caster plays cast 39, cast by a Wisp: the will o' wisp's sprite
+    /// (`wisp::Rig`) plays it and the human body never does, and a spell's
+    /// slot is the wisp's node (its hands, slots 0 and 1, its node 7) in the
+    /// helm, not the human's hand, from before the cast's action; a swing
+    /// (`SetAttackAction`) is the body's and its slots the body's while it
+    /// plays, the wisp's again after. The controls: the same effect cast by
+    /// a human (no wisp) plays 39 on the body, and the human's hand is far
+    /// from the wisp.
+    #[test]
+    fn a_wisps_spell_plays_on_its_wisp() {
+        let iso_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../run/eqoa.iso");
+        let Ok(mut disc) = iso::Iso::open(&iso_path) else {
+            eprintln!("SKIP: no run/eqoa.iso");
+            return;
+        };
+        let mut lib = Library::new();
+        for f in ["CHAR.ESF", "ITEM.ESF", "SPELLFX.CSF"] {
+            lib.add(f, esf::Container::open(disc.read(f).unwrap()).unwrap());
+        }
+        const HUMAN: u32 = 0x70D8_98C6;
+        const WISP: u32 = 0x8143_DC70;
+        let look = net::raceopts::Look { body: HUMAN, parts: vec![(net::raceopts::Kind::Texture, WISP, net::raceopts::Part { entries: vec![2], rects: vec![] })] };
+        let effect = Spells::load(&lib, 0).sys.effects.iter().find(|e| e.lists[0].iter().any(|ev| ev.ty == 2 && ev.p04 == 39)).map(|e| e.id).expect("an effect casting 39");
+        // (the body's actions, the wisp's) through a cast of `effect`
+        let run = |wisp: bool| -> (Vec<i32>, Vec<i32>) {
+            let mut sp = Spells::load(&lib, 0);
+            let mut anims = AnimScene::<Ee>::default();
+            let mut rand = Rand(1);
+            let human = lib.lookup(HUMAN as i32).unwrap();
+            let mut cs = vi::character::load_csprite(&lib, human, &mut anims, &mut vi::character::AnimCache::new(), &mut rand).unwrap();
+            let mut rig = crate::wisp::rig(&lib, HUMAN, &cs, Some(&look), 0).filter(|_| wisp);
+            let actor = Matrix44::transform(&Vect3::default(), F::ONE, &Vect3::of(100.0, 20.0, 200.0));
+            let (mut body, mut its) = (Vec::new(), Vec::new());
+            for t in (0..4000i64).step_by(33) {
+                anims.time = t;
+                cs.set_locomotion(0, &anims, &mut rand);
+                cs.h.process(0, &anims);
+                let centre = cs.h.calc_trans_about_center(&actor, &anims);
+                if let Some(r) = rig.as_mut() {
+                    r.pose(&cs, &centre, t).expect("posed in the helm");
+                }
+                let mut bodies = vec![Body { actor: SELF, sprite: Some((&mut cs, &anims, &mut rand)), transform: actor, centre, attack: [11, 11], projectile: [None; 2], wisp: rig.as_mut() }];
+                let casts = if t == 0 { vec![(Cast { effect, time: 0, caster: 0, target: 0, targets: Vec::new() }, SELF, SELF, Vec::new())] } else { Vec::new() };
+                sp.frame(&mut bodies, &casts, SELF, None, t, &Eye::default(), &lib, None);
+                body.push(cs.cur[0].anim);
+                its.push(rig.as_ref().map_or(-1, |r| r.cs.cur[0].anim));
+            }
+            (body, its)
+        };
+        let (body, its) = run(true);
+        assert!(its.contains(&39), "the wisp casts: {its:?}");
+        assert!(!body.contains(&39), "the human body does not: {body:?}");
+        let (control, _) = run(false);
+        assert!(control.contains(&39), "the control: a human casts on its body: {control:?}");
+        // the slots, through the scene as `frame` makes it
+        let mut anims = AnimScene::<Ee>::default();
+        let mut rand = Rand(1);
+        let mut cs = vi::character::load_csprite(&lib, lib.lookup(HUMAN as i32).unwrap(), &mut anims, &mut vi::character::AnimCache::new(), &mut rand).unwrap();
+        let mut rig = crate::wisp::rig(&lib, HUMAN, &cs, Some(&look), 0).unwrap();
+        let actor = Matrix44::<Ee>::identity();
+        cs.set_locomotion(0, &anims, &mut rand);
+        cs.h.process(0, &anims);
+        let centre = cs.h.calc_trans_about_center(&actor, &anims);
+        rig.pose(&cs, &centre, 0).unwrap();
+        let hand = Matrix44::mul(&cs.h.nodes[cs.node_ids[0] as usize].world, &centre).m[3].xyz();
+        let helm = Matrix44::mul(&cs.h.nodes[crate::wisp::node(&cs) as usize].world, &centre).m[3].xyz();
+        let on_wisp = rig.slot(0, &centre).unwrap().m[3].xyz();
+        assert_eq!(rig.cs.node_ids[0], 7, "the will o' wisp's hand is its node 7");
+        let (mut made, mut next, mut sprites, models, mut rumbles) = (BTreeMap::new(), 0, Vec::new(), HashMap::new(), Vec::new());
+        let mut bodies = vec![Body { actor: SELF, sprite: Some((&mut cs, &anims, &mut rand)), transform: actor, centre, attack: [11, 11], projectile: [None; 2], wisp: Some(&mut rig) }];
+        let mut sc = Scene { bodies: &mut bodies, made: &mut made, next: &mut next, sprites: &mut sprites, null: 0, models: &models, time: 0, camera: None, rumbles: &mut rumbles };
+        let at = sc.slot_world_transform(SELF, 1).m[3].xyz();
+        assert!(at.distance(&on_wisp).0 < 1e-4, "before the cast's action too, the slots the wisp's: {at:?} {on_wisp:?}");
+        let cast = sc.set_action(SELF, 39);
+        assert!(cast >= crate::wisp::RIG_ACTIONS && !sc.is_action_complete(SELF, cast), "the wisp's action: {cast}");
+        let at = sc.slot_world_transform(SELF, 0).m[3].xyz();
+        assert!(at.distance(&on_wisp).0 < 1e-4, "the hand slot on the wisp: {at:?} {on_wisp:?}");
+        assert!(at.distance(&helm).0 < 0.4, "in the helm: {at:?} {helm:?}");
+        assert!(at.distance(&hand).0 > 0.4, "the control: not at the human's hand {hand:?}");
+        let swing = sc.set_attack_action(SELF, 0, false);
+        assert!((0..crate::wisp::RIG_ACTIONS).contains(&swing), "a swing is the body's: {swing}");
+        let at = sc.slot_world_transform(SELF, 0).m[3].xyz();
+        assert!(at.distance(&hand).0 < 1e-4, "and its slots the body's while it swings: {at:?} {hand:?}");
+        drop(bodies);
+        // the swing over, the slots the wisp's again
+        for t in (0..4000i64).step_by(33) {
+            anims.time = t;
+            cs.set_locomotion(0, &anims, &mut rand);
+            cs.h.process(0, &anims);
+            let c = cs.h.calc_trans_about_center(&actor, &anims);
+            rig.pose(&cs, &c, t).unwrap();
+        }
+        assert!(rig.wisps(), "the swing ended");
+    }
+
     /// The animated sprites two effects make (SKIPs without the disc), cast by
     /// a human at itself: the warrior's Furious Defense (0x1DAEB5B7) makes
     /// HSprite 0xB72087E1, whose mesh 0x09F69042 hangs on its node 1 and
@@ -1130,7 +1326,7 @@ mod tests {
                 anims.time = t;
                 cs.h.process(0, &anims);
                 let centre = cs.h.calc_trans_about_center(&actor, &anims);
-                let mut bodies = vec![Body { actor: SELF, sprite: Some((&mut cs, &anims, &mut rand)), transform: actor, centre, attack: [11, 11], projectile: [None; 2] }];
+                let mut bodies = vec![Body { actor: SELF, sprite: Some((&mut cs, &anims, &mut rand)), transform: actor, centre, attack: [11, 11], projectile: [None; 2], wisp: None }];
                 let casts = if t == 0 { vec![(Cast { effect, time: 0, caster: 0, target: 0, targets: Vec::new() }, SELF, SELF, Vec::new())] } else { Vec::new() };
                 sp.frame(&mut bodies, &casts, SELF, None, t, &Eye::default(), &lib, None);
                 frames.push(sp.meshes.clone());
@@ -1201,7 +1397,7 @@ mod tests {
     }
 
     fn sound_actor(sprite: i32, x: f32, z: f32) -> Made {
-        Made { sprite, at: Vect3::of(x, 0.0, z), hpr: Vect3::default(), scale: F::ONE, pan: true, attenuation: 0 }
+        Made { sprite, at: Vect3::of(x, 0.0, z), hpr: Vect3::default(), scale: F::ONE, pan: true, attenuation: 0, caster: -1 }
     }
 
     /// The camera at the origin, looking down +z.
@@ -1346,6 +1542,42 @@ mod tests {
         assert!(never.plays.is_empty());
     }
 
+    /// With more than the console's 24 shown, only the casts of the heard
+    /// make their sounds (`hear_only`): one of a caster past them is not
+    /// heard though the camera is in its sphere, nor does it take a place
+    /// among the 32; one of a heard caster, or of none known, is; with no
+    /// set every one is, as before; and one playing stops when its caster
+    /// is no longer heard.
+    #[test]
+    fn only_heard_casters_sounds_are_heard() {
+        let mut s = Spells::empty(0);
+        for (i, caster) in [(0, 5), (1, 9), (2, -1)] {
+            s.sprites.push(hit_sprite(100.0));
+            s.made.insert(MADE + i, Made { caster, ..sound_actor(i, 0.0, 1.0 + i as f32) });
+        }
+        let heard_of = |s: &mut Spells, rec: &mut Rec| {
+            s.hear(&eye(), rec);
+            let mut v: Vec<i32> = rec.plays.iter().map(|p| p.1).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(heard_of(&mut s, &mut Rec::default()), vec![0, 1, 2], "the control: no set, every one");
+        s.hear_only(Some([5].into_iter().collect()));
+        let mut rec = Rec::default();
+        s.hear(&eye(), &mut rec);
+        assert_eq!(rec.stops.len(), 1, "caster 9's sound, playing, stopped");
+        s.playing.clear();
+        assert_eq!(heard_of(&mut s, &mut Rec::default()), vec![0, 2], "caster 9 unheard; none known heard");
+        // an unheard caster's sounds take no place among the 32
+        let mut crowd = Spells::empty(0);
+        for i in 0..40 {
+            crowd.sprites.push(hit_sprite(100.0));
+            crowd.made.insert(MADE + i, Made { caster: if i < 20 { 9 } else { 5 }, ..sound_actor(i, 0.0, 1.0 + i as f32) });
+        }
+        crowd.hear_only(Some([5].into_iter().collect()));
+        assert_eq!(heard_of(&mut crowd, &mut Rec::default()), (20..40).collect::<Vec<_>>(), "all 20 of the heard caster's");
+    }
+
     /// The query holds 32 at most (`Init(32, 9)`), the smallest keys dropped:
     /// of 40 actors in reach the 32 nearest are heard. A sphere holds the
     /// camera on its edge (`PointInSolid`'s d² <= r²) and not past it.
@@ -1371,5 +1603,49 @@ mod tests {
         edge.hear(&eye(), &mut rec);
         assert_eq!(rec.plays.len(), 1, "on the edge heard, past it not");
         assert!(edge.playing.contains_key(&MADE) && !edge.playing.contains_key(&(MADE + 1)));
+    }
+
+    /// Spell Effects (the client's own): the game's 24 playbacks and 2,000
+    /// particles until told; at 64, as many playbacks and 5,333 particles,
+    /// the player's own cast stopping the oldest of another's when all are
+    /// taken and another's emitters marked to thin; lowered to 24 again,
+    /// none cut short and none new till fewer run. The control: at 24 the
+    /// player's own past the 24th is refused, as a PS2 refuses it.
+    #[test]
+    fn spell_effects_set_the_playbacks_and_their_particles() {
+        use vi::spell::SpellEvent;
+        assert_eq!([particles_for(24), particles_for(32), particles_for(64), particles_for(96)], [2000, 2667, 5333, 8000]);
+        let mut s = Spells::empty(0);
+        assert_eq!((s.sys.limit(), s.ps.limit(), s.ps.thin), (24, 2000, false), "the game's until told");
+        s.set_limit(24);
+        assert_eq!((s.sys.limit(), s.ps.limit(), s.ps.thin), (24, 2000, false), "24: the game's");
+        // an effect that starts an emitter and waits ten seconds
+        let ev = |ty: i32, p04: i32, id: i32| SpellEvent { ty, p04, id, p0c: 0, p10: 0, f: [F::ZERO; 6] };
+        s.ps.add_definition(Definition::default());
+        s.sys.effects.push(SpellEffect { id: 0xABCD, lists: [vec![ev(3, 0, 0), ev(1, 1, 10_000)], Vec::new(), Vec::new()] });
+        s.by_dict.insert(0xABCD, 0);
+        let lib = Library::new();
+        let cast = |s: &mut Spells, casters: std::ops::Range<i32>, target: i32, t: i64| {
+            let casts: Vec<_> = casters.map(|a| (Cast { effect: 0xABCD, time: 0, caster: 0, target: 0, targets: Vec::new() }, a, target, Vec::new())).collect();
+            s.frame(&mut [], &casts, SELF, None, t, &Eye::default(), &lib, None);
+        };
+        cast(&mut s, 0..30, 100, 0);
+        assert_eq!((s.played, s.playing()), (24, 24), "the 24 the game plays");
+        cast(&mut s, SELF..SELF + 1, 100, 33);
+        assert_eq!((s.played, s.playing()), (24, 24), "the control: the player's own refused at 24");
+        s.set_limit(64);
+        assert_eq!((s.sys.limit(), s.ps.limit(), s.ps.thin), (64, 5333, true));
+        cast(&mut s, 30..80, 100, 66);
+        assert_eq!((s.played, s.playing()), (64, 64), "64 at once");
+        cast(&mut s, 80..81, 100, 99);
+        assert_eq!((s.played, s.playing()), (64, 64), "another's past them refused");
+        cast(&mut s, 81..82, SELF, 132);
+        assert_eq!((s.played, s.playing()), (65, 64), "one cast at the player: the oldest other's stopped for it");
+        let low: Vec<bool> = (0..s.ps.emitters.len()).filter_map(|i| s.ps.get(i)).map(|e| e.low).collect();
+        assert_eq!((low.len(), low.iter().filter(|&&l| !l).count()), (64, 1), "the player's own emitter not low, the rest low");
+        s.set_limit(24);
+        assert_eq!((s.sys.limit(), s.ps.limit(), s.ps.thin, s.playing()), (24, 2000, false, 64), "lowered: none cut short");
+        cast(&mut s, SELF..SELF + 1, 100, 165);
+        assert_eq!((s.played, s.playing()), (65, 64), "none new while more run");
     }
 }

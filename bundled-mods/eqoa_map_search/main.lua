@@ -23,7 +23,7 @@ local function command(name)
     local ok,err=eqoa.mods.send("eqoa_creature_journal",name)
     s.message=ok and nil or (err and err.message or "Journal unavailable");s.message_until=(s.now or 0)+6
 end
-eqoa.input.bind({id="open",label="Map search",default_key="f2"},function()
+eqoa.input.bind({id="open",label="Map search",default_key="insert"},function()
     local map=eqoa.map.get()
     if not map or map.enabled==false then return end
     if not map.open and not (map.minimap or eqoa.hud.visible("minimap")) then

@@ -88,7 +88,7 @@ fn buffs_on(p: &mut Play, lines: Vec<Line>) {
 }
 
 fn line(whose: u8, removable: bool, id: u32, icon: u32, left_ms: u32, name: &str) -> Line {
-    Line { whose, removable, id, icon, left_ms, name: name.into() }
+    Line { whose, removable, id, icon, left_ms, name: name.into(), stacks: 0 }
 }
 
 fn player_entity(id: u32, name: &str) -> Option<net::entity::Entity> {

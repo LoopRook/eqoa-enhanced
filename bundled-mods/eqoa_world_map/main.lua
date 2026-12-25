@@ -298,7 +298,7 @@ local function commit_note()
     end_typing()
 end
 
--- Creatures and group members for the box, from the same reads Map Search (F2) takes its live rows from: the creatures the
+-- Creatures and group members for the box, from the same reads Map Search (Insert) takes its live rows from: the creatures the
 -- client sees now (the filter Map Search's `live_valid` uses: alive, a plain creature or NPC, not searchable loot or a corpse),
 -- then the group's members, nearest first. Recorded spawn locations come from Map Search's catalogue, a file of that mod that
 -- no other mod can read, so they are not offered here. At least two letters, so one letter does not list the zone.

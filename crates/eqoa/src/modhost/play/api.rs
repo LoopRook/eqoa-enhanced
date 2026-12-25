@@ -9,6 +9,7 @@ use super::*;
 pub(super) struct CachedCycleView {
     pub(super) eye: glam::Vec3,
     pub(super) dir: glam::Vec3,
+    pub(super) feet: f32,
     pub(super) vp: glam::Mat4,
 }
 
@@ -1546,6 +1547,7 @@ pub(crate) fn frame_library(
                 c.set(Some(CachedCycleView {
                     eye: walker.eye_position(),
                     dir: glam::Vec3::from(walker.eye.direction.to_array()),
+                    feet: walker.cam.walk.phys.smooth_location().to_array()[1],
                     vp: proj * view,
                 }));
             });

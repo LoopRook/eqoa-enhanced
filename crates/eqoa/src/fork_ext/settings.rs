@@ -220,7 +220,7 @@ mod tests {
         testing::reset(false);
         bindpage::reset_in_memory();
         bindpage::register("eqoa_stats_box", "toggle", "b", "Toggle Stats Box");
-        assert!(bindpage::set_key("eqoa_stats_box", "toggle", "f2"));
+        assert!(bindpage::set_key("eqoa_stats_box", "toggle", "insert"));
         bindpage::register("third_party", "open", "8", "Open");
         assert!(bindpage::set_key("third_party", "open", "7"));
         let mut native = binds();
@@ -255,7 +255,7 @@ mod tests {
         bindpage::register("third_party", "open", "8", "Open");
         assert_eq!(
             bindpage::get_key("eqoa_stats_box", "toggle").as_deref(),
-            Some("f2")
+            Some("insert")
         );
         assert_eq!(
             bindpage::get_key("third_party", "open").as_deref(),
@@ -270,7 +270,7 @@ mod tests {
             "the saved key of the other mod works"
         );
         assert_eq!(
-            bindpage::dispatch_keypress("f2"),
+            bindpage::dispatch_keypress("insert"),
             Some(("eqoa_stats_box".into(), "toggle".into()))
         );
         std::fs::remove_dir_all(root).unwrap();

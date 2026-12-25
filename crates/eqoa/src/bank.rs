@@ -32,7 +32,16 @@
 //! The bank's sort (Heirloom petition 3843, `Sort`): at Bags the bank's grid
 //! is laid out by Bank Sort, ○ (or the Sort button under the Filter's) turning
 //! it: Bank Order, A-Z, Z-A, Type (gear by where it is worn, then quest items,
-//! gems and the rest, A-Z within each). The inventory's grid keeps Bag Sort.
+//! gems and the rest, A-Z within each), Class (one class's items, class by
+//! class, then several classes', then everyone's: `class_group`). The
+//! inventory's grid keeps Bag Sort.
+//!
+//! The bank's search (Heirloom petition 4839: "a drop down menu search
+//! similar to the auction house for items"): at Bags the Search button under
+//! the inventory's grid (L2) opens the game's edit box; Done keeps both grids
+//! to the items whose names hold the words typed (any case, `matches`), with
+//! the filter; an empty search shows them all again. The client's own view,
+//! as the sort is.
 //! Only the client's view: the server's bank keeps its order, and a move
 //! still names the item's place in it.
 //!
@@ -50,6 +59,7 @@
 
 #![allow(clippy::too_many_arguments)]
 
+use crate::editbox::{EditBox, EditUp};
 use crate::infotext::Info;
 use crate::pointer::{Hits, key, rows_rect};
 use crate::quantity::{Quantity, QuantityUp};
@@ -92,7 +102,9 @@ pub fn page_line(d: i32) -> &'static str {
 /// options (`settings::bank_sort`). The client's own: nothing goes to a
 /// server, whose bank keeps its order, and a move names the item's place in
 /// it as before. Type is gear first by where it is worn (`SLOT_ORDER`), then
-/// quest items, gems and the rest (`kind_of`), A-Z within each.
+/// quest items, gems and the rest (`kind_of`), A-Z within each. Class
+/// (Heirloom petition 4839) is whose an item is (`class_group`), each group
+/// as Type has it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sort {
     /// the bank's own order (the server's)
@@ -101,10 +113,11 @@ pub enum Sort {
     AZ,
     ZA,
     Type,
+    Class,
 }
 
 impl Sort {
-    pub const ALL: [Sort; 4] = [Sort::Bank, Sort::AZ, Sort::ZA, Sort::Type];
+    pub const ALL: [Sort; 5] = [Sort::Bank, Sort::AZ, Sort::ZA, Sort::Type, Sort::Class];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -112,6 +125,7 @@ impl Sort {
             Sort::AZ => "A-Z",
             Sort::ZA => "Z-A",
             Sort::Type => "Type",
+            Sort::Class => "Class",
         }
     }
 
@@ -122,6 +136,7 @@ impl Sort {
             Sort::AZ => "az",
             Sort::ZA => "za",
             Sort::Type => "type",
+            Sort::Class => "class",
         }
     }
 
@@ -169,8 +184,26 @@ pub fn kind_of(it: &NetItem) -> (u8, usize) {
     (3, 0)
 }
 
+/// The game's fifteen classes in an item's class mask.
+const ALL_CLASSES: i64 = 0x7FFF;
+
+/// Whose an item is under Class: 0 one class's (and which, in the game's
+/// order, the warrior's first), 1 several classes', 2 everyone's (every
+/// class's, or one that names none).
+pub fn class_group(it: &NetItem) -> (u8, u32) {
+    let mask = it.item.class_mask & 0xFFFF_FFFF;
+    if mask == 0 || mask & ALL_CLASSES == ALL_CLASSES {
+        (2, 0)
+    } else if mask.count_ones() == 1 {
+        (0, mask.trailing_zeros())
+    } else {
+        (1, 0)
+    }
+}
+
 /// The bank's indices in `sort`'s order: its own; by name, any case (the
-/// place in the bank breaking a tie, both ways); by `kind_of`, then name.
+/// place in the bank breaking a tie, both ways); by `kind_of`, then name; by
+/// `class_group`, then as Type.
 pub fn order(list: &ItemList, sort: Sort) -> Vec<usize> {
     let mut v: Vec<usize> = (0..list.items.len()).collect();
     let name = |k: usize| list.items[k].item.name.trim().to_lowercase();
@@ -179,8 +212,15 @@ pub fn order(list: &ItemList, sort: Sort) -> Vec<usize> {
         Sort::AZ => v.sort_by_cached_key(|&k| (name(k), k)),
         Sort::ZA => v.sort_by_cached_key(|&k| (std::cmp::Reverse(name(k)), k)),
         Sort::Type => v.sort_by_cached_key(|&k| (kind_of(&list.items[k]), name(k), k)),
+        Sort::Class => v.sort_by_cached_key(|&k| (class_group(&list.items[k]), kind_of(&list.items[k]), name(k), k)),
     }
     v
+}
+
+/// An item's name holds the search (`search` lowercased and trimmed by
+/// `set_search`; empty holds everything).
+pub fn matches(search: &str, it: &NetItem) -> bool {
+    search.is_empty() || it.item.name.to_lowercase().contains(search)
 }
 
 /// The page that has the keys.
@@ -238,6 +278,16 @@ struct BankItem {
     filter: crate::bags::Filter,
     shown: [Vec<usize>; 2],
     grid_hits: Hits,
+    /// the pointer over the page (frame points; petition 3903): the item
+    /// under it described and compared in place of the selection's
+    pointer: Option<[f32; 2]>,
+    /// the player's class, race and level (Compare Gear's)
+    player: (i64, i64, i64),
+    /// the search at Bags (petition 4839, `matches`), lowercased, and its
+    /// edit box while it is up
+    search: String,
+    edit: EditBox,
+    editing: bool,
 }
 
 impl Default for BankItem {
@@ -260,6 +310,11 @@ impl Default for BankItem {
             filter: crate::bags::Filter::All,
             shown: Default::default(),
             grid_hits: Hits::default(),
+            pointer: None,
+            player: (0, 0, 0),
+            search: String::new(),
+            edit: EditBox::default(),
+            editing: false,
         }
     }
 }
@@ -268,6 +323,10 @@ impl Default for BankItem {
 /// left and the bank's at the right, where the lists are, two cells across
 /// and seven rows shown, clear of the text between them.
 pub const GRIDS: [crate::bags::Grid; 2] = [crate::bags::Grid { origin: [24, 60], cols: 2, rows: 7 }, crate::bags::Grid { origin: [460, 60], cols: 2, rows: 7 }];
+/// Where Compare Gear's panel goes at Bags (petition 3903): the foot of the
+/// framed panel between the grids, over the text's last rows (frame points:
+/// left, top, right, bottom).
+pub const COMPARE_ROOM: [i32; 4] = [200, 52, 440, 268];
 /// The Filter button under the text (frame points).
 pub const FILTER_BUTTON: [i32; 4] = [212, 276, 428, 297];
 /// The Sort button under the Filter's (petition 3843), frame points.
@@ -280,14 +339,20 @@ const FILTER_HIT: i32 = -2;
 /// The Sort button's hit.
 const SORT_HIT: i32 = -5;
 const PAGE_HITS: [i32; 2] = [-3, -4];
+/// The Search button under the inventory's grid (petition 4839), frame
+/// points, and its hit.
+pub const SEARCH_BUTTON: [i32; 4] = [24, 299, 176, 320];
+const SEARCH_HIT: i32 = -6;
+/// The longest search, in characters.
+const SEARCH_MAX: usize = 32;
 /// A bank cell's hit is this and its number (an inventory cell's its number).
 const BANK_CELLS: i32 = 10_000;
 
 /// The grids' cells for `shown` items of a list of `items` in a room of
-/// `room`: unfiltered the room, as the item menu's; filtered only what is
-/// kept, a row at least.
-fn grid_cells(g: &crate::bags::Grid, filter: crate::bags::Filter, items: usize, shown: usize, room: usize) -> i32 {
-    if filter == crate::bags::Filter::All { g.cells(items, room) } else { g.cells(shown, 0).max(g.cols) }
+/// `room`: unfiltered and unsearched the room, as the item menu's; else only
+/// what is kept, a row at least.
+fn grid_cells(g: &crate::bags::Grid, narrowed: bool, items: usize, shown: usize, room: usize) -> i32 {
+    if !narrowed { g.cells(items, room) } else { g.cells(shown, 0).max(g.cols) }
 }
 
 /// `VIWndBank`.
@@ -405,19 +470,47 @@ impl Bank {
 
     /// The grids' orders now (petition 3265): the inventory by Bag Sort,
     /// the bank by Bank Sort (petition 3843, `order`), then what the filter
-    /// keeps.
+    /// keeps and the search holds (petition 4839).
     fn grid_orders(&self, v: &View) -> [Vec<usize>; 2] {
-        let f = self.item.filter;
-        let bank = order(v.bank, crate::settings::bank_sort()).into_iter().filter(|&k| f.keeps(&v.bank.items[k])).collect();
-        [crate::bags::order_filtered(v.inv, crate::settings::bag_sort(), f), bank]
+        let (f, q) = (self.item.filter, self.item.search.as_str());
+        let bank = order(v.bank, crate::settings::bank_sort()).into_iter().filter(|&k| f.keeps(&v.bank.items[k]) && matches(q, &v.bank.items[k])).collect();
+        let inv = crate::bags::order_filtered(v.inv, crate::settings::bag_sort(), f).into_iter().filter(|&k| matches(q, &v.inv.items[k])).collect();
+        [inv, bank]
+    }
+
+    /// A filter or a search narrows the grids.
+    fn narrowed(&self) -> bool {
+        self.item.filter != crate::bags::Filter::All || !self.item.search.is_empty()
+    }
+
+    /// The search's edit box up (petition 4839): one line, the search in it.
+    fn open_search(&mut self, now: i64) {
+        let e = &mut self.item.edit;
+        e.set_rows(1);
+        e.set_multi_line(false);
+        e.set_center([320, 180]);
+        e.set_max_length(SEARCH_MAX + 1);
+        e.title = wide("Search items by name (empty shows all)");
+        let text = wide(&self.item.search);
+        e.set_text(&text);
+        e.focus(now);
+        self.item.editing = true;
+    }
+
+    /// The search taken from the edit box: trimmed, lowercased, both grids
+    /// from their tops.
+    fn set_search(&mut self, s: &str) {
+        let it = &mut self.item;
+        it.search = s.trim().to_lowercase();
+        it.grids = Default::default();
     }
 
     /// The grids' cells now, by their orders.
     fn grid_counts(&self, v: &View, orders: &[Vec<usize>; 2]) -> [i32; 2] {
-        let f = self.item.filter;
+        let n = self.narrowed();
         [
-            grid_cells(&GRIDS[0], f, v.inv.items.len(), orders[0].len(), crate::inventory::pack_cap()),
-            grid_cells(&GRIDS[1], f, v.bank.items.len(), orders[1].len(), crate::inventory::bank_cap()),
+            grid_cells(&GRIDS[0], n, v.inv.items.len(), orders[0].len(), crate::inventory::pack_cap()),
+            grid_cells(&GRIDS[1], n, v.bank.items.len(), orders[1].len(), crate::inventory::bank_cap()),
         ]
     }
 
@@ -426,9 +519,15 @@ impl Bank {
     /// other side), □ the next filter (both grids from their tops), ○ the
     /// next Bank Sort (the bank's grid from its top, kept in the options:
     /// petition 3843), ✕ the cell's item moved as the list's ✕ moves it
-    /// (`items_key`), △ back, L1 and R1 the bank's page (`turn_page`).
-    fn grid_key(&mut self, vui: &Vui, r: &dyn Raster, v: &View, key: i32, down: bool, cues: &mut Vec<i32>, out: &mut Vec<BankOut>) {
+    /// (`items_key`), △ back, L1 and R1 the bank's page (`turn_page`), L2
+    /// the search (petition 4839, `open_search`).
+    fn grid_key(&mut self, vui: &Vui, r: &dyn Raster, v: &View, key: i32, down: bool, now: i64, cues: &mut Vec<i32>, out: &mut Vec<BankOut>) {
         if !down {
+            return;
+        }
+        if key == crate::pointer::key::L2 {
+            cues.push(11);
+            self.open_search(now);
             return;
         }
         let orders = self.grid_orders(v);
@@ -631,7 +730,7 @@ impl Bank {
                 }
                 _ => {}
             },
-            Page::Items => self.items_key(vui, r, v, key, down, cues, out),
+            Page::Items => self.items_key(vui, r, v, key, down, now, cues, out),
             Page::Quantity => match self.item.qty.key(key, down, cues) {
                 // 293: the move, the picker away
                 Some(QuantityUp::Value(n, slot)) => {
@@ -682,6 +781,20 @@ impl Bank {
         list.items.get(row as usize).filter(|r| r.flags != 0).map(|_| (side.min(1) as u8, row))
     }
 
+    /// The pointer over the window (frame points), or gone: at Bags the item
+    /// under it is described and compared with what is worn in place of the
+    /// selection's (Heirloom petition 3903: "it wasn't clear if mousing over an
+    /// item in the bank reliably brought up the comparison"), as the item
+    /// menu's grid does (`itemmenu::hover`).
+    pub fn hover(&mut self, p: Option<[f32; 2]>) {
+        self.item.pointer = p;
+    }
+
+    /// The player's class, race and level this frame (Compare Gear's).
+    pub fn set_player(&mut self, class: i64, race: i64, level: i64) {
+        self.item.player = (class, race, level);
+    }
+
     /// A pointer at frame point `p`, to the page with the keys: a row of
     /// the bank's menu or the money menu chosen at once; on the item page a
     /// row of the active list selected, or its selection moved (Enter), and
@@ -705,11 +818,13 @@ impl Bank {
                 None => Vec::new(),
             },
             Page::Deposit => self.deposit.point(p),
+            Page::Items if self.item.editing => self.item.edit.point(p).flatten().into_iter().collect(),
             Page::Items if crate::settings::inventory_bags() => {
                 let it = &mut self.item;
                 match it.grid_hits.at(p) {
                     Some(FILTER_HIT) => vec![key::SQUARE],
                     Some(SORT_HIT) => vec![key::CIRCLE],
+                    Some(SEARCH_HIT) => vec![key::L2],
                     Some(c) if c == PAGE_HITS[0] => vec![key::L1],
                     Some(c) if c == PAGE_HITS[1] => vec![key::R1],
                     Some(c) if c >= 0 => {
@@ -742,16 +857,33 @@ impl Bank {
         }
     }
 
-    /// The auction form's editor is up (it takes the keyboard).
+    /// The auction form's editor or the search's is up (it takes the
+    /// keyboard).
     pub fn typing(&self) -> bool {
-        self.page == Page::Auction && self.sell.typing()
+        (self.page == Page::Auction && self.sell.typing()) || (self.page == Page::Items && self.item.editing)
     }
 
     /// `VIWndBankItem::OnKeyDown` / `OnKeyUp`, and the lists' 256; L1 and
     /// R1 the bank's page (petition 3297, `turn_page`).
-    fn items_key(&mut self, vui: &Vui, r: &dyn Raster, v: &View, key: i32, down: bool, cues: &mut Vec<i32>, out: &mut Vec<BankOut>) {
+    fn items_key(&mut self, vui: &Vui, r: &dyn Raster, v: &View, key: i32, down: bool, now: i64, cues: &mut Vec<i32>, out: &mut Vec<BankOut>) {
+        if self.item.editing {
+            if !down {
+                self.item.edit.key_up(key);
+                return;
+            }
+            match self.item.edit.key(vui, r, key, now, cues) {
+                EditUp::Done(_) => {
+                    let s = String::from_utf16_lossy(&self.item.edit.text);
+                    self.set_search(&s);
+                    self.item.editing = false;
+                }
+                EditUp::Cancel => self.item.editing = false,
+                EditUp::None => {}
+            }
+            return;
+        }
         if crate::settings::inventory_bags() {
-            self.grid_key(vui, r, v, key, down, cues, out);
+            self.grid_key(vui, r, v, key, down, now, cues, out);
             return;
         }
         let it = &mut self.item;
@@ -853,7 +985,7 @@ impl Bank {
                     self.item.qty.draw(vui, r, cues);
                 }
             }
-            Page::Auction => self.sell.draw(vui, r, info, v.bank, icon, now, cues),
+            Page::Auction => self.sell.draw(vui, r, info, v.bank, icon, now, cues, self.item.player.1),
         }
     }
 
@@ -918,6 +1050,9 @@ impl Bank {
         vui.blit_bar(r, &title, white, [(640 - w) / 2, 8], 33, 34, w, 0, 1.0, 0, true);
         if crate::settings::inventory_bags() {
             self.draw_grids(vui, r, info, v, icon, can_use, now);
+            if self.item.editing {
+                self.item.edit.draw(vui, r, now, cues);
+            }
             return;
         }
         let fp = FrameParam { tl: (44, 0), top: (45, 0), tr: (46, 0), right: (52, 0), br: (50, 0), bottom: (49, 0), bl: (48, 0), left: (47, 0) };
@@ -951,16 +1086,35 @@ impl Bank {
     fn draw_grids(&mut self, vui: &Vui, r: &mut dyn Raster, info: &Info, v: &View, icon: &dyn Fn(&NetItem) -> i32, can_use: &dyn Fn(&NetItem) -> bool, now: i64) {
         let orders = self.grid_orders(v);
         let cells = self.grid_counts(v, &orders);
+        let filtered = self.narrowed();
         let it = &mut self.item;
         for (s, g) in GRIDS.iter().enumerate() {
             it.grids[s].show_in(g, cells[s]);
         }
         it.shown = orders;
-        // the selected item's text (`UpdateText`'s, the side in use)
-        it.text.clear();
-        if let Some(&k) = it.shown[it.side].get(it.grids[it.side].sel.max(0) as usize) {
-            it.text = if it.side == 0 { info.inv_item(k as i32, 0) } else { v.bank.items.get(k).map_or_else(String::new, |x| info.bank_item(x)) };
+        // the cell under the pointer (last frame's hits; petition 3903), each
+        // grid's hover, and the item shown: it, else the selection
+        let hovered = it.pointer.and_then(|p| it.grid_hits.at(p)).filter(|&c| c >= 0).map(|c| ((c >= BANK_CELLS) as usize, c % BANK_CELLS)).filter(|&(s, c)| c < cells[s]);
+        for (s, g) in it.grids.iter_mut().enumerate() {
+            g.hover = hovered.filter(|h| h.0 == s).map(|h| h.1);
         }
+        let (side, cell) = hovered.unwrap_or((it.side, it.grids[it.side].sel));
+        let shown = it.shown[side].get(cell.max(0) as usize).copied();
+        // its text (`UpdateText`'s)
+        it.text.clear();
+        if let Some(k) = shown {
+            it.text = if side == 0 { info.inv_item(k as i32, 0) } else { v.bank.items.get(k).map_or_else(String::new, |x| info.bank_item(x)) };
+        }
+        // Compare Gear (`compare`, petition 3903): the gear shown beside what
+        // wearing it would take off, a bank's item as if it were in the pack
+        let (class, race, level) = it.player;
+        let compared = shown.filter(|_| crate::settings::compare_gear(true)).and_then(|k| {
+            if side == 0 {
+                crate::compare::compare(v.inv, k, class, race, level).map(|c| (c, None))
+            } else {
+                v.bank.items.get(k).and_then(|x| crate::compare::compare_other(v.inv, x, class, race, level)).map(|(c, l)| (c, Some(l)))
+            }
+        });
         let fp = FrameParam { tl: (44, 0), top: (45, 0), tr: (46, 0), right: (52, 0), br: (50, 0), bottom: (49, 0), bl: (48, 0), left: (47, 0) };
         vui.blit_fill_frame(r, [196, 48], [248, 222], &fp, 35, 0, 1.0, true);
         vui.blit_studded_horz(r, [196, 37], 37, 38, 248, 2, 0, 1.0, 0);
@@ -968,11 +1122,18 @@ impl Bank {
         vui.blit_horz(r, [16, 322], 60, 608, 0, 1.0, 0);
         it.window.init(vui, r, [320, 160], 228, 12, 1);
         let text = wide(&it.text);
-        it.window.text_box(vui, r, &text, 0, 0, 218, 11, [0.0, 0.0, 0.0, 1.0], 2);
+        use crate::compare::MIN_TEXT_ROWS;
+        // the comparison takes the panel's foot: the text the rows over it
+        // (Heirloom petition 4686: a long comparison covered the item's name
+        // and stats; the text keeps MIN_TEXT_ROWS, the comparison what is
+        // left, its lines that change first)
+        let compared = compared.map(|(c, l)| (crate::compare::fit(c, COMPARE_ROOM[3] - 52 - MIN_TEXT_ROWS * 18), l));
+        let compare_h = compared.as_ref().map(|(c, _)| crate::compare::height(c));
+        let rows = compare_h.map_or(11, |h| ((COMPARE_ROOM[3] - h - 52) / 18).clamp(MIN_TEXT_ROWS, 11));
+        it.window.text_box(vui, r, &text, 0, 0, 218, rows, [0.0, 0.0, 0.0, 1.0], 2);
         let (gold, dim, white) = ([0.95, 0.82, 0.45, 1.0], [0.7, 0.62, 0.42, 1.0], [1.0; 4]);
         let pulse = 0.55 + 0.45 * ((now % 1000) as f32 / 1000.0 * std::f32::consts::TAU).cos();
         it.grid_hits.clear();
-        let filtered = it.filter != crate::bags::Filter::All;
         let sides = [(v.inv, "Inventory", crate::inventory::pack_cap(), true), (v.bank, "Bank", crate::inventory::bank_cap(), false)];
         for (s, (list, name, room, worn)) in sides.into_iter().enumerate() {
             let g = &GRIDS[s];
@@ -989,9 +1150,25 @@ impl Bank {
                 .collect();
             crate::bags::draw_grid(vui, r, g, &it.grids[s], &shown, pulse, s == it.side, if s == 1 { BANK_CELLS } else { 0 }, &mut it.grid_hits);
         }
+        if let (Some((c, with)), Some(h)) = (&compared, compare_h) {
+            let at = [COMPARE_ROOM[0], COMPARE_ROOM[3] - h];
+            crate::compare::draw_w(vui, r, c, with.as_ref().unwrap_or(v.inv), at, COMPARE_ROOM[2] - COMPARE_ROOM[0], 1.0);
+        }
         // the Filter button, □ before its words on the Controller interface,
         // and the Sort button under it, ○ before its (petition 3843)
-        let buttons = [(FILTER_BUTTON, format!("Filter: {}", it.filter.name()), 71, FILTER_HIT), (SORT_BUTTON, format!("Sort: {}", crate::settings::bank_sort().name()), 72, SORT_HIT)];
+        // and the Search button under the inventory's grid, L2's (petition
+        // 4839): the search in it, cut to fit
+        let search = if it.search.is_empty() {
+            "Search".to_string()
+        } else {
+            let short: String = it.search.chars().take(9).collect();
+            format!("\"{short}{}\"", if it.search.chars().count() > 9 { ".." } else { "" })
+        };
+        let buttons = [
+            (FILTER_BUTTON, format!("Filter: {}", it.filter.name()), 71, FILTER_HIT),
+            (SORT_BUTTON, format!("Sort: {}", crate::settings::bank_sort().name()), 72, SORT_HIT),
+            (SEARCH_BUTTON, search, 192, SEARCH_HIT),
+        ];
         for (b, label, entry, hit) in buttons {
             r.fill_fan([0.12, 0.1, 0.06, 0.9], [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]);
             crate::bags::outline(r, [0.62, 0.52, 0.28, 1.0], b, 1);
@@ -1121,33 +1298,33 @@ mod tests {
         let r = NullRaster;
         let vui = vui();
         g.b.item.inv.sel = 0;
-        g.b.items_key(&vui, &r, &v, 134, true, &mut g.cues, &mut g.out);
+        g.b.items_key(&vui, &r, &v, 134, true, 0, &mut g.cues, &mut g.out);
         assert_eq!(g.out, vec![BankOut::Move(0, 0, 1)]);
         // a stack: the picker, then 293 moves that many from the same list
         g.out.clear();
         g.b.item.inv.sel = 1;
-        g.b.items_key(&vui, &r, &v, 134, true, &mut g.cues, &mut g.out);
+        g.b.items_key(&vui, &r, &v, 134, true, 0, &mut g.cues, &mut g.out);
         assert_eq!((g.b.page, g.b.item.from, g.b.item.qty.max), (Page::Quantity, 0, 7));
         g.b.key(&vui, &r, &v, 134, true, 0, &mut g.cues, &mut g.out);
         assert_eq!(g.out, vec![BankOut::Move(0, 1, 1)], "the picker opens at 1");
         assert_eq!(g.b.page, Page::Items);
         // right: the bank list, its stack
         g.out.clear();
-        g.b.items_key(&vui, &r, &v, 137, true, &mut g.cues, &mut g.out);
+        g.b.items_key(&vui, &r, &v, 137, true, 0, &mut g.cues, &mut g.out);
         g.b.item.bank.sel = 0;
-        g.b.items_key(&vui, &r, &v, 134, true, &mut g.cues, &mut g.out);
+        g.b.items_key(&vui, &r, &v, 134, true, 0, &mut g.cues, &mut g.out);
         assert_eq!((g.b.page, g.b.item.from), (Page::Quantity, 1));
         // a request waiting: refused with sound 9
         let busy = View { idle: false, ..v };
         g.b.page = Page::Items;
         g.cues.clear();
-        g.b.items_key(&vui, &r, &busy, 134, true, &mut g.cues, &mut g.out);
+        g.b.items_key(&vui, &r, &busy, 134, true, 0, &mut g.cues, &mut g.out);
         assert_eq!(g.cues, vec![9]);
         // negative control: a row past the list asks nothing
         g.cues.clear();
         g.out.clear();
         g.b.item.bank.sel = 5;
-        g.b.items_key(&vui, &r, &v, 134, true, &mut g.cues, &mut g.out);
+        g.b.items_key(&vui, &r, &v, 134, true, 0, &mut g.cues, &mut g.out);
         assert!(g.out.is_empty() && g.b.page == Page::Items);
     }
 
@@ -1207,7 +1384,7 @@ mod tests {
         let (vui, mut r) = (vui(), NullRaster);
         let (inv, bank) = (list(&[1, 1, 3]), list(&[2, 1]));
         let base = [0; 29];
-        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let v = View { carried: 50, banked: 900, inv: &inv, bank: &bank, idle: true };
         let (icon, can_use) = (|_: &NetItem| 1, |_: &NetItem| true);
         let (mut cues, mut out) = (Vec::new(), Vec::new());
@@ -1269,7 +1446,7 @@ mod tests {
         bank.items[1].item.wear_slot = 1;
         bank.items[1].item.name = "Iron Helm".into();
         let base = [0; 29];
-        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let v = View { carried: 0, banked: 0, inv: &inv, bank: &bank, idle: true };
         let (icon, can_use) = (|it: &NetItem| it.inv_index as i32, |_: &NetItem| true);
         let (mut cues, mut out) = (Vec::new(), Vec::new());
@@ -1319,6 +1496,125 @@ mod tests {
         assert_eq!(b.point([475.0 + 57.0, 37.0 + 22.0]), vec![key::RIGHT], "the bank's list row, as ever");
         assert_eq!(b.item_at([16.0 + 57.0, 37.0 + 22.0]), Some((0, 0)), "the inventory's first row");
     }
+    /// A raster that keeps the strings drawn and the washes filled.
+    #[derive(Default)]
+    struct TextRaster {
+        strings: Vec<String>,
+        fills: Vec<[f32; 4]>,
+        alphas: Vec<f32>,
+    }
+
+    impl Raster for TextRaster {
+        fn blit(&mut self, _: u32, _: u32, _: [i32; 2], _: [i32; 2], _: [i32; 2], _: i32, _: f32) {}
+        fn stretch_blit(&mut self, _: u32, _: u32, _: [i32; 2], _: [i32; 2], _: [i32; 2], _: [i32; 2], _: i32, a: f32) {
+            self.alphas.push(a);
+        }
+        fn has(&self, _: u32) -> bool {
+            true
+        }
+        fn fill_fan(&mut self, c: [f32; 4], _: [[i32; 2]; 4]) {
+            self.fills.push(c);
+        }
+        fn blit_full(&mut self, _: u32, _: u32, _: [i32; 2], _: i32, _: f32) {}
+        fn draw_string(&mut self, _: [i32; 2], _: [f32; 4], s: &[u16]) {
+            self.strings.push(String::from_utf16_lossy(s));
+        }
+        fn draw_centered_string(&mut self, _: [i32; 2], _: [f32; 4], s: &[u16], _: u32) {
+            self.strings.push(String::from_utf16_lossy(s));
+        }
+        fn string_width(&self, s: &[u16]) -> i32 {
+            s.len() as i32 * 8
+        }
+        fn point_size(&self) -> i32 {
+            16
+        }
+        fn viewport(&self) -> [i32; 4] {
+            [0, 0, 640, 448]
+        }
+        fn set_viewport(&mut self, _: [i32; 4]) {}
+    }
+
+    /// Heirloom petition 3903: at Bags the bank's item under the pointer is
+    /// the one described and compared with what is worn (as the item
+    /// menu's grid does), the inventory's too; off the cells the
+    /// selection's again. Gear the player cannot wear is darkened in the
+    /// grids. The controls: Compare Gear Off draws no comparison; a cell of
+    /// gear the player can wear is not darkened.
+    #[test]
+    fn the_banks_gear_under_the_pointer_is_compared_and_unusable_gear_darkened() {
+        crate::settings::testing::reset(false);
+        crate::settings::set_client(crate::settings::ClientOptions { inventory_bags: true, ..crate::settings::client() });
+        let vui = vui();
+        let mut inv = list(&[1, 1]);
+        inv.items[0].item = Item { name: "Old Helm".into(), wear_slot: 1, class_mask: -1, race_mask: -1, stats: vec![net::dump::ItemStat { id: 1, value: 2 }], ..Default::default() };
+        inv.items[0].equip_slot = 0;
+        let mut bank = list(&[1, 1]);
+        bank.items[0].item = Item { name: "Iron Helm".into(), wear_slot: 1, class_mask: -1, race_mask: -1, stats: vec![net::dump::ItemStat { id: 1, value: 7 }], ..Default::default() };
+        bank.items[1].item = Item { name: "Elf Robe".into(), wear_slot: 3, class_mask: 0, race_mask: -1, ..Default::default() };
+        let base = [0; 29];
+        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
+        let v = View { carried: 0, banked: 0, inv: &inv, bank: &bank, idle: true };
+        let icon = |it: &NetItem| it.inv_index as i32;
+        let can_use = |it: &NetItem| crate::inventory::can_use(it, 0, 0, 1);
+        let (mut cues, mut out) = (Vec::new(), Vec::new());
+        let mut b = Bank::default();
+        b.set_player(0, 0, 1);
+        let null = NullRaster;
+        b.open(&vui, &null, false);
+        b.key(&vui, &null, &v, crate::pointer::key::DOWN, true, 0, &mut cues, &mut out);
+        b.key(&vui, &null, &v, crate::pointer::key::CROSS, true, 0, &mut cues, &mut out);
+        assert_eq!(b.page, Page::Items);
+        let mut r = TextRaster::default();
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert!(!r.strings.iter().any(|s| s.starts_with("Replaces")), "the selection: the inventory's worn helm, nothing to compare");
+        let dark = |r: &TextRaster| r.fills.iter().filter(|c| **c == crate::bags::UNUSABLE_FRAME).count();
+        assert_eq!(dark(&r), 4, "the robe alone framed, its frame's four sides (the helms can be worn)");
+        assert_eq!(r.alphas.iter().filter(|&&a| a == crate::bags::UNUSABLE_ALPHA).count(), 1, "and its icon darkened");
+        // the pointer over the bank's helm: it is described and compared
+        b.hover(Some(crate::pointer::testing::mid(GRIDS[1].cell_rect(0, 0).unwrap())));
+        let mut r = TextRaster::default();
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert!(b.item.text.contains("Iron Helm"), "{}", b.item.text);
+        assert!(r.strings.iter().any(|s| s == "Replaces Old Helm"), "{:?}", r.strings);
+        assert!(r.strings.iter().any(|s| s == "+5"), "the difference: {:?}", r.strings);
+        assert_eq!((b.item.side, b.item.grids[1].hover), (0, Some(0)), "the side in use stays; the cell lit");
+        // the robe the class cannot wear: compared, and said so
+        b.hover(Some(crate::pointer::testing::mid(GRIDS[1].cell_rect(1, 0).unwrap())));
+        let mut r = TextRaster::default();
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert!(r.strings.iter().any(|s| s == "You cannot wear this"), "{:?}", r.strings);
+        // the control: Compare Gear Off
+        crate::settings::set_client(crate::settings::ClientOptions { compare_gear: crate::settings::CompareGear::Off, ..crate::settings::client() });
+        b.hover(Some(crate::pointer::testing::mid(GRIDS[1].cell_rect(0, 0).unwrap())));
+        let mut r = TextRaster::default();
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert!(b.item.text.contains("Iron Helm") && !r.strings.iter().any(|s| s.starts_with("Replaces")), "described, not compared");
+        // off the cells: the selection's text again
+        b.hover(Some([320.0, 400.0]));
+        b.draw(&vui, &mut TextRaster::default(), &info, &v, &icon, &can_use, 0, &mut cues);
+        assert!(!b.item.text.contains("Iron Helm"), "{}", b.item.text);
+        crate::settings::testing::reset(false);
+    }
+
+    /// Heirloom petition 4686: a comparison of many stats covered the
+    /// item's name and stats at Bags. It is trimmed to leave the text
+    /// MIN_TEXT_ROWS, the lines that change kept first; the control: a short
+    /// comparison is left whole, in its order.
+    #[test]
+    fn a_long_comparison_leaves_the_items_name_and_stats() {
+        use crate::compare::{fit, height, Compare, Line, MIN_TEXT_ROWS};
+        let room = COMPARE_ROOM[3] - 52 - MIN_TEXT_ROWS * 18;
+        let line = |stat, new, worn| Line { stat, new, worn };
+        let long = Compare { index: 0, replaced: vec![1], lines: (0..12).map(|i| line(i, if i % 3 == 0 { 5 } else { 2 }, 2)).collect(), usable: true, more: 0 };
+        assert!(height(&long) > room, "the case: {} over {room}", height(&long));
+        let trimmed = fit(long.clone(), room);
+        assert!(height(&trimmed) <= room && !trimmed.lines.is_empty(), "{} over {room}", height(&trimmed));
+        assert!(trimmed.lines.iter().take(4).all(|l| l.diff() != 0), "the changes first: {:?}", trimmed.lines);
+        assert_eq!(((COMPARE_ROOM[3] - height(&trimmed) - 52) / 18).clamp(MIN_TEXT_ROWS, 11) * 18 + 52 <= COMPARE_ROOM[3] - height(&trimmed), true, "the text clear of it");
+        let short = Compare { index: 0, replaced: vec![1], lines: vec![line(1, 2, 2), line(2, 7, 2)], usable: true, more: 0 };
+        assert_eq!(fit(short.clone(), room), short, "the control: whole, in order");
+    }
+
     /// The bank's pages (petition 3297): on the item page R1 and L1 turn
     /// the page ("/bank next", "/bank prev"), the bank's grid from its top
     /// again; at Bags the Page buttons under the bank's grid press them; at
@@ -1337,7 +1633,7 @@ mod tests {
         let (vui, mut r) = (vui(), NullRaster);
         let (inv, bank) = (list(&[1, 4]), list(&[1; 30]));
         let base = [0; 29];
-        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let v = View { carried: 0, banked: 0, inv: &inv, bank: &bank, idle: true };
         let (icon, can_use) = (|it: &NetItem| it.inv_index as i32, |_: &NetItem| true);
         let (mut cues, mut out) = (Vec::new(), Vec::new());
@@ -1443,7 +1739,44 @@ mod tests {
             assert_eq!(Sort::from_key(s.key()), Some(s));
             assert_eq!(s.step(1).step(-1), s);
         }
-        assert_eq!((Sort::Type.step(1), Sort::from_key("size")), (Sort::Bank, None));
+        assert_eq!((Sort::Type.step(1), Sort::Class.step(1), Sort::from_key("size")), (Sort::Class, Sort::Bank, None));
+    }
+
+    /// Bank Sort's Class (Heirloom petition 4839): one class's items first,
+    /// class by class in the game's order, each class's as Type lays them
+    /// out (the helm before the boots before the scroll); then what several
+    /// classes use; then what every class does, or names none. The control:
+    /// Type does not look at the class.
+    #[test]
+    fn the_bank_sorts_by_class() {
+        let of = |name: &str, slot: i64, mask: i64| {
+            let mut it = named(name, slot);
+            it.item.class_mask = mask;
+            it
+        };
+        let (war, clr, alc) = (1, 1 << 9, 1 << 14);
+        let bank = ItemList {
+            p04: 0,
+            items: vec![
+                of("Bread", -1, 0),
+                of("Plain Helm", 1, 0x7FFF),
+                of("Scroll of Mending", -1, clr),
+                of("Alchemist Boots", 11, alc),
+                of("Shared Boots", 11, war | clr),
+                of("Cleric Boots", 11, clr),
+                of("Old Helm", 1, -1),
+                of("Cleric Helm", 1, clr),
+                of("Warrior Boots", 11, war),
+                of("Shared Helm", 1, clr | alc),
+            ],
+        };
+        let names = |o: Vec<usize>| o.into_iter().map(|k| bank.items[k].item.name.as_str()).collect::<Vec<_>>();
+        assert_eq!(
+            names(order(&bank, Sort::Class)),
+            ["Warrior Boots", "Cleric Helm", "Cleric Boots", "Scroll of Mending", "Alchemist Boots", "Shared Helm", "Shared Boots", "Old Helm", "Plain Helm", "Bread"]
+        );
+        assert_eq!(names(order(&bank, Sort::Type))[0], "Cleric Helm");
+        assert_eq!(class_group(&of("", 1, 0xFFFF_FFFF)), (2, 0), "a mask read unsigned");
     }
 
     /// Bank Sort on the item page at Bags (petition 3843): ○ (or a click on
@@ -1452,6 +1785,74 @@ mod tests {
     /// in the server's bank (the order is the client's alone); with a filter
     /// both hold. The controls: the inventory's grid keeps Bag Sort; Retail
     /// List keeps the game's lists, ○ there does nothing.
+    /// The bank's search (petition 4839): the Search button is L2, which
+    /// opens the edit box (it then has the keys: `typing`); a name typed and
+    /// Enter keep both grids to the items whose names hold it, any case, with
+    /// the filter too; Escape keeps the search before; an empty one shows
+    /// everything again. The control: without a search the grids are whole.
+    #[test]
+    fn the_bank_searches_by_name() {
+        use crate::pointer::key;
+        use crate::pointer::testing::mid;
+        crate::settings::testing::reset(false);
+        let mut c = crate::settings::client();
+        c.inventory_bags = true;
+        crate::settings::set_client(c);
+        let (vui, mut r) = (vui(), NullRaster);
+        let inv = ItemList { p04: 0, items: vec![named("Iron Sword", 13), named("Ale", -1)] };
+        let bank = ItemList { p04: 0, items: vec![named("Leather Boots", 11), named("ruby", -1), named("Iron Helm", 1), named("Apple Pie", -1)] };
+        let base = [0; 29];
+        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
+        let v = View { carried: 0, banked: 0, inv: &inv, bank: &bank, idle: true };
+        let (icon, can_use) = (|it: &NetItem| it.inv_index as i32, |_: &NetItem| true);
+        let (mut cues, mut out) = (Vec::new(), Vec::new());
+        let mut b = Bank::default();
+        b.open(&vui, &r, false);
+        b.key(&vui, &r, &v, key::DOWN, true, 0, &mut cues, &mut out);
+        b.key(&vui, &r, &v, key::CROSS, true, 0, &mut cues, &mut out);
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert_eq!(b.item.shown, [vec![0, 1], vec![0, 1, 2, 3]], "no search: everything");
+        assert_eq!(b.point(mid(SEARCH_BUTTON)), vec![key::L2]);
+        b.key(&vui, &r, &v, key::L2, true, 0, &mut cues, &mut out);
+        assert!(b.typing());
+        for ch in "IRON".chars() {
+            b.key(&vui, &r, &v, ch as i32, true, 0, &mut cues, &mut out);
+        }
+        b.key(&vui, &r, &v, 13, true, 0, &mut cues, &mut out);
+        assert!(!b.typing());
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert_eq!(b.item.shown, [vec![0], vec![2]], "the sword and the helm, any case");
+        // a cell's ✕ moves the item it shows: the helm, the bank's third
+        b.item.side = 1;
+        out.clear();
+        b.key(&vui, &r, &v, key::CROSS, true, 0, &mut cues, &mut out);
+        assert_eq!(out.last(), Some(&BankOut::Move(1, 2, 1)));
+        // with a filter: Equipment and "e" keeps the boots and the helm
+        b.key(&vui, &r, &v, key::L2, true, 0, &mut cues, &mut out);
+        for _ in 0..4 {
+            b.key(&vui, &r, &v, 8, true, 0, &mut cues, &mut out);
+        }
+        b.key(&vui, &r, &v, 'e' as i32, true, 0, &mut cues, &mut out);
+        b.key(&vui, &r, &v, 13, true, 0, &mut cues, &mut out);
+        b.key(&vui, &r, &v, key::SQUARE, true, 0, &mut cues, &mut out);
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert_eq!(b.item.shown, [vec![], vec![0, 2]]);
+        // Escape keeps it
+        b.key(&vui, &r, &v, key::L2, true, 0, &mut cues, &mut out);
+        b.key(&vui, &r, &v, 'x' as i32, true, 0, &mut cues, &mut out);
+        b.key(&vui, &r, &v, 27, true, 0, &mut cues, &mut out);
+        assert_eq!((b.typing(), b.item.search.as_str()), (false, "e"));
+        // emptied: everything (the filter back to All, round)
+        for _ in 0..4 {
+            b.key(&vui, &r, &v, key::SQUARE, true, 0, &mut cues, &mut out);
+        }
+        b.key(&vui, &r, &v, key::L2, true, 0, &mut cues, &mut out);
+        b.key(&vui, &r, &v, 8, true, 0, &mut cues, &mut out);
+        b.key(&vui, &r, &v, 13, true, 0, &mut cues, &mut out);
+        b.draw(&vui, &mut r, &info, &v, &icon, &can_use, 0, &mut cues);
+        assert_eq!(b.item.shown, [vec![0, 1], vec![0, 1, 2, 3]]);
+    }
+
     #[test]
     fn the_bank_grid_follows_bank_sort() {
         use crate::pointer::key;
@@ -1464,7 +1865,7 @@ mod tests {
         let inv = ItemList { p04: 0, items: vec![named("Zinc", -1), named("Ale", -1)] };
         let bank = ItemList { p04: 0, items: vec![named("Leather Boots", 11), named("ruby", -1), named("Iron Helm", 1), named("Apple Pie", -1)] };
         let base = [0; 29];
-        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let v = View { carried: 0, banked: 0, inv: &inv, bank: &bank, idle: true };
         let (icon, can_use) = (|it: &NetItem| it.inv_index as i32, |_: &NetItem| true);
         let (mut cues, mut out) = (Vec::new(), Vec::new());
@@ -1501,7 +1902,9 @@ mod tests {
         b.key(&vui, &r, &v, key::RIGHT, true, 0, &mut cues, &mut out);
         b.key(&vui, &r, &v, key::CROSS, true, 0, &mut cues, &mut out);
         assert_eq!(out.last(), Some(&BankOut::Move(1, 0, 1)), "the boots, the bank's first");
-        // round to Bank Order
+        // Class (none of these names one: as Type), then round to Bank Order
+        b.key(&vui, &r, &v, key::CIRCLE, true, 0, &mut cues, &mut out);
+        assert_eq!(crate::settings::bank_sort(), Sort::Class);
         b.key(&vui, &r, &v, key::CIRCLE, true, 0, &mut cues, &mut out);
         assert_eq!(crate::settings::bank_sort(), Sort::Bank);
         // the control: Retail List, ○ does nothing and the rows are the bank's own

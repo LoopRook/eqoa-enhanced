@@ -60,7 +60,7 @@ fn world_map_stays_in_window_coordinates_at_render_scales() {
     };
     let lib = esf::Library::new();
     for size in [(64, 64), (80, 48)] {
-        let cx = Context { lib: &lib, device: &device, queue: &queue, format: render::TARGET_FORMAT, size, dt: 0.0, player: None, world: 0, origin: [0.0; 2], group: Vec::new(), in_group: false, target: None, sticks: [0.0; 4], keyboard: true, words: None, vui: None, quest_marks: None };
+        let cx = Context { lib: &lib, device: &device, queue: &queue, format: render::TARGET_FORMAT, size, dt: 0.0, player: None, world: 0, origin: [0.0; 2], group: Vec::new(), in_group: false, target: None, sticks: [0.0; 4], keyboard: true, words: None, vui: None, quest_marks: None, quest_filters: false };
         let mut map = Map::default();
         map.size = size;
         map.open = true;

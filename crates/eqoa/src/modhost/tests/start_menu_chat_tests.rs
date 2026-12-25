@@ -143,7 +143,7 @@ fn chat_reads() {
         local t = eqoa.chat.tabs()
         assert(#t.tabs == 2 and t.tabs[1].name == 'Main' and t.tabs[1].index == 0 and t.tabs[2].index == 2)
         assert(t.tabs[2].kinds[1] == 'loot' and t.tabs[2].kinds[2] == 'rolls')
-        assert(#t.kinds == 10 and t.kinds[1] == 'say' and t.kinds[10] == 'system')
+        assert(#t.kinds == 11 and t.kinds[1] == 'say' and t.kinds[10] == 'system' and t.kinds[11] == 'raid')
         assert(eqoa.chat.reply_to() == 'Dab')
     "#,
     )

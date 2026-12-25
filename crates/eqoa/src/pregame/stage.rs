@@ -149,6 +149,7 @@ impl Stage {
         let rgb = |c: [F<Ee>; 3]| glam::Vec3::new(c[0].0, c[1].0, c[2].0);
         let mut v = render::View {
             view_proj: proj * view,
+            camera: Some((proj, view)),
             eye,
             sun_dir: glam::Vec3::from(dir.to_array()),
             sun: rgb(sun),
@@ -158,7 +159,7 @@ impl Stage {
             clear: glam::Vec3::ZERO,
             sky_view_proj: None,
             sky_fog: 0.0,
-            storm_fog: false,
+            storm_fog: 0.0,
             lights: None,
         };
         // the fog and the sky's colour as the terrain profiles under the eye
@@ -175,6 +176,8 @@ impl Stage {
             rot.w_axis = glam::Vec4::W;
             v.sky_view_proj = Some(sky_proj * rot);
         }
+        // the character select's sky is the game's, whatever the world's was
+        render::skyglow::set_look(None);
         v
     }
 

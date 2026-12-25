@@ -10,12 +10,17 @@
 
 #[path = "npcw.rs"]
 mod npcw;
+#[path = "hudpad.rs"]
+mod hudpad;
 #[path = "bankplay.rs"]
 mod bankplay;
 #[path = "mail.rs"]
 mod mail;
 #[path = "support.rs"]
 mod support;
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[path = "preview_actor.rs"]
+pub(crate) mod preview_actor;
 #[path = "fishplay.rs"]
 mod fishplay;
 #[path = "adminplay.rs"]
@@ -38,6 +43,8 @@ mod groupmark;
 mod linkplay;
 #[path = "buffplay.rs"]
 mod buffplay;
+#[path = "rimemark.rs"]
+mod rimemark;
 #[path = "statplay.rs"]
 mod statplay;
 #[path = "mercplay.rs"]
@@ -48,6 +55,10 @@ mod dyeplay;
 mod autoplay;
 #[path = "spellgems.rs"]
 mod spellgems;
+#[path = "macroplay.rs"]
+mod macroplay;
+#[path = "acctplay.rs"]
+mod acctplay;
 pub use mercplay::{ENTRY as MERC_ENTRY, MSG_DISMISS_MERC};
 
 #[cfg(desktop)]
@@ -81,6 +92,42 @@ use vi::walk::{WalkControl, WalkPhysics};
 /// `gEntityUpdateRate`.
 pub const UPDATE_RATE: u32 = 100;
 
+/// A creature's part of the frame before its pose that the part after reads
+/// (`Play::frame`: its pose is between, on a thread of `pose_threads`).
+struct Posing {
+    hidden: bool,
+    prop: Option<net::decor::PetArt>,
+    scale: f32,
+    off: [f32; 3],
+    actor: Matrix44<Ee>,
+    at: Vect3<Ee>,
+    eye: Vect3<Ee>,
+    shown: bool,
+    pose: bool,
+    /// `calc_trans_about_center(actor)` after the pose.
+    centre: Matrix44<Ee>,
+}
+
+thread_local! {
+    /// The threads kept to pose a frame's creatures (`vi::posemany::Pool`),
+    /// out of here while a frame poses.
+    static POSE_POOL: std::cell::Cell<Option<vi::posemany::Pool<Ee>>> = const { std::cell::Cell::new(None) };
+}
+
+/// The threads a frame's creatures are posed on (`vi::posemany`): natively
+/// one less than the machine's, at most 4; a page and a phone the one.
+fn pose_threads() -> usize {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    {
+        static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *THREADS.get_or_init(|| std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1)).clamp(1, 4))
+    }
+    #[cfg(any(target_arch = "wasm32", target_os = "android"))]
+    {
+        1
+    }
+}
+
 /// One drawn entity: its model as a CSprite, animated on its own clock.
 struct Puppet {
     /// The entity it was made for: another one in its slot is made anew
@@ -92,6 +139,11 @@ struct Puppet {
     anims: AnimScene<Ee>,
     rand: Rand,
     gpu: GpuModel,
+    /// First Person Body (`fp_body_geometry`): whether it was asked
+    /// for when the body was built (another ask rebuilds it, `apply_view`),
+    /// and, where the body could be so, its face's place in the bind pose.
+    fp_body_requested: bool,
+    fp_body: Option<[f32; 3]>,
     /// Items and the helm, each on its node (`Attach`).
     attached: Vec<(i32, GpuModel)>,
     /// The items in hand as they were attached (`held_items`).
@@ -101,6 +153,10 @@ struct Puppet {
     projectile: [Option<u32>; 2],
     /// The name plate's anchor this frame: 0.6 above the name node (3).
     name_at: Option<[f32; 3]>,
+    /// The world box of its posed skeleton's nodes this frame (min, max),
+    /// which a mouse click hits as well as its upright (`creature_at_for`:
+    /// a drake's wings, a horse's length, a giant's breadth; Heirloom 4502).
+    pick_box: Option<([f32; 3], [f32; 3])>,
     /// Slot 4's place this frame (`CalcSlotWorldTransform(4)`), which a
     /// damage number floats from.
     slot4_at: Option<[f32; 3]>,
@@ -122,6 +178,8 @@ struct Puppet {
     /// The textures it was built with (`texpack::generation`): a texture
     /// pack turned on or off rebuilds it.
     textures: u64,
+    /// The graphics device it was built on (`gpulost::device`).
+    device: u64,
     /// The cape the server says it wears (`cape`) and its model, fitted to
     /// its skeleton and drawn on its palette; none where no art or body
     /// fits. None while it wears none: nothing more is drawn.
@@ -150,6 +208,10 @@ struct Puppet {
     /// The worn pieces' auras it was made with (the channel's): others made
     /// it anew.
     pieces: [net::entity::PieceAura; net::entity::AURAS],
+    /// A Wisp's wisp, its own sprite (`wisp::Rig`): the spells' actions on
+    /// it play there, and its model (the last of `attached`, `attach`'s
+    /// `wisp_of`) is drawn posed by it.
+    wisp_rig: Option<Box<crate::wisp::Rig>>,
     /// A Wisp's (`wisp::is`): it casts no shadow, neither its blob shadow
     /// (`shadow_casters`) nor any of its models into the shadow maps
     /// (`set_casts`).
@@ -162,9 +224,44 @@ struct Puppet {
     player: bool,
     /// Feet on Slopes' fit of its legs to the ground (`feet`).
     plant: crate::feet::Plant,
+    /// Whether it treads the ground as it was last posed, near the eye and its
+    /// skins shown: Footprints' (`footprints`).
+    treads: bool,
 }
 
 impl Puppet {
+    fn collect_emitters(&self, lib: &Library, holder: i32, cs: &CSprite<Ee>, centre: &Matrix44<Ee>, shown: Option<bool>, out: &mut Vec<crate::particles::InHand>) {
+        use crate::particles::{How, InHand, OWN};
+        for (hand, h) in self.held.iter().enumerate() {
+            let Some((item, node)) = *h else { continue };
+            let Some(n) = cs.h.nodes.get(node as usize) else { continue };
+            let drawn = shown.unwrap_or_else(|| self.attached.iter().any(|a| a.0 == node && a.1.visible));
+            let at = Matrix44::mul(&n.world, centre);
+            let tint = self.look.as_ref().and_then(|l| crate::aura::hand(l, hand));
+            for (k, e) in lib.with_view(self.era, || crate::particles::item_emitters(lib, item)).into_iter().enumerate() {
+                out.push(InHand { key: (holder, hand, item, k), world: Matrix44::mul(&e.member, &at), def: e.def, how: How::Sprite(e.flags), drawn, tint });
+            }
+            // its hand's aura's particles (`aura::hand_emitters`): an epic's, lent
+            // (and its second's: `aura::hand_auras`)
+            for (a, off) in crate::aura::hand_auras(&self.pieces, hand) {
+                out.extend(lib.with_view(self.era, || crate::aura::hand_emitters_at(lib, holder, hand, item, &at, &a, drawn, off)));
+            }
+        }
+        let player = holder == crate::spells::SELF;
+        for (k, e) in lib.with_view(self.era, || crate::particles::part_emitters(lib, self.model)).into_iter().enumerate() {
+            let Some(n) = cs.h.nodes.get(e.node.max(0) as usize).filter(|_| e.node >= 0) else { continue };
+            if e.player_only && !player {
+                continue;
+            }
+            let how = How::Part { use_location: e.use_location, once: e.once };
+            out.push(InHand { key: (holder, OWN, self.model, k), world: Matrix44::mul(&n.world, centre), def: e.def, how, drawn: shown.unwrap_or(self.shown), tint: self.pet_particles });
+        }
+        // its auras' particles: sources looked up only for a body that wears some
+        if !self.aura.is_empty() {
+            out.extend(crate::aura::worn_emitters(lib, holder, cs, &self.aura, centre, shown.unwrap_or(self.shown)));
+        }
+    }
+
     /// Every model of it casts into Sun Shadows' and Light Shadows' maps
     /// (`render::GpuModel::casts`) but a Wisp's (`wisp`): its body (the armour
     /// alone), what it holds, its helm, the wisp and its cape. Set as each is
@@ -227,6 +324,11 @@ pub struct Plate {
     /// creature the server sent, each its icon and ms left (`NO_END` for no
     /// end), drawn small under the plate (`debuff_quads`); none for most.
     pub debuffs: Vec<(u32, u32)>,
+    /// An icon over its head from a server that sends them
+    /// (`Session::npc_overhead_of`: a boss that kept its body under the rat
+    /// potion carries the rat's), its kind and DictID, drawn over the name and
+    /// any quest mark (`head_icon_quads`); none for most.
+    pub over: Option<(u8, u32)>,
 }
 
 /// A quest mark's colour (a GM's petition 1813: "yellow ! and ?").
@@ -252,7 +354,13 @@ impl Drop for Play {
     fn drop(&mut self) {
         crate::settings::qol::set_off(0);
         modplay::dropped(self);
+        crate::settings::automation::set_off(0);
     }
+}
+
+pub struct FrameTimings {
+    pub packets: f64,
+    pub creatures: f64,
 }
 
 pub struct Play {
@@ -292,9 +400,16 @@ pub struct Play {
     presses: crate::s2::Presses,
     /// The HUD's quick menus.
     pub hud_menus: crate::hudmenu::HudMenus,
+    /// Hold to Scroll: the direction a controller holds on the ability bar,
+    /// its pad key, and when it walks next (`bar_hold_tick`)
+    bar_hold: Option<(crate::hudmenu::Key, i32, i64)>,
     pc_gems: spellgems::SpellGems,
     /// The quick bars' auto slots and auto targeting (`autocast`, `autoplay`).
     pub autocast: crate::autocast::AutoCast,
+    /// Quick-chat lines on the bars' slots, and one held for a slot
+    /// (`macrogems`, `macroplay`).
+    pub macro_gems: crate::macrogems::MacroGems,
+    item_quickbar: crate::itemquickbar::ItemQuickbar,
     /// A 0x0033 for a slot past the game's ten (the Extended page's Ability
     /// Bars) waiting for its 0x00B4: (display index, slot, the session's
     /// clock when it was sent, in ms). A server that keeps only the game's slots
@@ -312,13 +427,16 @@ pub struct Play {
     /// #1550): its zones on `regional_clock`'s ms, and `/weatherpreview`'s
     pub regional: crate::weather_zones::Zones,
     pub cinder_pool: Option<crate::cinderpool::Pool>,
+    pub rime: crate::cinderpool::Rime,
+    pub cutscene: crate::cutscene::Player,
+    scene_mark: Option<([f32;3],[f32;3])>,
     regional_clock: web_time::Instant,
     /// the last retail weather byte the server sent (a preview's end puts
     /// it back)
     retail_weather: u8,
     /// the storms' fog this frame (near, far), which the name plates fade
     /// across (`labels`); set by the frame's caller (`viewer`)
-    pub weather_fog: Option<(f32, f32)>,
+    pub weather_fog: Option<(f32, f32, f32)>,
     /// Each creature's `m_walk`, made with it (`CreateEntity`: `Init` at the
     /// origin), keyed by the entity's id.
     walks: Vec<Option<(u32, WalkControl<Ee>)>>,
@@ -336,6 +454,10 @@ pub struct Play {
     /// Each carried slot's last updates (`CarrySample`), drawn `CARRY_DELAY`
     /// behind the newest along a curve through them (`carry_at`).
     carry_buf: Vec<std::collections::VecDeque<CarrySample>>,
+    /// Each slot's last update as the server sent it, before a floor stood
+    /// it (`ServerAt`): where a decoration's art taken as a creature goes
+    /// back to once it is known for art (`art_put_back`).
+    server_at: Vec<Option<ServerAt>>,
     /// Each entity's actor in the walker's collision world (`m_actor`), by
     /// slot (`place_actors`), and the player's own (`place_self_actor`): what
     /// a walk stops at. The scene they are in (`World::serial`), and the
@@ -344,8 +466,8 @@ pub struct Play {
     self_actor: Option<EntityActor>,
     actors_in: u64,
     refresh_collision: bool,
-    /// Each slot's actor made to pass through as a pet's (Pets Pass Through,
-    /// ticket 1977), as last set (`place_actors`).
+    /// Each actor's pass-through state apart from the ignore list, as last
+    /// set by `place_actors`. A change updates an actor already in view.
     actor_passes: Vec<bool>,
     /// Same Shortcuts on Every Character (ticket 1987): the world entry's
     /// quick-chat menus in, and the account's given to them since
@@ -422,6 +544,9 @@ pub struct Play {
     /// Stacked Spell Bars give way to the carousel, whose taps a finger plays
     /// with. A key or a pad's button since clears it (petition 2448).
     pub touched: bool,
+    /// The window's size at the last HUD frame (`hud`), for what a pad's key
+    /// does by where the HUD's pieces are (R2 with □'s next chat tab).
+    pub hud_size: (u32, u32),
     /// The pad's motors as `Rumble` asked (motor, level, ms), for the
     /// viewer's pad to take.
     pub rumbles: Vec<(u8, u8, i32)>,
@@ -479,9 +604,10 @@ pub struct Play {
     pet_id: u32,
     pet_name: String,
     info_window: vi::ui::Window,
-    /// Chat lines waiting for the chat box, with when they came and their item
-    /// links (`itemlink`).
-    chat_pending: Vec<(String, [f32; 4], u32, Vec<net::itemlink::ChatLink>, Option<(u16, u16)>)>,
+    /// Chat lines waiting for the chat box, with when they came, their item
+    /// links (`itemlink`), their speaker, and whether the line is for the box
+    /// the player is looking at rather than its kind's tab (`add_chat_here`).
+    chat_pending: Vec<(String, [f32; 4], u32, Vec<net::itemlink::ChatLink>, Option<(u16, u16)>, bool)>,
     /// Item links (`itemlink`): the windows open; the chat line kept with its
     /// links (cancelled with a link in it: until it is sent or emptied); the
     /// events read this frame counted, and the links of the line the next one
@@ -496,6 +622,9 @@ pub struct Play {
     pub buffs: crate::buffwnd::BuffWnd,
     link_draft: Option<(Vec<u16>, Vec<crate::editbox::TextLink>)>,
     event_no: u64,
+    /// ○ is held by a macro alone this frame (`viewer`): it turns no auto
+    /// (`autoplay::auto_use_held`)
+    pub macro_circle: bool,
     next_links: Option<(u64, Vec<net::itemlink::ChatLink>)>,
     pub shift: bool,
     /// The chat box (`VIWndChat`), with the HUD.
@@ -538,6 +667,11 @@ pub struct Play {
     stat_panel: Option<crate::statwnd::Panel>,
     /// The focus target (`focus`, Heirloom petition 3038): none until Set Focus.
     focus: Option<crate::focus::Focus>,
+    /// Freecam as play last saw it (`freecam`): a change, by the key,
+    /// `/freecam` or of itself, is said in the chat (`freecam_said`).
+    freecam_seen: bool,
+    /// The key that leaves Freecam, as it came on: its notice's.
+    freecam_key: Option<String>,
     /// Mouseover Casting (petition 2960): where the mouse is over the window
     /// (none off it) and the last frame's view and window size, so a cast
     /// can name the friend under it (`mouseover_target`).
@@ -550,6 +684,12 @@ pub struct Play {
     /// The player's own name node this frame, where Own Name Plate is drawn
     /// (petition 3081): none without a body.
     self_name_at: Option<[f32; 3]>,
+    /// First Person Body's eye this frame (`fp_body_eye`): the player's
+    /// body drawn in first person and the eye at its face; none otherwise.
+    fp_body_eye: Option<glam::Vec3>,
+    /// Whether that body fitted the eye when it was last said in the log
+    /// (`self_visibility`); none outside first person or without one.
+    fp_body_said: Option<bool>,
     /// `VIWndMBox` (mode 14).
     mbox: crate::dialog::MBox,
     /// The player's death camera (`m_pC1B0`) and the screen's fade; the
@@ -686,6 +826,8 @@ pub struct Play {
     sound_ops: Vec<crate::options::OptionsUp>,
     apply_camera: bool,
     filters_sent: Option<(bool, bool)>,
+    /// Settings Transfer's requests under way (`acctplay`)
+    acct: crate::acctsettings::Link,
     /// Ignore Shouts told the server this login (`tell_shouts`), and a shout
     /// it sent dropped since (said once in the log).
     shouts_told: bool,
@@ -708,6 +850,7 @@ pub struct Play {
     ignore_wnd: crate::social::IgnoreList,
     panel_open: bool,
     pc_windows: crate::pcwindows::Windows,
+    hud_cursor: hudpad::Cursor,
     panel_keys: Vec<(i32, bool)>,
     /// the Options window to open on its Controls page (F1 from play)
     controls_open: bool,
@@ -931,6 +1074,56 @@ fn casting(w: (i64, i64), now: i64) -> bool {
     !(now < w.0) && now < w.1
 }
 
+/// The personal light `light` stepped at `now` and `hour` (`rain`,
+/// `outdoors`, overcast: the weather's, `vi::tod::PersonalLight::step`), as
+/// Personal Light (`ClientOptions::personal_light`) lets it be lit: stepped
+/// either way, so its radius ramps on as the game's and it comes back as it
+/// would be, but none while `on` is false. The view's `point` is the one
+/// place every lighting takes it from (the PS2's uniform, Dynamic Lighting's
+/// list and Light Shadows, Traced Light's: `render::lit::listed`), and it is
+/// only the player's own: no other player's character has one.
+type Fe = vi::fpu::F<vi::fpu::Ee>;
+fn personal_point(light: &mut vi::tod::PersonalLight<vi::fpu::Ee>, now: i64, hour: f32, (rain, outdoors, o): (Fe, Fe, Fe), on: bool) -> Option<(glam::Vec3, f32, glam::Vec3)> {
+    let (at, r, c) = light.step(now, vi::fpu::F::new(hour), rain, outdoors, o)?;
+    on.then(|| (glam::Vec3::new(at.x.0, at.y.0, at.z.0), r.0, glam::Vec3::new(c[0].0, c[1].0, c[2].0)))
+}
+
+#[cfg(test)]
+mod personal_light_tests {
+    use super::personal_point;
+    use render::lit::{Lights, PERSONAL_KEY, PointLight, listed};
+    use vi::fpu::F;
+
+    /// Personal Light: at night the light ramps to its full 20 and is the
+    /// first of the frame's list (`render::lit::listed`, which the PS2's
+    /// uniform, Dynamic Lighting and Traced Light all take), a fire beside
+    /// it; Off, none: the list holds the fire alone, and the light is still
+    /// stepped, so On again it is back at once, as it would be. By day it
+    /// goes either way (the control).
+    #[test]
+    fn personal_light_off_leaves_it_out_of_the_frames_lights() {
+        let fire = PointLight { at: glam::Vec3::new(10.0, 0.0, 0.0), range: 26.0, color: glam::Vec3::new(1.0, 0.5, 0.2), fixed: true, ..Default::default() };
+        let others = Lights::new(&[fire]);
+        let dry = (F::ZERO, F::ONE, F::ZERO);
+        let mut light = vi::tod::PersonalLight::default();
+        light.at = vi::vect::Vect3::new(F::new(1.0), F::new(3.0), F::new(2.0));
+        assert!(personal_point(&mut light, 0, 22.0, dry, true).is_none(), "radius 0 at the start");
+        let on = personal_point(&mut light, 10_000, 22.0, dry, true).expect("on: the light by night");
+        assert_eq!((on.0, on.1), (glam::Vec3::new(1.0, 3.0, 2.0), 20.0), "3 over the player, its full 20");
+        let l = listed(Some(on), &others);
+        assert_eq!((l.len(), l.as_slice()[0].key, l.as_slice()[1]), (2, PERSONAL_KEY, fire), "on: the personal light first, the fire kept");
+        let off = personal_point(&mut light, 20_000, 22.0, dry, false);
+        assert!(off.is_none(), "off: no light");
+        assert_eq!(listed(off, &others).as_slice(), &[fire], "off: the fire alone");
+        assert_eq!(light.radius, F::new(20.0), "still stepped while off");
+        assert_eq!(personal_point(&mut light, 20_033, 22.0, dry, true).map(|p| p.1), Some(20.0), "on again: back at once, at full");
+        // the control: by day it shrinks away, on or off
+        let mut day = light;
+        assert!(personal_point(&mut day, 40_000, 12.0, dry, true).is_none(), "day: none, on");
+        assert!(personal_point(&mut light, 40_000, 12.0, dry, false).is_none(), "day: none, off");
+    }
+}
+
 fn far_pose_every(far: u32) -> u32 {
     far.div_ceil(FAR_POSE_BUDGET).max(1)
 }
@@ -1019,6 +1212,33 @@ struct CarrySample {
     heading: f32,
 }
 
+/// An entity's last update as the server sent it, before a floor of the scene
+/// stood it: the entity, when (the game's ms), where, its heading and pitch,
+/// its velocity.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ServerAt {
+    id: u32,
+    ms: i64,
+    pos: [f32; 3],
+    hpr: [f32; 3],
+    vel: [f32; 3],
+}
+
+/// A decoration's art (`decorlights::is_art`) whose last update was taken
+/// before its art was known (`carried` false: the decorations' set still on
+/// its way behind it, at a login among a busy town's messages) was taken as a
+/// creature and stood on a floor of the scene, and a decoration standing still
+/// is sent nothing more to put it right (the owner, 2026-12-07: "the sleigh is
+/// on santas head on my screen": stood on its own deck, a step higher each
+/// frame, until `jump::ground` passed over a creature's own actor). Where it
+/// goes back to, the update `at` the server sent for entity `id`, and the
+/// sample it is carried from (`carry_at`); None when it was taken as art, or
+/// `at` is another's.
+fn art_put_back(carried: bool, at: Option<ServerAt>, id: u32) -> Option<(ServerAt, CarrySample)> {
+    let at = at.filter(|s| !carried && s.id == id)?;
+    Some((at, CarrySample { ms: at.ms, pos: at.pos, vel: at.vel, heading: at.hpr[0] }))
+}
+
 /// Where `buf`'s creature is at `t`: between two updates on the cubic through
 /// both with their velocities (Hermite: no corner at an update), the heading
 /// turned the short way between theirs; past the newest, carried on along its
@@ -1094,6 +1314,22 @@ mod carried {
         let want = 6.4 + (0.1 - 6.4 + std::f32::consts::TAU) / 2.0;
         assert!((h - want).abs() < 1e-4, "the short way: {h} against {want}");
     }
+
+    /// The sleigh's update taken as a creature's (its art not yet known) goes
+    /// back to where the server sent it, wherever a floor stood it since; one
+    /// taken as art, or another entity's update, is left alone.
+    #[test]
+    fn the_sleigh_goes_back_where_the_server_put_it() {
+        // Heirloom's sleigh by the Freeport tree, facing pi
+        let at = ServerAt { id: 7, ms: 4000, pos: [25285.1, 54.1, 15768.9], hpr: [std::f32::consts::PI, 0.0, 0.0], vel: [0.0; 3] };
+        let (back, sample) = art_put_back(false, Some(at), 7).expect("taken as a creature: put back");
+        assert_eq!(back.pos, [25285.1, 54.1, 15768.9], "the server's height, not its deck's");
+        assert_eq!(sample, CarrySample { ms: 4000, pos: [25285.1, 54.1, 15768.9], vel: [0.0; 3], heading: std::f32::consts::PI });
+        assert_eq!(carry_at(&std::collections::VecDeque::from([sample]), 60_000).map(|c| c.0), Some([25285.1, 54.1, 15768.9]), "and stays there");
+        assert_eq!(art_put_back(true, Some(at), 7), None, "taken as art: carried already");
+        assert_eq!(art_put_back(false, Some(at), 8), None, "another entity's update");
+        assert_eq!(art_put_back(false, None, 7), None, "no update heard");
+    }
 }
 
 #[cfg(test)]
@@ -1137,14 +1373,19 @@ mod login_world {
 /// the auto-attack (Attack With Abilities, petition 3015).
 const ABILITY_ATTACK_WAIT_MS: u32 = 3000;
 
+/// 0x0032's byte after the target with Auto Weapon Swap on (`send_0032`), bit
+/// 0: go-eqoa-server's `useSkillAutoSwap`.
+const AUTO_WEAPON_SWAP: u8 = 1;
+
 /// Whether ability `a` starts the auto-attack with Attack With Abilities on
 /// (petition 3015): one cast at a target that harms it (`autocast::guess`'s
 /// Attack: a nuke, a strike, a taunt), or a melee art named so (a kick, a
 /// bash, a taunt; a strike the guess could not place), never one it took
 /// for a heal or a pet. Never a
-/// heal, a buff, the pet's, the group's or the player's own.
+/// heal, a buff, the pet's, the group's or the player's own, nor a drain of
+/// power alone (`drains_power_only`).
 pub fn starts_attack(a: &net::dump::Ability) -> bool {
-    if a.scope != 1 {
+    if a.scope != 1 || drains_power_only(a) {
         return false;
     }
     // a melee art's name ("Shield Bash" reads as a buff by its words)
@@ -1155,6 +1396,16 @@ pub fn starts_attack(a: &net::dump::Ability) -> bool {
         Some(crate::autocast::Kind::Heal | crate::autocast::Kind::Pet) => false,
         _ => art || (n.contains("strike") && crate::autocast::guess(a).is_none()),
     }
+}
+
+/// Whether ability `a` only takes its target's power (the necromancer's power
+/// path, "Target, Drain Group Power by 450"; Soul Tap): cast from afar to fill
+/// the group up, no blow, so it starts no auto-attack (Live petition 6145). One
+/// that takes hit points too (Righteous Fury, Spite) is a blow.
+fn drains_power_only(a: &net::dump::Ability) -> bool {
+    let d = a.desc.to_lowercase();
+    let power = ["drain group power", "drains the target's power", "drains power from target", "power is drained from the target", "epic power path"].iter().any(|w| d.contains(w));
+    power && !["hitpoints", "hit points", "hp ", "life force", "health"].iter().any(|w| d.contains(w))
 }
 
 impl Play {
@@ -1196,12 +1447,22 @@ impl Play {
             if flag != 0 {
                 self.cues.push(crate::sound::Cue::Ui(7));
             }
-            if self.mode == 38 {
+            if self.mode == 38 && crate::settings::point_popups() {
                 self.reset_view_on(cam, scene);
             }
             let text = self.words.as_ref().map_or_else(|| "(word 625)".to_string(), |w| w.get(625, 0).to_string());
-            self.show_dialog_b(&vi::ui::wide(&text), false);
+            self.point_notice(text);
             self.trainer_refresh = true;
+        }
+    }
+
+    /// A training or mastery point's words: the game's window, or with Point
+    /// Popups off a chat line (Heirloom petition 4583).
+    fn point_notice(&mut self, text: String) {
+        if crate::settings::point_popups() {
+            self.show_dialog_b(&vi::ui::wide(&text), false);
+        } else {
+            self.add_chat(text, [1.0; 4]);
         }
     }
 
@@ -1408,6 +1669,36 @@ fn a_player(e: &net::entity::Entity) -> bool {
 /// name plate sat too low to be clicked (Heirloom 2897).
 const MIN_PICK_HEIGHT: f32 = 1.6;
 
+thread_local! {
+    /// The last click's pick as `Play::creature_at_for` saw it, for the bug
+    /// report (`Play::bug_note`, Heirloom 4502: treants not clicked at one
+    /// camera angle): the ray's pitch, what was picked, and the creatures
+    /// nearest the cursor with how each was or was not met.
+    static LAST_PICK: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    /// Set while a click or tap on the game's windows is handled
+    /// (`Play::point`): an ability it uses was pressed on a bar, with the
+    /// pointer on the bar, so Mouseover Casting does not read whoever is drawn
+    /// under the bar as the friend under the mouse (Live 6292).
+    static CLICK_CAST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// How far a body's node box (`node_box`) is grown before the mouse picks
+/// it: its bones lie inside its skin.
+const PICK_BOX_PAD: f32 = 0.3;
+
+/// How far past each bone's share of a drawn body (`GpuModel::ray_hit`) a
+/// click still meets it: a little, for a cursor on its outline.
+const PICK_SKIN_PAD: f32 = 0.08;
+
+/// The farthest a node may be from its actor and count in its box
+/// (`node_box`): past any body's reach (a dragon's wings are some 20), so a
+/// stray node cannot stretch a box over the world.
+const NODE_BOX_REACH: f32 = 60.0;
+
+/// And by this share of its own size on each side: a big body's skin, leaves
+/// and horns reach further past its bones (a treant's crown, Heirloom 4502).
+const PICK_BOX_GROW: f32 = 0.15;
+
 /// The top of a creature's upright as the mouse picks it
 /// (`Play::creature_at_for`): its name plate's anchor (two up with none),
 /// `MIN_PICK_HEIGHT` above the feet at least, so a small body (a 0.9 goblin)
@@ -1418,6 +1709,81 @@ fn pick_head(foot: glam::Vec3, name_at: Option<[f32; 3]>) -> glam::Vec3 {
         head.y = foot.y + MIN_PICK_HEIGHT;
     }
     head
+}
+
+/// The world box (min, max) of a posed sprite's nodes under the actor's
+/// transform `m`: what the mouse picks besides its upright
+/// (`Play::creature_at_for`). None with no nodes.
+fn node_box(cs: &CSprite<Ee>, m: &Matrix44<Ee>) -> Option<([f32; 3], [f32; 3])> {
+    let mut b: Option<([f32; 3], [f32; 3])> = None;
+    let at = m.mul_point(&Vect3::of(0.0, 0.0, 0.0)).to_array();
+    for n in &cs.h.nodes {
+        // a node never posed (past the skeleton's level for its distance
+        // since it was made) keeps `VIMatrix44`'s zeroed default, which puts
+        // it at the world's origin: that stretched the box across the world,
+        // and a click met it anywhere (Heirloom 4546: a treant clicked, a
+        // shriek far off picked)
+        if n.world.m[3].w.0 == 0.0 {
+            continue;
+        }
+        let w = Matrix44::mul(&n.world, m).mul_point(&Vect3::of(0.0, 0.0, 0.0)).to_array();
+        if !w.iter().all(|v| v.is_finite()) || (0..3).any(|k| (w[k] - at[k]).abs() > NODE_BOX_REACH) {
+            continue;
+        }
+        let (lo, hi) = b.get_or_insert((w, w));
+        for k in 0..3 {
+            lo[k] = lo[k].min(w[k]);
+            hi[k] = hi[k].max(w[k]);
+        }
+    }
+    b
+}
+
+/// Where the click's ray from `near` to `far` (the window point unprojected
+/// to the near and far planes) first meets world box `b`, grown by `pad`
+/// and by `grow` of its own size on each side: a body's breadth clicked
+/// (`Play::creature_at_for`). A ray in the world, not the box's corners on
+/// the screen, so a big body close to the camera (a treant beside its
+/// fighters, one lying dead) is met however near: its corners behind the
+/// camera had refused it whole (Heirloom 4502). The point is `near` when the
+/// ray starts inside the box.
+/// Whether a body's box (`node_box`) is its creature's as it stands now:
+/// about its actor (`foot`), its middle within half its own breadth and a
+/// little of the actor across the ground and its height spanning the actor's,
+/// and no bigger than a few times the creature's height (`head`, the name's
+/// point): a box left where a creature was, or stretched by a stray node,
+/// caught clicks on others (Heirloom 4555: Bruce Buffer clicked, a player off
+/// the screen picked).
+fn box_fits(b: ([f32; 3], [f32; 3]), foot: glam::Vec3, head: glam::Vec3) -> bool {
+    let (lo, hi) = (glam::Vec3::from(b.0), glam::Vec3::from(b.1));
+    let size = hi - lo;
+    let tall = (head - foot).length().max(2.5);
+    let mid = (lo + hi) * 0.5;
+    let across = glam::Vec2::new(mid.x - foot.x, mid.z - foot.z).length();
+    size.max_element() <= tall * 4.0 && across <= glam::Vec2::new(size.x, size.z).length() * 0.5 + 2.0 && foot.y >= lo.y - 2.0 && foot.y <= hi.y + 2.0
+}
+
+fn ray_meets_box(near: glam::Vec3, far: glam::Vec3, b: ([f32; 3], [f32; 3]), pad: f32, grow: f32) -> Option<glam::Vec3> {
+    let (lo, hi) = (glam::Vec3::from(b.0), glam::Vec3::from(b.1));
+    let g = (hi - lo) * grow + pad;
+    let (lo, hi) = (lo - g, hi + g);
+    let d = far - near;
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for k in 0..3 {
+        if d[k].abs() < 1e-9 {
+            if near[k] < lo[k] || near[k] > hi[k] {
+                return None;
+            }
+            continue;
+        }
+        let (a, c) = ((lo[k] - near[k]) / d[k], (hi[k] - near[k]) / d[k]);
+        t0 = t0.max(a.min(c));
+        t1 = t1.min(a.max(c));
+        if t0 > t1 {
+            return None;
+        }
+    }
+    Some(near + d * t0)
 }
 
 /// A server's mercenary: a creature of a pet's name colour (3, which
@@ -1479,13 +1845,170 @@ fn petdye_of(e: &net::entity::Entity) -> Option<crate::petdye::PetDye> {
 /// (`raceemote::grant_swim`), and one in a body with no monk's moves of its
 /// own kicks and strikes as the human (`raceemote::grant_moves`).
 #[allow(clippy::too_many_arguments)]
-fn build_puppet(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Option<vi::cust::Look>, slot: usize, game_ms: i64, races: Option<&net::creation::Creation>, player: bool, jumps: bool) -> Option<Puppet> {
+fn build_puppet(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Option<vi::cust::Look>, slot: usize, game_ms: i64, races: Option<&net::creation::Creation>, player: bool, jumps: bool, body_wanted: bool) -> Option<Puppet> {
     let era = lib.view_for(e.drawn_model as i32);
-    lib.with_view(era, || build_puppet_in(lib, g, e, look, slot, game_ms, era, races, player, jumps))
+    lib.with_view(era, || build_puppet_in(lib, g, e, look, slot, game_ms, era, races, player, jumps, body_wanted))
+}
+
+/// First Person Body (Extended > Gameplay > Camera, Heirloom ticket
+/// 4021): the player's own body made fit to draw round the first person
+/// camera, its head left out. Every triangle with a corner on the head
+/// (`node_ids[7]`) or a node under it goes, and one on the neck above the
+/// head's joint (a face some bodies weight to the neck); the shoulders, arms,
+/// chest and legs stay. Batches keep their places (emptied, not removed:
+/// the shells and trims name them by index). What it gives is where the face
+/// was, in the body's bind pose: over the head's joint, as far ahead (+z) as
+/// the head went, the eye's place (`fp_body_eye`). None, and nothing taken
+/// out, for a body that is not skinned or names no head under a neck, or
+/// where nothing or everything would go: first person as the game has it.
+fn fp_body_geometry(model: &mut esf::Model, sprite: &CSprite<Ee>) -> Option<[f32; 3]> {
+    let head = usize::try_from(sprite.node_ids[7]).ok()?;
+    let head_node = sprite.h.nodes.get(head)?;
+    let neck = usize::try_from(head_node.parent).ok()?;
+    if head == neck || neck >= sprite.h.nodes.len() || !model.skinned {
+        return None;
+    }
+    let head_joint = glam::Mat4::from_cols_array_2d(&head_node.inv_bind_world.to_cols()).inverse().transform_point3(glam::Vec3::ZERO);
+    if !head_joint.is_finite() {
+        return None;
+    }
+
+    let in_head = |mut bone: usize| {
+        for _ in 0..sprite.h.nodes.len() {
+            if bone == head {
+                return true;
+            }
+            let Some(parent) = sprite.h.nodes.get(bone).and_then(|node| usize::try_from(node.parent).ok()) else { break };
+            if bone == parent {
+                break;
+            }
+            bone = parent;
+        }
+        false
+    };
+    let hidden_bones: Vec<_> = (0..sprite.h.nodes.len()).map(in_head).collect();
+    // In some bodies the face is weighted to the neck. Cut its triangles
+    // above the head joint too, while leaving shoulders and chest intact.
+    let hidden: Vec<_> = model.bones.iter().zip(&model.weights).zip(&model.pos).map(|((bones, weights), position)| {
+        let bone = bones[(0..4).max_by_key(|&i| weights[i]).unwrap()] as usize;
+        hidden_bones.get(bone).copied().unwrap_or(false) || bone == neck && position[1] > head_joint.y
+    }).collect();
+    let cut = |batches: &[esf::Batch]| -> Vec<Vec<u32>> {
+        batches.iter().map(|batch| batch.indices.chunks_exact(3).filter(|tri| !tri.iter().any(|&v| hidden.get(v as usize).copied().unwrap_or(false))).flatten().copied().collect()).collect()
+    };
+    let kept = cut(&model.batches);
+    let (before, after): (usize, usize) = (model.batches.iter().map(|b| b.indices.len()).sum(), kept.iter().map(Vec::len).sum());
+    if after == before || after == 0 {
+        return None;
+    }
+    // the face's front: the head's vertices' farthest ahead
+    let ahead = model.pos.iter().zip(&hidden).filter(|(_, h)| **h).map(|(p, _)| p[2]).fold(head_joint.z, f32::max);
+    for (batch, indices) in model.batches.iter_mut().zip(kept) {
+        batch.indices = indices;
+    }
+    model.triangles = model.triangles.saturating_sub(((before - after) / 3) as u32);
+    Some([head_joint.x, head_joint.y, ahead])
+}
+
+/// First Person Body's eye (`fp_body_geometry`): the game's first
+/// person eye (`eye`) moved to the body's face (`face`, the bind pose's point
+/// under the body's place, `body`: its walk and scale, not its animation, so
+/// the view does not bob): straight ahead along its heading (`fwd`, level)
+/// to the face's plane, and up or down to its height (the game's eye sits
+/// over a gnome's or a dwarf's face, and under a troll's), so what is left of the body is
+/// behind and below it, as a head's eyes would have it; and, looking down
+/// (`look`, the eye's direction), further on, up to a tenth of that height
+/// over the feet straight down, as a head bows over the chest: the chest and
+/// the legs seen from in front of them, not edge on. None where that face is
+/// far from the game's eye (`rise` its height over the feet): more than a
+/// third of it ahead, behind or aside, more than half of it lower, or more
+/// than two fifths higher (an illusion's body of another size), which keeps
+/// the game's first person.
+fn fp_body_eye(body: &Matrix44<Ee>, face: [f32; 3], eye: glam::Vec3, fwd: glam::Vec3, look: glam::Vec3, rise: f32) -> Option<glam::Vec3> {
+    let at = body.mul_point(&Vect3::of(face[0], face[1], face[2]));
+    let at = glam::Vec3::new(at.x.0, at.y.0, at.z.0);
+    let fwd = glam::Vec3::new(fwd.x, 0.0, fwd.z).try_normalize()?;
+    let d = at - eye;
+    let ahead = d.dot(fwd);
+    let aside = (d - fwd * ahead).with_y(0.0).length();
+    let rise = rise.abs();
+    let fits = aside <= rise / 3.0 && ahead.abs() <= rise / 3.0 && d.y >= -rise * 0.5 && d.y <= rise * 0.4;
+    let bow = (rise + d.y) * 0.1 * (-look.normalize_or_zero().y).max(0.0);
+    fits.then(|| eye + fwd * (ahead.max(0.0) + bow) + glam::Vec3::Y * d.y)
+}
+
+#[cfg(test)]
+#[test]
+fn fp_body_eye_goes_to_the_face_where_it_fits() {
+    let eye = glam::Vec3::new(10.0, 1.7, 5.0);
+    let fwd = glam::Vec3::new(0.0, 0.0, 2.0);
+    let level = glam::Vec3::new(0.0, 0.0, 1.0);
+    let at = |x: f32, y: f32, z: f32| Matrix44::<Ee>::transform(&Vect3::of(0.0, 0.0, 0.0), F::ONE, &Vect3::of(x, y, z));
+    // a face 0.2 ahead of the axis and 0.1 under the eye: the eye at it
+    let moved = fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 1.6, 0.2], eye, fwd, level, 1.7).unwrap();
+    assert!((moved - glam::Vec3::new(10.0, 1.6, 5.2)).length() < 1e-4, "{moved}");
+    // looking straight down: a tenth of the face's height further, half way down half that
+    let down = fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 1.6, 0.2], eye, fwd, glam::Vec3::new(0.0, -3.0, 0.0), 1.7).unwrap();
+    assert!((down - glam::Vec3::new(10.0, 1.6, 5.36)).length() < 1e-4, "{down}");
+    let half = fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 1.6, 0.2], eye, fwd, glam::Vec3::new(0.0, -1.0, 3f32.sqrt()), 1.7).unwrap();
+    assert!((half - glam::Vec3::new(10.0, 1.6, 5.28)).length() < 1e-4, "{half}");
+    // a face behind the eye: only its height taken
+    assert_eq!(fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 1.7, -0.1], eye, fwd, level, 1.7), Some(eye));
+    // a gnome's face well under the game's eye: the eye down to it
+    let low = fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 1.2, 0.2], eye, fwd, level, 1.7).unwrap();
+    assert!((low - glam::Vec3::new(10.0, 1.2, 5.2)).length() < 1e-4, "{low}");
+    // a body far shorter or taller (an illusion): first person as the game's
+    assert_eq!(fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 0.8, 0.2], eye, fwd, level, 1.7), None);
+    assert_eq!(fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 2.5, 0.2], eye, fwd, level, 1.7), None);
+    // a troll's face over the game's eye: the eye up to it
+    let high = fp_body_eye(&at(10.0, 0.0, 5.0), [0.0, 2.3, 0.3], eye, fwd, level, 1.7).unwrap();
+    assert!((high - glam::Vec3::new(10.0, 2.3, 5.3)).length() < 1e-4, "{high}");
+    // or a face off to the side
+    assert_eq!(fp_body_eye(&at(11.0, 0.0, 5.0), [0.0, 1.6, 0.2], eye, fwd, level, 1.7), None);
+}
+
+#[cfg(test)]
+#[test]
+fn fp_body_geometry_removes_head_and_keeps_body_triangles() {
+    use vi::hsprite::{HSprite, Node};
+
+    let mut h = HSprite::new(0);
+    h.nodes.push(Node::default());
+    h.nodes.push(Node { parent: 0, ..Default::default() });
+    h.nodes.push(Node { parent: 1, inv_bind_world: Matrix44::identity(), ..Default::default() });
+    let mut sprite = CSprite::<Ee>::new(h, 1, 0, 0, F::ONE, true);
+    sprite.node_ids[7] = 2;
+    let mut model = esf::Model {
+        skinned: true,
+        pos: vec![[0.0, -1.0, 0.0]; 6],
+        bones: vec![[0, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0], [2, 0, 0, 0], [2, 0, 0, 0], [2, 0, 0, 0]],
+        weights: vec![[255, 0, 0, 0]; 6],
+        batches: vec![esf::Batch { material: 0, layers: Vec::new(), indices: vec![0, 1, 2, 3, 4, 5], lod: None }],
+        ..Default::default()
+    };
+    // the head's vertex 5 the face's front, 0.3 ahead of its joint
+    model.pos[5] = [0.0, 0.1, 0.3];
+    let mut whole = model.clone();
+    assert_eq!(fp_body_geometry(&mut model, &sprite), Some([0.0, 0.0, 0.3]), "the face's front over the head's joint");
+    assert_eq!(model.batches[0].indices, [0, 1, 2], "the root's and the neck's below the head kept");
+    // a batch all head: emptied in its place, not taken out
+    whole.batches.push(esf::Batch { material: 1, layers: Vec::new(), indices: vec![3, 4, 5], lod: None });
+    assert!(fp_body_geometry(&mut whole, &sprite).is_some());
+    assert_eq!(whole.batches.iter().map(|b| b.indices.len()).collect::<Vec<_>>(), [3, 0], "batch 1 kept, empty");
+    // a body all head: nothing to draw, so first person as the game's
+    let mut head = whole.clone();
+    head.batches = vec![esf::Batch { material: 0, layers: Vec::new(), indices: vec![3, 4, 5], lod: None }];
+    assert_eq!(fp_body_geometry(&mut head, &sprite), None);
+    sprite.node_ids[7] = -1;
+    assert_eq!(fp_body_geometry(&mut model, &sprite), None, "no head node");
+}
+
+fn keep_fp_body_attachments(attached: &mut Vec<(i32, GpuModel)>, held: Held) {
+    attached.retain(|(node, _)| held.iter().flatten().any(|(_, held_node)| held_node == node));
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Option<vi::cust::Look>, slot: usize, game_ms: i64, era: esf::Era, races: Option<&net::creation::Creation>, player: bool, jumps: bool) -> Option<Puppet> {
+fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Option<vi::cust::Look>, slot: usize, game_ms: i64, era: esf::Era, races: Option<&net::creation::Creation>, player: bool, jumps: bool, body_wanted: bool) -> Option<Puppet> {
     let textures = render::library_textures(lib);
     // a pet's look no zone of this world holds: off the decorations' assets
     // (`decorlights::pet_asset_model`: the catapult in Odus)
@@ -1494,6 +2017,15 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
     if found.is_none() && kept.is_none() {
         return None;
     }
+    // a player in a were form wears nothing (Live petition 5988): no armour,
+    // robe or helm drawn over the were's body (`racebody::were_form`)
+    let were = player && e.creature.as_ref().is_some_and(|c| crate::racebody::were_form(e.drawn_model, &c.name, races));
+    // (the puppet keeps the look it was given, so the same look next time is
+    // no change: `apply_view`'s `redo`)
+    let given = look;
+    let look = if were { look.map(crate::racebody::unarmoured) } else { look };
+    let bare = e.creature.as_ref().filter(|_| were).map(|c| net::entity::Creature { armor: [0; 6], ..c.clone() });
+    let creature = bare.as_ref().or(e.creature.as_ref());
     Some(()).and_then(|()| {
                     let mut model = match found {
                         Some(r) => lib.build_model(r)?,
@@ -1510,13 +2042,14 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                     let prop = if sprite.is_none() && crate::decorlights::pet_art(e.drawn_model).is_some() { crate::petart::rig(&mut model) } else { None };
                     if let Some(cs) = sprite.as_mut() {
                         crate::racebody::grant(cs, e.drawn_model, player, races);
+                        crate::slotless::keep_shell_moving(lib, e.drawn_model, cs, player);
                         crate::raceemote::grant(lib, cs, &mut anims, e.drawn_model, player, races);
                         crate::raceemote::grant_moves(lib, cs, &mut anims, e.drawn_model, player, races);
                         crate::raceemote::grant_air(lib, cs, &mut anims, e.drawn_model, player, jumps);
                         crate::raceemote::grant_swim(lib, cs, &mut anims, e.drawn_model, player, races);
                     }
-                    let held = held_by(sprite.as_ref(), e.creature.as_ref());
-                    let (attached, weapons, helm_worn, helm_aura) = match (&sprite, &e.creature) {
+                    let held = held_by(sprite.as_ref(), creature);
+                    let (mut attached, weapons, helm_worn, helm_aura) = match (&sprite, creature) {
                         (Some(cs), Some(c)) => attach(lib, g, cs, c, held, e.drawn_model, player),
                         _ => (Vec::new(), [None; 3], false, None),
                     };
@@ -1544,18 +2077,22 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                     }
                     // and a pet's dyes, each on its area (`petdye`)
                     let petdye = petdye_of(e);
+                    // a dyed body drawn by its particles alone (the Red Swarming
+                    // Death, petition 3837): its glow (the swarm's face and
+                    // hands) in its area's dye as its particles are, and its
+                    // own emitters in the dye's colour too (`in_hand`)
+                    let particle_body = petdye.is_some() && crate::petdye::particles_only(&model, crate::particles::part_emitters(lib, e.drawn_model).len());
                     if let Some(d) = petdye {
-                        if d.rule {
+                        if particle_body {
+                            crate::petdye::apply_particle_body(&mut model, d, &|id| lib.lookup(id).is_some());
+                        } else if d.rule {
                             // the rule's areas: its clothing and the rest
                             crate::petdye::apply_rule(&mut model, d, &|id| lib.lookup(id).is_some());
                         } else {
                             crate::petdye::apply(&mut model, d);
                         }
                     }
-                    // a dyed body drawn by its particles alone (the Red Swarming
-                    // Death): its own emitters in the dye's colour too (petition
-                    // 3837, `in_hand`)
-                    let pet_particles = petdye.filter(|_| crate::petdye::particles_only(&model, crate::particles::part_emitters(lib, e.drawn_model).len())).and_then(crate::petdye::particle_tint);
+                    let pet_particles = petdye.filter(|_| particle_body).and_then(crate::petdye::particle_tint);
                     // a gingerbread man's icing (`toys::ice`: the body's aura, while the
                     // Gingerbread Man's illusion is shown)
                     if let Some(cs) = &sprite
@@ -1564,6 +2101,7 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                         crate::toys::ice(&mut model, cs);
                     }
                     let wisp = crate::wisp::is(lib, e.drawn_model, race_look.as_deref());
+                    let wisp_rig = sprite.as_ref().filter(|_| wisp).and_then(|cs| crate::wisp::rig(lib, e.drawn_model, cs, race_look.as_deref(), game_ms)).map(Box::new);
                     // its auras (`aura`): an NPC's whole body's (its tint's) and
                     // each worn piece's, their particles' nodes and their shells
                     let pieces = pieces_of(e);
@@ -1576,7 +2114,8 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                         if let Some(pt) = crate::aura::npc_particles(tint) {
                             aura.push(crate::aura::Worn { nodes: crate::aura::body_nodes(cs, pt.nodes), particles: pt, first: 0 });
                         }
-                        if pieces != [net::entity::PieceAura::default(); net::entity::AURAS] {
+                        // (a were form wears none: `were` above)
+                        if !were && pieces != [net::entity::PieceAura::default(); net::entity::AURAS] {
                             let robed = look.as_ref().is_some_and(|l| l.robe >= 0);
                             let (s, w) = crate::aura::pieces(&model, cs, &pieces, robed);
                             shells.extend(s);
@@ -1590,7 +2129,20 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                             }
                         }
                     }
-                    aura.extend(helm_aura);
+                    // First Person Body (`fp_body_geometry`): a body that
+                    // holds items, not a form's (a wolf, a mouse: `racebody`)
+                    let fp_body = if body_wanted && !wisp { sprite.as_ref().filter(|cs| cs.holds_items).and_then(|cs| fp_body_geometry(&mut model, cs)) } else { None };
+                    if body_wanted {
+                        crate::say(&match fp_body {
+                            Some(f) => format!("first person body: body {:08X} built without its head, its face at {:.2} {:.2} {:.2}", e.drawn_model, f[0], f[1], f[2]),
+                            None => format!("first person body: body {:08X} is drawn as the game's first person (a form, or no head to leave out)", e.drawn_model),
+                        });
+                    }
+                    if fp_body.is_some() {
+                        keep_fp_body_attachments(&mut attached, held);
+                    } else {
+                        aura.extend(helm_aura);
+                    }
                     let mut gpu = g.renderer.upload(g.device, g.queue, &model, &[render::IDENTITY], &textures);
                     if !shells.is_empty() {
                         g.renderer.set_shells(g.device, &mut gpu, &model, &shells);
@@ -1598,7 +2150,7 @@ fn build_puppet_in(lib: &Library, g: &mut Gpu, e: &net::entity::Entity, look: Op
                     if !trims.is_empty() {
                         g.renderer.set_trims(g.device, g.queue, &mut gpu, &model, &trims, &textures);
                     }
-                    let mut p = Puppet { id: e.id, model: e.drawn_model, look, sprite, anims, rand, gpu, attached, held, projectile, name_at: None, slot4_at: None, actor_m: Matrix44::identity(), centre: Matrix44::identity(), weapons, trail: Default::default(), first: true, shown: false, era, textures: crate::texpack::generation(), cape: None, lights: None, race_look, tint, petdye, pet_particles, aura, pieces, wisp, prop, player, plant: Default::default() };
+                    let mut p = Puppet { id: e.id, model: e.drawn_model, look: given, sprite, anims, rand, gpu, fp_body_requested: body_wanted, fp_body, attached, held, projectile, name_at: None, pick_box: None, slot4_at: None, actor_m: Matrix44::identity(), centre: Matrix44::identity(), weapons, trail: Default::default(), first: true, shown: false, era, textures: crate::texpack::generation(), device: crate::gpulost::device(), cape: None, lights: None, race_look, tint, petdye, pet_particles, aura, pieces, wisp, wisp_rig, prop, player, plant: Default::default(), treads: false };
                     p.set_casts();
                     Some(p)
                 })
@@ -1669,6 +2221,10 @@ fn cape_of(session: &net::session::Session, e: &net::entity::Entity) -> Option<n
     if !session.capes || !a_player(e) {
         return None;
     }
+    // a were form wears none (Live petition 5988, `racebody::were_form`)
+    if e.creature.as_ref().is_some_and(|c| crate::racebody::were_form(e.drawn_model, &c.name, session.creation.as_ref())) {
+        return None;
+    }
     session.capes_in_view.get(&e.id).copied()
 }
 
@@ -1679,7 +2235,7 @@ type Held = [Option<(u32, i32)>; 3];
 /// ITEMICON.ESF's surfaces, ADDART.CSF's, FX.CSF's damage font and "ArialUI",
 /// out of the files in the order the library's view registers them, so a
 /// 2002 file's surface goes up ahead of its Frontiers namesake's (`era`).
-fn ui_layer(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, lib: &Library) -> (render::ui::Ui, crate::ui::UiAssets) {
+pub(crate) fn ui_layer(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, lib: &Library) -> (render::ui::Ui, crate::ui::UiAssets) {
     let mut ui = render::ui::Ui::new(device, format, render::DEPTH_FORMAT);
     let mut assets = crate::ui::UiAssets::default();
     assets.add_white(&mut ui, device, queue);
@@ -1825,11 +2381,18 @@ pub fn circlet_on(lib: &Library, model: u32, cs: &CSprite<Ee>, player: bool, c: 
     Some((node, crate::aura::circlet(&source, &measure, hue, height)?))
 }
 
+/// A Wisp's wisp among a body's attachments (`attach` hangs it last, `wisp_of`):
+/// the skinned one on the wisp's node; none where it was not hung or was
+/// taken off (First Person Body keeps only what the hands hold).
+fn wisp_model<'a>(attached: &'a [(i32, GpuModel)], cs: &CSprite<Ee>) -> Option<&'a GpuModel> {
+    attached.last().filter(|(n, g)| g.skinned && *n == crate::wisp::node(cs)).map(|(_, g)| g)
+}
+
 /// A Wisp's wisp (`wisp`), for a player's character whose race look (by its
 /// name, `raceopts`) is on `model` and has one: its node and mesh.
 fn wisp_of(lib: &Library, cs: &CSprite<Ee>, c: &net::entity::Creature, model: u32, player: bool) -> Option<(i32, esf::Model)> {
     let rl = crate::raceopts::look_of(&c.name).filter(|_| player)?;
-    crate::wisp::attachment(lib, model, cs, Some(&rl))
+    crate::wisp::rigged_attachment(lib, model, cs, Some(&rl))
 }
 
 /// What `Apply` does to a creature's sprite when its entity is applied again.
@@ -1869,6 +2432,11 @@ fn redo(was: (u32, u32, Option<vi::cust::Look>, Held), now: (u32, u32, Option<vi
 /// was made anew.
 #[allow(clippy::too_many_arguments)]
 fn apply(lib: &Library, g: &mut Gpu, p: &mut Option<Puppet>, e: &net::entity::Entity, look: Option<vi::cust::Look>, slot: usize, game_ms: i64, races: Option<&net::creation::Creation>, mercs: Option<&net::session::Mercs>, jumps: bool) -> Option<Option<Puppet>> {
+    apply_view(lib, g, p, e, look, slot, game_ms, races, mercs, jumps, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_view(lib: &Library, g: &mut Gpu, p: &mut Option<Puppet>, e: &net::entity::Entity, look: Option<vi::cust::Look>, slot: usize, game_ms: i64, races: Option<&net::creation::Creation>, mercs: Option<&net::session::Mercs>, jumps: bool, body_wanted: bool) -> Option<Option<Puppet>> {
     let player = dressed_as_player(e, mercs);
     if let Some(p) = p.as_mut().filter(|p| (p.id, p.model, p.player) == (e.id, e.drawn_model, player))
         && let Some(cs) = p.sprite.as_mut()
@@ -1876,6 +2444,7 @@ fn apply(lib: &Library, g: &mut Gpu, p: &mut Option<Puppet>, e: &net::entity::En
         crate::racebody::grant(cs, p.model, player, races);
         let anims = &mut p.anims;
         lib.with_view(p.era, || {
+            crate::slotless::keep_shell_moving(lib, p.model, cs, player);
             crate::raceemote::grant(lib, cs, anims, p.model, player, races);
             crate::raceemote::grant_moves(lib, cs, anims, p.model, player, races);
             crate::raceemote::grant_swim(lib, cs, anims, p.model, player, races);
@@ -1895,15 +2464,23 @@ fn apply(lib: &Library, g: &mut Gpu, p: &mut Option<Puppet>, e: &net::entity::En
         Some(p) if r != Redo::Build && (p.tint != tint_of(e) || p.petdye != petdye_of(e) || p.pieces != pieces_of(e) || p.player != player) => Redo::Build,
         _ => r,
     };
-    // the art swapped (F9), or a texture pack turned on or off (`texpack`),
-    // since it was built: made anew in the art and the textures now
-    let r = if p.as_ref().is_some_and(|p| p.era != lib.view_for(e.drawn_model as i32) || p.textures != crate::texpack::generation()) { Redo::Build } else { r };
+    // Spread rebuilds that only change the texture pack across frames.
+    let r = match p.as_ref() {
+        Some(p) if p.fp_body_requested != body_wanted => Redo::Build,
+        Some(p) if p.era != lib.view_for(e.drawn_model as i32) => Redo::Build,
+        // built on a device since lost: at once, never one a frame (Live crash report 5821)
+        Some(p) if p.device != crate::gpulost::device() => Redo::Build,
+        Some(p) if r != Redo::Build && p.textures != crate::texpack::generation() && g.renderer.take_model_pack_refresh() => Redo::Build,
+        _ => r,
+    };
     match r {
         Redo::Keep => None,
-        Redo::Build => Some(std::mem::replace(p, build_puppet(lib, g, e, look, slot, game_ms, races, player, jumps))),
+        Redo::Build => Some(std::mem::replace(p, build_puppet(lib, g, e, look, slot, game_ms, races, player, jumps, body_wanted))),
         Redo::Items => {
+            // a were form's helm stays off (`build_puppet_in`)
+            let bare = e.creature.as_ref().filter(|c| player && crate::racebody::were_form(e.drawn_model, &c.name, races)).map(|c| net::entity::Creature { armor: [0; 6], ..c.clone() });
             if let Some(p) = p.as_mut()
-                && let (Some(cs), Some(c)) = (&p.sprite, &e.creature)
+                && let (Some(cs), Some(c)) = (&p.sprite, bare.as_ref().or(e.creature.as_ref()))
             {
                 p.held = held_items(cs, c);
                 p.projectile = crate::spells::hand_projectiles(c, cs.holds_items);
@@ -1911,7 +2488,11 @@ fn apply(lib: &Library, g: &mut Gpu, p: &mut Option<Puppet>, e: &net::entity::En
                 (p.attached, p.weapons, _, helm_aura) = lib.with_view(p.era, || attach(lib, g, cs, c, p.held, p.model, player));
                 // the helm's aura's particles made again with it
                 p.aura.retain(|w| w.first != 64 * (crate::aura::HELM + 1));
-                p.aura.extend(helm_aura);
+                if p.fp_body.is_some() {
+                    keep_fp_body_attachments(&mut p.attached, p.held);
+                } else {
+                    p.aura.extend(helm_aura);
+                }
                 p.set_casts();
             }
             None
@@ -1993,6 +2574,13 @@ fn hush(cs: &mut CSprite<Ee>, s: &mut crate::sound::Sound) {
 /// its name stay. No creature (none sent yet) is shown.
 fn skins_shown(c: Option<&net::entity::Creature>) -> bool {
     c.is_none_or(|c| c.flags262 & 1 == 0)
+}
+
+/// Whether a body leaves footprints (`footprints`): `can` it stand on the ground
+/// (on a floor, out of liquid, alive), `shown` at all, no Wisp, and its skins not
+/// hidden by invisibility.
+fn treads(can: bool, shown: bool, wisp: bool, c: Option<&net::entity::Creature>) -> bool {
+    can && shown && !wisp && skins_shown(c)
 }
 
 /// Whether the walker's plain body (the human the walk is built on) is drawn:
@@ -2118,9 +2706,9 @@ pub struct PlateView {
     /// Overlapping Names Show: every plate kept, a plate that meets a
     /// nearer one's included (the game's `RasterDeferred` drops it: Hide)
     pub overlap: bool,
-    /// The storms' fog (near, far; `weather_zones::fog`): a plate fades out
-    /// across it and is gone past it
-    pub fog: Option<(f32, f32)>,
+    /// The storms' fog (near, far and its look; `weather_zones::fog`): a
+    /// plate fades out across it and is gone past it, as much as its look
+    pub fog: Option<(f32, f32, f32)>,
 }
 
 impl PlateView {
@@ -2149,7 +2737,7 @@ impl PlateView {
 }
 
 /// `VINameSprite::Raster` and `RasterDeferred` for a frame seen through
-/// `view_proj`, kept as `view` says: plates within its distance of its eye
+/// `to_clip`, kept as `view` says: plates within its distance of its eye
 /// (the squared view-space length plus w² under the distance squared: the
 /// game's 22, from the game's camera), at most its `most`, nearest first,
 /// each dropped if its rect on the PS2's 640x448 screen (at the view's
@@ -2157,19 +2745,19 @@ impl PlateView {
 /// Overlapping Names Show (`overlap`) none is dropped, and they come
 /// farthest first, so the nearest is drawn over the rest (a plate tests the
 /// scene's depth but writes none: the order decides between plates).
-pub fn labels(plates: &[Plate], view: &PlateView, view_proj: glam::Mat4, text: &render::text::Text) -> Vec<render::text::Label> {
-    labels_by(plates, view, view_proj, |s| text.width(s), text.height())
+pub fn labels(plates: &[Plate], view: &PlateView, to_clip: glam::DMat4, text: &render::text::Text) -> Vec<render::text::Label> {
+    labels_by(plates, view, to_clip, |s| text.width(s), text.height())
 }
 
 /// `labels` with the font's measures: a string's `width` and the `height`,
 /// in the PS2's pixels.
-fn labels_by(plates: &[Plate], view: &PlateView, view_proj: glam::Mat4, width: impl Fn(&str) -> u32, height: u32) -> Vec<render::text::Label> {
+fn labels_by(plates: &[Plate], view: &PlateView, to_clip: glam::DMat4, width: impl Fn(&str) -> u32, height: u32) -> Vec<render::text::Label> {
     // a tag where the name would be and its name a line above it, the line
     // the font's height at the plates' size (`Text::vertices`: a pixel of the
     // PS2's 448 lines is 2 / 448 high)
     let line = 2.0 * height as f32 * view.scale / render::text::SCREEN_H;
     let mut out = Vec::new();
-    for (w, ndc, p, fade) in kept_plates(plates, view, view_proj, width, height) {
+    for (w, ndc, p, fade) in kept_plates(plates, view, to_clip, width, height) {
         let up = if p.tag.is_some() { line } else { 0.0 };
         let color = [p.color[0], p.color[1], p.color[2], p.color[3] * fade];
         out.push(render::text::Label { at: [ndc.x, ndc.y + up, ndc.z], color, text: p.name.clone(), size: 1.0 });
@@ -2205,22 +2793,94 @@ pub struct DebuffMark {
 /// under its lowest line (the name, or a merc's tag under it): the same plates
 /// as the names drawn, so a creature whose name is dropped (past Name Distance,
 /// behind a nearer plate) has no icons either.
-pub fn debuff_marks(plates: &[Plate], view: &PlateView, view_proj: glam::Mat4, text: &render::text::Text) -> Vec<DebuffMark> {
-    debuff_marks_by(plates, view, view_proj, |s| text.width(s), text.height())
+pub fn debuff_marks(plates: &[Plate], view: &PlateView, to_clip: glam::DMat4, text: &render::text::Text) -> Vec<DebuffMark> {
+    debuff_marks_by(plates, view, to_clip, |s| text.width(s), text.height())
 }
 
-fn debuff_marks_by(plates: &[Plate], view: &PlateView, view_proj: glam::Mat4, width: impl Fn(&str) -> u32, height: u32) -> Vec<DebuffMark> {
+fn debuff_marks_by(plates: &[Plate], view: &PlateView, to_clip: glam::DMat4, width: impl Fn(&str) -> u32, height: u32) -> Vec<DebuffMark> {
     if plates.iter().all(|p| p.debuffs.is_empty()) {
         return Vec::new();
     }
     let line = 2.0 * height as f32 * view.scale / render::text::SCREEN_H;
-    kept_plates(plates, view, view_proj, width, height)
+    kept_plates(plates, view, to_clip, width, height)
         .into_iter()
         .filter(|(_, _, p, _)| !p.debuffs.is_empty())
         .map(|(_, ndc, p, fade)| {
             // the lowest line's foot: the name's, or the tag's (a smaller line at the name's place)
             let half = if p.tag.is_some() { 0.5 * line * tag_size(height) } else { 0.5 * line };
             DebuffMark { at: [ndc.x, ndc.y - half], scale: view.scale, fade, icons: p.debuffs.clone() }
+        })
+        .collect()
+}
+
+/// One plate's icon over its head (`Plate::over`) where `head_icons` placed
+/// it: the point its foot sits on, centred, in normalised device coordinates
+/// (y up), the plates' size, the plate's fade, and its kind and DictID.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeadIcon {
+    pub at: [f32; 2],
+    pub scale: f32,
+    pub fade: f32,
+    pub kind: u8,
+    pub icon: u32,
+}
+
+/// The plates `labels` keeps that carry an icon over the head, each its foot's
+/// place: a little over the name's top, or over its quest mark's when it has
+/// one (`labels_by`'s placing), the same plates as the names drawn.
+pub fn head_icons(plates: &[Plate], view: &PlateView, to_clip: glam::DMat4, text: &render::text::Text) -> Vec<HeadIcon> {
+    head_icons_by(plates, view, to_clip, |s| text.width(s), text.height())
+}
+
+fn head_icons_by(plates: &[Plate], view: &PlateView, to_clip: glam::DMat4, width: impl Fn(&str) -> u32, height: u32) -> Vec<HeadIcon> {
+    if plates.iter().all(|p| p.over.is_none()) {
+        return Vec::new();
+    }
+    let line = 2.0 * height as f32 * view.scale / render::text::SCREEN_H;
+    kept_plates(plates, view, to_clip, width, height)
+        .into_iter()
+        .filter_map(|(w, ndc, p, fade)| {
+            let (kind, icon) = p.over?;
+            let up = if p.tag.is_some() { line } else { 0.0 };
+            // the name's top, or the quest mark's (its centre as `labels_by` puts it, and half its size)
+            let top = match p.mark.and_then(net::headmarks::sign) {
+                Some(_) => ndc.y + up + line * (0.5 + mark_size(w) + 0.15),
+                None => ndc.y + up + 0.5 * line,
+            };
+            Some(HeadIcon { at: [ndc.x, top + 0.15 * line], scale: view.scale, fade, kind, icon })
+        })
+        .collect()
+}
+
+/// An icon over the head's height at the plates' size 1 (the HUD's frame's
+/// pixels); an item's icon is twice as wide as high, a spell's square.
+const HEAD_ICON: f32 = 20.0;
+
+/// The rectangle (x, y, width, height, in the HUD's frame) of an icon over a
+/// head: centred over its foot, at the plates' size (no smaller than half).
+pub fn head_icon_rect(m: &HeadIcon, size: (u32, u32)) -> [f32; 4] {
+    let foot = render::ui::frame_from_ndc(size, m.at);
+    let h = HEAD_ICON * m.scale.max(0.5);
+    let w = if m.kind == net::session::NPC_OVERHEAD_ITEM { 2.0 * h } else { h };
+    [foot[0] - w / 2.0, foot[1] - h, w, h]
+}
+
+/// The icons' quads (`head_icon_rect`), whole and at the plate's fade, cut
+/// only to the target; an icon the layer lacks is left out.
+pub fn head_icon_quads(assets: &crate::ui::UiAssets, marks: &[HeadIcon], size: (u32, u32)) -> Vec<render::ui::Quad> {
+    marks
+        .iter()
+        .filter_map(|m| {
+            let tex = assets.surface(m.icon)?;
+            let r = head_icon_rect(m, size);
+            Some(render::ui::Quad {
+                tex,
+                blend: 0,
+                pos: [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0] + r[2], r[1] + r[3]], [r[0], r[1] + r[3]]],
+                uv: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                color: [1.0, 1.0, 1.0, m.fade],
+                clip: Some(render::ui::WHOLE),
+            })
         })
         .collect()
 }
@@ -2267,6 +2927,7 @@ pub fn debuff_quads(ui: &render::ui::Ui, assets: &crate::ui::UiAssets, marks: &[
         clip: Some(render::ui::WHOLE),
     };
     let mut out = Vec::new();
+    let vision = crate::accessibility::current();
     for m in marks {
         for (r, &(icon, left)) in debuff_rects(m, size).into_iter().zip(&m.icons) {
             let Some(tex) = assets.surface(icon) else { continue };
@@ -2274,6 +2935,12 @@ pub fn debuff_quads(ui: &render::ui::Ui, assets: &crate::ui::UiAssets, marks: &[
                 out.push(whole(white, [r[0] - 1.0, r[1] - 1.0, r[2] + 2.0, r[3] + 2.0], [0.0, 0.0, 0.0, 0.5 * m.fade]));
             }
             out.push(whole(tex, r, [1.0, 1.0, 1.0, m.fade]));
+            if let Some(white) = assets.white {
+                crate::accessibility::effect_mark(&vision, crate::accessibility::Effect::Debuff, r, |rect,mut color| {
+                    color[3] *= m.fade;
+                    out.push(whole(white, rect, color));
+                });
+            }
             let t = crate::buffwnd::short_time(left);
             let Some(font) = assets.font.filter(|_| timers && !t.is_empty()) else { continue };
             let fh = ui.fonts[font].height.max(1) as f32;
@@ -2297,7 +2964,7 @@ pub fn debuff_quads(ui: &render::ui::Ui, assets: &crate::ui::UiAssets, marks: &[
 
 /// The plates `labels` keeps, in the order they are drawn: each one's clip
 /// depth, its point in normalised device coordinates, the plate and its fade.
-fn kept_plates<'a>(plates: &'a [Plate], view: &PlateView, view_proj: glam::Mat4, width: impl Fn(&str) -> u32, height: u32) -> Vec<(f32, glam::Vec3, &'a Plate, f32)> {
+fn kept_plates<'a>(plates: &'a [Plate], view: &PlateView, to_clip: glam::DMat4, width: impl Fn(&str) -> u32, height: u32) -> Vec<(f32, glam::Vec3, &'a Plate, f32)> {
     let mut queued = Vec::new();
     let reach = view.distance * view.distance;
     for p in plates {
@@ -2310,13 +2977,12 @@ fn kept_plates<'a>(plates: &'a [Plate], view: &PlateView, view_proj: glam::Mat4,
         if fade < 0.01 {
             continue;
         }
-        // in doubles, as the models' view-projection is made eye-relative
-        // (`Renderer::draw_in`): at Freeport's x 25,300 a float steps 2 mm,
-        // and a plate's depth projected in floats came out up to that far
-        // from the models' it is tested against, by a different amount each
-        // frame, so where a head reached a name's depth its edge flickered
-        // (F3 20261025-025540)
-        let clip = (view_proj.as_dmat4() * at.as_dvec3().extend(1.0)).as_vec4();
+        // in doubles, through the matrix the models are drawn with
+        // (`View::world_to_clip`): a plate's depth worked any other way
+        // comes out off theirs, by a different amount each frame, and where
+        // a head reaches a name's depth its edge flickers (F3
+        // 20261025-025540)
+        let clip = (to_clip * at.as_dvec3().extend(1.0)).as_vec4();
         if clip.w <= 0.0 {
             continue;
         }
@@ -2480,14 +3146,20 @@ mod entity_actors {
     /// the reference server's blocker: a box of collision, nothing to draw.
     const BLOCKER: u32 = 0x6F412342;
 
+    fn test_disc() -> Option<std::path::PathBuf> {
+        let iso = std::env::var_os("EQOA_ISO").map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../run/eqoa.iso"));
+        if !iso.is_file() {
+            eprintln!("SKIP: set EQOA_ISO or provide run/eqoa.iso");
+            return None;
+        }
+        Some(iso)
+    }
+
     /// TUNARIA's zones round Freeport's open ground and CHAR.ESF, and the
     /// world's file; None without the disc.
     fn freeport_lib(x: f32, z: f32) -> Option<(Library, usize)> {
-        let iso = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../run/eqoa.iso");
-        if !iso.exists() {
-            eprintln!("SKIP: no run/eqoa.iso");
-            return None;
-        }
+        let iso = test_disc()?;
         let mut lib = Library::new();
         let w = lib.add("TUNARIA.ESF", crate::stream::open_file(&iso, "TUNARIA.ESF").unwrap());
         lib.add("CHAR.ESF", crate::stream::open_file(&iso, "CHAR.ESF").unwrap());
@@ -2596,7 +3268,7 @@ mod entity_actors {
     /// the trigger is tripped.
     #[test]
     fn a_creature_not_heard_is_hushed() {
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../run/eqoa.iso");
+        let Some(path) = test_disc() else { return };
         let Some(mut s) = crate::sound::Sound::offline(&path) else {
             eprintln!("SKIP: no run/eqoa.iso");
             return;
@@ -2659,6 +3331,71 @@ mod entity_actors {
         crate::settings::set_client(c);
         p.place_actors(&mut w, &lib);
         assert_eq!((meets(&mut w.scene, x, z), meets(&mut w.scene, x2, z2)), (-2, a4), "on again");
+    }
+
+    #[test]
+    fn walk_through_players_at_freeport() {
+        crate::settings::testing::reset(false);
+        let (x, z) = (25275.115f32, 15766.627f32);
+        let Some((lib, file)) = freeport_lib(x, z) else { return };
+        let mut w = Walker::arrive(World::load(&lib, file).unwrap(), crate::walker::Spawn::ground(x + 40.0, z, 0.0));
+        let mut p = super::commands::play();
+        let at = [x, crate::walker::ground(&mut w.scene, x, z).unwrap(), z];
+        p.entities.slots[3] = Some(net::entity::Entity {
+            id: 0x30, kind: net::entity::TYPE_CREATURE, model: HUMAN, drawn_model: HUMAN, scale: 1.0, pos: at, actor_pos: at,
+            creature: Some(net::entity::Creature { p256: 2, name: "Bravo".into(), ..Default::default() }), ..Default::default()
+        });
+        let sweep = |p: &mut Play, w: &mut Walker| {
+            p.place_actors(w, &lib);
+            meets(&mut w.scene, x, z)
+        };
+        let hit = sweep(&mut p, &mut w);
+        assert_eq!(hit, p.actors[3].unwrap().actor as i32, "solid by default");
+        let row = |name: &str| {
+            let mut r = net::stream::Writer::default();
+            r.string(name.as_bytes()).u32(7);
+            r.data
+        };
+        for name in ["Bravo", "bRAVo"] {
+            p.recv_ignore(0x1003, &row(name));
+            assert_eq!(sweep(&mut p, &mut w), -2, "ignored {name}");
+            p.recv_ignore(0x1004, &7u32.to_le_bytes());
+            assert_eq!(sweep(&mut p, &mut w), hit, "unignored {name}");
+        }
+        let mut list = net::stream::Writer::default();
+        list.signed(1).bytes(&row("bravo"));
+        p.recv_ignore(0x1005, &list.data);
+        assert_eq!(sweep(&mut p, &mut w), -2, "list at login");
+        p.recv_ignore(0x1006, &row("Charlie"));
+        assert_eq!(sweep(&mut p, &mut w), hit, "rename refreshes collision");
+
+        let mut c = crate::settings::client();
+        c.pets_pass = false;
+        crate::settings::set_client(c);
+        let ordinary = net::raid::State { leader: 42, ..Default::default() };
+        let heroic = net::raid::read_state(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16]).unwrap();
+        p.raid_state(ordinary);
+        assert_eq!(sweep(&mut p, &mut w), hit, "a raid group outside");
+        p.raid_state(heroic);
+        assert_eq!(sweep(&mut p, &mut w), -2, "inside even when off and solo");
+        assert!(!crate::settings::client().players_pass);
+        p.raid_state(ordinary);
+        assert_eq!(sweep(&mut p, &mut w), hit, "leaving restores off");
+        c.players_pass = true;
+        crate::settings::set_client(c);
+        assert_eq!(sweep(&mut p, &mut w), -2, "on outside");
+        p.raid_state(heroic);
+        for colour in [0, 3] {
+            p.entities.slots[3].as_mut().unwrap().creature.as_mut().unwrap().p256 = colour;
+            assert_eq!(sweep(&mut p, &mut w), hit, "NPCs and pets stay solid");
+        }
+        p.entities.slots[3].as_mut().unwrap().creature.as_mut().unwrap().p256 = 2;
+        p.raid_state(Default::default());
+        assert_eq!(sweep(&mut p, &mut w), -2, "leaving preserves on");
+        p.recv_ignore(0x1006, &row("bravo"));
+        c.players_pass = false;
+        crate::settings::set_client(c);
+        assert_eq!(sweep(&mut p, &mut w), -2, "turning off still respects ignore");
     }
 
     /// `place_actor` over an entity's time in a slot: made with its first
@@ -2904,11 +3641,29 @@ mod entity_actors {
 /// PC interface (`cycle_target_from_character`).
 const CYCLE_REACH2: f32 = 40000.0;
 
-/// Where Tab and R1 measure from: the camera (`CycleTarget`, the PS2's) or
-/// the drawn character (the PC interface's).
+/// Tab's and R1's own level: a creature whose feet are this far above or
+/// below the character's is on it (steps, a slope's near end), one
+/// `OTHER_LEVEL` off or farther is on another (the floor below).
+const SAME_LEVEL: f32 = 3.0;
+const OTHER_LEVEL: f32 = 6.0;
+/// What another level adds to Tab's and R1's score: over the most a creature
+/// inside the 4:3 picture's sides scores out to 70 away (1 + 0.49), under
+/// the 2 of a corpse. Those of other levels are still cycled to, later.
+const OTHER_LEVEL_SCORE: f32 = 1.5;
+
+/// How far off the character's level a creature `dy` above or below it is:
+/// 0 on it, 1 on another, evenly between (no edge for one on a slope to
+/// flicker over).
+fn off_level(dy: f32) -> f32 {
+    ((dy.abs() - SAME_LEVEL) / (OTHER_LEVEL - SAME_LEVEL)).clamp(0.0, 1.0)
+}
+
+/// Where Tab and R1 measure from: the camera (`CycleTarget`, the PS2's), with
+/// the height of the character's `feet`, or the drawn character (the PC
+/// interface's).
 #[derive(Clone, Copy)]
 enum CycleFrom<'a> {
-    Camera { eye: glam::Vec3, dir: glam::Vec3 },
+    Camera { eye: glam::Vec3, dir: glam::Vec3, feet: f32 },
     Character(&'a WalkPhysics<Ee>),
 }
 
@@ -2921,7 +3676,8 @@ enum CycleFrom<'a> {
 /// (no marker of its own on the wire):
 ///   - Healbot and any familiar an item calls (its `entity/familiar.go`): an
 ///     NPC with the NPC bit (`npc_flags` 0x80) and no owner, as a merchant,
-///     known by its name (table familiars: Healbot alone);
+///     known by its name (table familiars' rows: Healbot, and since Heirloom
+///     5100 the Thexian Bonewing, the Mini Metal Moogie and Champion's Wisp);
 ///   - a pet (`m_p256` 3, a player's or the player's own) of a summoning
 ///     whose pet takes no fight: the wizard's familiars (Minor Familiar to
 ///     Arch Familiar, Gargoyle Familiar: passive alone) and the workbook's
@@ -2941,7 +3697,7 @@ fn is_familiar(c: &net::entity::Creature) -> bool {
     let name = c.name.trim();
     let is = |w: &str| name.eq_ignore_ascii_case(w);
     if c.npc_flags & 0x80 != 0 && c.p256 != 3 {
-        return is("Healbot");
+        return is("Healbot") || is("Thexian Bonewing") || is("Mini Metal Moogie") || is("Champion's Wisp");
     }
     c.p256 == 3
         && (name.rsplit(' ').next().is_some_and(|w| w.eq_ignore_ascii_case("Familiar"))
@@ -2996,12 +3752,39 @@ fn centre_choice(seen: &[Seen], me: Option<u32>, pet: u32, game: glam::Mat4, vie
     best
 }
 
+/// Hold to Scroll's milliseconds before the first step of a direction held, and
+/// between those after.
+const BAR_HOLD_FIRST: i64 = 500;
+const BAR_HOLD_NEXT: i64 = 166;
+
 /// `DrawReticle`'s alpha: on a new target (`flash`) full, else what it was;
 /// the next frame's 0.05 less, down to 0.5. (drawn, next)
 fn reticle_step(alpha: F<Ee>, flash: bool) -> (F<Ee>, F<Ee>) {
     let a = if flash { F::ONE } else { alpha };
     let next = a - F::new(0.05);
     (a, if next < F::new(0.5) { F::new(0.5) } else { next })
+}
+
+/// `DrawFade`: black over the whole screen at the fade's alpha `a` (the
+/// game's spans the wide edges; here past the 4:3 frame's sides), nothing
+/// at 0.
+fn draw_fade(ui: &mut render::ui::Ui, tex: usize, a: f32) {
+    if a <= 0.0 {
+        return;
+    }
+    let (x0, y0, x1, y1) = (-2000.0, -1.0, 2640.0, 449.0);
+    ui.push_whole(render::ui::Quad { tex, blend: 3, pos: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], uv: [[0.5, 0.5]; 4], color: [0.0, 0.0, 0.0, a], clip: None });
+}
+
+/// Freecam's lines in the chat (`freecam`): its notice's title colour.
+const FREECAM_WORDS: [f32; 4] = [1.0, 0.86, 0.35, 1.0];
+
+/// The key that turns Freecam, as the player has it on the Controls
+/// page (`binds`, F2 by default), in the words the page shows it in; none
+/// with no key on the row.
+fn freecam_key() -> Option<String> {
+    let row = crate::binds::row_named("freecam")?;
+    crate::settings::binds().profile_key(row, crate::binds::pc_shortcuts()).map(crate::binds::display)
 }
 
 /// `UpdateGame`'s `SetActorVisibility` for the player's own actor, from
@@ -3023,7 +3806,7 @@ fn own_actor_shown(was: bool, mode: i32, dead: bool, head_to_camera: F<Ee>, npc_
 #[cfg(test)]
 mod name_plates {
     use super::*;
-    use glam::{Mat4, Vec3};
+    use glam::{DMat4, Mat4, Vec3};
 
     /// One-glyph-wide names, the font's 7 pixels a character, 12 tall.
     fn width(s: &str) -> u32 {
@@ -3033,11 +3816,11 @@ mod name_plates {
     /// A plate at `at` (the view is the identity, so its x and y are where
     /// it is on the screen, -1 to 1).
     fn plate(at: [f32; 3], name: &str) -> Plate {
-        Plate { at, color: [1.0; 4], name: name.into(), tag: None, mark: None, debuffs: Vec::new() }
+        Plate { at, color: [1.0; 4], name: name.into(), tag: None, mark: None, debuffs: Vec::new(), over: None }
     }
 
     fn names(view: &PlateView, plates: &[Plate]) -> Vec<String> {
-        labels_by(plates, view, Mat4::IDENTITY, width, 12).into_iter().map(|l| l.text).collect()
+        labels_by(plates, view, DMat4::IDENTITY, width, 12).into_iter().map(|l| l.text).collect()
     }
 
     /// Debuff Icons (petition 2997): only a kept plate that carries some has a
@@ -3059,7 +3842,7 @@ mod name_plates {
         merc.tag = Some("<Lonewulf's Mercenary>".into());
         merc.debuffs = vec![(2, net::buffs::NO_END)];
         let plates = [gnoll, bare, far, merc];
-        let marks = debuff_marks_by(&plates, &view, Mat4::IDENTITY, width, 12);
+        let marks = debuff_marks_by(&plates, &view, DMat4::IDENTITY, width, 12);
         assert_eq!(marks.len(), 2, "the gnoll and the merc, not the bat (none) nor the far orc (no name): {marks:?}");
         let line = 2.0 * 12.0 / 448.0;
         let g = marks.iter().find(|m| m.icons.len() == 8).unwrap();
@@ -3079,7 +3862,37 @@ mod name_plates {
         assert!((rects[6][0] - (320.0 - (2.0 * side + gap) / 2.0)).abs() < 1e-3, "itself centred: {:?}", rects[6]);
         let [mut gnoll, bare, _, _] = plates;
         gnoll.debuffs.clear();
-        assert_eq!(debuff_marks_by(&[gnoll, bare], &view, Mat4::IDENTITY, width, 12), [], "the control: no debuffs, no marks");
+        assert_eq!(debuff_marks_by(&[gnoll, bare], &view, DMat4::IDENTITY, width, 12), [], "the control: no debuffs, no marks");
+    }
+
+    /// An icon over the head (a boss's rat) sits a little over the name's top,
+    /// or over its quest mark's; an item's twice as wide as high, centred. The
+    /// control: a plate with none has none.
+    #[test]
+    fn head_icons_sit_over_the_name_and_its_mark() {
+        let eye = Vec3::new(0.0, 0.0, -1.0);
+        let view = PlateView::game(eye);
+        let mut boss = plate([0.0, 0.0, 0.5], "Lord Nagafen");
+        boss.over = Some((net::session::NPC_OVERHEAD_ITEM, 0xA85A_E101));
+        let mut giver = plate([0.5, 0.0, 0.5], "a quest giver");
+        giver.over = Some((net::session::NPC_OVERHEAD_UI, 7));
+        giver.mark = Some(net::headmarks::TAKE);
+        let bare = plate([-0.5, 0.0, 0.5], "a bat");
+        let plates = [boss, giver, bare];
+        let marks = head_icons_by(&plates, &view, DMat4::IDENTITY, width, 12);
+        assert_eq!(marks.len(), 2, "the boss and the giver, not the bat: {marks:?}");
+        let line = 2.0 * 12.0 / 448.0;
+        let b = marks.iter().find(|m| m.icon == 0xA85A_E101).unwrap();
+        assert!((b.at[1] - 0.65 * line).abs() < 1e-6 && b.at[0] == 0.0, "over the name's top: {:?}", b.at);
+        let g = marks.iter().find(|m| m.icon == 7).unwrap();
+        assert!(g.at[1] > b.at[1] + line, "over the quest mark: {:?} vs {:?}", g.at, b.at);
+        let r = head_icon_rect(b, (640, 448));
+        let foot = render::ui::frame_from_ndc((640, 448), b.at);
+        assert_eq!((r[2], r[3]), (2.0 * HEAD_ICON, HEAD_ICON), "an item's icon is twice as wide");
+        assert!((r[0] + r[2] / 2.0 - 320.0).abs() < 1e-3 && (r[1] + r[3] - foot[1]).abs() < 1e-3, "centred on its foot: {r:?}");
+        assert_eq!(head_icon_rect(g, (640, 448))[2], HEAD_ICON, "a spell's is square");
+        let [_, _, bare] = plates;
+        assert_eq!(head_icons_by(&[bare], &view, DMat4::IDENTITY, width, 12), [], "the control: none");
     }
 
     /// A merc's tag (`mercplay`) sits where its name would, the name a line
@@ -3095,7 +3908,7 @@ mod name_plates {
         let mut merc = plate([0.0, 0.0, 0.5], "Ralthas");
         merc.tag = Some("<Lonewulf's Mercenary>".into());
         let above = plate([0.0, step, 0.5], "Kel");
-        let ls = labels_by(&[merc, above], &PlateView::game(eye), Mat4::IDENTITY, width, 12);
+        let ls = labels_by(&[merc, above], &PlateView::game(eye), DMat4::IDENTITY, width, 12);
         let texts: Vec<_> = ls.iter().map(|l| l.text.as_str()).collect();
         assert_eq!(texts, ["Ralthas", "<Lonewulf's Mercenary>"], "the plate where the name now is is dropped");
         assert!(ls[1].at[1].abs() < 1e-6 && ls[1].at[0] == ls[0].at[0], "the tag at the name's own place: {:?}", ls[1].at);
@@ -3123,7 +3936,7 @@ mod name_plates {
         let eye = Vec3::new(0.0, 0.0, -1.0);
         let mut nothard = plate([0.0, 0.0, 0.5], "Commander Nothard");
         nothard.mark = Some(net::headmarks::TAKE);
-        let ls = labels_by(&[nothard], &PlateView::game(eye), Mat4::IDENTITY, width, 12);
+        let ls = labels_by(&[nothard], &PlateView::game(eye), DMat4::IDENTITY, width, 12);
         let texts: Vec<_> = ls.iter().map(|l| l.text.as_str()).collect();
         assert_eq!(texts, ["Commander Nothard", "!"]);
         assert_eq!(ls[1].color, MARK_COLOR);
@@ -3132,7 +3945,7 @@ mod name_plates {
         let mut galosh = plate([0.0, 0.0, 0.5], "Merchant Galosh");
         galosh.mark = Some(net::headmarks::STEP);
         galosh.tag = Some("<a tag>".into());
-        let ls = labels_by(&[galosh], &PlateView::game(eye), Mat4::IDENTITY, width, 12);
+        let ls = labels_by(&[galosh], &PlateView::game(eye), DMat4::IDENTITY, width, 12);
         assert_eq!(ls.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["Merchant Galosh", "<a tag>", "?"]);
         assert!(ls[2].at[1] > ls[0].at[1], "over the name a line up: {:?}", ls[2].at);
         // a plate just above a marked one, where the mark is, is dropped
@@ -3146,7 +3959,7 @@ mod name_plates {
         let size_at = |z: f32| {
             let mut p = plate([0.0, 0.0, z], "Ab");
             p.mark = Some(net::headmarks::TAKE);
-            labels_by(&[p], &PlateView::game(Vec3::ZERO), proj, width, 12).into_iter().find(|l| l.text == "!").unwrap().size
+            labels_by(&[p], &PlateView::game(Vec3::ZERO), proj.as_dmat4(), width, 12).into_iter().find(|l| l.text == "!").unwrap().size
         };
         assert!(size_at(4.0) > size_at(18.0), "near {} far {}", size_at(4.0), size_at(18.0));
         assert_eq!(mark_size(1.0), MARK_SIZE * MARK_SCALE.1);
@@ -3170,7 +3983,7 @@ mod name_plates {
             let aside = plate([6.0, 0.0, 10.0], "Keeper Saxos");
             [servant, giver, aside]
         };
-        let shown = |view: &PlateView, plates: &[Plate]| labels_by(plates, view, proj, width, 12).into_iter().map(|l| l.text).collect::<Vec<_>>();
+        let shown = |view: &PlateView, plates: &[Plate]| labels_by(plates, view, proj.as_dmat4(), width, 12).into_iter().map(|l| l.text).collect::<Vec<_>>();
         assert_eq!(shown(&view, &scene(true)), ["Grand Defiler J`Narus", "!", "Keeper Saxos"], "the giver and his mark kept");
         let show = PlateView { overlap: true, ..view };
         assert_eq!(shown(&show, &scene(true)), ["Keeper Saxos", "Grand Defiler J`Narus", "!", "Spectral Servant"], "Show: all, farthest first");
@@ -3260,15 +4073,13 @@ mod name_plates {
     }
 
     /// A plate's depth at Freeport's coordinates (x 25,300, where a float
-    /// steps 2 mm) is the depth the models are drawn at there: their
-    /// view-projection is made relative to the eye in doubles
-    /// (`Renderer::draw_in`) and their places taken from the eye, so the
-    /// reference is that, in doubles. Forty names 8 to 30 away in front of a
-    /// camera in the square, through the game's projection (near 0.3), each
-    /// projected alone: within a float step or two of a depth near 1. The
-    /// control, the projection in floats (as before), is off by thousands of
-    /// times that, up to 0.28 of depth along the view, a different amount as
-    /// the camera moves: the flicker where a head reached a name's depth (F3
+    /// steps 2 mm) is the depth the models are drawn at there: both go
+    /// through `View::from_eye`, the plate in doubles (`world_to_clip`). Forty
+    /// names 8 to 30 away in front of a camera in the square, through the
+    /// game's projection (near 0.3), each projected alone: within a float step
+    /// or two of a depth near 1. The control, the projection in floats (as
+    /// before), is off by thousands of times that, a different amount as the
+    /// camera moves: the flicker where a head reached a name's depth (F3
     /// 20261025-025540).
     #[test]
     fn a_plates_depth_is_the_models_far_from_the_origin() {
@@ -3276,16 +4087,19 @@ mod name_plates {
         // the walker's (`Walker::view`): the game's projection to a fog's far
         // plane, looking along the camera's direction
         let proj = crate::walker::projection_to(16.0 / 9.0, 300.0);
-        let view_proj = proj * glam::camera::rh::view::look_to_mat4(eye, Vec3::new(20.0, -1.5, 3.0).normalize(), Vec3::Y);
-        let rel = view_proj.as_dmat4() * glam::DMat4::from_translation(eye.as_dvec3());
+        let look = glam::camera::rh::view::look_to_mat4(eye, Vec3::new(20.0, -1.5, 3.0).normalize(), Vec3::Y);
+        let view_proj = proj * look;
+        // the frame's view, as `viewer::lit` makes it
+        let frame = render::View { camera: Some((proj, look)), eye: look.inverse().w_axis.truncate(), ..render::View::daylight(view_proj) };
+        let models = frame.from_eye().as_dmat4();
         let view = PlateView { distance: 200.0, most: 64, overlap: true, ..PlateView::game(eye) };
         let (mut ours, mut floats, mut world) = (0f64, 0f64, 0f64);
         for k in 0..40 {
             let (d, a) = (8.0 + (k % 8) as f32 * 3.1, -0.5 + (k / 8) as f32 * 0.25);
             let at = eye + Vec3::new(d * a.cos(), -1.0 + (k % 3) as f32 * 0.7, d * a.sin());
-            let c = rel * (at.as_dvec3() - eye.as_dvec3()).extend(1.0);
+            let c = models * (at - frame.eye).as_dvec3().extend(1.0);
             let want = c.z / c.w;
-            let got = labels_by(&[plate(at.to_array(), "Ab")], &view, view_proj, width, 12);
+            let got = labels_by(&[plate(at.to_array(), "Ab")], &view, frame.world_to_clip(), width, 12);
             assert_eq!(got.len(), 1, "{at:?} in view");
             let f = view_proj * at.extend(1.0);
             ours = ours.max((got[0].at[2] as f64 - want).abs());
@@ -3312,9 +4126,64 @@ mod name_plates {
         // w = z: a perspective's depth, x and y over it
         let proj = Mat4::from_cols(glam::Vec4::X, glam::Vec4::Y, glam::Vec4::new(0.0, 0.0, 1.0, 1.0), glam::Vec4::ZERO);
         let p = [plate([0.0, 0.0, 12.0], "Cd"), plate([0.0, 0.0, 10.0], "Ab"), plate([0.0, 0.0, 14.0], "Ef")];
-        let shown = |view: &PlateView| -> Vec<String> { labels_by(&p, view, proj, width, 12).into_iter().map(|l| l.text).collect() };
+        let shown = |view: &PlateView| -> Vec<String> { labels_by(&p, view, proj.as_dmat4(), width, 12).into_iter().map(|l| l.text).collect() };
         assert_eq!(shown(&PlateView { overlap: true, ..PlateView::game(eye) }), ["Ef", "Cd", "Ab"]);
         assert_eq!(shown(&PlateView::game(eye)), ["Ab"], "the control: the game's keeps the nearest alone");
+    }
+}
+
+#[cfg(test)]
+mod freecam {
+    use super::*;
+
+    /// The key and `/freecam` turn Freecam over (`freecam`), each
+    /// change said in the chat once, the way out with it; on, autorun and
+    /// the follow are ended and do not begin again; dead, it does not come
+    /// on. The control: off, autorun begins.
+    #[test]
+    fn the_key_and_the_command() {
+        crate::settings::testing::reset(false);
+        struct Nowhere;
+        impl net::session::Datagrams for Nowhere {
+            fn send_to(&mut self, _: &[u8], _: [u8; 4], _: u16) {}
+            fn recv_from(&mut self) -> Option<(Vec<u8>, [u8; 4], u16)> {
+                None
+            }
+        }
+        let mut s = net::session::Session::connect_with(Box::new(Nowhere), ([127, 0, 0, 1], 5000), ([127, 0, 0, 1], 10070), "test", [0; 32]).unwrap();
+        s.self_id = Some(0x100);
+        let mut p = Play::new(s, net::session::Player::default(), Box::default());
+        let said = |p: &Play| p.chat.back().map(|(t, _)| t.clone()).unwrap_or_default();
+        let lines = |p: &Play| p.chat.len();
+        assert!(!crate::freecam::on(), "off at a world entry");
+        p.autorun = true;
+        p.toggle_freecam();
+        assert!(crate::freecam::on());
+        assert!(!p.autorun, "the body stands");
+        assert!(said(&p).starts_with("Freecam: on.") && said(&p).ends_with("Press F2 or type /freecam to bring the camera back."), "{}", said(&p));
+        let n = lines(&p);
+        p.chat_line("/freecam on");
+        assert_eq!(lines(&p), n, "already on: nothing said again");
+        p.toggle_autorun();
+        assert!(!p.autorun, "no autorun begun");
+        p.toggle_follow();
+        assert!(!p.following, "no follow begun");
+        p.chat_line("/freecam");
+        assert!(!crate::freecam::on());
+        assert_eq!(said(&p), crate::freecam::OFF_LINE);
+        p.toggle_autorun();
+        assert!(p.autorun, "the control: off, autorun begins");
+        p.chat_line("/freecam on");
+        assert!(crate::freecam::on() && !p.autorun, "on, autorun ends");
+        p.chat_line("/freecam off");
+        assert!(!crate::freecam::on());
+        p.chat_line("/freecam what");
+        assert_eq!(said(&p), crate::freecam::HELP);
+        p.death = Some(crate::death::DeathCam::new([0.0, 2.0, -5.0], [0.0, 0.0, 1.0], [0.0; 3]));
+        p.toggle_freecam();
+        assert!(!crate::freecam::on(), "not while dead");
+        assert_eq!(said(&p), crate::freecam::DEAD_LINE);
+        crate::settings::testing::reset(false);
     }
 }
 
@@ -3983,15 +4852,20 @@ impl Play {
         // the server's patch (`s2`): as the patcher left its folder, or
         // `EQOA_S2_DIR`'s
         crate::s2::begin_session();
-        // a world entry shows what Hide UI hid (`hideui`)
+        // a world entry shows what Hide UI hid (`hideui`), and brings
+        // Freecam's camera back (`freecam`)
         crate::hideui::show();
+        crate::freecam::set(false);
         // no server's feature word yet (`live`): the disc's until a 0x07F5
         crate::live::set_features(Default::default());
         // no race words from this server yet (`racelabel`): the game's
         crate::racelabel::clear();
         // Msg000D reads `m_speed` out of the dump
         let speed = dump.speed;
-        let mut p = Play { session, player, dump, entities: Entities::default(), view_sent: None, last_send: -1, stood_sent: false, last_pos: [0.0; 3], send_interval: 100, puppets: (0..MAX_SLOTS).map(|_| None).collect(), cues: vec![crate::sound::Cue::Named("respawn", 0.4)], weather: Vec::new(), regional: Default::default(), cinder_pool: None, regional_clock: web_time::Instant::now(), retail_weather: 0, weather_fog: None, abilities: Default::default(), ability_token: 0, presses: Default::default(), hud_menus: Default::default(), pc_gems: Default::default(), autocast: Default::default(), slot_asked: None, gear: Default::default(), walks: (0..MAX_SLOTS).map(|_| None).collect(), aloft_vy: vec![None; MAX_SLOTS], airs: vec![Default::default(); MAX_SLOTS], carried: vec![false; MAX_SLOTS], carry_buf: vec![Default::default(); MAX_SLOTS], actors: vec![None; MAX_SLOTS], actor_passes: vec![false; MAX_SLOTS], shortcuts: (false, false), self_actor: None, actors_in: 0, refresh_collision: false, self_model: None, self_puppet: None, self_shown: true, cam_inside: false, cam_carry: None, chat: Default::default(), typing: None, target: u32::MAX, auto_attack: false, attack: Default::default(), swung: 0, stats: Default::default(), observers: Vec::new(), effects: Default::default(), damage: Default::default(), rings: Default::default(), self_at: None, words: None, ui_textures: None, ui_data: None, ui_assets: None, ui_art: None, modules_taken: [false; 2], hud: None, target_info: None, target_title: String::new(), target_guild: String::new(), info_up: false, mob_info: None, talk_held: false, mob_shown_at: None, pet_id: u32::MAX, pet_name: String::new(), info_window: Default::default(), chat_pending: Vec::new(), links: Default::default(), mobwnd: Default::default(), buffs: Default::default(), link_draft: None, event_no: 0, next_links: None, shift: false, wnd_chat: None, hud_last: 0, channel: 0, reply_name: String::new(), mode: 0, dialogs: Default::default(), priv_chat: Default::default(), response: Default::default(), pending_box: None, world_change: None, arrival: Vec::new(), group: Default::default(), mbox: Default::default(), trails: Default::default(), trail_strips: Vec::new(), race_cams: None, light: Default::default(), cam_preset: Default::default(), cam_saved: Default::default(), cam_entered: false, race_framed: false, race_frame_due: Vec::new(), death: None, fade: Default::default(), dead_casters: Vec::new(), death_ms: 0, death_eye: None, start: None, quit: false, booted: false, disconnected: None, hc_fall: None, start_open: None, start_keys: Vec::new(), emote: None, edit: Default::default(), edit_keys: Vec::new(), who: Default::default(), who_wnd: Default::default(), who_open: false, search_mode: false, search: Default::default(), who_keys: Vec::new(), who_tell: None, edit_typed: 0, spells: None, projectiles: Default::default(), casts: Vec::new(), petart: Default::default(), pet_tops: Default::default(), spell_ids: vec![None; MAX_SLOTS], spell_rand: Rand(1), book: Default::default(), book_open: false, book_keys: Vec::new(), items: Default::default(), waiting: false, quests: Default::default(), quest_log: Default::default(), quest_open: false, quest_from_hud: false, quest_keys: Vec::new(), guide: Default::default(), server_quests: false, guide_from: None, guide_forced: std::env::var_os("EQOA_QUEST_GUIDE").is_some(), trainer: Default::default(), trainer_open: false, trainer_refresh: false, trainer_keys: Vec::new(), cm: Default::default(), cm_wnd: Default::default(), cm_wait_since: None, cm_open: false, cm_msgs: Vec::new(), cm_keys: Vec::new(), factions: Default::default(), faction_wnd: Default::default(), faction_open: false, faction_keys: Vec::new(), faction_follow: Default::default(), faction_heard: None, npcw: Default::default(), options: crate::options::GameOptions { compact: std::env::var_os("EQOA_SOFT_KEYBOARD").is_none() as u8, ..Default::default() }, options_wnd: Default::default(), sound_ops: Vec::new(), apply_camera: false, filters_sent: None, shouts_told: false, shouts_dropped: false, chat_unsent: 0, reopened: 0, buddies: Default::default(), buddy_wnd: crate::social::BuddyList::new(0), ignore: Default::default(), ignore_wnd: crate::social::IgnoreList::new(0), panel_open: false, pc_windows: Default::default(), panel_keys: Vec::new(), controls_open: false, guild: Default::default(), guild_cmds: Default::default(), guild_wnd: Default::default(), guild_open: None, guild_keys: Vec::new(), craft: Default::default(), recipe_wnd: Default::default(), exp_wnd: Default::default(), craft_keys: Vec::new(), craft_outs: Vec::new(), mail: Default::default(), support: Default::default(), bank: Default::default(), autorun: false, following: false, follow_id: u32::MAX, cast_window: (0, 0), rooted: false, ride: None, locks: (true, true), aim_hold: false, aim_at: 0, manual_on: false, reticle_alpha: F::new(0.5), pad_mode: 0, last_group: false, keyboard: true, touched: false, rumbles: Vec::new(), glyphs: Default::default(), bars: Vec::new(), bar_follow: None, wheel: 0.0, key_queue: Default::default(), held: None, quick: Default::default(), quick_held: None, alarm: Default::default(), quick_typed: (0, 0), map: Default::default(), loading: Default::default(), speed, walk_speed: 3.0, drawn: 0, far_last: 0, fish: Default::default(), admin: Default::default(), live: Default::default(), duel: Default::default(), record: Default::default(), bestiary: Default::default(), raid: Default::default(), meter: Default::default(), merc: Default::default(), dyepick: Default::default(), stat_panel: None, focus: None, pointer: None, pointer_view: None, coach_talk: None, self_name_at: None };
+        // from here the settings are this character's (`settings`)
+        crate::settings::set_character(player.server_id, &dump.player.name);
+        let item_quickbar = crate::itemquickbar::ItemQuickbar::load(player.server_id, &dump.player.name);
+        let mut p = Play { session, player, dump, entities: Entities::default(), view_sent: None, last_send: -1, stood_sent: false, last_pos: [0.0; 3], send_interval: 100, puppets: (0..MAX_SLOTS).map(|_| None).collect(), cues: vec![crate::sound::Cue::Named("respawn", 0.4)], weather: Vec::new(), regional: Default::default(), cinder_pool: None, rime: Default::default(), cutscene: Default::default(), scene_mark: None, regional_clock: web_time::Instant::now(), retail_weather: 0, weather_fog: None, abilities: Default::default(), ability_token: 0, presses: Default::default(), hud_menus: Default::default(), bar_hold: None, pc_gems: Default::default(), autocast: Default::default(), macro_gems: Default::default(), item_quickbar, slot_asked: None, gear: Default::default(), walks: (0..MAX_SLOTS).map(|_| None).collect(), aloft_vy: vec![None; MAX_SLOTS], airs: vec![Default::default(); MAX_SLOTS], carried: vec![false; MAX_SLOTS], carry_buf: vec![Default::default(); MAX_SLOTS], server_at: vec![None; MAX_SLOTS], actors: vec![None; MAX_SLOTS], actor_passes: vec![false; MAX_SLOTS], shortcuts: (false, false), self_actor: None, actors_in: 0, refresh_collision: false, self_model: None, self_puppet: None, self_shown: true, cam_inside: false, cam_carry: None, chat: Default::default(), typing: None, target: u32::MAX, auto_attack: false, attack: Default::default(), swung: 0, stats: Default::default(), observers: Vec::new(), effects: Default::default(), damage: Default::default(), rings: Default::default(), self_at: None, words: None, ui_textures: None, ui_data: None, ui_assets: None, ui_art: None, modules_taken: [false; 2], hud: None, target_info: None, target_title: String::new(), target_guild: String::new(), info_up: false, mob_info: None, talk_held: false, mob_shown_at: None, pet_id: u32::MAX, pet_name: String::new(), info_window: Default::default(), chat_pending: Vec::new(), links: Default::default(), mobwnd: Default::default(), buffs: Default::default(), link_draft: None, event_no: 0, macro_circle: false, next_links: None, shift: false, wnd_chat: None, hud_last: 0, channel: 0, reply_name: String::new(), mode: 0, dialogs: Default::default(), priv_chat: Default::default(), response: Default::default(), pending_box: None, world_change: None, arrival: Vec::new(), group: Default::default(), mbox: Default::default(), trails: Default::default(), trail_strips: Vec::new(), race_cams: None, light: Default::default(), cam_preset: Default::default(), cam_saved: Default::default(), cam_entered: false, race_framed: false, race_frame_due: Vec::new(), death: None, fade: Default::default(), dead_casters: Vec::new(), death_ms: 0, death_eye: None, start: None, quit: false, booted: false, disconnected: None, hc_fall: None, start_open: None, start_keys: Vec::new(), emote: None, edit: Default::default(), edit_keys: Vec::new(), who: Default::default(), who_wnd: Default::default(), who_open: false, search_mode: false, search: Default::default(), who_keys: Vec::new(), who_tell: None, edit_typed: 0, spells: None, projectiles: Default::default(), casts: Vec::new(), petart: Default::default(), pet_tops: Default::default(), spell_ids: vec![None; MAX_SLOTS], spell_rand: Rand(1), book: Default::default(), book_open: false, book_keys: Vec::new(), items: Default::default(), waiting: false, quests: Default::default(), quest_log: Default::default(), quest_open: false, quest_from_hud: false, quest_keys: Vec::new(), guide: Default::default(), server_quests: false, guide_from: None, guide_forced: std::env::var_os("EQOA_QUEST_GUIDE").is_some(), trainer: Default::default(), trainer_open: false, trainer_refresh: false, trainer_keys: Vec::new(), cm: Default::default(), cm_wnd: Default::default(), cm_wait_since: None, cm_open: false, cm_msgs: Vec::new(), cm_keys: Vec::new(), factions: Default::default(), faction_wnd: Default::default(), faction_open: false, faction_keys: Vec::new(), faction_follow: Default::default(), faction_heard: None, npcw: Default::default(), options: crate::options::GameOptions { compact: std::env::var_os("EQOA_SOFT_KEYBOARD").is_none() as u8, ..Default::default() }, options_wnd: Default::default(), sound_ops: Vec::new(), apply_camera: false, filters_sent: None, shouts_told: false, shouts_dropped: false, chat_unsent: 0, reopened: 0, buddies: Default::default(), buddy_wnd: crate::social::BuddyList::new(0), ignore: Default::default(), ignore_wnd: crate::social::IgnoreList::new(0), panel_open: false, pc_windows: Default::default(), hud_cursor: Default::default(), panel_keys: Vec::new(), controls_open: false, guild: Default::default(), guild_cmds: Default::default(), guild_wnd: Default::default(), guild_open: None, guild_keys: Vec::new(), craft: Default::default(), recipe_wnd: Default::default(), exp_wnd: Default::default(), craft_keys: Vec::new(), craft_outs: Vec::new(), mail: Default::default(), support: Default::default(), bank: Default::default(), autorun: false, following: false, follow_id: u32::MAX, cast_window: (0, 0), rooted: false, ride: None, locks: (true, true), aim_hold: false, aim_at: 0, manual_on: false, reticle_alpha: F::new(0.5), pad_mode: 0, last_group: false, keyboard: true, touched: false, hud_size: (640, 480), rumbles: Vec::new(), glyphs: Default::default(), bars: Vec::new(), bar_follow: None, wheel: 0.0, key_queue: Default::default(), held: None, quick: Default::default(), quick_held: None, alarm: Default::default(), quick_typed: (0, 0), map: Default::default(), loading: Default::default(), speed, walk_speed: 3.0, drawn: 0, far_last: 0, fish: Default::default(), admin: Default::default(), live: Default::default(), duel: Default::default(), record: Default::default(), bestiary: Default::default(), raid: Default::default(), meter: Default::default(), merc: Default::default(), dyepick: Default::default(), stat_panel: None, focus: None, freecam_seen: false, freecam_key: None, pointer: None, pointer_view: None, coach_talk: None, self_name_at: None, fp_body_eye: None, fp_body_said: None, acct: Default::default() };
         #[cfg(desktop)]
         p.observers.push(modplay::observer());
         #[cfg(desktop)]
@@ -4086,6 +4960,7 @@ impl Play {
             crate::racebody::grant(cs, model, true, self.session.creation.as_ref());
             let anims = &mut walker.anims;
             lib.with_view(lib.view_for(model as i32), || {
+                crate::slotless::keep_shell_moving(lib, model, cs, true);
                 crate::raceemote::grant(lib, cs, anims, model, true, self.session.creation.as_ref());
                 // a body with no monk's moves of its own kicks as the human
                 crate::raceemote::grant_moves(lib, cs, anims, model, true, self.session.creation.as_ref());
@@ -4101,10 +4976,16 @@ impl Play {
     /// (`settings::qol`, go-eqoa-server's `world.vanilla_ui`), each frame:
     /// none until it says, and none from a server that never does.
     fn server_ui(&self) {
-        crate::settings::qol::set_off(self.session.qol_off);
+        use crate::settings::{automation, qol};
+        // the auto-cast bit is sent beside the limits for a client that cannot
+        // read them: this one keeps what else it turns off (Mouseover Casting,
+        // Attack With Abilities, Coach Talk, Strafe Speed)
+        let limits = self.session.automation.as_ref();
+        qol::set_off(if limits.is_some_and(|a| a.splits) { self.session.qol_off & !qol::AUTO_CAST } else { self.session.qol_off });
+        automation::set_off(limits.map_or(0, |a| a.off));
     }
 
-    pub fn frame(&mut self, walker: &mut Walker, lib: &Library, mut g: Gpu, game_ms: i64, game_frame: bool, mut sound: Option<&mut crate::sound::Sound>) -> Option<u32> {
+    pub fn frame(&mut self, walker: &mut Walker, lib: &Library, mut g: Gpu, game_ms: i64, game_frame: bool, mut sound: Option<&mut crate::sound::Sound>) -> (Option<u32>, FrameTimings) {
         self.take_modules(sound.as_deref_mut());
         modplay::begin_iteration(self, game_frame);
         modplay::apply_camera(self, walker);
@@ -4116,9 +4997,16 @@ impl Play {
         // the loading screen's gears, turning by the clock (`SetTime(now)`)
         self.loading.frame(lib, g.renderer, g.device, g.queue, now as i64);
         self.grant_walker(walker, lib);
+        // Freecam (`freecam`): none while dead; a change said
+        if crate::freecam::on() && self.is_dead() {
+            walker.end_freecam();
+        }
+        self.freecam_said();
         let mut new_model = None;
         self.actors_scene(walker);
+        let packets_at = web_time::Instant::now();
         let events = self.session.pump();
+        let packets = packets_at.elapsed().as_secs_f64();
         // the player's Hardcore character fell (`net::hardcore`): its words in
         // the chat and over the death's screen
         if let Some(f) = self.session.hardcore_fall.take() {
@@ -4166,6 +5054,9 @@ impl Play {
         if !self.session.crash_filed.is_empty() {
             crate::crashfile::take_answers(&mut self.session);
         }
+        // the account's settings kept on the server: the offer, the list asked
+        // for once after it, the sets and the results (`acctplay`)
+        self.account_settings_frame();
         // a debug build's `EQOA_CRASH_TEST=<ms>`: a panic then, for a test of
         // the reports (never in a release build)
         if crate::crashfile::test_panic_due(game_ms) {
@@ -4192,6 +5083,7 @@ impl Play {
                 // (`add_chat`; `itemlink`)
                 Event::ChatLinks(links) => self.next_links = Some((self.event_no, links)),
                 Event::ItemLinkRecord { id, item } => self.links.record(id, item.map(|b| *b)),
+                Event::InspectGear { id, gear } => self.inspect_gear(id, gear),
                 // a creature's details asked for by a right click (`mobwnd`)
                 Event::MobDetails(a) => {
                     self.mobwnd.record(*a);
@@ -4246,10 +5138,7 @@ impl Play {
                 // 0x00F8: `m_speed`, then SetSpeed (a speed buff, a snare)
                 Event::Speed(v) => self.set_speed(v),
                 Event::LevelExp { level, exp } => self.level_exp(level, exp),
-                Event::GroupRoster { ids, names } => {
-                    let me = self.self_id32();
-                    self.group.roster(&ids, &names, me);
-                }
+                Event::GroupRoster { ids, names } => self.group_roster(&ids, &names),
                 Event::RaidRoster { total, first, rows } => self.group.raid_page(total, first, rows),
                 // the DPS meter's fight as it stands (`dpsmeter`);
                 // `EQOA_DPS_TRACE`: each as read, on stderr
@@ -4266,7 +5155,11 @@ impl Play {
                 // a server's word on a monster with nothing to say
                 // (`world.mob_info`): its name and level, for the info window
                 Event::MobInfo { id, level, name, extra } => self.mob_info_shown(id, level, name, extra, now),
-                Event::RaidRoll(r) => self.raid_roll(r),
+                Event::RaidRoll(r) => {
+                    // Network delay must never hide the first live roll behind a film.
+                    if r.seconds > 0 { self.cutscene.finale.stop(); }
+                    self.raid_roll(r);
+                }
                 Event::ReadyCheck(c) => self.ready_check(c),
                 Event::MasterLoot(m) => self.master_loot(m),
                 Event::GroupInvite { id, name, .. } => {
@@ -4349,12 +5242,36 @@ impl Play {
                     eprintln!("play: weapon set {slot} {name:?}: items {} and {} (0x0021)", main as i32, off as i32);
                     self.gear.set(slot, name, main, off);
                 }
-                Event::ItemHp { id, hp } => {
+                Event::ItemHp { id, hp, silent } => {
                     // Msg0060: the hit points and sound 1
                     if let Some(k) = crate::inventory::find(&self.dump.inventory, id) {
                         crate::inventory::set_hp(&mut self.dump.inventory, k, hp as i64);
                     }
-                    self.cues.push(crate::sound::Cue::Ui(1));
+                    if !silent {
+                        self.cues.push(crate::sound::Cue::Ui(1));
+                    }
+                }
+                Event::Opcode { op: crate::cutscene::OP, data } => {
+                    let active = self.cutscene.active();
+                    if data == crate::finale::OFFER {
+                        self.cutscene.finale.offer();
+                    } else if data.first() == Some(&crate::finale::START) {
+                        if !active && !self.loading() {
+                            self.cutscene.finale.start(&data, self.player.world, game_ms, self.options.music_volume.0);
+                        }
+                    } else if let Some(b) = self.cutscene.message(&data,game_ms) { self.session.send(&b); }
+                    if data == [0, 1] {
+                        self.session.send(crate::cutscene::ANNOUNCEMENT_CAP);
+                        self.session.send(crate::cutscene::SACRIFICE_CAP);
+                    }
+                    if !active && self.cutscene.active() {
+                        self.autorun = false;
+                        self.following = false;
+                        walker.end_freecam();
+                    }
+                }
+                Event::Opcode { op: crate::cinderpool::OPCODE, data } if data.first() == Some(&crate::cinderpool::RIME_MARKER) => {
+                    self.rime.receive(&data, web_time::Instant::now());
                 }
                 Event::Opcode { op: crate::cinderpool::OPCODE, data } => {
                     crate::cinderpool::Pool::receive(&mut self.cinder_pool, &data, web_time::Instant::now());
@@ -4367,7 +5284,7 @@ impl Play {
                 // the bestiary's pages (`bestiaryplay`)
                 Event::Opcode { op: net::session::OP_BESTIARY_DATA, data } => self.bestiary_data(&data),
                 // the merc's windows (`mercplay`, `mercwnd`)
-                Event::Opcode { op: op @ (net::mercwin::OP_MERC_WINDOW_STATE | net::mercwin::OP_MERC_WINDOW_RESULT | net::mercwin::OP_MERC_SPELLS_STATE), data } => {
+                Event::Opcode { op: op @ (net::mercmenu::STATE | net::mercwin::OP_MERC_WINDOW_STATE | net::mercwin::OP_MERC_WINDOW_RESULT | net::mercwin::OP_MERC_SPELLS_STATE), data } => {
                     self.merc_win_opcode(op, &data);
                 }
                 // the dyers' colour picker (`dyeplay`)
@@ -4474,12 +5391,7 @@ impl Play {
                     }
                 }
                 Event::Opcode { op: op @ 0x1003..=0x1006, data } => {
-                    self.ignore.recv(op, &data);
-                    // Msg1003Done (not for a rename): every creature's
-                    // collision refreshed against the list
-                    if op != 0x1006 {
-                        self.refresh_collision = true;
-                    }
+                    self.recv_ignore(op, &data);
                 }
                 Event::Opcode { op: op @ (0x03D5 | 0x03D6), data } => {
                     self.buddies.recv(op, &data);
@@ -4632,15 +5544,22 @@ impl Play {
                 }
                 Event::Action { id, action } => {
                     // Msg 0x0775: the player's own only for action 34.
+                    // A Wisp's action but a swing is its wisp's (`wisp::owns`).
                     if Some(id) == self.self_id32() {
                         if action == 34 {
-                            walker.set_action(34);
+                            match self.self_puppet.as_mut().and_then(|p| p.wisp_rig.as_mut()) {
+                                Some(w) => _ = w.cs.set_action(34, &w.anims, &mut w.rand),
+                                None => _ = walker.set_action(34),
+                            }
                         }
                     } else if let Some(slot) = self.entities.slots.iter().position(|e| e.as_ref().is_some_and(|e| e.id == id))
                         && let Some(p) = self.puppets[slot].as_mut()
                         && let Some(cs) = p.sprite.as_mut()
                     {
-                        cs.set_action(action as i32, &p.anims, &mut p.rand);
+                        match p.wisp_rig.as_mut().filter(|_| crate::wisp::owns(action as i32)) {
+                            Some(w) => _ = w.cs.set_action(action as i32, &w.anims, &mut w.rand),
+                            None => _ = cs.set_action(action as i32, &p.anims, &mut p.rand),
+                        }
                     }
                 }
                 Event::PlayerP2C(v) => self.dump.player.p2c = v as i64,
@@ -4670,7 +5589,12 @@ impl Play {
                     // the sleigh on its tour), for `carried_by`
                     let movers = flying_vehicles(&self.entities.slots);
                     let mut carry = false;
+                    let heard = &mut self.server_at[slot];
                     self.entities.channel(slot, &data, self_id, now, UPDATE_RATE, |e| {
+                        // as the server sent it, before a floor stands it
+                        // (`art_put_back`)
+                        let vel = e.creature.as_ref().map_or([0.0; 3], |c| c.velocity);
+                        *heard = Some(ServerAt { id: e.id, ms: game_ms, pos: e.pos, hpr: e.hpr, vel });
                         // the vehicle itself, or one flying with it: where the
                         // server puts it, never dropped onto a floor (the
                         // owner, 2026-11-17: "santa is clipping through the
@@ -4714,7 +5638,9 @@ impl Play {
                             // height (`jump`), the rest on the ground
                             let aloft = e.creature.as_ref().is_some_and(|c| crate::jump::aloft(jumps, c));
                             *vy = e.creature.as_ref().filter(|_| aloft).map(|c| F::new(c.velocity[1]));
-                            let stood = crate::jump::ground(scene, skel, aloft, &mut pos, &mut hpr);
+                            // never on its own actor (`jump::ground`)
+                            let own = had.filter(|a| a.id == e.id).map_or(-1, |a| a.actor as i32);
+                            let stood = crate::jump::ground(scene, own, skel, aloft, &mut pos, &mut hpr);
                             // its jump as drawn: up from the update in the air,
                             // down at one on a floor's gait or stood on one
                             if let Some(c) = e.creature.as_ref() {
@@ -4769,6 +5695,8 @@ impl Play {
                     }
                 }
                 Event::Disconnected(r) => {
+                    self.cutscene.clear_dungeon_hud();
+                    self.rime.clear();
                     self.cinder_pool = None;
                     let text = net::session::disconnect_word(r)
                         .and_then(|w| self.words.as_ref().map(|t| t.get(w, 0).to_string()))
@@ -4835,6 +5763,10 @@ impl Play {
                     // no jump before a report from the dump's place stands
                     self.stood_sent = false;
                     let (arrival, heading, here) = (player.pos, player.hpr[0], player.world == self.player.world);
+                    if !here {
+                        self.cutscene.clear_dungeon_hud();
+                        self.rime.clear();
+                    }
                     let far = !here || crate::loading::far(walker_at(walker), arrival);
                     // a world still being entered: a dump into it is a move
                     // into it, never a place in the old world's walk
@@ -4905,6 +5837,8 @@ impl Play {
         // Debuff Icons: the same for the player's effects on creatures (off,
         // none drawn under their plates)
         self.session.agree_npc_debuffs(crate::settings::npc_debuffs());
+        // icons over creatures' heads (a boss's rat): always wanted
+        self.session.agree_npc_overhead(true);
         // Power Bars: the server told what its row says (off, what it sent
         // forgotten and the raid list's power not drawn)
         self.session.agree_power_bars(crate::settings::power_bars());
@@ -4921,6 +5855,10 @@ impl Play {
         // Quest Markers: the server told what its row says (off, none drawn)
         self.session.agree_head_marks(crate::settings::head_marks());
         self.agree_number_tags();
+        // Others' Mercs: a change told as /hide mercs or /show mercs
+        self.agree_hide_mercs();
+        // Spell Effects: the server told the number (it may send more past 24)
+        self.agree_spell_effects();
         self.agree_dps_meter();
         self.agree_faction_track();
         self.agree_quests();
@@ -4933,12 +5871,17 @@ impl Play {
         self.agree_item_links();
         // Options > Interface's Profanity Filter, to a server that asks (0x7E60)
         self.session.agree_profanity_filter(crate::settings::profanity_filter().wire());
-        self.drop_dead_target_info();
+        self.refresh_target_state();
         self.drop_lost_focus();
         self.drop_stale_mob_info(now);
         if self.has_self() {
             self.auto_attack_tick(walker, now);
             self.self_visibility(walker);
+            // First Person Body's eye, at the face (`fp_body_eye`):
+            // after the walker's frame put the game's, before it is drawn
+            if let Some(at) = self.fp_body_eye {
+                walker.eye.position = Vect3::of(at.x, at.y, at.z);
+            }
             self.options_tick();
             self.tell_shouts();
         }
@@ -4952,11 +5895,30 @@ impl Play {
                 crate::options::OptionsUp::Output(stereo) => s.dev.set_output_mode(stereo as i32),
                 crate::options::OptionsUp::Preview(t) => s.preview = Some(t),
                 crate::options::OptionsUp::PreviewEnd => s.end_preview(),
-                crate::options::OptionsUp::Apply => {}
+                crate::options::OptionsUp::Apply | crate::options::OptionsUp::Transfer(_) => {}
             }
+        }
+        // Preload on entry, including for players running without audio.
+        if self.cutscene.finale.preload(self.player.world) {
+            self.session.send(crate::finale::READY);
         }
         if let Some(s) = sound.as_deref_mut() {
             s.battle_option = self.options.battle as i32;
+            // Start the fetch during loading, before cutscene_ready can reply.
+            self.waiting_for_intro_music(game_ms);
+            let arena = self.cutscene.music(self.player.world).filter(|_| !self.loading()).and_then(crate::arenamusic::want);
+            if arena != s.arena {
+                crate::say(&format!("arena music: {}", arena.as_deref().unwrap_or("off")));
+                s.arena = arena;
+            }
+            // the Music Player's track in the zone music's place, the next
+            // one as it ends (`jukebox`)
+            let c = crate::settings::client();
+            let juke = crate::jukebox::frame(game_ms as i64, s.bgm_streaming(), c.music_shuffle, c.music_repeat);
+            if juke != s.jukebox {
+                crate::say(&format!("music player: {}", juke.as_deref().unwrap_or("off")));
+                s.jukebox = juke;
+            }
         }
         // the options saved: ToggleCameraStyle when the follow option and the
         // style disagree
@@ -5013,6 +5975,19 @@ impl Play {
             if Some(e.id) == me {
                 continue;
             }
+            // a decoration's art taken as a creature before its art was known:
+            // back where the server put it, and carried from there
+            // (`art_put_back`)
+            if crate::decorlights::is_art(e.model)
+                && let Some((at, sample)) = art_put_back(self.carried[slot], self.server_at[slot], e.id)
+            {
+                (e.pos, e.hpr, e.extrapolated) = (at.pos, at.hpr, at.ms);
+                (e.vel, e.rot) = ([0.0; 3], [0.0; 3]);
+                self.carried[slot] = true;
+                let buf = &mut self.carry_buf[slot];
+                buf.clear();
+                buf.push_back(sample);
+            }
             // `if (m_p2BD48) c->Walk()`: TEST's Extrapolate (`adminplay`)
             if !walks {
                 continue;
@@ -5044,7 +6019,9 @@ impl Play {
             let dt = F::<Ee>::new((game_ms - e.extrapolated) as i32 as f32) * F::new(0.001);
             let (mut pos, mut hpr) = (v3(e.pos), v3(e.hpr));
             let vy = self.aloft_vy[slot].as_mut().filter(|_| crate::jump::aloft(self.session.jumps, c));
-            let stood = crate::jump::extrapolate_move(&mut walker.scene, skel, vy, &v3(c.velocity), dt, &mut pos, &mut hpr);
+            // never on its own actor (`jump::ground`)
+            let own = self.actors[slot].filter(|a| a.id == e.id).map_or(-1, |a| a.actor as i32);
+            let stood = crate::jump::extrapolate_move(&mut walker.scene, own, skel, vy, &v3(c.velocity), dt, &mut pos, &mut hpr);
             // a jumper drawn down to a floor (`jump::Air`)
             if let Some(vy) = self.aloft_vy[slot].filter(|_| crate::jump::aloft(self.session.jumps, c)) {
                 self.airs[slot] = self.airs[slot].drawn(stood, vy);
@@ -5066,7 +6043,34 @@ impl Play {
         // the far characters' turns, by how many were far the last frame
         let every = far_pose_every(self.far_last);
         let mut far = 0;
+        // Mercenaries > Visibility's rows, read once a frame
+        let merc_shown = crate::settings::mercs_shown();
+        let creatures_at = web_time::Instant::now();
+        // the dyed, tinted and trimmed textures of a pack's stand-ins that
+        // creatures were given at the game's own size, made at the pack's
+        // within the frame's allowance, in either view (a crowd's all at
+        // once froze a window a second and more: Heirloom 4521/4522)
+        for era in [esf::Era::Frontiers, esf::Era::Y2002] {
+            lib.with_view(era, || g.renderer.make_deferred(g.device, g.queue, &render::library_textures(lib)));
+        }
+        // Each creature in three parts (`vi::posemany`): what reads or writes
+        // anything shared before its pose and after it, one after another in
+        // slot order, as ever; its pose, which is its own skeleton's alone,
+        // lent to the posing threads (natively, `pose_threads`) as soon as
+        // what comes before it is done, every one back before what comes
+        // after.
+        let mut posing: Vec<Option<Posing>> = (0..self.entities.slots.len()).map(|_| None).collect();
+        let mut pose_pool = POSE_POOL.take().unwrap_or_else(|| vi::posemany::Pool::new(pose_threads()));
         for (slot, entity) in self.entities.slots.iter().enumerate() {
+            // a body's clickable box and whether it is shown are this
+            // frame's, set below only for one placed this frame: one left
+            // from an earlier frame (the slot's creature gone and another of
+            // the same body come in, or this one passed over) put a box
+            // where a creature was (Heirloom 4556: a treant elder clicked, a
+            // diviner of another camp picked)
+            if let Some(p) = self.puppets[slot].as_mut() {
+                p.pick_box = None;
+            }
             // each one as the game draws it: its `GetModel()` as `Changed`
             // last set it (`drawn_model`)
             let want = entity.as_ref().filter(|e| Some(e.id) != me && e.drawn_model != 0);
@@ -5086,8 +6090,9 @@ impl Play {
                 let previewed = dyeplay::preview(&self.dyepick, e);
                 let e = previewed.as_ref().unwrap_or(e);
                 let look = e.creature.as_ref().map(look_of);
-                apply(lib, &mut g, &mut self.self_puppet, e, look, slot, game_ms, self.session.creation.as_ref(), self.session.mercs.as_ref(), self.session.jumps);
-                let want = cape_of(&self.session, e);
+                let body_wanted = self.first_person_body(walker);
+                apply_view(lib, &mut g, &mut self.self_puppet, e, look, slot, game_ms, self.session.creation.as_ref(), self.session.mercs.as_ref(), self.session.jumps, body_wanted);
+                let want = if body_wanted { None } else { cape_of(&self.session, e) };
                 if let Some(p) = self.self_puppet.as_mut() {
                     wear_cape(lib, &mut g, p, want);
                 }
@@ -5101,6 +6106,9 @@ impl Play {
                 self.puppets[slot] = None;
                 continue;
             };
+            // Extended > Mercenaries > Visibility: a merc of a kind hidden is
+            // neither drawn nor posed, as one past its distance (`merc_hidden_by`)
+            let hidden = self.merc_hidden_by(e, merc_shown);
             let look = e.creature.as_ref().map(look_of);
             if let Some(mut old) = apply(lib, &mut g, &mut self.puppets[slot], e, look, slot, game_ms, self.session.creation.as_ref(), self.session.mercs.as_ref(), self.session.jumps)
                 && let Some(s) = sound.as_deref_mut()
@@ -5137,82 +6145,106 @@ impl Play {
             let at = Vect3::new(f(e.actor_pos[0]), f(e.actor_pos[1]), f(e.actor_pos[2]));
             let eye = crate::lod::eye(&walker.cam, &walker.eye.position);
             let lod_on = crate::settings::client().lod;
-            let shown = crate::lod::within(&at, &eye, crate::lod::view_dist(&p.gpu.lod_dists));
-            let near = crate::lod::within(&at, &eye, crate::lod::off_dist(&p.gpu.lod_dists));
+            let shown = !hidden && crate::lod::within(&at, &eye, crate::lod::view_dist(&p.gpu.lod_dists));
+            let near = !hidden && crate::lod::within(&at, &eye, crate::lod::off_dist(&p.gpu.lod_dists));
             far += (shown && !near) as u32;
             let pose = p.first || near || (shown && self.drawn.wrapping_add(slot as u32).is_multiple_of(every));
+            let mut centre = actor;
+            if let Some(cs) = p.sprite.as_mut() {
+                p.anims.time = game_ms;
+                // UpdateCreatures: a dead creature's sprite dies, a walking
+                // one's follows its walk control, any other takes
+                // SetLocomotion(state) (`creature_loco`).
+                if let Some(c) = &e.creature {
+                    let walk = self.walks[slot].as_ref().map(|(_, w)| w).filter(|_| c.p255 != 0);
+                    match (creature_loco(c.state, walk.is_some()), walk) {
+                        // laid down at once for a corpse seen first, its
+                        // spells ended
+                        (CreatureLoco::Death, _) => {
+                            if !cs.dead {
+                                cs.set_death(true, p.first, &p.anims, &mut p.rand, None);
+                                self.dead_casters.push(slot as i32);
+                            }
+                        }
+                        (CreatureLoco::Walk, Some(w)) => {
+                            w.update_sprite(cs, &p.anims, &mut p.rand);
+                        }
+                        _ => {
+                            cs.set_locomotion(c.state as i32, &p.anims, &mut p.rand);
+                            // a player's jump: the fall in by its top, the
+                            // landing once down (`jump::draw_air`)
+                            crate::jump::draw_air(&mut self.airs[slot], self.aloft_vy[slot], cs, &p.anims, &mut p.rand);
+                        }
+                    }
+                    if watching(&c.name) {
+                        let w = self.walks[slot].as_ref().map(|(_, w)| w);
+                        eprintln!(
+                            "[watch] {game_ms} {} pos {:.2?} drawn {:.2?} state {} p255 {} walk {:?} vel {:.2?} anim {:?} stamp {} pose {} frame {} blend {:.2} air {:?} tint {}",
+                            c.name,
+                            e.pos,
+                            e.actor_pos,
+                            c.state,
+                            c.p255,
+                            w.map(|w| (w.committed.loco_state, w.phys.flags)),
+                            c.velocity,
+                            [cs.cur[0].anim, cs.cur[1].anim],
+                            e.stamp,
+                            pose,
+                            if cs.cur[0].play >= 0 { cs.h.plays.get(cs.cur[0].play).frame_a } else { -1 },
+                            crate::jump::blended(cs, &p.anims),
+                            self.airs[slot],
+                            p.tint.map_or_else(|| "none".to_string(), |t| if t.glow != 0 { format!("{:08X} glow {:08X}", t.color, t.glow) } else { format!("{:08X}", t.color) })
+                        );
+                    }
+                }
+                // VICSprite::Process: the sounds its triggers fired, for the
+                // 24 heard (`heard_slots`) within earshot; past them it is
+                // quiet, its loops stopped (`hush`)
+                if let Some(s) = sound.as_deref_mut() {
+                    // (a hidden merc unheard as well as unseen)
+                    let heard = !hidden && heard[slot] && CSprite::calc_volume_and_pan(&walker.eye.position, &walker.eye.direction, &at).0 > F::ZERO;
+                    if heard && p.wisp {
+                        // a Wisp's moving makes no sound (`wisp::Hushed`)
+                        let quiet = crate::wisp::step_sounds(cs);
+                        let mut sink = s.sink();
+                        cs.process_sounds(&walker.eye.position, &walker.eye.direction, &at, Some(&mut crate::wisp::Hushed { inner: &mut sink, quiet }));
+                    } else if heard {
+                        cs.process_sounds(&walker.eye.position, &walker.eye.direction, &at, Some(&mut s.sink()));
+                    } else {
+                        hush(cs, s);
+                    }
+                }
+                // VIHSprite::Raster's Process at the skeleton's level for
+                // its distance, from the eye the levels go by
+                // (`lod::anim_level`; every node with Level of Detail off),
+                // and its centre transform: lent to the posing threads, which
+                // pose it while the next creatures go on (`posemany`)
+                let level = pose.then(|| crate::lod::anim_level(&cs.h, &actor, &eye, lod_on));
+                if let Some(m) = pose_pool.lend(slot, &mut cs.h, &mut p.anims, level, actor) {
+                    centre = m;
+                }
+            }
+            p.treads = false;
+            posing[slot] = Some(Posing { hidden, prop, scale, off, actor, at, eye, shown, pose, centre });
+        }
+        // every pose back in its place
+        pose_pool.take_back(|slot, h, sc, centre| {
+            if let Some(Puppet { sprite: Some(cs), anims, .. }) = self.puppets[slot].as_mut() {
+                cs.h = h;
+                *anims = sc;
+            }
+            if let Some(ps) = posing[slot].as_mut() {
+                ps.centre = centre;
+            }
+        });
+        POSE_POOL.set(Some(pose_pool));
+        for (slot, entity) in self.entities.slots.iter().enumerate() {
+            let Some(Posing { hidden, prop, scale, off, actor, at, eye, shown, pose, centre }) = posing[slot].take() else { continue };
+            let (Some(e), Some(p)) = (entity.as_ref(), self.puppets[slot].as_mut()) else { continue };
             let (matrix, palette) = match p.sprite.as_mut() {
                 Some(cs) => {
-                    p.anims.time = game_ms;
-                    // UpdateCreatures: a dead creature's sprite dies, a walking
-                    // one's follows its walk control, any other takes
-                    // SetLocomotion(state) (`creature_loco`).
-                    if let Some(c) = &e.creature {
-                        let walk = self.walks[slot].as_ref().map(|(_, w)| w).filter(|_| c.p255 != 0);
-                        match (creature_loco(c.state, walk.is_some()), walk) {
-                            // laid down at once for a corpse seen first, its
-                            // spells ended
-                            (CreatureLoco::Death, _) => {
-                                if !cs.dead {
-                                    cs.set_death(true, p.first, &p.anims, &mut p.rand, None);
-                                    self.dead_casters.push(slot as i32);
-                                }
-                            }
-                            (CreatureLoco::Walk, Some(w)) => {
-                                w.update_sprite(cs, &p.anims, &mut p.rand);
-                            }
-                            _ => {
-                                cs.set_locomotion(c.state as i32, &p.anims, &mut p.rand);
-                                // a player's jump: the fall in by its top, the
-                                // landing once down (`jump::draw_air`)
-                                crate::jump::draw_air(&mut self.airs[slot], self.aloft_vy[slot], cs, &p.anims, &mut p.rand);
-                            }
-                        }
-                        if watching(&c.name) {
-                            let w = self.walks[slot].as_ref().map(|(_, w)| w);
-                            eprintln!(
-                                "[watch] {game_ms} {} pos {:.2?} drawn {:.2?} state {} p255 {} walk {:?} vel {:.2?} anim {:?} stamp {} pose {} frame {} blend {:.2} air {:?} tint {}",
-                                c.name,
-                                e.pos,
-                                e.actor_pos,
-                                c.state,
-                                c.p255,
-                                w.map(|w| (w.committed.loco_state, w.phys.flags)),
-                                c.velocity,
-                                [cs.cur[0].anim, cs.cur[1].anim],
-                                e.stamp,
-                                pose,
-                                if cs.cur[0].play >= 0 { cs.h.plays.get(cs.cur[0].play).frame_a } else { -1 },
-                                crate::jump::blended(cs, &p.anims),
-                                self.airs[slot],
-                                p.tint.map_or_else(|| "none".to_string(), |t| if t.glow != 0 { format!("{:08X} glow {:08X}", t.color, t.glow) } else { format!("{:08X}", t.color) })
-                            );
-                        }
-                    }
-                    // VICSprite::Process: the sounds its triggers fired, for the
-                    // 24 heard (`heard_slots`) within earshot; past them it is
-                    // quiet, its loops stopped (`hush`)
-                    if let Some(s) = sound.as_deref_mut() {
-                        let heard = heard[slot] && CSprite::calc_volume_and_pan(&walker.eye.position, &walker.eye.direction, &at).0 > F::ZERO;
-                        if heard && p.wisp {
-                            // a Wisp's moving makes no sound (`wisp::Hushed`)
-                            let quiet = crate::wisp::step_sounds(cs);
-                            let mut sink = s.sink();
-                            cs.process_sounds(&walker.eye.position, &walker.eye.direction, &at, Some(&mut crate::wisp::Hushed { inner: &mut sink, quiet }));
-                        } else if heard {
-                            cs.process_sounds(&walker.eye.position, &walker.eye.direction, &at, Some(&mut s.sink()));
-                        } else {
-                            hush(cs, s);
-                        }
-                    }
-                    // VIHSprite::Raster's Process at the skeleton's level for
-                    // its distance, from the eye the levels go by
-                    // (`lod::anim_level`; every node with Level of Detail off)
-                    if pose {
-                        cs.h.process(crate::lod::anim_level(&cs.h, &actor, &eye, lod_on), &p.anims);
-                    }
                     p.first = false;
-                    let m = cs.h.calc_trans_about_center(&actor, &p.anims);
+                    let m = centre;
                     // Feet on Slopes (`feet`): the legs fitted to the ground
                     // under each foot, for a body standing near the eye; drawing
                     // only, after the pose and before what reads its nodes
@@ -5228,9 +6260,14 @@ impl Play {
                             && matches!(self.airs[slot], crate::jump::Air::Ground)
                             && !crate::seabody::swims(cs)
                             && crate::lod::within(&at, &eye, crate::feet::NEAR);
+                        p.treads = treads(can, shown, p.wisp, e.creature.as_ref());
                         p.plant.plant(cs, &m, can, game_ms, &mut crate::feet::world_ground(&mut walker.scene));
                     }
-                    crate::trails::process(&mut self.trails, &mut p.trail, cs, &p.weapons, &m, game_ms);
+                    if hidden {
+                        crate::trails::stop(&mut self.trails, &mut p.trail);
+                    } else {
+                        crate::trails::process(&mut self.trails, &mut p.trail, cs, &p.weapons, &m, game_ms);
+                    }
                     if pose {
                         cs.h.set_blend_matrices();
                     }
@@ -5239,12 +6276,23 @@ impl Play {
                             g.renderer.set_instances(g.queue, gpu, &[Matrix44::mul(&n.world, &m).to_cols()]);
                         }
                     }
+                    // a Wisp's wisp, posed by its own sprite (`wisp::Rig`) every
+                    // frame, as its attachments are placed (its 10 nodes; it
+                    // follows the body's helm, posed or not this frame)
+                    if let Some(rig) = p.wisp_rig.as_mut()
+                        && let Some((at, palette)) = rig.pose(cs, &m, game_ms)
+                        && let Some(gpu) = wisp_model(&p.attached, cs)
+                    {
+                        g.renderer.set_instances(g.queue, gpu, &[at]);
+                        g.renderer.set_palette(g.queue, gpu, &palette);
+                    }
                     p.name_at = cs.h.nodes.get(cs.node_ids[3].max(0) as usize).filter(|_| cs.node_ids[3] >= 0).map(|n| {
                         let w = Matrix44::mul(&n.world, &m);
                         let a = w.mul_point(&Vect3::of(0.0, 0.6, 0.0));
                         a.to_array()
                     });
                     p.slot4_at = slot_point(cs, 4, &m);
+                    p.pick_box = node_box(cs, &m);
                     (m.to_cols(), if pose { cs.h.blend.iter().map(|m| m.to_cols()).collect::<Vec<_>>() } else { Vec::new() })
                 }
                 None => {
@@ -5291,6 +6339,7 @@ impl Play {
                 cg.visible = cape_shown(p.wisp, shown, p.gpu.visible);
             }
         }
+        let creatures = creatures_at.elapsed().as_secs_f64();
         self.far_last = far;
         // Extrapolate: each actor where the entity is drawn
         self.place_actors(walker, lib);
@@ -5301,6 +6350,10 @@ impl Play {
         let actor = walker.actor();
         if let (Some(p), Some(cs)) = (self.self_puppet.as_mut(), walker.sprite.as_mut()) {
             let centre = cs.h.calc_trans_about_center(&actor, &walker.anims);
+            // its wisp, posed by its own sprite (`wisp::Rig`); drawn by `place_self`
+            if let Some(rig) = p.wisp_rig.as_mut() {
+                rig.pose(cs, &centre, game_ms);
+            }
             crate::trails::process(&mut self.trails, &mut p.trail, cs, &p.weapons, &centre, game_ms);
             self.self_at = Some((walker.cam.walk.phys.smooth_location().to_array(), slot_point(cs, 4, &centre)));
             // its name node, as another's (Own Name Plate, `plates`)
@@ -5332,8 +6385,8 @@ impl Play {
                 walker.cam.set_orbit_distance(ceiling);
             }
         }
-        // and its Camera Turn Speed: the view's turn by the stick and the keys
-        crate::camstyle::turn_speed(&mut walker.cam, crate::settings::camera_turn());
+        // Apply the active view's stick and keyboard speed every frame.
+        crate::camstyle::turn_speed(&mut walker.cam, &crate::settings::client());
         // and its Screen Shake: off, the spell effects' shake ended before
         // the camera applies it
         crate::camstyle::screen_shake(&mut walker.cam, crate::settings::screen_shake());
@@ -5366,15 +6419,24 @@ impl Play {
         }
         self.spell_gem_frame(self.session.now());
         self.manual_frame(walker, game_frame);
+        self.bar_hold_tick();
         // S2's pad read at the end of `VIClient::Process`: a frame counted
         if game_frame {
             self.presses.frame_end();
             // the auto slots and auto targeting (`autoplay`)
-            self.auto_frame(walker);
+            if !self.cutscene.active() { self.auto_frame(walker); }
         }
         // the GM's move (MoveToGrid) and DrawPosition's lines (`adminplay`)
         self.admin_frame(walker);
-        new_model
+        self.frame_mercenary_portrait(lib, &mut g, game_ms, game_frame);
+        if self.is_dead() && !self.cutscene.finale.active() { self.end_cutscene(); }
+        let at = walker.eye_position();
+        let look = at + glam::Vec3::from(walker.eye.direction.to_array()) * 10.0;
+        self.scene_mark = Some((at.to_array(), look.to_array()));
+        let (eye, done) = self.cutscene.frame(game_ms);
+        if let Some(eye) = eye { walker.eye = eye; }
+        if let Some(b) = done { self.session.send(&b); }
+        (new_model, FrameTimings { packets, creatures })
     }
 
     /// The actors made in an earlier scene are nothing in this one (a world
@@ -5423,7 +6485,8 @@ impl Play {
     /// place, turn (a creature with its own walk kept level) and scale, its
     /// copy dead with its sprite; a creature's is a capsule the player's walk
     /// stops at. `RefreshCollision`: a creature new, or every one after the
-    /// ignore list changed, collideable unless the list names it. Pets Pass
+    /// ignore list changed, collideable unless the list names it. Other
+    /// players pass in heroic raids or with Walk Through Players on. Pets Pass
     /// Through (ticket 1977, on by default): a pet's or a merc's capsule (a
     /// player's side's, the plate colour 3, or the player's own pet) as an
     /// ignored player's, solid to no one; set again whenever that changes.
@@ -5439,7 +6502,9 @@ impl Play {
         self.actors_scene(walker);
         let me = self.self_id32();
         let refresh = std::mem::take(&mut self.refresh_collision);
-        let pets_pass = crate::settings::client().pets_pass;
+        let options = crate::settings::client();
+        let players_pass = options.players_pass || self.raid.state.in_heroic_raid();
+        let merc_shown = crate::settings::mercs_shown();
         for slot in 0..MAX_SLOTS {
             let e = self.entities.slots[slot].as_ref().filter(|e| Some(e.id) != me);
             let want = e.filter(|e| e.drawn_model != 0).map(|e| {
@@ -5455,13 +6520,15 @@ impl Play {
             });
             let (a, made) = place_actor(&mut walker.scene, lib, self.actors[slot], want);
             self.actors[slot] = a;
-            let passes = pets_pass && e.is_some_and(|e| passes_as_pet(e, self.pet_id));
+            let passes = e.is_some_and(|e| (players_pass && a_player(e)) || (options.pets_pass && passes_as_pet(e, self.pet_id)));
             // the server's walk-ons (`decorlights::walk_on`): a deck walked onto
             // (its sides passed, its top a floor), a team walked through
             let walk_on = e.and_then(|e| e.creature.as_ref()).and_then(|c| crate::decorlights::walk_on(&c.name));
             // and a pet in a zone's prop (`petart`): its mesh, not a capsule,
             // walked through always (it would hem its owner in)
             let passes = passes || walk_on == Some(net::decor::WALK_PASS) || e.is_some_and(|e| crate::decorlights::pet_art(e.drawn_model).is_some());
+            // and a merc Extended > Mercenaries hides: nothing unseen to bump
+            let passes = passes || e.is_some_and(|e| self.merc_hidden_by(e, merc_shown));
             if let Some(a) = a {
                 let deck = walk_on == Some(net::decor::WALK_DECK);
                 if (walker.scene.actors[a.actor].flags & vi::world::FLOOR_ONLY != 0) != deck {
@@ -5471,11 +6538,22 @@ impl Play {
             if let (Some(a), Some(c)) = (a, e.and_then(|e| e.creature.as_ref()))
                 && (made || refresh || self.actor_passes[slot] != passes)
             {
-                let ignored = self.ignore.list.iter().any(|r| r.name == c.name);
+                // Offline ignores keep the spelling typed. Other entries
+                // (e.g. a pet's server-supplied name) keep the exact match.
+                let ignored = self.ignore.list.iter().any(|r| if c.p256 == 2 {
+                    r.name.eq_ignore_ascii_case(&c.name)
+                } else {
+                    r.name == c.name
+                });
                 walker.scene.set_actor_collideable(a.actor, !ignored && !passes);
             }
             self.actor_passes[slot] = passes;
         }
+    }
+
+    fn recv_ignore(&mut self, op: u16, data: &[u8]) {
+        // A rename can affect both the old and new name already in view.
+        self.refresh_collision |= self.ignore.recv(op, data);
     }
 
     /// `VIScene`'s spell effects, a frame: the creatures as their actors (the
@@ -5484,7 +6562,16 @@ impl Play {
     /// every playback run (`VISpellEffectSystem::Process`).
     fn spells_frame(&mut self, walker: &mut Walker, lib: &Library, game_ms: i64, sound: Option<&mut crate::sound::Sound>) {
         use crate::spells::{Body, SELF, Spells};
+        // Extended > Mercenaries > Visibility: a hidden merc's casts and
+        // swings not played (their effects would hang where no body is drawn)
+        let merc_shown = crate::settings::mercs_shown();
+        if merc_shown != (true, true, true) && !self.casts.is_empty() {
+            let hidden: Vec<u32> = self.entities.slots.iter().flatten().filter(|e| self.merc_hidden_by(e, merc_shown)).map(|e| e.id).collect();
+            self.casts.retain(|c| !hidden.contains(&c.caster));
+        }
         let spells = self.spells.get_or_insert_with(|| Spells::load(lib, game_ms));
+        // Spell Effects: the playbacks and particles at once, as the row says now
+        spells.set_limit(crate::settings::spell_effects());
         let me = self.session.self_id.map(|s| s as u32);
         let mut bodies: Vec<Body> = Vec::new();
         // each creature's hands as its sprite holds them (`SetAttackAction`'s
@@ -5498,10 +6585,10 @@ impl Play {
             let Some(e) = e.as_ref().filter(|e| Some(e.id) != me) else { continue };
             let attack = hands(e, p);
             match p {
-                Some(p) => bodies.push(Body { actor: slot as i32, sprite: p.sprite.as_mut().map(|cs| (cs, &p.anims, &mut p.rand)), transform: p.actor_m, centre: p.centre, attack, projectile: p.projectile }),
+                Some(p) => bodies.push(Body { actor: slot as i32, sprite: p.sprite.as_mut().map(|cs| (cs, &p.anims, &mut p.rand)), transform: p.actor_m, centre: p.centre, attack, projectile: p.projectile, wisp: p.wisp_rig.as_deref_mut() }),
                 None => {
                     let m = Matrix44::transform(&v3(e.hpr), F::ONE, &v3(e.pos));
-                    bodies.push(Body { actor: slot as i32, sprite: None, transform: m, centre: m, attack, projectile: [None; 2] });
+                    bodies.push(Body { actor: slot as i32, sprite: None, transform: m, centre: m, attack, projectile: [None; 2], wisp: None });
                 }
             }
         }
@@ -5538,7 +6625,8 @@ impl Play {
             // projectile is the item's model or a fixed one, which the dump
             // does not carry)
             let projectile = self.self_puppet.as_ref().map_or([None; 2], |p| p.projectile);
-            bodies.push(Body { actor: SELF, sprite, transform: actor, centre, attack, projectile });
+            let wisp = self.self_puppet.as_mut().and_then(|p| p.wisp_rig.as_deref_mut());
+            bodies.push(Body { actor: SELF, sprite, transform: actor, centre, attack, projectile, wisp });
         }
         // a death ends the spells its actor was casting
         for a in std::mem::take(&mut self.dead_casters) {
@@ -5597,6 +6685,11 @@ impl Play {
             let me_at = self.self_at.map(|(p, _)| [p[0], p[1] + 1.2, p[2]]);
             self.petart.drawn = self.petart.flying(game_ms, |id| if Some(id) == me { me_at } else { chest(slots, id) });
         }
+        // the sounds of the casts of the 24 heard (`heard_slots`), the player's
+        // own among them; every one's at 24 or fewer shown (`Spells::hear_only`)
+        let heard = heard_slots(&self.entities.slots, me, &walker.eye.position);
+        let shown = self.entities.slots.iter().filter(|e| e.as_ref().is_some_and(|e| Some(e.id) != me)).count();
+        spells.hear_only((shown > RETAIL_SLOTS).then(|| heard.iter().enumerate().filter(|&(_, &h)| h).map(|(k, _)| k as i32).chain([SELF]).collect()));
         spells.frame(&mut bodies, &casts, if has_self { SELF } else { -1 }, Some(&mut walker.cam.effect), game_ms, &walker.eye, lib, sound);
         self.rumbles.append(&mut spells.rumbles);
     }
@@ -5693,9 +6786,32 @@ impl Play {
         NAME_COLORS[k]
     }
 
-    /// `SetName`'s plates for every creature drawn: its name, in
-    /// `NameColors[ApplyLook's pick]`, at its name node.
+    /// Color, label switch and text for the same role, including PvP precedence.
+    fn name_role(&self, c: &net::entity::Creature) -> (crate::accessibility::Ink, crate::accessibility::Cue, &'static str) {
+        use crate::accessibility::{Cue, Ink};
+        match c.p256 {
+            0 | 1 => (Ink::Npc, Cue::Npc, "NPC"),
+            _ if c.p299 & 1 != 0 => (Ink::Pvp, Cue::Pvp, "PvP"),
+            2 => (Ink::Player, Cue::Player, "PC"),
+            3 if self.session.mercs.as_ref().is_some_and(|m| m.is(&c.name)) => (Ink::Merc, Cue::Merc, "Merc"),
+            _ => (Ink::Pet, Cue::Pet, "Pet"),
+        }
+    }
+
+    // Keep entity names untouched for targeting, inspection and chat.
+    fn displayed_plate(&self, c: &net::entity::Creature, vision: &crate::accessibility::Vision) -> ([f32; 4], String) {
+        let (ink, cue, tag) = self.name_role(c);
+        let color = vision.color(ink).unwrap_or_else(|| self.name_color(c));
+        let mut name = self.plate_name(c);
+        if vision.cue(cue) {
+            name = format!("[{tag}] {name}");
+        }
+        (color, name)
+    }
+
+    /// `SetName`'s plates for every creature drawn, at its name node.
     pub fn plates(&self) -> Vec<Plate> {
+        let vision = crate::accessibility::current();
         let mut out = Vec::new();
         if self.loading.up() {
             return out;
@@ -5709,6 +6825,11 @@ impl Play {
             if c.name.is_empty() || !p.shown {
                 continue;
             }
+            // Mercenary Names (Mercenaries > Visibility): a merc's, hidden on Hide All, or
+            // on Hide Others when not the player's own (`merc_name_hidden`)
+            if self.merc_name_hidden(c) {
+                continue;
+            }
             // a quest mark over it from a server that sends them, while
             // Extended's Quest Markers is on (`net::headmarks`)
             let mark = crate::settings::head_marks().then(|| self.session.head_mark(e.id)).flatten();
@@ -5716,7 +6837,10 @@ impl Play {
             // while Extended's Debuff Icons says Name Plate (petitions 2997,
             // 3020; Target Window's go in the target box, `target_effects`)
             let debuffs = if crate::settings::debuff_icons() == crate::settings::DebuffIcons::Plate { self.session.npc_debuffs_left(e.id, self.session.now()) } else { Vec::new() };
-            out.push(Plate { at, color: self.name_color(c), name: self.plate_name(c), tag: self.merc_tag(c), mark, debuffs });
+            // an icon over its head, from a server that sends them (a boss's rat)
+            let over = self.session.npc_overhead_of(e.id);
+            let (color, name) = self.displayed_plate(c, &vision);
+            out.push(Plate { at, color, name, tag: self.merc_tag(c), mark, debuffs, over });
         }
         // Own Name Plate (Heirloom petition 3081): the player's own, drawn as
         // the others' are, while its body is drawn (not from inside it, a
@@ -5730,13 +6854,16 @@ impl Play {
     /// The player's own plate while Own Name Plate is on and its body drawn
     /// (`self_shown`): its name in its name's colour at its name node.
     fn own_plate(&self) -> Option<Plate> {
-        if !crate::settings::own_plate() || !self.self_shown {
+        if !crate::settings::own_plate() || !self.self_shown || self.fp_body_eye.is_some() {
             return None;
         }
         let at = self.self_name_at?;
         let me = self.self_id32()?;
         let c = self.entities.slots.iter().flatten().find(|e| e.id == me)?.creature.as_ref()?;
-        (!c.name.is_empty()).then(|| Plate { at, color: self.name_color(c), name: self.plate_name(c), tag: None, mark: None, debuffs: Vec::new() })
+        (!c.name.is_empty()).then(|| {
+            let (color, name) = self.displayed_plate(c, &crate::accessibility::current());
+            Plate { at, color, name, tag: None, mark: None, debuffs: Vec::new(), over: None }
+        })
     }
 
     /// A creature's name as its plate and its details box show it: a
@@ -5764,6 +6891,17 @@ impl Play {
         }
         let Some((_, assets, _)) = self.hud.as_ref() else { return };
         let quads = debuff_quads(ui, assets, marks, size, crate::settings::buff_timers());
+        ui.quads.splice(0..0, quads);
+    }
+
+    /// The icons over creatures' heads for this frame's kept plates
+    /// (`head_icons`), under the HUD as the Debuff Icons are.
+    pub fn draw_head_icons(&self, ui: &mut render::ui::Ui, marks: &[HeadIcon], size: (u32, u32)) {
+        if marks.is_empty() {
+            return;
+        }
+        let Some((_, assets, _)) = self.hud.as_ref() else { return };
+        let quads = head_icon_quads(assets, marks, size);
         ui.quads.splice(0..0, quads);
     }
 
@@ -5800,6 +6938,13 @@ impl Play {
             return;
         }
         modplay::chat_history_key(key, down);
+        // □ with R2 held (a player's ask, 2026-12-09): the next chat tab or
+        // torn-off pane, as the keyboard's C with Tab (`chat_history_shortcut`).
+        // An item link's window open keeps □ for its pages (`link_key`, above).
+        if down && key == 133 {
+            self.chat_history_shortcut(crate::chat::HistoryKey::NextTab, self.hud_size);
+            return;
+        }
         let took = self.wnd_chat.as_mut().is_some_and(|c| {
             let pane = c.history_mut();
             if down { pane.key_down(key) } else { pane.key_up(key) }
@@ -5848,16 +6993,22 @@ impl Play {
     /// penalty, x squared, was 0.53 of the console's at 1707x932 and a
     /// creature off to the side came before one ahead (F3 20261026-154639);
     /// a narrower one draws it at the game's (Vert+).
-    pub fn cycle_target(&mut self, group: bool, eye: glam::Vec3, dir: glam::Vec3, game: glam::Mat4, view_proj: glam::Mat4) {
-        self.cycle_target_with(group, CycleFrom::Camera { eye, dir }, game, view_proj);
+    ///
+    /// Not the PS2's: a creature on another level than the character's
+    /// `feet` (`off_level`) comes after those on it, so a press does not
+    /// take one through the floor first.
+    pub fn cycle_target(&mut self, group: bool, eye: glam::Vec3, dir: glam::Vec3, feet: f32, game: glam::Mat4, view_proj: glam::Mat4) {
+        self.cycle_target_with(group, CycleFrom::Camera { eye, dir, feet }, game, view_proj);
     }
 
     /// The PC interface's Tab and R1 (PR #23): ahead of the character along
     /// the camera's centre ray, so the camera's zoom does not change the
     /// pick. Measured from the drawn character, not the camera: a creature
     /// between the camera and the character, or behind the character, is
-    /// passed over; off the centre line counts its height too (x and y
-    /// squared). L1 is `cycle_target`'s.
+    /// passed over. One on another level (`off_level`) comes after those on
+    /// the character's, and only its height off the centre line counts (y
+    /// squared): a camera tilted down looks through the floor, and must not
+    /// put those under it before those ahead. L1 is `cycle_target`'s.
     pub fn cycle_target_from_character(&mut self, group: bool, body: &WalkPhysics<Ee>, game: glam::Mat4, view_proj: glam::Mat4) {
         self.cycle_target_with(group, CycleFrom::Character(body), game, view_proj);
     }
@@ -5865,16 +7016,28 @@ impl Play {
     fn cycle_target_with(&mut self, group: bool, from: CycleFrom, game: glam::Mat4, view_proj: glam::Mat4) {
         let me = self.self_id32();
         let mut members: Vec<u32> = self.group.members[..self.group.count()].iter().map(|m| m.id).collect();
-        // a raid group's others the client can see (the Raid List)
+        // a raid group's others the client can see (the Raid List). With
+        // Mercs in Raid List Off (the default) the other groups' mercs are
+        // left out of L1's cycle, as they are out of the list (a raid
+        // player's ticket, 2026-12-08: "after everyone I have to cycle
+        // through all the mercs too"). A merc of the player's own group (its
+        // roster's, or the raid's under the player's group number) stays,
+        // and Tab still passes every raid member by, mercs too.
+        let show_mercs = crate::settings::raid_mercs();
+        let my_group = self.group.raid.iter().find(|m| Some(m.id) == me).map(|m| m.group).filter(|&g| g != 0);
+        let mut hidden_mercs: Vec<u32> = Vec::new();
         for m in &self.group.raid {
             if !members.contains(&m.id) && self.entities.slots.iter().flatten().any(|e| e.id == m.id) {
                 members.push(m.id);
+                if m.merc && !show_mercs && Some(m.group) != my_group {
+                    hidden_mercs.push(m.id);
+                }
             }
         }
         let mut cand: Vec<(f32, u32)> = Vec::new();
         if group {
             cand.extend(me.map(|id| (0.0, id)));
-            cand.extend(members.iter().filter(|&&id| Some(id) != me).map(|&id| (0.0, id)));
+            cand.extend(members.iter().filter(|&&id| Some(id) != me && !hidden_mercs.contains(&id)).map(|&id| (0.0, id)));
             // the pet, but a familiar (`is_familiar`: a wizard's Familiar)
             let familiar = self.entities.slots.iter().flatten().find(|e| e.id == self.pet_id).and_then(|e| e.creature.as_ref()).is_some_and(is_familiar);
             if self.pet_id != u32::MAX && !familiar {
@@ -5902,7 +7065,7 @@ impl Play {
             let pos = glam::Vec3::from(e.actor_pos);
             let body = match from {
                 CycleFrom::Character(body) => body,
-                CycleFrom::Camera { eye, dir } => {
+                CycleFrom::Camera { eye, dir, feet } => {
                     // the PS2's `CycleTarget` (viclient.cpp), from the camera
                     let d2 = (pos - eye).length_squared();
                     let mut near = false;
@@ -5929,7 +7092,7 @@ impl Play {
                         d2.sqrt() / 50.0 * 0.35
                     } else {
                         d2.sqrt() / 50.0 * 0.35 + x * x
-                    };
+                    } + off_level(pos.y - feet) * OTHER_LEVEL_SCORE;
                     cand.push((score + if dead { 2.0 } else { 0.0 }, e.id));
                     continue;
                 }
@@ -5953,6 +7116,7 @@ impl Play {
             if !near && !inside {
                 continue;
             }
+            let off = off_level(offset.y);
             let score = if near {
                 0.0
             } else if d2 < 25.0 {
@@ -5960,8 +7124,8 @@ impl Play {
             } else {
                 let x = aim.x / aim.w;
                 let y = aim.y / aim.w;
-                distance / 50.0 * 0.35 + x * x + y * y
-            };
+                distance / 50.0 * 0.35 + x * x + off * y * y
+            } + off * OTHER_LEVEL_SCORE;
             cand.push((score + if dead { 2.0 } else { 0.0 }, e.id));
         }
         if !group {
@@ -6001,7 +7165,8 @@ impl Play {
             self.cycle_target_from_character(group, &walker.cam.walk.phys, game * view, drawn * view);
         } else {
             let dir = glam::Vec3::from(walker.eye.direction.to_array());
-            self.cycle_target(group, walker.eye_position(), dir, game * view, drawn * view);
+            let feet = walker.cam.walk.phys.smooth_location().to_array()[1];
+            self.cycle_target(group, walker.eye_position(), dir, feet, game * view, drawn * view);
         }
     }
 
@@ -6033,6 +7198,22 @@ impl Play {
         self.mode == 38
     }
 
+    fn waiting_for_intro_music(&self, ms: i64) -> bool {
+        self.options.battle != 0 && self.options.music_volume != F::ZERO
+            && self.cutscene.intro_music_to_preload(ms).is_some_and(crate::arenamusic::loading)
+    }
+
+    pub fn cutscene_ready(&mut self, settled: bool, ms: i64, audio: bool) {
+        let font_ready = self.hud.as_ref().is_some_and(|(_, assets, _)| assets.font.is_some());
+        let ready = settled && font_ready && !self.loading() && !self.world_pending() && self.arrival.is_empty() && !self.is_dead()
+            && (!audio || !self.waiting_for_intro_music(ms));
+        if let Some(b) = self.cutscene.ready(self.player.world,ready) { self.session.send(&b); }
+    }
+
+    fn end_cutscene(&mut self) {
+        if let Some(b) = self.cutscene.finish() { self.session.send(&b); }
+    }
+
     /// A window is up: neither play nor the manual camera, which keeps play's
     /// HUD (and the touch screen's pad as play has it: drawn at its
     /// brightest, a stick taking a finger anywhere in its zone).
@@ -6044,7 +7225,7 @@ impl Play {
     /// map, a server's player search, the target's details (Q held), a line
     /// being typed, or the player dead.
     pub fn wants_ui(&mut self) -> bool {
-        self.window_up() || self.map.open || self.search.open || self.info_wanted() || self.info_window.open > 0.0 || self.keyboard_typing() || self.is_dead()
+        self.cutscene.active() || self.window_up() || self.map.open || self.search.open || self.info_wanted() || self.info_window.open > 0.0 || self.keyboard_typing() || self.is_dead()
     }
 
     /// The loading screen is up (drawn on the 2D layer, never hidden).
@@ -6206,13 +7387,15 @@ impl Play {
     fn target_centre(&mut self, walker: &Walker, view_proj: glam::Mat4) -> bool {
         let (proj, view) = walker.game_view(4.0 / 3.0);
         let eye = walker.eye_position();
+        let merc_shown = crate::settings::mercs_shown();
         let seen: Vec<Seen> = self
             .entities
             .slots
             .iter()
             .enumerate()
             .filter_map(|(k, e)| {
-                let e = e.as_ref().filter(|e| self.in_scene(e))?;
+                // (a merc Extended > Mercenaries hides is not in sight)
+                let e = e.as_ref().filter(|e| self.in_scene(e) && !self.merc_hidden_by(e, merc_shown))?;
                 let at = self.slot4_of(k).unwrap_or(e.actor_pos);
                 let d2 = (glam::Vec3::from(e.actor_pos) - eye).length_squared();
                 let side = e.creature.as_ref().is_some_and(|c| self.centre_skips_side(c)) && !self.is_dueling(e.id);
@@ -6252,6 +7435,9 @@ impl Play {
     /// walker) and its camera as the change left it (`cam_carry`), behind
     /// the player.
     pub fn world_entered(&mut self, walker: &mut Walker) {
+        // a new world ends Freecam (`freecam`), the camera back on
+        // the body; said at the next frame (`freecam_said`)
+        walker.end_freecam();
         self.fade.set(0.0, 0.0);
         self.loading.entered();
         self.self_model = None;
@@ -6282,6 +7468,7 @@ impl Play {
     /// so that `Respawn` sets the follow orbit down behind the player at the
     /// arrival, not the start menu's framing of the character.
     fn msg_00b2(&mut self, walker: &mut Walker, world: u8, pos: [f32; 3], hpr: [f32; 3], token: u32, now: i64) {
+        self.end_cutscene();
         // a move of the server's puts the player where it says: off any ride
         self.ride = None;
         self.arm_coach_talk(now);
@@ -6454,6 +7641,8 @@ impl Play {
                     // black until the new world is entered (`world_entered`),
                     // the old one not shown while it loads
                     self.fade.set(1.0, 0.0);
+                    self.cutscene.clear_dungeon_hud();
+                    self.rime.clear();
                     self.player.world = world as i64;
                     self.player.pos = pos;
                     // the walker is built again there (`world_entered`); a
@@ -6659,27 +7848,129 @@ impl Play {
             (c.w > 0.0).then(|| (glam::Vec2::new((c.x / c.w + 1.0) * 0.5 * w, (1.0 - c.y / c.w) * 0.5 * h), c.w))
         };
         let cursor = glam::Vec2::new(at.0 as f32, at.1 as f32);
+        // the click's ray: the window point on the near and far planes
+        // (depth 0 and 1), for the bodies' boxes
+        let ray = {
+            let inv = view_proj.inverse();
+            let ndc = glam::Vec2::new(cursor.x / w * 2.0 - 1.0, 1.0 - cursor.y / h * 2.0);
+            let (n, f) = (inv * glam::Vec4::new(ndc.x, ndc.y, 0.0, 1.0), inv * glam::Vec4::new(ndc.x, ndc.y, 1.0, 1.0));
+            (n.w.abs() > 1e-12 && f.w.abs() > 1e-12).then(|| (n.truncate() / n.w, f.truncate() / f.w))
+        };
         let me = self.self_id32();
+        let merc_shown = crate::settings::mercs_shown();
         let mut best: Option<(u32, u8, f32)> = None;
+        // a creature whose drawn body the click's ray meets (its bones'
+        // boxes as posed, `GpuModel::ray_hit`), the nearest along the ray:
+        // over every nearer one only near the click (Heirloom 4592: Healbot
+        // clicked on its body, Ghilan beside it picked by its wide reach)
+        let mut on_body: Option<(u32, u8, f32)> = None;
+        // for the bug report: (how far off its upright, a line on it)
+        let mut seen: Vec<(f32, String)> = Vec::new();
         for (slot, e) in self.entities.slots.iter().enumerate() {
             // any with an actor, a body or none (its upright two high)
             let Some(e) = e.as_ref().filter(|e| self.in_scene(e)) else { continue };
-            if Some(e.id) == me {
+            // (but a merc Extended > Mercenaries hides: the click passes through)
+            if Some(e.id) == me || self.merc_hidden_by(e, merc_shown) {
+                continue;
+            }
+            // nor one not selectable (byte 26 bit 0 clear, as CLIENT's pick
+            // and the target cycle skip it): a board's name plate, an NPC's
+            // title, a decor light. A plate is an unseen human body standing
+            // on its board, so a click on the board met the plate first and
+            // its talk was refused (Heirloom 4900: the Mercenary Recruitment
+            // board, and titled Christmas NPCs, "unable to use")
+            if e.p18 & 1 == 0 {
                 continue;
             }
             let foot = glam::Vec3::from(e.actor_pos);
             let name_at = self.puppets.get(slot).and_then(|p| p.as_ref()).and_then(|p| p.name_at);
             let head = pick_head(foot, name_at);
             let (Some((a, depth)), Some((b, _))) = (px(foot), px(head)) else { continue };
-            let reach = ((b - a).length() * 0.25).max(12.0);
-            if crate::mouse::to_segment(cursor, a, b) > reach {
-                continue;
-            }
+            // (at most a sixth of the window's height: a creature at the
+            // camera, its head or feet barely before the eye, projects
+            // millions of pixels long, and its reach took every click,
+            // Heirloom 4560: an avalanche worm under the view, reach 2147974)
+            let reach = ((b - a).length() * 0.25).max(12.0).min(h / 6.0);
+            let off_upright = crate::mouse::to_segment(cursor, a, b);
+            let name = e.creature.as_ref().map(|c| c.name.trim().to_string()).unwrap_or_default();
+            let puppet = self.puppets.get(slot).and_then(|p| p.as_ref());
+            let boxed_how = match puppet {
+                None => "no body".to_string(),
+                Some(p) if !p.shown => "not shown".to_string(),
+                Some(p) => match p.pick_box {
+                    None => "no box".to_string(),
+                    Some(bx) if !box_fits(bx, foot, head) => {
+                        let c = (glam::Vec3::from(bx.0) + glam::Vec3::from(bx.1)) * 0.5 - foot;
+                        format!("box refused ({:.0}x{:.0}x{:.0}, its middle {:.0},{:.0},{:.0} off)", bx.1[0] - bx.0[0], bx.1[1] - bx.0[1], bx.1[2] - bx.0[2], c.x, c.y, c.z)
+                    }
+                    Some(bx) => match ray.and_then(|(n, f)| ray_meets_box(n, f, bx, PICK_BOX_PAD, PICK_BOX_GROW)) {
+                        Some(_) => format!("box met ({:.0}x{:.0}x{:.0})", bx.1[0] - bx.0[0], bx.1[1] - bx.0[1], bx.1[2] - bx.0[2]),
+                        None => format!("box missed ({:.0}x{:.0}x{:.0})", bx.1[0] - bx.0[0], bx.1[1] - bx.0[1], bx.1[2] - bx.0[2]),
+                    },
+                },
+            };
+            let body_t = puppet.filter(|p| p.shown).zip(ray).and_then(|(p, (n, f))| p.gpu.ray_hit(n.to_array(), f.to_array(), PICK_SKIN_PAD));
+            let body_how = match (puppet.is_some_and(|p| p.shown), body_t) {
+                (false, _) => "",
+                (true, Some(_)) => ", body met",
+                (true, None) => ", body missed",
+            };
+            seen.push((off_upright, format!("{name} #{}: upright {off_upright:.0}px (reach {reach:.0}), {boxed_how}{body_how}, depth {depth:.1}", e.id)));
             let rank = (interact && self.own_side(e)) as u8;
+            if let Some(t) = body_t
+                && on_body.is_none_or(|(_, r, bt)| rank < r || (rank == r && t < bt))
+            {
+                on_body = Some((e.id, rank, t));
+            }
+            // its upright, as ever, or (Heirloom 4502: a big creature's
+            // clickable part was a fifth of it) anywhere on its body's box
+            // the click's ray meets, at the depth of the box's middle (where
+            // the ray met it, the middle behind the camera): the nearest the
+            // camera wins, so a small creature before a big one is the one
+            // clicked, and one behind it (a merc fighting it) is not
+            // its upright counts only with an end of it near the window: one
+            // at the camera, both ends flung far off, could cross the
+            // cursor anywhere
+            let near_window = |p: glam::Vec2| p.x > -w && p.x < 2.0 * w && p.y > -h && p.y < 2.0 * h;
+            let depth = if (near_window(a) || near_window(b)) && crate::mouse::to_segment(cursor, a, b) <= reach {
+                depth
+            } else {
+                let bx = self.puppets.get(slot).and_then(|p| p.as_ref()).filter(|p| p.shown).and_then(|p| p.pick_box).filter(|&bx| box_fits(bx, foot, head));
+                let met = bx.zip(ray).and_then(|(bx, (n, f))| ray_meets_box(n, f, bx, PICK_BOX_PAD, PICK_BOX_GROW).map(|at| (bx, at)));
+                let Some((bx, at)) = met else { continue };
+                let middle = (glam::Vec3::from(bx.0) + glam::Vec3::from(bx.1)) * 0.5;
+                match (px(middle), px(at)) {
+                    (Some((_, d)), _) | (None, Some((_, d))) => d,
+                    (None, None) => 0.0,
+                }
+            };
             if best.is_none_or(|(_, r, d)| rank < r || (rank == r && depth < d)) {
                 best = Some((e.id, rank, depth));
             }
         }
+        // a body met is the one clicked, unless the player's own side is all
+        // it met while interacting and the near pick is something else
+        if let Some(b) = on_body
+            && best.is_none_or(|(_, r, _)| b.1 <= r)
+        {
+            best = Some(b);
+        }
+        seen.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let pitch = ray.map_or(f32::NAN, |(n, f)| {
+            let d = (f - n).normalize_or_zero();
+            d.y.asin().to_degrees()
+        });
+        let picked = best.and_then(|b| self.entities.slots.iter().flatten().find(|e| e.id == b.0)).and_then(|e| e.creature.as_ref()).map_or("nothing".to_string(), |c| c.name.trim().to_string());
+        let mut line = format!("at ({:.0}, {:.0}) of {w:.0}x{h:.0}, looking {pitch:.0} deg, picked {picked}", cursor.x, cursor.y);
+        let tag = best.map(|b| format!(" #{}:", b.0));
+        for (i, (_, l)) in seen.iter().enumerate() {
+            // the six nearest the cursor, and the one picked wherever it is
+            if i < 6 || tag.as_deref().is_some_and(|t| l.contains(t)) {
+                line.push_str("; ");
+                line.push_str(l);
+            }
+        }
+        LAST_PICK.with_borrow_mut(|s| *s = line);
         best.map(|b| b.0)
     }
 
@@ -6697,7 +7988,7 @@ impl Play {
     pub fn mouseover_target(&self, a: &net::dump::Ability) -> Option<u32> {
         use crate::settings::MouseoverCast;
         let order = crate::settings::mouseover_cast();
-        if order == MouseoverCast::Off || !crate::settings::pc_mode() || !crate::autocast::mouseover(a) {
+        if order == MouseoverCast::Off || !crate::settings::pc_mode() || !crate::autocast::mouseover(a) || CLICK_CAST.with(|f| f.get()) {
             return None;
         }
         let (at, (vp, size)) = (self.pointer?, self.pointer_view?);
@@ -6757,6 +8048,13 @@ impl Play {
     }
 
     pub fn point(&mut self, c: crate::mouse::Click, size: (u32, u32), finger: bool) -> bool {
+        CLICK_CAST.with(|f| f.set(true));
+        let took = self.point_windows(c, size, finger);
+        CLICK_CAST.with(|f| f.set(false));
+        took
+    }
+
+    fn point_windows(&mut self, c: crate::mouse::Click, size: (u32, u32), finger: bool) -> bool {
         use crate::hudlayout::{Beyond, Piece, local_point};
         use crate::mouse::Click;
         // a mouse means a keyboard beside it (the edit boxes' compact face,
@@ -6765,6 +8063,11 @@ impl Play {
         self.touched = finger;
         let (Click::Target(x, y) | Click::Interact(x, y) | Click::Right(x, y)) = c;
         let f = render::ui::frame_from_window(size, [x as f32, y as f32]);
+        if self.cutscene.active() {
+            let top = Beyond::of(size).top;
+            if (f[0]-320.0).abs() <= 45.0 && f[1] >= 412.0+top { self.end_cutscene(); }
+            return true;
+        }
         let local = |piece| local_point(piece, f, Beyond::of(size));
         // the map, while it is up: its buttons and glyphs; a right click is △;
         // a click on the map itself puts the waypoint there or takes it away
@@ -6795,7 +8098,10 @@ impl Play {
         // a creature's details window (`mobwnd`): a click on it is its, on its
         // X it closes
         if matches!(self.mode, 0 | 33 | 38) && !self.search.open && !crate::hideui::hidden() && self.mobwnd.covers(f) {
-            if self.mobwnd.point(f) {
+            // its "Page 1/2" foot's arrows turn its pages (`pages`)
+            if self.mobwnd.page_click(f) {
+                self.cues.push(crate::sound::Cue::Ui(11));
+            } else if self.mobwnd.point(f) {
                 self.cues.push(crate::sound::Cue::Ui(8));
             }
             return true;
@@ -6805,10 +8111,18 @@ impl Play {
         if matches!(c, Click::Target(..)) && matches!(self.mode, 0 | 33 | 38) && !self.search.open && !crate::hideui::hidden() && self.focus_point(local(Piece::Focus)) {
             return true;
         }
+        // the Target of Target bar (`hud::draw_target_of_target`): a left click
+        // or tap on it targets the creature it shows
+        if matches!(c, Click::Target(..)) && matches!(self.mode, 0 | 33 | 38) && !self.search.open && !crate::hideui::hidden() && self.target_of_target_point(f) {
+            return true;
+        }
         // the item links' windows (`itemlink`): a click on one is theirs, on
         // its X it closes
         if matches!(c, Click::Target(..) | Click::Interact(..)) && matches!(self.mode, 0 | 33 | 38) && !self.search.open && !crate::hideui::hidden() && self.links.covers(f) {
-            if self.links.point(f) {
+            // a long description's "Page 1/2" foot turns its pages
+            if self.links.page_click(f) {
+                self.cues.push(crate::sound::Cue::Ui(11));
+            } else if self.links.point(f) {
                 self.cues.push(crate::sound::Cue::Ui(8));
             }
             return true;
@@ -7047,6 +8361,10 @@ impl Play {
         let items_at = at.filter(|_| self.mode == 13 && self.items.visible && !self.map.open)
             .and_then(|at| self.pc_windows.input(self.pc_window().map(|(id, _)| id), render::ui::frame_from_window(size, at)));
         self.items.hover(items_at);
+        // the bank's item under the mouse described and compared (petition 3903)
+        let bank_at = at.filter(|_| self.mode == 11 && !self.map.open)
+            .and_then(|at| self.pc_windows.input(self.pc_window().map(|(id, _)| id), render::ui::frame_from_window(size, at)));
+        self.bank_hover(bank_at);
         // the buff window's names under the mouse (`buffwnd`, petition 2924)
         self.buff_hover(at.map(|at| crate::hudlayout::local_point(crate::hudlayout::Piece::Effects, render::ui::frame_from_window(size, at), crate::hudlayout::Beyond::of(size))));
         // a group member's tiny icon under the mouse named (petition 2962),
@@ -7478,6 +8796,9 @@ impl Play {
         if wide.len() >= 128 {
             return;
         }
+        // a typed /hide mercs or /show mercs (the server's) sets Extended's
+        // Others' Mercs to match; the line goes as ever
+        self.note_typed_hide_mercs(text);
         let target = self.target;
         if wide.first() != Some(&(b'/' as u16)) {
             // a PS2's spelling of /bug: the note goes first (`send_bug_note`)
@@ -7531,12 +8852,27 @@ impl Play {
             "/alarm" => self.alarm_command(&rest),
             // the DPS meter's (`dpsmeter`), the client's own
             "/dps" => self.dps_command(&rest),
+            // Inspect (`inspect_command`, Heirloom petition 4854): the
+            // target's worn gear, on a server that offers it
+            "/inspect" => self.inspect_command(),
             // the faction tracker's (`factiontrack`, petition 3216), the client's own
             "/track" => self.track_command(&rest),
             // the Stat Window's (`statwnd`, petition 2925), the client's own
             "/stats" => self.stats_command(&rest),
             // the focus target's (`focus`, Heirloom petition 3038), the client's own
             "/focus" => self.focus_command(&rest),
+            // Freecam's (`freecam`), the client's own
+            "/freecam" => self.freecam_command(&rest),
+            "/scenemark" => {
+                if let Some((eye,look)) = self.scene_mark {
+                    let mark = serde_json::json!({"eye":eye,"look":look});
+                    #[cfg(any(target_os="linux",target_os="macos",windows))]
+                    crate::clipboard::copy(mark.to_string());
+                    #[cfg(target_arch="wasm32")]
+                    crate::web::copy_text(&mark.to_string());
+                    self.add_chat(mark.to_string(), FREECAM_WORDS);
+                }
+            }
             // a local look at the regional weather (`weather_zones`), never sent
             "/weatherpreview" => self.weather_preview_command(&rest),
             // the chat tabs' (`chat`, ticket 1951), the client's own
@@ -7545,6 +8881,10 @@ impl Play {
             // auto-cast and auto targeting (`autocast`), the client's own
             "/autocast" | "/ac" => self.autocast_command(&rest),
             "/at" => self.autotarget_command(&rest),
+            // the map's camp level filter (petition 3889), the client's own
+            "/camplevel" => self.camp_level_command(&rest),
+            // macro gems (`macrogems`), the client's own
+            "/macrogem" | "/mg" => self.macrogem_command(&rest),
             // the HUD's layout (`hudlayout`), the client's own
             "/hud" => {
                 let line = crate::hudlayout::command(&rest);
@@ -7615,6 +8955,10 @@ impl Play {
         }
         lines.push(("entities shown", self.entities.slots.iter().flatten().count().to_string()));
         lines.push(("window", self.mode.to_string()));
+        let pick = LAST_PICK.with_borrow(|s| s.clone());
+        if !pick.is_empty() {
+            lines.push(("last click", pick));
+        }
         if self.chat_unsent > 0 || self.reopened > 0 {
             lines.push(("chat", format!("{} lines not sent (no self id), the game connection reopened {} times in the world", self.chat_unsent, self.reopened)));
         }
@@ -7697,6 +9041,17 @@ impl Play {
     /// until the box, which measures with the font, takes it), and for the
     /// plain log shown when there is no HUD.
     fn add_chat(&mut self, text: String, color: [f32; 4]) {
+        self.add_chat_to(text, color, false);
+    }
+
+    /// `add_chat` for the box the player is looking at, whatever tab its kind
+    /// goes to (`WndChat::add_line_here`): the chat mode's word, which answers
+    /// a key the player pressed there (Heirloom petition 4282).
+    fn add_chat_here(&mut self, text: String, color: [f32; 4]) {
+        self.add_chat_to(text, color, true);
+    }
+
+    fn add_chat_to(&mut self, text: String, color: [f32; 4], here: bool) {
         for o in &self.observers {
             o.text(&text, color, self.speaker_of(&text, color));
         }
@@ -7718,7 +9073,7 @@ impl Play {
             }
         }
         let name = self.speaker_of(&text, color);
-        self.chat_pending.push((text.clone(), color, self.session.now(), links, name));
+        self.chat_pending.push((text.clone(), color, self.session.now(), links, name, here));
         self.chat.push_back((text, color));
         while self.chat.len() > 8 {
             self.chat.pop_front();
@@ -7744,6 +9099,12 @@ impl Play {
         self.auto_attack = false;
         for i in std::mem::take(&mut self.group.invites) {
             self.session.send_msg(0x0624, i.id, 3);
+        }
+        // Freecam ends (`freecam`): the death camera starts from the
+        // game's own view, the camera back on the body
+        if crate::freecam::on() || walker.freecam.is_some() {
+            walker.end_freecam();
+            self.freecam_said();
         }
         // ResetCamera: first person becomes the follow camera (style 2),
         // processed once, so the death camera starts behind the body
@@ -7796,14 +9157,14 @@ impl Play {
 
     /// The frame's point light: the personal light 3 above the player
     /// (`SetPersonalLight(int actor, ...)`: the actor's up axis × 3), its
-    /// radius stepped (`SetupTimeOfDayLights`) at `hour` under the weather.
+    /// radius stepped (`SetupTimeOfDayLights`) at `hour` under the weather;
+    /// none while Personal Light is off (`personal_point`).
     pub fn point_light(&mut self, walker: &Walker, now: i64, hour: f32, weather: Option<&crate::weather::Weather>) -> Option<(glam::Vec3, f32, glam::Vec3)> {
         use vi::fpu::F;
         let p = walker.cam.walk.phys.position;
         self.light.at = vi::vect::Vect3::new(p.x, p.y + F::new(3.0), p.z);
         let (rain, o, out) = weather.map_or((F::ZERO, F::ZERO, F::ONE), |w| (w.atm.intensity, w.atm.overcast_interp(), w.outdoors.intensity));
-        let (at, r, c) = self.light.step(now, F::new(hour), rain, out, o)?;
-        Some((glam::Vec3::new(at.x.0, at.y.0, at.z.0), r.0, glam::Vec3::new(c[0].0, c[1].0, c[2].0)))
+        personal_point(&mut self.light, now, hour, (rain, out, o), crate::settings::client().personal_light)
     }
 
     /// The P key in play (`InitCameraStyle`): first person and back.
@@ -7860,6 +9221,7 @@ impl Play {
     /// the client goes back to the game's screens saying why: in a page its
     /// login screen again, which builds the world anew.
     pub fn world_change_failed(&mut self, file: &str, why: &str) {
+        self.end_cutscene();
         self.session.send(&net::stream::Writer::op(0x09B0).data);
         self.session.flush();
         let text = format!("The move into {file} failed ({why}). You were logged out where the server has you: log in again.");
@@ -7898,7 +9260,8 @@ impl Play {
     /// A froglok (its race in the MemoryDump, 10) jumps twice as high
     /// (`walker::JumpArc::of`).
     pub fn jump_key(&mut self, walker: &mut Walker) {
-        if self.session.jumps {
+        // in Freecam the body stands (`freecam`)
+        if self.session.jumps && !crate::freecam::on() {
             walker.ask_jump_as(crate::walker::JumpArc::of(self.dump.player.race));
         }
     }
@@ -7942,17 +9305,108 @@ impl Play {
         d -= walker.eye.position;
         let me = self.self_id32();
         let flags = self.entities.slots.iter().flatten().find(|e| Some(e.id) == me).and_then(|e| e.creature.as_ref()).map_or(0, |c| c.npc_flags);
-        let manual_in = self.mode == 38 && walker.cam.effect.manual_terp == F::ONE;
-        (self.self_shown, self.cam_inside) = own_actor_shown(self.self_shown, walker.cam.camera_mode, self.death.is_some(), d.magnitude(), flags, manual_in);
+        // Freecam's view (`freecam`, but under the start menu's
+        // framing): the body seen from it, whatever the game's camera is
+        let freecam = walker.freecam_drawn();
+        let manual_in = !freecam && self.mode == 38 && walker.cam.effect.manual_terp == F::ONE;
+        let mode = if freecam { 3 } else { walker.cam.camera_mode };
+        (self.self_shown, self.cam_inside) = own_actor_shown(self.self_shown, mode, self.death.is_some(), d.magnitude(), flags, manual_in);
+        // First Person Body: the body drawn where it fits the eye
+        // (`fp_body_eye`), the eye moved to its face (`frame`)
+        self.fp_body_eye = None;
+        let mut fits = None;
+        if self.first_person_body(walker)
+            && flags & 0x200 == 0
+            && let (Some(face), Some(cs)) = (self.self_puppet.as_ref().and_then(|p| p.fp_body), walker.sprite.as_ref())
+        {
+            // the body's place, its walk and scale: not its animation's root, so no bob
+            let centre = Matrix44::mul(&Matrix44::scale(cs.h.default_scale), &walker.actor());
+            let eye = glam::Vec3::from(walker.eye.position.to_array());
+            let fwd = walker.actor().to_cols()[2];
+            let rise = eye.y - walker.cam.walk.phys.smooth_location().y.0;
+            let look = glam::Vec3::from(walker.eye.direction.to_array());
+            self.fp_body_eye = fp_body_eye(&centre, face, eye, glam::Vec3::new(fwd[0], fwd[1], fwd[2]), look, rise);
+            if self.fp_body_eye.is_some() {
+                self.self_shown = true;
+            }
+            fits = Some(self.fp_body_eye.is_some());
+            if fits != self.fp_body_said {
+                let at = centre.mul_point(&Vect3::of(face[0], face[1], face[2]));
+                let d = glam::Vec3::new(at.x.0, at.y.0, at.z.0) - eye;
+                let how = if self.fp_body_eye.is_some() { "the body drawn, the eye at its face" } else { "the game's first person (the body does not fit the eye)" };
+                crate::say(&format!("first person body: {how}: the face {:.2} up, {:.2} level from the eye, its height {rise:.2}", d.y, d.with_y(0.0).length()));
+            }
+        }
+        self.fp_body_said = fits;
+    }
+
+    /// First Person Body (Extended > Gameplay > Camera, Heirloom ticket
+    /// 4021) wanted now: on, in first person (camera mode 0), alive, not
+    /// under the manual camera (mode 38) nor Freecam's view (which sees the
+    /// body whole from outside). The body is drawn so (`fp_body_geometry`)
+    /// where it can be; elsewhere first person is the game's.
+    fn first_person_body(&self, walker: &Walker) -> bool {
+        crate::settings::client().first_person_body && walker.cam.camera_mode == 0 && self.death.is_none() && self.mode != 38 && !walker.freecam_drawn()
     }
 
     /// `ToggleP74`: autorun on or off, and the line saying so ("%S: %S",
     /// words 720 and 551 or 552).
     pub fn toggle_autorun(&mut self) {
+        // in Freecam the body stands (`freecam`): no autorun begun
+        if !self.autorun && crate::freecam::on() {
+            return;
+        }
         self.autorun = !self.autorun;
         let w = |id: i32| self.words.as_ref().map_or_else(|| format!("(word {id})"), |w| w.get(id, 0).to_string());
         let text = format!("{}: {}", w(720), w(if self.autorun { 551 } else { 552 }));
         self.add_chat(text, [1.0; 4]);
+    }
+
+    /// The Freecam key (F2, `binds`) and `/freecam` alone: turned over
+    /// (`freecam`).
+    pub fn toggle_freecam(&mut self) {
+        self.set_freecam(!crate::freecam::on());
+    }
+
+    /// Freecam on or off (`freecam`): never on while dead; on, the
+    /// walk left standing (autorun and the follow ended) and the key that
+    /// leaves it kept for its notice. Said in the chat (`freecam_said`).
+    fn set_freecam(&mut self, on: bool) {
+        if on && self.is_dead() {
+            self.add_chat(crate::freecam::DEAD_LINE.to_string(), FREECAM_WORDS);
+            return;
+        }
+        if on {
+            self.autorun = false;
+            self.following = false;
+            self.freecam_key = freecam_key();
+        }
+        crate::freecam::set(on);
+        self.freecam_said();
+    }
+
+    /// `/freecam`'s words (`freecam::command`).
+    fn freecam_command(&mut self, rest: &str) {
+        use crate::freecam::Command;
+        match crate::freecam::command(rest) {
+            Command::Toggle => self.toggle_freecam(),
+            Command::On => self.set_freecam(true),
+            Command::Off => self.set_freecam(false),
+            Command::Help => self.add_chat(crate::freecam::HELP.to_string(), FREECAM_WORDS),
+        }
+    }
+
+    /// A change of Freecam said in the chat, whatever made it (the key,
+    /// `/freecam`, a death, a world change, the body moved out of the
+    /// camera's reach): as it comes on, how to leave it; as it goes, the
+    /// camera back.
+    fn freecam_said(&mut self) {
+        let on = crate::freecam::on();
+        if on == std::mem::replace(&mut self.freecam_seen, on) {
+            return;
+        }
+        let line = if on { crate::freecam::on_line(self.freecam_key.as_deref()) } else { crate::freecam::OFF_LINE.to_string() };
+        self.add_chat(line, FREECAM_WORDS);
     }
 
     /// `ToggleFollow` (`/follow`, the quick command): on, the target when it
@@ -7961,6 +9415,10 @@ impl Play {
     /// must target a group member to follow.") and off; on, off.
     /// `UpdateControls` steers it.
     fn toggle_follow(&mut self) {
+        // in Freecam the body stands (`freecam`): no follow begun
+        if !self.following && crate::freecam::on() {
+            return;
+        }
         self.following = !self.following;
         if self.following {
             let target = self.target;
@@ -7970,6 +9428,26 @@ impl Play {
                 self.show_word(1195);
                 self.following = false;
             }
+        }
+    }
+
+    /// A member who leaves view gets a temporary roster ID and can return
+    /// with a new object ID. Only follow a name unique in both rosters.
+    fn group_roster(&mut self, ids: &[u32], names: &[String]) {
+        let me = self.self_id32();
+        let old = &self.group.members[..self.group.count()];
+        let selected = old.iter().find(|m| m.id == self.target && Some(m.id) != me && !matches!(m.id, 0 | u32::MAX));
+        let replacement = selected.and_then(|m| {
+            if ids.contains(&m.id) || m.name.is_empty() || old.iter().filter(|other| other.name == m.name).count() != 1 {
+                return None;
+            }
+            let mut matching = ids.iter().zip(names).filter_map(|(&id, name)| (name == &m.name).then_some(id));
+            let id = matching.next()?;
+            (matching.next().is_none() && Some(id) != me && !matches!(id, 0 | u32::MAX)).then_some(id)
+        });
+        self.group.roster(ids, names, me);
+        if let Some(id) = replacement {
+            self.target_id(id);
         }
     }
 
@@ -8025,7 +9503,7 @@ impl Play {
     /// Whether a pointer may look round: in play (no window up) and with the
     /// camera free (the start menu's framing takes it, `m_p06DC4`).
     pub fn look_free(&self) -> bool {
-        self.mode == 0 && self.locks.1 && !self.map.open
+        !self.cutscene.active() && self.mode == 0 && self.locks.1 && !self.map.open
     }
 
     /// The one followed as `UpdateControls` finds it (`control_client`):
@@ -8089,8 +9567,8 @@ impl Play {
             casting: casting((a, b), self.session.timer()),
             // the window's (`mode_locks`) and the client's other holds (the
             // start menu's framing, the manual camera, a server's search)
-            move_ok: self.locks.0 && mode_locks(self.mode).0 && self.ride.is_none(),
-            look_ok: self.locks.1 && mode_locks(self.mode).1,
+            move_ok: !self.cutscene.active() && self.locks.0 && mode_locks(self.mode).0 && self.ride.is_none(),
+            look_ok: !self.cutscene.active() && self.locks.1 && mode_locks(self.mode).1,
             rooted: self.rooted,
             // IsTimedOut (8 s with nothing arriving) is not applied:
             // go-eqoa-server sends nothing while nothing changes, so it would
@@ -8278,13 +9756,28 @@ impl Play {
     /// walker and the window's shape.
     pub fn set_key(&mut self, key: i32, down: bool, walker: &mut Walker, aspect: f32) {
         use crate::hudmenu::Key as H;
+        if self.cutscene.active() {
+            if down && matches!(key, 27 | 132 | 144) { self.end_cutscene(); }
+            return;
+        }
         // S2's record of a pad key (its hook in SetKey, past the dead test)
         if !self.is_dead() {
             self.presses.key(key, down, self.session.timer() as u32, crate::input::from_device());
         }
         self.keyboard = false;
         self.touched = false;
+        self.bar_hold_end(key, down);
         if self.typing.is_some() || self.window_key(key, down) {
+            return;
+        }
+        // dead with a loot roll's or the ready check's strip up: their keys
+        // alone (`raidplay::dead_key`)
+        if self.dead_key(key, down) {
+            return;
+        }
+        // a macro gem held (`macrogems`): △ or Escape (START's) lets it go,
+        // one picked up back to its slot
+        if down && matches!(key, 132 | 144) && matches!(self.mode, 0 | 38) && self.macro_let_go(true) {
             return;
         }
         // ○ held a second on a bar's ability turns its auto (`autoplay`)
@@ -8306,6 +9799,7 @@ impl Play {
         // it and switch nothing (`Interact` and `Attack` are play's alone);
         // R3 ends it and opens the chat line. Every other key of the game
         // window's is play's (mode 0) and does nothing here.
+        self.bar_hold_start(key);
         if self.mode == 38 {
             match key {
                 136 => self.hud_key(H::Left),
@@ -8414,12 +9908,18 @@ impl Play {
         }
     }
 
-    /// `GroupChanged`: the channel plain text goes to (0x000E), and its word.
+    /// `GroupChanged`: the channel plain text goes to (0x000E), and its word
+    /// ("Chat Mode: Shout.") in the box the player is looking at
+    /// (`add_chat_here`): R2 Channel Switch steps it with R2 held, whose view
+    /// kept a routed line out of sight until R2 was let go, and the word, a
+    /// "Name: words" line to `chat::kind_of`, went to Say's tab with tabs on
+    /// (Heirloom petition 4282).
     fn group_changed(&mut self, state: u8) {
         self.channel = state;
         self.session.send_op_byte(0x000E, state);
         if state <= 4 {
-            self.show_word(595 + state as i32);
+            let text = self.word_text(595 + state as i32);
+            self.add_chat_here(text, [1.0; 4]);
         }
     }
 
@@ -8484,8 +9984,41 @@ impl Play {
     /// teleport into another world (`Msg00B2`) sets it and the next dump
     /// does; the dump kept from the login does not (F3 20261023-053742: in
     /// Rathe the start menu named Tunaria's Anu Village).
-    fn world_id(&self) -> i32 {
+    pub(crate) fn world_id(&self) -> i32 {
         self.player.world as i32
+    }
+
+    /// The group on the map, but the player: each member at its entity's
+    /// actor while it has one, else at channel 0x40's place in this world
+    /// while channel 0x40 lists it (`active`). One it has not placed, or left
+    /// out of its last record, keeps a place that is not its own (the world's
+    /// corner, or where it once was), and is not drawn.
+    fn map_group(&self, me: Option<u32>, world: i32) -> Vec<([f32; 3], usize)> {
+        self.group.members[..self.group.count()]
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| Some(m.id) != me)
+            .filter_map(|(index, m)| {
+                // the entity's actor while it has one, else channel 0x40's place in this world
+                let pos = self.actor_pos(m.id).or_else(|| (m.active && m.x == world).then_some(m.pos))?;
+                Some((pos, index))
+            })
+            .collect()
+    }
+
+    /// The compass's group patches: as the map's dots (`map_group`), and the
+    /// player at its own place.
+    fn compass_patches(&self, me: Option<u32>) -> Vec<crate::hud::PatchMember> {
+        self.group.members[..self.group.count()]
+            .iter()
+            .enumerate()
+            .map(|(index, m)| {
+                // the entity's actor while it has one, else channel 0x40's place in this world
+                let actor = if Some(m.id) == me { self.self_at.map(|a| a.0) } else { self.actor_pos(m.id) };
+                let pos = actor.or_else(|| (m.active && m.x == self.world_id()).then_some(m.pos));
+                crate::hud::PatchMember { index, id: m.id, pos }
+            })
+            .collect()
     }
 
     /// What the start menu's stats column and `UpdateLocation` read.
@@ -8588,8 +10121,13 @@ impl Play {
                     }
                 }
                 ItemOut::QuickSlot(i, pos) => {
-                    if let Some(slot) = id(self, i) {
-                        self.session.send_msg(10, slot, pos as u8);
+                    let slots = crate::itemquickbar::SLOTS;
+                    if let Some(item) = self.dump.inventory.items.get(i as usize) {
+                        if (pos as usize) < slots {
+                            self.session.send_msg(10, item.inv_index, pos as u8);
+                        } else if self.second_item_bar_shown() {
+                            self.item_quickbar.assign(pos as usize - slots, item, self.gear.on);
+                        }
                     }
                 }
                 // the live client's RequestGearSet: 0x0021, sets 0-3
@@ -8722,6 +10260,7 @@ impl Play {
         let test = self.admin.part.test_entry();
         // Give to Merc on the items not worn while the merc's windows are offered (`mercwnd`)
         let give_on = self.merc_give_on();
+        let second_item_slots = self.second_item_slots();
         let mut actions = Vec::new();
         let Some(s) = self.start.as_mut() else { return actions };
         let attack_words = s.attack_words.clone();
@@ -8745,6 +10284,7 @@ impl Play {
         let built = crate::mercwnd::with_give(built, inv, give_on);
         self.items.set_built(crate::hidelook::with_rows(built, inv, &self.session.hide_look));
         self.items.set_gear(self.gear.view(inv, &vui.words, vui.language));
+        self.items.set_second_item_slots(second_item_slots, inv);
         // Compare Gear's (`compare`): who would wear it
         self.items.set_player(pl.class, pl.race, pl.level);
         let info = crate::infotext::Info {
@@ -8752,6 +10292,7 @@ impl Play {
             inv,
             hp: [self.stats.stat[7], self.stats.stat[8], self.stats.stat[9], self.stats.stat[10]],
             base: &self.stats.base,
+            cur: Some(&self.stats.stat),
             class: pl.class,
             level: pl.level,
             attack_words: &attack_words,
@@ -8985,7 +10526,7 @@ impl Play {
         if self.options.no_damage != 0 {
             return;
         }
-        // Mercenary Numbers off (Options > Game): the figure alone is not
+        // Mercenary Numbers off (Extended > Mercenaries): the figure alone is not
         // drawn; all that follows the hit above went as ever
         let tag = if patch { None } else { net::session::number_tag(rest, tags) };
         if self.merc_numbers_hidden() && self.merc_number(attacker, tag) {
@@ -8993,7 +10534,16 @@ impl Play {
         }
         // the size of its kind (`numsize`)
         let size = crate::numsize::scale(amount, Some(attacker) == me, &crate::settings::number_sizes());
-        if Some(attacker) == me {
+        // Combat Text at Split Rows: what lands on the player in the right
+        // row (its own heal on itself too), what it does to another in the
+        // left, beside it on any camera (`damage`)
+        if crate::settings::combat_text() == crate::damage::Layout::Split {
+            if me == Some(defender) {
+                self.damage.add_row(amount, 1, rgb, size);
+            } else if me == Some(attacker) {
+                self.damage.add_row(amount, 0, rgb, size);
+            }
+        } else if Some(attacker) == me {
             self.damage.add_sized(defender, amount, 0, rgb, size);
         } else if camera_mode != 0 && self.mode != 38
             && let Some(me) = me
@@ -9109,7 +10659,7 @@ impl Play {
                 Some(crate::classmastery::PartUp::Points(d)) => {
                     let text = self.words.as_ref().map_or_else(String::new, |w| if d > 1 { w.get(1627, 0).replace("%d", &d.to_string()) } else { w.get(1628, 0).to_string() });
                     cues.push(7);
-                    self.show_dialog_b(&vi::ui::wide(&text), false);
+                    self.point_notice(text);
                 }
                 // ShowNode < 0: the node cleared
                 Some(crate::classmastery::PartUp::Node) if !self.cm_wnd.show_node(vui, r, &self.cm, self.mode == 40) && !modplay::mastery_node_kept(self) => self.cm.node = None,
@@ -9119,11 +10669,22 @@ impl Play {
             }
         }
         let mut ups = Vec::new();
+        // the base statistics "Buy all available ranks" holds the ranks to
+        self.cm.base = std::array::from_fn(|i| self.stats.base[i]);
         for (k, down) in std::mem::take(&mut self.cm_keys) {
             if self.mode != 40 {
                 break;
             }
             ups.extend(self.cm_wnd.key(vui, r, &mut self.cm, k, down, now, &mut cues));
+        }
+        // "Buy all available ranks": its next request once the last is
+        // answered, its wait timed afresh (sent in the frame the answer came,
+        // so `expire_wait` never sees the wait end between them)
+        if self.mode == 40
+            && let Some(up) = self.cm_wnd.pump(&mut self.cm, now)
+        {
+            self.cm_wait_since = None;
+            ups.push(up);
         }
         // a wait whose answer was lost lets go (`classmastery::expire_wait`)
         crate::classmastery::expire_wait(&mut self.cm.pending, &mut self.cm_wait_since, now);
@@ -9251,6 +10812,7 @@ impl Play {
             inv: &self.dump.inventory,
             hp: [self.stats.stat[7], self.stats.stat[8], self.stats.stat[9], self.stats.stat[10]],
             base: &self.stats.base,
+            cur: Some(&self.stats.stat),
             class: pl.class,
             level: pl.level,
             attack_words: &attack_words,
@@ -9664,7 +11226,7 @@ impl Play {
                     if purpose == 0x0B0F_0000 {
                         self.keep_link_draft();
                     }
-                    if !self.map_edit_done(purpose, false) {
+                    if !self.native_mercenary_edit_done(purpose, false) && !self.map_edit_done(purpose, false) && !self.paste_code_done(purpose, false) {
                         self.mode = if self.who_tell.take().is_some() { 35 } else { 0 };
                     }
                 }
@@ -9676,7 +11238,12 @@ impl Play {
 
     /// 259: the edit box's text to where it was for.
     fn edit_done(&mut self, purpose: u32) {
+        // a settings code pasted (`acctplay`)
+        if self.paste_code_done(purpose, true) {
+            return;
+        }
         // a community marker's name and note (`mapsuggest`)
+        if self.native_mercenary_edit_done(purpose, true) { return; }
         if self.map_edit_done(purpose, true) {
             return;
         }
@@ -10073,8 +11640,13 @@ impl Play {
 
     /// `ShowText(word)`: a word to the chat log.
     fn show_word(&mut self, id: i32) {
-        let text = self.words.as_ref().map_or_else(|| format!("(word {id})"), |w| w.get(id, 0).to_string());
+        let text = self.word_text(id);
         self.add_chat(text, [1.0; 4]);
+    }
+
+    /// Word `id`'s text (`(word <id>)` with no words).
+    fn word_text(&self, id: i32) -> String {
+        self.words.as_ref().map_or_else(|| format!("(word {id})"), |w| w.get(id, 0).to_string())
     }
 
     /// `Msg00B4`: the ability at display index `index` goes onto `slot` or
@@ -10097,6 +11669,10 @@ impl Play {
         a.slot = slot;
         let (valid, name) = (a.valid != 0, a.name.clone());
         eprintln!("play: {name:?} {} slot {slot} (0x00B4)", if valid { "onto" } else { "off" });
+        // a macro gem on the slot comes off: the slot is the server's
+        if valid {
+            self.macro_slot_taken(slot);
+        }
         let fmt = self.words.as_ref().map_or_else(|| "%S".to_string(), |w| w.get(if valid { 824 } else { 825 }, 0).to_string());
         self.add_chat(fmt.replacen("%S", &name, 1).replacen("%s", &name, 1), [1.0; 4]);
         self.cues.push(crate::sound::Cue::Ui(6));
@@ -10111,9 +11687,8 @@ impl Play {
         self.session.send(&w.data);
     }
 
-    /// `Send0032`: use an ability, by its slot, on the target; on a server
-    /// whose patch has it, with S2's record of the pad after (the live S2's
-    /// cave before SendRaw: 11 bytes).
+    /// `Send0032`: use an ability, by its slot, on the target, with
+    /// `use_skill_tail`'s bytes after.
     fn send_0032(&mut self, id: i64) {
         if self.carried_gem() == Some(id) {
             return;
@@ -10135,10 +11710,26 @@ impl Play {
         self.attack.ability_sent = self.abilities.get(&id).filter(|a| crate::settings::attack_abilities() && !self.auto_attack && at == self.target && starts_attack(a) && self.hostile(at)).map(|_| (id, at, self.session.now()));
         let mut w = net::stream::Writer::op(0x0032);
         w.u32(self.ability_token).u8(slot as u8).u32(at);
+        self.use_skill_tail(&mut w);
+        self.session.send(&w.data);
+    }
+
+    /// 0x0032's bytes after the target, a press's and Auto-Cast's alike
+    /// (`autoplay`'s `auto_send`): on a server whose patch has it, S2's record
+    /// of the pad (the live S2's cave before SendRaw: 11 bytes). Else, with
+    /// Auto Weapon Swap on (Extended > Other > Combat; jibrish, 2026-12-07),
+    /// one byte, `AUTO_WEAPON_SWAP`: the server takes up the first weapon set
+    /// that holds the weapon the ability needs when the hands do not
+    /// (go-eqoa-server's `gearauto.go`); an old server reads the ability
+    /// alone. Auto-Cast once sent neither (jibrish, 2026-12-08: "It works
+    /// perfectly if manually hitting the ability, but does not work on
+    /// autocast").
+    fn use_skill_tail(&self, w: &mut net::stream::Writer) {
         if crate::s2::get().use_skill_record {
             w.bytes(&self.presses.tail());
+        } else if crate::settings::auto_weapon_swap() {
+            w.u8(AUTO_WEAPON_SWAP);
         }
-        self.session.send(&w.data);
     }
 
     /// A keyboard's or a pointer's key for the HUD's quick menus (the
@@ -10306,6 +11897,7 @@ impl Play {
                     }
                 }
                 Out::Send(m) => self.session.send(&m),
+                Out::Bar(name, line) => self.hold_macro(name, line),
                 Out::Key(k, true) => match k {
                     27 | 132 | 141 | 90 | 122 if self.mode == 30 => self.mode = 0,
                     13 | 147 => self.open_chat_line(),
@@ -10390,19 +11982,22 @@ impl Play {
     }
 
     /// `SelectTarget(which)`, the keyboard's 1 to 6 in play: 1 the player,
-    /// 2 to 5 the group's others in roster order (a place holding the player
-    /// gives the next), 6 the pet; past the group, or anything else, none.
-    /// The auto-attack stops; 0x0010 with the token and the choice.
+    /// 2 to 5 the group's others in roster order, as the group window lists
+    /// them, 6 the pet; past the group, or anything else, none. The
+    /// auto-attack stops; 0x0010 with the token and the choice.
+    ///
+    /// CLIENT's takes place `which - 2` of the roster, which holds the player
+    /// too, and the next place only when that one is the player's: every
+    /// place after the player's was one short, so two keys took the same
+    /// member (Heirloom 4989: group 3 and group 4 alike with the player
+    /// second, group 2 and 3 with the player first). Here the player is left
+    /// out first, so each key has its own member.
     pub fn select_target(&mut self, which: i32) {
         let me = self.self_id32();
-        let ids: Vec<u32> = self.group.members[..self.group.count()].iter().map(|m| m.id).collect();
-        let n = ids.len() as i32;
+        let others: Vec<u32> = self.group.members[..self.group.count()].iter().map(|m| m.id).filter(|&id| Some(id) != me).collect();
         self.target = match which {
             1 => me.unwrap_or(u32::MAX),
-            2..=5 if which <= n => {
-                let k = (which - 2) as usize;
-                if Some(ids[k]) == me { ids.get(k + 1).copied().unwrap_or(u32::MAX) } else { ids[k] }
-            }
+            2..=5 => others.get((which - 2) as usize).copied().unwrap_or(u32::MAX),
             6 => self.pet_id,
             _ => u32::MAX,
         };
@@ -10434,7 +12029,21 @@ impl Play {
     /// What the HUD's carousel holds: the ability bars (`ability_bars`) and
     /// the weapon sets (a server that keeps them).
     pub fn hud_bars(&self) -> crate::hudmenu::Bars {
-        crate::hudmenu::Bars { abilities: self.ability_bars(), gear: self.gear.on }
+        crate::hudmenu::Bars {
+            abilities: self.ability_bars(),
+            gear: self.gear.on,
+            second_item_bar: self.second_item_bar_shown(),
+        }
+    }
+
+    fn second_item_bar_shown(&self) -> bool {
+        crate::settings::client().second_item_bar && self.stacked_bars()
+    }
+
+    fn second_item_slots(&self) -> Option<[Option<usize>; crate::itemquickbar::SLOTS]> {
+        self.second_item_bar_shown().then(|| {
+            std::array::from_fn(|slot| self.item_quickbar.find(slot, &self.dump.inventory, self.gear.on))
+        })
     }
 
     /// The live client's `UseGearSet` (0x012C3418): 0x0022 with the set
@@ -10455,6 +12064,12 @@ impl Play {
         if self.mode != 0 && self.mode != 38 {
             return;
         }
+        // a macro gem held (`macrogems`): ○ or E (a click's) puts it on the
+        // selected slot of the bar up
+        if key == crate::hudmenu::Key::Use && self.macro_gems.held.is_some()
+            && let Some(slot) = self.hud_menus.selected_slot() && self.place_macro(slot) {
+            return;
+        }
         let now = self.session.now() as i64;
         let bars = self.hud_bars();
         let mut cues = Vec::new();
@@ -10465,12 +12080,62 @@ impl Play {
         }
     }
 
+    /// Hold to Scroll: the direction let go, or another pad key pressed, ends it.
+    fn bar_hold_end(&mut self, key: i32, down: bool) {
+        if down || self.bar_hold.is_some_and(|h| h.1 == key) {
+            self.bar_hold = None;
+        }
+    }
+
+    /// Hold to Scroll (`ClientOptions::hold_scroll`): pad key `key` pressed in
+    /// play, held from now if it walks the bar. (A keyboard's arrows held come
+    /// again from the system, each a step.)
+    fn bar_hold_start(&mut self, key: i32) {
+        use crate::hudmenu::Key as H;
+        let k = match key {
+            136 => H::Left,
+            137 => H::Right,
+            138 => H::Up,
+            139 => H::Down,
+            _ => return,
+        };
+        if matches!(self.mode, 0 | 38) && crate::settings::hold_scroll() && self.hud_menus.walks(k) {
+            self.bar_hold = Some((k, key, self.session.now() as i64 + BAR_HOLD_FIRST));
+        }
+    }
+
+    /// Each frame: the direction held walks the bar another step when it is
+    /// time, at one pace (the windows' `KeyFlash` goes faster and faster,
+    /// which a short bar that goes round cannot be stopped on). Over once a
+    /// window, the chat line or a cutscene has the keys.
+    fn bar_hold_tick(&mut self) {
+        let Some((k, key, at)) = self.bar_hold else { return };
+        if !matches!(self.mode, 0 | 38) || self.typing.is_some() || self.cutscene.active() || self.is_dead()
+            || !crate::settings::hold_scroll() || !self.hud_menus.walks(k) {
+            self.bar_hold = None;
+            return;
+        }
+        let now = self.session.now() as i64;
+        if now >= at {
+            self.bar_hold = Some((k, key, now + BAR_HOLD_NEXT));
+            self.hud_key(k);
+        }
+    }
+
     /// What a HUD menu's entry says, done: an ability's 0x0032, an item used,
     /// a weapon set taken up.
     fn use_hud_entry(&mut self, msg: u32, id: i64) {
+        if self.macro_entry(msg, id) {
+            return;
+        }
         match msg {
             0x8060000 => self.send_0032(id),
             0x2030000 => self.use_item(id as i32, 1),
+            crate::itemquickbar::USE if self.second_item_bar_shown() => {
+                if let Some(i) = self.item_quickbar.find(id as usize, &self.dump.inventory, self.gear.on) {
+                    self.use_item(i as i32, 1);
+                }
+            }
             crate::gear::MSG => self.use_gear_set(id),
             _ => {}
         }
@@ -10496,12 +12161,18 @@ impl Play {
         if (self.mode != 0 && self.mode != 38) || self.typing.is_some() || self.map.open {
             return;
         }
+        // a macro gem held (`macrogems`): the slot's key (or a click on a
+        // computer's cell) puts it there
+        if self.macro_gems.held.is_some() && let Some(s) = Self::macro_key_slot(bar, slot) && self.place_macro(s) {
+            return;
+        }
         if (crate::hudmenu::PC_ACTION_BAR..crate::hudmenu::PC_ACTION_BAR + 2).contains(&bar) {
             if slot < 10 { self.cast_pc_slot(20 + (bar - crate::hudmenu::PC_ACTION_BAR) * 10 + slot); }
             return;
         }
         let shown = match bar {
             crate::hudmenu::ITEMS_BAR => true,
+            crate::hudmenu::SECOND_ITEMS_BAR => self.second_item_bar_shown(),
             crate::hudmenu::SETS_BAR => self.gear.on,
             b if crate::binds::pc_shortcuts() && b < crate::hudmenu::MAX_BARS as usize => {
                 slot < 5 && self.pc_slot_capacity().is_some_and(|n| b * 5 + slot < n as usize)
@@ -10541,9 +12212,13 @@ impl Play {
     /// A keyboard press and a click read the same confirmed gem, even if a
     /// memorize reply arrived after the last HUD frame.
     fn cast_pc_slot(&mut self, slot: usize) {
-        if let Some(capacity) = self.pc_slot_capacity() && slot < capacity as usize
-            && let Some(spell) = self.gem_in_slot(slot as i64) {
-            self.press_bar_entry(0x8060000, spell.id);
+        if let Some(capacity) = self.pc_slot_capacity() && slot < capacity as usize {
+            if let Some(spell) = self.gem_in_slot(slot as i64) {
+                self.press_bar_entry(0x8060000, spell.id);
+            } else if self.macro_gems.get(slot as i64).is_some() {
+                // a macro gem (`macrogems`): run as its quick-chat choice is
+                self.run_macro_gem(slot as i64);
+            }
         }
     }
 
@@ -10776,7 +12451,6 @@ impl Play {
         }
         eprintln!("play: an attack ability taken: the auto-attack on (Attack With Abilities)");
         self.attack_press();
-        self.attack.by_ability = self.auto_attack;
     }
 
     /// Whether `id` is a creature to fight: not the player nor its side
@@ -10791,22 +12465,8 @@ impl Play {
         e.p18 & 2 == 0 && e.p19 != 0 && c.npc_flags & 0x80 == 0 && c.p256 != 2 && !self.own_side(e)
     }
 
-    /// `VIClient::Process`'s part of the options: with Auto Attack on, a
-    /// target gone, not to be fought or oneself stops it; the faction and
-    /// loot filters sent when they change (201, 202: off, then 1), and once
-    /// after the world entry (then 0).
+    /// Send the faction and loot filters after world entry and when either changes.
     fn options_tick(&mut self) {
-        // an auto-attack an ability started (petition 3015) ends with its
-        // target, as the Auto Attack option's does
-        if !self.auto_attack {
-            self.attack.by_ability = false;
-        }
-        if (self.options.auto_attack != 0 || self.attack.by_ability) && self.target != u32::MAX && self.auto_attack {
-            let alive = self.entities.slots.iter().flatten().find(|e| e.id == self.target).is_some_and(|e| e.p19 != 0);
-            if !alive || Some(self.target) == self.self_id32() {
-                self.auto_attack = false;
-            }
-        }
         let on = (self.options.no_faction == 0, self.options.no_loot == 0);
         let sent = self.filters_sent;
         let mut send = |op: u16, on: bool, b: u8| {
@@ -11125,12 +12785,18 @@ impl Play {
         self.cues.extend(cues.into_iter().map(crate::sound::Cue::Ui));
     }
 
+    /// The options' Search edit box has the keys (`options::WndOptions::typing`).
+    pub fn options_typing(&self) -> bool {
+        self.mode == 34 && self.options_wnd.typing()
+    }
+
     /// Whether the keyboard is typing into an edit box (the edit box, the
     /// quick chat's, the bank's, the NPC windows', support's and mail's
-    /// editors, the plain line before the HUD): its keys are never remapped
-    /// (`binds`).
+    /// editors, the options' Search, the plain line before the HUD): its
+    /// keys are never remapped (`binds`).
     pub fn keyboard_typing(&mut self) -> bool {
-        self.typing.is_some()
+        self.options_typing()
+            || self.typing.is_some()
             || self.mode == 2
             || self.quick_typing()
             || (self.bank_owns() && self.bank_typing())
@@ -11141,6 +12807,7 @@ impl Play {
             || (self.fishing_owns() && self.fishing_typing())
             || (self.admin_owns() && self.admin_typing())
             || (self.lfg_owns() && self.lfg_typing())
+            || (self.merc_win_owns() && self.merc_win_typing())
     }
 
     /// The modes whose window takes the start menu's keys.
@@ -11250,6 +12917,9 @@ impl Play {
                 self.mode = 0;
                 self.apply_camera = true;
                 self.sound_ops.push(crate::options::OptionsUp::PreviewEnd);
+            } else if let crate::options::OptionsUp::Transfer(row) = up {
+                // Settings Transfer's rows (`acctplay`)
+                self.account_settings_up(row);
             } else {
                 self.sound_ops.push(up);
             }
@@ -11290,6 +12960,7 @@ impl Play {
         // name (`mapsuggest`); the group's waypoint asked, said to the group,
         // and kept while its sender is in the group (`groupmark`)
         self.take_map_suggest();
+        self.take_map_level();
         self.take_map_group_waypoint();
         self.keep_group_waypoint();
         // a GM's travel by the map (Ctrl+click), while the server offers it
@@ -11299,16 +12970,7 @@ impl Play {
         let p = &walker.cam.walk.phys;
         let me = self.self_id32();
         let world = self.world_id();
-        let group = self.group.members[..self.group.count()]
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| Some(m.id) != me)
-            .filter_map(|(index, m)| {
-                // the entity's actor while it has one, else channel 0x40's place in this world
-                let pos = self.actor_pos(m.id).or_else(|| (m.active && m.x == world).then_some(m.pos))?;
-                Some((pos, index))
-            })
-            .collect();
+        let group = self.map_group(me, world);
         let origin = walker.scene.grid.as_ref().map_or([1000.0, 1000.0], |g| [g.origin.x.0, g.origin.z.0]);
         let cx = crate::map::Context {
             lib,
@@ -11329,6 +12991,7 @@ impl Play {
             words: self.words.as_ref(),
             vui: self.hud.as_ref().map(|h| &h.0),
             quest_marks: quest_marks_of(&self.session, &self.guide, guide_on),
+            quest_filters: self.session.quest_marks_offer && self.session.quest_marks_filters && !self.guide_forced,
         };
         self.map.frame(&cx);
         // the minimap where the quick menus are, not under Hide UI
@@ -11349,6 +13012,7 @@ impl Play {
             return;
         }
         let p = walker.cam.walk.phys.position;
+        self.map.indoor.place(self.world_id(), [p.x.0, p.z.0]); // a town keeps it in
         self.map.indoor.probe(&mut walker.scene, [p.x.0, p.y.0, p.z.0], dt);
     }
 
@@ -11411,11 +13075,12 @@ impl Play {
     /// The Quest Helper: a server that offers quest marks and the quest
     /// tracker told whether to send them, at once and whenever that changes
     /// (none while a scripted run has the guide make them; the marks only
-    /// with the Map on, which shows them). Off from the start, a server is
-    /// told nothing, as by a client without them.
+    /// with the Map on, which shows them), the marks with the map's quest
+    /// filter (`map::quests::Filter`) for a server that takes one. Off from
+    /// the start, a server is told nothing, as by a client without them.
     fn agree_quests(&mut self) {
         let forced = self.guide_forced;
-        self.session.agree_quest_marks(crate::settings::quest_markers() && crate::settings::map() && !forced);
+        self.session.agree_quest_marks(crate::settings::quest_markers() && crate::settings::map() && !forced, crate::settings::quest_filter().bits());
         self.session.agree_quest_progress(crate::settings::quest_tracker() && !forced);
     }
 
@@ -11491,6 +13156,8 @@ impl Play {
     /// its name and role are the minimap's tooltip under the mouse's pointer
     /// (petition 3093).
     fn mini_view(&self) -> crate::map::mini::MiniView {
+        let vision = crate::accessibility::current();
+        let symbols = vision.cue(crate::accessibility::Cue::Map);
         let me = self.self_id32();
         let group: Vec<u32> = self.group.members[..self.group.count()].iter().map(|m| m.id).collect();
         let (colors, mine) = crate::settings::minimap_colors();
@@ -11516,11 +13183,15 @@ impl Play {
                 if c.npc_flags & 0x80 != 0 && c.p256 < 2 && !c.name.is_empty() {
                     names.push((at, c.name.clone(), role.map_or(String::new(), |r| mini_role_line(r, npc.spell_class))));
                 }
-                Some((at, role.and_then(|r| crate::minimapcolor::rgba(r, &colors)).unwrap_or_else(|| self.name_color(c))))
+                let ink = role.map(crate::accessibility::map).unwrap_or_else(|| self.name_role(c).0);
+                let color = vision.color(ink)
+                    .or_else(|| role.and_then(|r| crate::minimapcolor::rgba(r, &colors)))
+                    .unwrap_or_else(|| self.name_color(c));
+                Some((at, color, role.filter(|_| symbols)))
             })
             .collect();
         let target = self.actor_pos(self.target).filter(|_| Some(self.target) != me).map(|p| [p[0], p[2]]);
-        crate::map::mini::MiniView { dots, target, marks: self.mini_marks(), names }
+        crate::map::mini::MiniView { dots, target, marks: self.mini_marks(), names, sizing_tip: self.hud_moving() }
     }
 
     /// The marks on the minimap (`map::mini::Mark`: a kind, a world, a place
@@ -11589,14 +13260,29 @@ impl Play {
     /// The touch screen's pad over the HUD (`touch.rs`): its discs, and the
     /// atlas's glyphs once SUPPORT's atlas is here.
     pub fn draw_touch(&self, ui: &mut render::ui::Ui, device: &render::wgpu::Device, queue: &render::wgpu::Queue, touch: &mut crate::touch::TouchPad, size: (u32, u32)) {
+        ui.lifted = None;
+        if self.cutscene.active() { return; }
         let parts = self.hud.as_ref().map(|(vui, assets, _)| (vui, assets));
+        touch.under_map = self.map.button_rects(size);
+        // while the map is up, the pad's quads are drawn over it, not under
+        // it with the rest of the layer (Heirloom 5010: the pad hidden by the
+        // map still took taps)
+        let from = ui.quads.len();
         crate::touch::draw_pad(ui, device, queue, touch, size, self.window_up(), parts);
+        ui.lifted = (self.map.open && ui.quads.len() > from).then(|| from..ui.quads.len());
     }
 
     /// The HUD on a frame drawn: on one of the game's (`step`, `frames.rs`)
     /// made again and kept, else the kept quads drawn again; and either way
     /// the damage numbers under it, placed through this frame's view.
     pub fn hud(&mut self, ui: &mut render::ui::Ui, walker: &Walker, time_ms: i64, view_proj: glam::Mat4, size: (u32, u32), step: bool) {
+        self.hud_size = size;
+        if self.cutscene.active() && !self.loading() {
+            ui.begin(size);
+            if let Some((_, assets, _)) = &self.hud { self.cutscene.draw(&mut assets.raster(ui), time_ms, true); }
+            ui.end();
+            return;
+        }
         // the loading screen up or down since the quads kept: made again now
         let stale = modplay::hud_stale(self);
         let held = crate::hideui::hold(self.observers.iter().fold(crate::hideui::Parts::NONE, |a, o| a | o.held(self)));
@@ -11612,6 +13298,15 @@ impl Play {
             let under = self.damage.place(view_proj, size, |id| self.drawn_at(id));
             let under = if !crate::hideui::shows(crate::hideui::Part::Damage) { Vec::new() } else { under };
             ui.quads.splice(0..0, under);
+            self.draw_rime_marks(ui, view_proj, size);
+        }
+    }
+
+    pub fn draw_dungeon_announcement(&self, ui: &mut render::ui::Ui, time_ms: i64) {
+        if !self.loading_up() && !self.cutscene.active() {
+            if let Some((_, assets, _)) = &self.hud {
+                self.cutscene.draw_announcement(&mut assets.raster(ui), self.player.world, time_ms);
+            }
         }
     }
 
@@ -11678,7 +13373,9 @@ impl Play {
         let under_liquid = walker.cam.walk.is_under_liquid();
         let (start_stats, start_loc) = self.start_view(walker);
         let pc = crate::settings::pc_mode();
-        let show_info = self.info_wanted() || (pc && self.hud_moving());
+        // the target's details also up while the HUD moves, in either
+        // interface, so the card can be picked up (Heirloom ticket 3949)
+        let show_info = self.info_wanted() || self.hud_moving();
         let info_text = if show_info || self.info_window.open > 0.0 { self.target_info_text() } else { None };
         let me = self.self_id32();
         let find = |id: Option<u32>| self.entities.slots.iter().flatten().find(|e| Some(e.id) == id);
@@ -11710,9 +13407,12 @@ impl Play {
             heading,
             chat_open: self.wnd_chat.as_ref().is_some_and(|c| c.mode != 0),
             target_name: target.and_then(|e| e.creature.as_ref()).map(|c| c.name.clone()),
+            target_con: self.target_info.and(self.rings.con),
             target_level: self.target_level(crate::settings::target_level()),
             target_hp: target.map_or(0, |e| e.p19 as i32),
             target_effects: self.target_effects(target.filter(|e| e.creature.is_some()).map(|e| e.id)),
+            sacrifice_stacks: target.filter(|e| e.creature.is_some() && e.p19 > 0)
+                .map_or(0, |e| self.cutscene.sacrifice_stacks(self.player.world, e.id)),
             target_info: self.target_info,
             self_targeted_flag: Some(self.target) == me && self.dump.player.p2c > 0,
             pet,
@@ -11728,16 +13428,7 @@ impl Play {
             raid: self.raid_rows(me, power_bars),
             raid_drop: self.raid_drag_shown().0,
             raid_new_group: self.raid_drag_shown().1,
-            patches: self.group.members[..self.group.count()]
-                .iter()
-                .enumerate()
-                .map(|(index, m)| {
-                    // the entity's actor while it has one, else channel 0x40's place in this world
-                    let actor = if Some(m.id) == me { self.self_at.map(|a| a.0) } else { self.actor_pos(m.id) };
-                    let pos = actor.or_else(|| (m.active && m.x == self.world_id()).then_some(m.pos));
-                    crate::hud::PatchMember { index, id: m.id, pos }
-                })
-                .collect(),
+            patches: self.compass_patches(me),
             self_id: me,
             target: self.target,
             camera: walker.eye.position.to_array(),
@@ -11763,7 +13454,7 @@ impl Play {
             // VIClient's m_p4FD28.Process: after the scene, before the windows
             let font = assets.surface(vi::hash::hash_resource_id("damage_font.tga"));
             let (slots, puppets, self_at, me, world) = (&self.entities.slots, &self.puppets, self.self_at, self.self_id32(), self.player.world);
-            self.damage.frame(font, time_ms, view_proj, |id| {
+            self.damage.frame(font, assets.white, time_ms, view_proj, |id| {
                 let k = slots.iter().position(|e| e.as_ref().is_some_and(|e| e.id == id))?;
                 if Some(id) == me {
                     return self_at.map(|(pos, slot4)| crate::damage::Target { pos, slot4 });
@@ -11773,6 +13464,27 @@ impl Play {
                 Some(crate::damage::Target { pos: e.actor_pos, slot4: puppets.get(k).and_then(|p| p.as_ref()).and_then(|p| p.slot4_at) })
             });
             let mut r = assets.raster(ui);
+            // Combat Text at Split Rows (`damage`): its two rows first, under
+            // the rest of the HUD as the game's numbers are, each a piece of
+            // its own to move (`/hud`): its column noted, then its numbers
+            // drawn at its place without counting (`hudlayout::seal`)
+            if crate::settings::combat_text() == crate::damage::Layout::Split && !self.loading.up() {
+                let (anchor, vertical) = (r.ui.anchor, r.ui.vertical);
+                r.ui.anchor = Anchor::Middle;
+                r.ui.vertical = Vertical::Middle;
+                for (side, piece) in [(0u8, crate::hudlayout::Piece::HitRow), (1, crate::hudlayout::Piece::TakenRow)] {
+                    if let Some((column, numbers)) = self.damage.row_quads(side) {
+                        let m = crate::hudlayout::begin(r.ui, piece);
+                        r.ui.push(column);
+                        let m = crate::hudlayout::seal(r.ui, m);
+                        for q in numbers {
+                            r.ui.push(q);
+                        }
+                        crate::hudlayout::end(r.ui, m);
+                    }
+                }
+                (r.ui.anchor, r.ui.vertical) = (anchor, vertical);
+            }
             // A window wider than 4:3 has the HUD at its sides (`Anchor`):
             // the frame, the gauges, the group, the effects and the target's
             // bar at the left (`Hud::draw`); the chat box, the quick menus,
@@ -11823,7 +13535,8 @@ impl Play {
             if self.search.open {
                 self.locks = (false, false);
                 r.ui.anchor = Anchor::Middle;
-                let window = self.pc_window().map(|(key, title)| (crate::pcwindows::begin(&mut r), key, title));
+                let window = self.pc_window().filter(|&(key, _)| self.pc_windows.enabled(key))
+                    .map(|(key, title)| (crate::pcwindows::begin(&mut r), key, title));
                 self.search.draw(vui, &mut r);
                 if let Some((layer, key, title)) = window {
                     self.pc_windows.show(&mut r, layer, Some((key, title)));
@@ -11863,6 +13576,12 @@ impl Play {
                 crate::focus::draw(&mut r, &f);
                 crate::hudlayout::end(r.ui, m);
             }
+            // Freecam's notice (`freecam`): how to leave it, at the
+            // top in the middle, while its view is the one drawn (not under
+            // the start menu's framing of the character)
+            if walker.freecam_drawn() {
+                crate::freecam::draw(&mut r, self.freecam_key.as_deref());
+            }
             r.ui.anchor = Anchor::Right;
             r.ui.vertical = Vertical::Bottom;
             let in_play = matches!(self.mode, 0 | 33);
@@ -11885,9 +13604,15 @@ impl Play {
                 let screen_width = render::ui::SCREEN_W + 2.0 * r.ui.side();
                 let pane_size = |tab| {
                     let percent = crate::hudlayout::piece_scale_percent(Self::chat_piece(tab));
-                    crate::chat::ChatSize::from_dimensions(&opts, screen_width * 100.0 / f32::from(percent), crate::settings::chat_pane_size(tab))
+                    crate::chat::ChatSize::from_dimensions(&opts, screen_width * 100.0 / f32::from(percent), crate::hudlayout::chat_pane_size(tab))
                 };
-                c.resize(pane_size(0), |s| vi::ui::Raster::string_width(&r, s));
+                // Chat Text Size (the client's own): every chat window's text,
+                // wrapped and laid out at it (`ui::TextScale`)
+                let text_size = crate::settings::chat_text_size();
+                let text_scale = crate::settings::chat_text_scale();
+                let measure = |r: &crate::ui::UiRaster, s: &[u16]| crate::ui::TextScale::width_at(vi::ui::Raster::string_width(r, s), text_scale);
+                c.set_text_size(text_size, |s| measure(&r, s));
+                c.resize(pane_size(0), |s| measure(&r, s));
                 c.opacity = opts.chat_opacity;
                 c.typing = self.mode == 2 && self.edit.inline_chat;
                 c.set_tabs(opts.chat_tabs, opts.chat_tab_names);
@@ -11897,21 +13622,28 @@ impl Play {
                 for t in 1..=crate::chat::TABS {
                     c.set_detached(t, pc && opts.chat_detached[t - 1]);
                 }
-                for (text, color, at, links, name) in self.chat_pending.drain(..) {
+                for (text, color, at, links, name, here) in self.chat_pending.drain(..) {
                     let rr = &r;
-                    c.add_line_named(&text, color, at, |s| vi::ui::Raster::string_width(rr, s), &links, name);
+                    if here {
+                        c.add_line_here(&text, color, at, |s| measure(rr, s), &links, name);
+                    } else {
+                        c.add_line_named(&text, color, at, |s| measure(rr, s), &links, name);
+                    }
                 }
                 let composing = self.mode == 2 && self.edit.purpose == 0x0B0F_0000;
                 let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::Chat);
                 let first = r.ui.quads.len();
                 modplay::chat_hidden_step(c, dt, self.mode);
                 if crate::hideui::shows(crate::hideui::Part::Chat) {
-                    c.draw(vui, &mut r, now, dt);
+                    let mut t = crate::ui::TextScale::new(&mut r, text_scale);
+                    c.draw(vui, &mut t, now, dt);
+                    c.draw_selection(&mut t);
+                    c.draw_pane_control(vui, &mut t, pc);
                 } else {
                     c.draw(vui, &mut crate::chat::Unseen, now, dt);
+                    c.draw_selection(&mut r);
+                    c.draw_pane_control(vui, &mut r, pc);
                 }
-                c.draw_selection(&mut r);
-                c.draw_pane_control(vui, &mut r, pc);
                 let alpha = c.fade_alpha(now, opts.chat_fade_seconds, pc, arranging || composing);
                 crate::chat::fade_quads(&mut r.ui.quads[first..], alpha);
                 crate::hudlayout::end(r.ui, m);
@@ -11922,12 +13654,16 @@ impl Play {
                         pane.show_links = crate::settings::item_links();
                         pane.click_names = crate::settings::pc_mode();
                         pane.opacity = opts.chat_opacity;
-                        pane.resize(pane_size(t), |s| vi::ui::Raster::string_width(&r, s));
+                        pane.set_text_size(text_size, |s| measure(&r, s));
+                        pane.resize(pane_size(t), |s| measure(&r, s));
                         let m = crate::hudlayout::begin(r.ui, Self::chat_piece(t));
                         let first = r.ui.quads.len();
-                        pane.draw(vui, &mut r, now, dt);
-                        pane.draw_selection(&mut r);
-                        pane.draw_pane_control(vui, &mut r, true);
+                        {
+                            let mut ts = crate::ui::TextScale::new(&mut r, text_scale);
+                            pane.draw(vui, &mut ts, now, dt);
+                            pane.draw_selection(&mut ts);
+                            pane.draw_pane_control(vui, &mut ts, true);
+                        }
                         let alpha = pane.fade_alpha(now, opts.chat_fade_seconds, pc, arranging);
                         crate::chat::fade_quads(&mut r.ui.quads[first..], alpha);
                         crate::hudlayout::end(r.ui, m);
@@ -11937,10 +13673,14 @@ impl Play {
             }
             r.ui.anchor = Anchor::Middle;
             r.ui.vertical = Vertical::Middle;
-            // a raid's loot rolls (`raidplay`), under every window
-            let mark = pc.then(|| crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::RaidPrompts));
-            self.run_rolls(vui, &mut r);
-            if let Some(m) = mark { crate::hudlayout::end(r.ui, m); }
+            // a raid's loot rolls (`raidplay`), under every window; while the
+            // player lies dead, over the death's fade instead (below)
+            let rolls_over_fade = self.rolls_over_fade();
+            if !rolls_over_fade {
+                let mark = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::RaidPrompts);
+                self.run_rolls(vui, &mut r);
+                crate::hudlayout::end(r.ui, mark);
+            }
             // the item links' windows (`itemlink`), at the top middle
             let side = crate::ui::Layout::side(&r);
             self.run_links(vui, &mut r, side);
@@ -11948,7 +13688,8 @@ impl Play {
             if self.mobwnd.is_open() && matches!(self.mode, 0 | 33 | 38) && !crate::hideui::hidden() {
                 self.mobwnd.draw(vui, &mut r, side);
             }
-            let window_layer = (!self.search.open && self.pc_window().is_some()).then(|| crate::pcwindows::begin(&mut r));
+            let window_layer = (!self.search.open && self.pc_window().is_some_and(|(key, _)| self.pc_windows.enabled(key)))
+                .then(|| crate::pcwindows::begin(&mut r));
             if self.mode == 9 {
                 self.priv_chat.draw(vui, &mut r);
             }
@@ -11984,12 +13725,14 @@ impl Play {
             if self.mode == 2 {
                 let mut cues = Vec::new();
                 if self.edit.inline_chat && let Some(chat) = &self.wnd_chat {
-                    let rect = chat.input_rect(vui, &r);
+                    // the typed line at Chat Text Size, as the box's rows are
+                    let text_scale = crate::settings::chat_text_scale();
+                    let rect = chat.input_rect(vui, &crate::ui::TextScale::new(&mut r, text_scale));
                     let label = self.inline_label();
                     r.ui.anchor = Anchor::Right;
                     r.ui.vertical = Vertical::Bottom;
                     let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::Chat);
-                    self.edit.draw_inline(vui, &mut r, rect, label, now as i64);
+                    self.edit.draw_inline(vui, &mut crate::ui::TextScale::new(&mut r, text_scale), rect, label, now as i64);
                     crate::hudlayout::end(r.ui, m);
                     r.ui.anchor = Anchor::Middle;
                     r.ui.vertical = Vertical::Middle;
@@ -12027,6 +13770,7 @@ impl Play {
                         inv: &self.dump.inventory,
                         hp: [self.stats.stat[7], self.stats.stat[8], self.stats.stat[9], self.stats.stat[10]],
                         base: &self.stats.base,
+                        cur: Some(&self.stats.stat),
                         class: pl.class,
                         level: pl.level,
                         attack_words: &s.attack_words,
@@ -12060,7 +13804,10 @@ impl Play {
                 match info_text {
                     None => w.close(true),
                     Some(text) => {
-                        let mark = pc.then(|| crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::TargetInfo));
+                        // a HUD piece in either interface: Move HUD moves it
+                        // (the Controller's too since Heirloom ticket 3949;
+                        // its own size is independent of Controller HUD Size)
+                        let mark = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::TargetInfo);
                         let text = crate::ui::wide(&text);
                         let lines = w.count_lines(vui, &mut r, &text, 155);
                         w.init(vui, &r, [500, 235], 195, lines, 1);
@@ -12070,7 +13817,7 @@ impl Play {
                         w.draw(vui, &mut r);
                         let c = [1.0, 1.0, 1.0, w.open];
                         w.text_box(vui, &mut r, &text, 20, 0, w.size[0] - 40, lines, c, 3);
-                        if let Some(m) = mark { crate::hudlayout::end(r.ui, m); }
+                        crate::hudlayout::end(r.ui, mark);
                     }
                 }
             }
@@ -12083,19 +13830,33 @@ impl Play {
                 self.hud_menus.build(&self.abilities, &self.dump.inventory, &self.gear, bars);
                 // the item quick slots' items' own icons (Item Slot Icons,
                 // petitions 2926, 2928)
-                self.hud_menus.set_item_art(&self.dump.inventory, self.session.expansion & net::session::EXPANSION_FLAGS);
+                let item_flags = self.session.expansion & net::session::EXPANSION_FLAGS;
+                self.hud_menus.set_item_art(&self.dump.inventory, item_flags);
+                let second_item_slots = self.second_item_slots().unwrap_or_default();
+                self.hud_menus.set_second_item_entries(&self.dump.inventory, second_item_slots, item_flags);
                 if crate::binds::pc_shortcuts() {
                     let held = self.carried_gem();
                     self.hud_menus.sync_pc_slots(&self.abilities, held);
                 }
+                // the character's macro gems on the slots no spell is on
+                // (`macrogems`, the client's own)
+                self.macro_gems.character(self.player.server_id, &self.dump.player.name);
+                self.hud_menus.place_macros(&self.macro_gems.on);
+                let held_text = self.macro_held_text();
                 let abilities = &self.abilities;
                 let inventory = &self.dump.inventory.items;
                 let gear = &self.gear;
+                let macro_gems = &self.macro_gems;
                 let name = |msg: u32, id: i64| -> Vec<u16> {
                     match msg {
                         0x08060000 => abilities.get(&id).map(|a| crate::ui::wide(&a.name)).unwrap_or_default(),
                         0x02030000 => inventory.get(id as usize).map(|it| crate::ui::wide(&it.item.name)).unwrap_or_default(),
+                        crate::itemquickbar::USE => second_item_slots.get(id as usize).copied().flatten()
+                            .and_then(|i| inventory.get(i))
+                            .map(|it| crate::ui::wide(&it.item.name))
+                            .unwrap_or_default(),
                         crate::gear::MSG => crate::ui::wide(&gear.name(id, &vui.words, vui.language)),
+                        crate::macrogems::MSG => macro_gems.get(id).map(|g| g.name.clone()).unwrap_or_default(),
                         _ => Vec::new(),
                     }
                 };
@@ -12115,7 +13876,8 @@ impl Play {
                     r.ui.anchor = Anchor::Right;
                     r.ui.vertical = Vertical::Bottom;
                     let chat_size = self.wnd_chat.as_ref().map_or(crate::chat::ChatSize::ORIGINAL, |c| c.size);
-                    let [left, top] = chat_size.full_top_left(vui, &r);
+                    // above the box as tall as Chat Text Size makes it
+                    let [left, top] = chat_size.full_top_left(vui, &crate::ui::TextScale::new(&mut r, crate::settings::chat_text_scale()));
                     // the Utility Bars (2026-11-18): the item quick slots and
                     // the weapon sets the carousel held, a piece of their own,
                     // at the upper left or on the chat box under the spell
@@ -12136,6 +13898,7 @@ impl Play {
                     let m = crate::hudlayout::seal(r.ui, m);
                     if shown { self.hud_menus.draw_name(vui, &mut r, now as i64, false, Some(screen), &name); }
                     if pc { self.hud_menus.draw_hover_name(vui, &mut r, Some(screen), &name); }
+                    if let Some(t) = &held_text { self.hud_menus.draw_held(vui, &mut r, t, Some(screen)); }
                     crate::hudlayout::end(r.ui, m);
                     if utility == crate::hudmenu::UtilityLayout::UpperLeft {
                         r.ui.anchor = Anchor::Left;
@@ -12173,6 +13936,11 @@ impl Play {
                     self.hud_menus.hide_utility();
                     let m = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::QuickMenus);
                     if self.hud_menus.shown() { self.hud_menus.draw(vui, &mut r, now as i64, &name); }
+                    // a macro gem held: the banner not counted in the piece,
+                    // kept on the screen
+                    let screen = crate::hudlayout::screen_x(r.ui, &m);
+                    let m = crate::hudlayout::seal(r.ui, m);
+                    if let Some(t) = &held_text { self.hud_menus.draw_held(vui, &mut r, t, Some(screen)); }
                     crate::hudlayout::end(r.ui, m);
                 }
             } else {
@@ -12187,6 +13955,23 @@ impl Play {
                 self.draw_buff_info(vui, &mut r);
                 (r.ui.anchor, r.ui.vertical) = (anchor, vertical);
             }
+            // DrawFade's alpha (drawn last, below), stepped once a frame. While
+            // the player lies dead with a loot roll or the ready check up, its
+            // black goes here instead, under their strips, so the death's fade
+            // does not hide them (`raidplay::rolls_over_fade`)
+            let fade = self.fade.step(dt);
+            if rolls_over_fade {
+                if let Some(tex) = assets.white {
+                    draw_fade(r.ui, tex, fade);
+                }
+                let (anchor, vertical) = (r.ui.anchor, r.ui.vertical);
+                r.ui.anchor = Anchor::Middle;
+                r.ui.vertical = Vertical::Middle;
+                let mark = crate::hudlayout::begin(r.ui, crate::hudlayout::Piece::RaidPrompts);
+                self.run_rolls(vui, &mut r);
+                crate::hudlayout::end(r.ui, mark);
+                (r.ui.anchor, r.ui.vertical) = (anchor, vertical);
+            }
             // Move HUD (`hudlayout`): the pieces outlined and named, the bar
             // at the top with Lock and Reset, over everything but the fade
             crate::hudlayout::frame_end();
@@ -12196,6 +13981,7 @@ impl Play {
                 crate::hudlayout::set_buttons(Vec::new());
             }
             self.draw_cursor_gem(vui, &mut r, size);
+            self.hud_cursor.draw(&mut r);
             // `EQOA_GLYPHS=1`: the button glyphs drawn, whenever they change
             if std::env::var_os("EQOA_GLYPHS").is_some() && r.glyphs.list != self.glyphs.list {
                 let list: Vec<String> = r.glyphs.list.iter().map(|g| format!("{} {:?}", crate::input::key_name(g.key), g.rect.map(|v| v as i32))).collect();
@@ -12206,12 +13992,10 @@ impl Play {
             // DrawFade, last, as `Process` draws it after every window: black
             // over the whole screen at the fade's alpha (the game's spans the
             // wide edges; here past the 4:3 frame's sides)
-            let a = self.fade.step(dt);
-            if a > 0.0
+            if !rolls_over_fade
                 && let Some(tex) = assets.white
             {
-                let (x0, y0, x1, y1) = (-2000.0, -1.0, 2640.0, 449.0);
-                r.ui.push_whole(render::ui::Quad { tex, blend: 3, pos: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], uv: [[0.5, 0.5]; 4], color: [0.0, 0.0, 0.0, a], clip: None });
+                draw_fade(r.ui, tex, fade);
             }
             // a Hardcore character's fall (`net::hardcore`), over the black:
             // its lines in the middle, the first in red
@@ -12382,7 +14166,15 @@ impl Play {
     fn agree_number_tags(&mut self) {
         let want = crate::numcolor::wanted(&crate::settings::number_colors()) || self.merc_numbers_hidden() || modplay::number_tags_wanted();
         self.session.agree_number_tags(want);
-        self.options_wnd.mercs = self.session.mercs.is_some();
+        // Extended's Mercenaries folder listed where the server has mercs
+        crate::options::set_mercs_here(self.session.mercs.is_some());
+    }
+
+    /// Spell Effects: a server that offered to hear it told the client's
+    /// number at once and whenever the row moves (24, the PS2's; more, and it
+    /// may send its PC-only visuals).
+    fn agree_spell_effects(&mut self) {
+        self.session.agree_spell_effects(crate::settings::spell_effects() as u8);
     }
 
     /// The DPS Meter: the server told what the Extended row says (off, the
@@ -12518,7 +14310,7 @@ impl Play {
     }
 
     fn pc_window(&self) -> Option<(i32, &'static str)> {
-        if !crate::settings::pc_mode() || self.map.open || self.loading.up() { return None; }
+        if self.map.open || self.loading.up() { return None; }
         if self.search.open { return Some((1000, "Player Search")); }
         if self.mode == 13 && self.items.visible { return Some((1013, "Inventory")); }
         let title = match self.mode {
@@ -12545,6 +14337,8 @@ impl Play {
             recordplay::MODE => "Character Record",
             bestiaryplay::MODE => "Bestiary",
             crate::memoryboard::MODE => "Board of Memories",
+            // The model preview uses the disc's frame coordinates.
+            crate::mercenarymenu::MODE => return None,
             mercplay::ITEMS_MODE => "Mercenary Equipment",
             mercplay::SPELLS_MODE => "Mercenary Spells",
             dyeplay::MODE => "Dye",
@@ -12777,7 +14571,7 @@ impl Play {
         let Some(c) = self.wnd_chat.as_mut() else { return };
         let tabs: Vec<_> = c.tab_names().into_iter().filter(|(t, _, _)| *t == 0 || c.pane(*t).is_none()).collect();
         if tabs.len() < 2 {
-            self.add_chat("There are no chat tabs: Extended > UI > Chat Tabs sends a kind of line to one.".to_string(), [1.0; 4]);
+            self.add_chat(format!("There are no chat tabs: {} sends a kind of line to one.", crate::options::path_of(92).unwrap_or_default()), [1.0; 4]);
             return;
         }
         let a = arg.trim();
@@ -12862,6 +14656,47 @@ impl Play {
         self.add_chat(line.to_string(), [1.0; 4]);
     }
 
+    /// `/inspect`: the target's worn gear asked of a server that offers it
+    /// (`Session::inspect`, Heirloom petition 4854); the server judges whom
+    /// (a player in sight) and the answer comes as chat lines with item
+    /// links (`inspect_gear`).
+    fn inspect_command(&mut self) {
+        let line = if self.target == u32::MAX {
+            Some("Target a player to inspect them.")
+        } else if !self.session.inspect(self.target) {
+            Some("This server does not offer Inspect (or Item Links are off: Extended > Chat).")
+        } else {
+            None
+        };
+        if let Some(line) = line {
+            self.add_chat_here(line.to_string(), [1.0; 4]);
+        }
+    }
+
+    /// The answer to `/inspect`: the player's name, then each worn item on a
+    /// line of its own, its name an item link a click opens as one in chat;
+    /// or why none. Into the chat tab the player is looking at (`add_chat_here`,
+    /// as a typed command's answer; Heirloom petition 4881: it went to the
+    /// Experience tab).
+    fn inspect_gear(&mut self, _id: u32, gear: Option<(String, Vec<(u8, u32, String)>)>) {
+        let Some((name, items)) = gear else {
+            self.add_chat_here("You can only inspect a player near you.".to_string(), [1.0; 4]);
+            return;
+        };
+        if items.is_empty() {
+            self.add_chat_here(format!("{name} wears nothing."), [1.0; 4]);
+            return;
+        }
+        self.add_chat_here(format!("{name}'s gear (click an item to see it):"), [1.0; 4]);
+        for (_, link, item) in items {
+            let len = item.encode_utf16().count().min(u16::MAX as usize) as u16;
+            // the link on the line just added (`add_chat_to` takes the links
+            // of the event before the current one)
+            self.next_links = Some((self.event_no.wrapping_sub(1), vec![net::itemlink::ChatLink { start: 2, len, id: link }]));
+            self.add_chat_here(format!("  {item}"), [1.0; 4]);
+        }
+    }
+
     fn dps_command(&mut self, arg: &str) {
         use crate::dpsmeter::{Columns, Command, Metric, View};
         let offer = self.session.dps_meter_offer;
@@ -12920,7 +14755,7 @@ impl Play {
         };
         self.add_chat(line.to_string(), [1.0; 4]);
         if offer && !crate::settings::dps_meter() && matches!(cmd, Command::Toggle | Command::Show(_) | Command::Reset | Command::Sort(_) | Command::Columns) {
-            self.add_chat("The DPS meter is off: Extended > Combat, or /dps on.".to_string(), [1.0; 4]);
+            self.add_chat(format!("The DPS meter is off: {}, or /dps on.", crate::options::path_of(70).unwrap_or_default()), [1.0; 4]);
         }
     }
 
@@ -13068,11 +14903,30 @@ impl Play {
             let d = [e.actor_pos[0] - me[0], e.actor_pos[1] - me[1], e.actor_pos[2] - me[2]];
             (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
         });
-        Some(crate::focus::Shown { name: f.name.clone(), con: f.con, hp: e.p19, distance })
+        Some(crate::focus::Shown { name: f.name.clone(), con: f.con, hp: e.p19, power: self.focus_power(f.id), distance })
+    }
+
+    /// The focus's power of 255, where the server tells it: one of the
+    /// player's group, its mercs and pets (`Session::power_of`) or of the raid
+    /// (its roster's); with Extended's Power Bars off, or a creature's, none
+    /// (Heirloom petition 4661).
+    fn focus_power(&self, id: u32) -> Option<u8> {
+        if !crate::settings::power_bars() {
+            return None;
+        }
+        self.session.power_of(id).or_else(|| self.group.raid.iter().find(|m| m.id == id).map(|m| m.power))
     }
 
     /// Follow the selected creature's target ID in this session's entity stream.
     fn target_of_target(&self, target: Option<&net::entity::Entity>) -> Option<(&str, u8)> {
+        let entity = self.target_of_target_entity(target)?;
+        let name = entity.creature.as_ref()?.name.as_str();
+        Some((name, entity.p19))
+    }
+
+    /// The creature the Target of Target bar shows (`target_of_target`): the
+    /// living target's own target, in its world and in view.
+    fn target_of_target_entity(&self, target: Option<&net::entity::Entity>) -> Option<&net::entity::Entity> {
         let target = target?;
         if target.id == u32::MAX || target.p19 == 0 || target.p18 & 2 != 0 || i64::from(target.world) != self.player.world {
             return None;
@@ -13081,14 +14935,43 @@ impl Play {
         if matches!(id, 0 | u32::MAX) {
             return None;
         }
-        let entity = self.entities.slots.iter().flatten().find(|e| e.id == id && e.world == target.world)?;
-        let name = entity.creature.as_ref()?.name.as_str();
-        Some((name, entity.p19))
+        self.entities.slots.iter().flatten().find(|e| e.id == id && e.world == target.world)
     }
 
-    fn drop_dead_target_info(&mut self) {
-        if self.target != u32::MAX && self.entities.slots.iter().flatten().any(|e| e.id == self.target && e.p19 == 0) {
+    /// A left click or tap at frame point `f` on the Target of Target bar as
+    /// last drawn (wherever the player moved it, at its size): the creature it
+    /// shows targeted, as a member's bar targets its member, and the click the
+    /// bar's own. The bar not drawn (the option off, no target's target, the
+    /// HUD being moved), the click is the world's.
+    fn target_of_target_point(&mut self, f: [f32; 2]) -> bool {
+        if !crate::settings::target_of_target_bar() || self.hud_moving() {
+            return false;
+        }
+        let Some(r) = crate::hudlayout::drawn(crate::hudlayout::Piece::TargetOfTarget) else { return false };
+        if !(f[0] >= r[0] && f[0] < r[2] && f[1] >= r[1] && f[1] < r[3]) {
+            return false;
+        }
+        let target = self.entities.slots.iter().flatten().find(|e| e.id == self.target && self.target != u32::MAX);
+        if let Some(id) = self.target_of_target_entity(target).map(|e| e.id).filter(|&id| id != self.target) {
+            self.target_id(id);
+        }
+        true
+    }
+
+    /// Process the target's latest entity update before the client animates
+    /// a swing. Keep the corpse selected so the next press can loot it.
+    fn refresh_target_state(&mut self) {
+        if self.target == u32::MAX {
+            self.auto_attack = false;
+            return;
+        }
+        let target = self.entities.slots.iter().flatten().find(|e| e.id == self.target);
+        let dead = target.is_some_and(|e| e.p19 == 0 || e.p18 & 2 != 0 || e.creature.as_ref().is_some_and(|c| c.state == 14));
+        if dead {
             self.target_info = None;
+        }
+        if self.auto_attack && (dead || target.is_none() || Some(self.target) == self.self_id32()) {
+            self.auto_attack = false;
         }
     }
 
@@ -13230,47 +15113,16 @@ impl Play {
     /// emitter on its nodes, the Sword of Virtue's by default, in its glow's
     /// hue), run while it is rastered.
     pub fn in_hand(&self, lib: &Library, walker: &Walker, matrix: [[f32; 4]; 4]) -> Vec<crate::particles::InHand> {
-        use crate::particles::{How, InHand, OWN};
         let mut out = Vec::new();
-        let mut add = |holder: i32, p: &Puppet, cs: &CSprite<Ee>, centre: &Matrix44<Ee>, shown: Option<bool>| {
-            for (hand, h) in p.held.iter().enumerate() {
-                let Some((item, node)) = *h else { continue };
-                let Some(n) = cs.h.nodes.get(node as usize) else { continue };
-                let drawn = shown.unwrap_or_else(|| p.attached.iter().any(|a| a.0 == node && a.1.visible));
-                let at = Matrix44::mul(&n.world, centre);
-                let tint = p.look.as_ref().and_then(|l| crate::aura::hand(l, hand));
-                for (k, e) in lib.with_view(p.era, || crate::particles::item_emitters(lib, item)).into_iter().enumerate() {
-                    out.push(InHand { key: (holder, hand, item, k), world: Matrix44::mul(&e.member, &at), def: e.def, how: How::Sprite(e.flags), drawn, tint });
-                }
-                // its hand's aura's particles (`aura::hand_emitters`): an epic's, lent
-                // (and its second's: `aura::hand_auras`)
-                for (a, off) in crate::aura::hand_auras(&p.pieces, hand) {
-                    out.extend(lib.with_view(p.era, || crate::aura::hand_emitters_at(lib, holder, hand, item, &at, &a, drawn, off)));
-                }
-            }
-            let player = holder == crate::spells::SELF;
-            for (k, e) in lib.with_view(p.era, || crate::particles::part_emitters(lib, p.model)).into_iter().enumerate() {
-                let Some(n) = cs.h.nodes.get(e.node.max(0) as usize).filter(|_| e.node >= 0) else { continue };
-                if e.player_only && !player {
-                    continue;
-                }
-                let how = How::Part { use_location: e.use_location, once: e.once };
-                out.push(InHand { key: (holder, OWN, p.model, k), world: Matrix44::mul(&n.world, centre), def: e.def, how, drawn: shown.unwrap_or(p.shown), tint: p.pet_particles });
-            }
-            // its auras' particles: sources looked up only for a body that wears some
-            if !p.aura.is_empty() {
-                out.extend(crate::aura::worn_emitters(lib, holder, cs, &p.aura, centre, shown.unwrap_or(p.shown)));
-            }
-        };
         for (slot, p) in self.puppets.iter().enumerate() {
             if let Some(p) = p
                 && let Some(cs) = &p.sprite
             {
-                add(slot as i32, p, cs, &p.centre, None);
+                p.collect_emitters(lib, slot as i32, cs, &p.centre, None, &mut out);
             }
         }
         if let (Some(p), Some(cs)) = (&self.self_puppet, walker.sprite.as_ref()) {
-            add(crate::spells::SELF, p, cs, &glam_to_matrix(matrix), Some(self.self_shown));
+            p.collect_emitters(lib, crate::spells::SELF, cs, &glam_to_matrix(matrix), Some(self.self_shown), &mut out);
         }
         out
     }
@@ -13464,6 +15316,22 @@ impl Play {
         out
     }
 
+    /// The characters' feet for Footprints (`footprints::Footprints::body`), as
+    /// they were posed this frame: the player's on its walker, and every other
+    /// player's and creature's that treads the ground (`Puppet::treads`).
+    pub fn footprint_bodies(&self, walker: &mut Walker, lib: &Library, prints: &mut crate::footprints::Footprints) {
+        let me = self.self_id32();
+        let mine = self.entities.slots.iter().flatten().find(|e| Some(e.id) == me);
+        let can = treads(self.death.is_none(), true, self.self_wisp(), mine.and_then(|e| e.creature.as_ref()));
+        prints.walker(walker, can, lib);
+        for (slot, e) in self.entities.slots.iter().enumerate() {
+            let Some(e) = e.as_ref().filter(|e| Some(e.id) != me) else { continue };
+            let Some(p) = self.puppets[slot].as_ref() else { continue };
+            let Some(cs) = p.sprite.as_ref() else { continue };
+            prints.body(e.id, cs, &p.centre, glam::Vec3::from(e.actor_pos), p.treads, lib, &mut walker.scene);
+        }
+    }
+
     pub fn shadow_casters(&self, walker: &mut Walker, lib: &Library) -> Vec<crate::shadows::Caster> {
         let me = self.self_id32();
         let mut out = Vec::new();
@@ -13517,6 +15385,11 @@ impl Play {
             if let Some(n) = cs.h.nodes.get(*node as usize) {
                 r.set_instances(queue, gpu, &[Matrix44::mul(&n.world, &centre).to_cols()]);
             }
+        }
+        // a Wisp's wisp as its own sprite was posed this frame (`wisp::Rig`)
+        if let (Some(rig), Some(gpu)) = (p.wisp_rig.as_ref(), wisp_model(&p.attached, cs)) {
+            r.set_instances(queue, gpu, &[rig.centre.to_cols()]);
+            r.set_palette(queue, gpu, &rig.cs.h.blend.iter().map(|m| m.to_cols()).collect::<Vec<_>>());
         }
     }
 
@@ -13662,6 +15535,23 @@ mod commands {
         assert_eq!(p.sound_ops.len(), 1, "once");
     }
 
+    /// Heirloom 4356, Live 6015 (2026-12-10): a merge of `Play { .. }`'s
+    /// one-line constructor dropped the `take_abilities()` after it, and every
+    /// world entry came in with an empty L2 menu (four "?" choices) and an
+    /// empty spell book. `Play::new` itself takes the dump's quick-chat sets
+    /// and abilities; the control: a Play made with an empty dump has none.
+    #[test]
+    fn a_new_play_takes_the_dumps_sets_and_abilities() {
+        crate::settings::testing::reset(false);
+        let set = net::dump::TextSet { id: 0, entries: [("Hail", "Hail, %t."), ("Follow", "|1"), ("Group", " "), ("Pet", " ")].iter().enumerate().map(|(k, &(label, text))| net::dump::TextEntry { id: k as i64, text: text.into(), label: label.into() }).collect() };
+        let ability = net::dump::Ability { id: 701255, ..Default::default() };
+        let p = play_with(Box::new(net::dump::MemoryDump { text_sets: vec![set], abilities: vec![ability], ..Default::default() }));
+        assert!(p.abilities.contains_key(&701255), "the dump's ability in the book");
+        assert!(p.quick.sets.set(0).is_some_and(|s| s.pairs[0].label.is_some()), "the dump's root set in the L2 menu");
+        let empty = play_with(Box::new(net::dump::MemoryDump::default()));
+        assert!(empty.abilities.is_empty() && empty.quick.sets.set(0).is_none_or(|s| s.pairs.iter().all(|p| p.label.is_none())), "control: an empty dump gives none");
+    }
+
     /// Petition 2618: a player's quick chat as the server keeps it (the
     /// root's Up "Sendpet" is |30, the pet's attack on the target; Left is
     /// Options, its Left Pet Command, whose Up is Passive, |24), the menus
@@ -13773,6 +15663,54 @@ mod commands {
         p.invite_to_group(0x201, "Cael");
         assert!(said(&p, "(word 637) Cael"), "a member, offered: {:?}", p.chat.back());
         assert!(p.may_invite(), "InviteEntity's rule too");
+    }
+
+    /// The player (1) in a group of four in world 0: a member channel 0x40
+    /// never placed (2, at the world's corner), one its last record left out
+    /// (3, its old place kept) and one the record names (4).
+    fn group_of_four() -> Play {
+        let mut p = play();
+        p.session.self_id = Some(1);
+        p.player.world = 0;
+        p.group.in_group = true;
+        let names: Vec<String> = ["Me", "Never", "Gone", "Here"].iter().map(|s| s.to_string()).collect();
+        p.group.roster(&[1, 2, 3, 4], &names, Some(1));
+        let record = |id: u32, pos: [i16; 3]| {
+            let mut v = id.to_le_bytes().to_vec();
+            v.extend([1, 100, 0]);
+            for c in pos {
+                v.extend(c.to_le_bytes());
+            }
+            v
+        };
+        let mut both = record(3, [5, 0, 5]);
+        both.extend(record(4, [10, 0, 20]));
+        p.group.channel40(&both);
+        p.group.channel40(&record(4, [10, 0, 20]));
+        assert!(!p.group.members[1].active && !p.group.members[2].active && p.group.members[3].active);
+        assert_eq!(p.group.members[2].pos, [5.0, 0.0, 5.0], "the member left out keeps its old place");
+        p
+    }
+
+    /// A group member channel 0x40 does not list is no dot on the map: not
+    /// one never placed, drawn at the world's corner, nor one its last record
+    /// left out, drawn where it once was. The control: the member the record
+    /// names, at its place.
+    #[test]
+    fn a_member_channel_40_does_not_list_is_no_dot_on_the_map() {
+        let p = group_of_four();
+        assert_eq!(p.map_group(Some(1), 0), vec![([10.0, 0.0, 20.0], 3)]);
+    }
+
+    /// The same on the compass: no patch for the member never placed or left
+    /// out, a patch for the one the record names (the control).
+    #[test]
+    fn a_member_channel_40_does_not_list_is_no_patch_on_the_compass() {
+        let p = group_of_four();
+        let place = |id: u32| p.compass_patches(Some(1)).into_iter().find(|m| m.id == id).map(|m| m.pos);
+        assert_eq!(place(2), Some(None), "never placed: no patch at the world's corner");
+        assert_eq!(place(3), Some(None), "left out of the last record: no patch at its old place");
+        assert_eq!(place(4), Some(Some([10.0, 0.0, 20.0])), "the control: the member the record names");
     }
 
     /// The plain human body is drawn only for a walk with no server: in play
@@ -14680,9 +16618,9 @@ mod commands {
         p.entities.slots[1] = Some(creature(0x0010_1076, 0, [0.0, 0.0, -10.0], "Ice Statue"));
         let proj = glam::camera::rh::proj::directx::perspective(45f32.to_radians(), 4.0 / 3.0, 0.3, 6000.0);
         let vp = proj * glam::camera::rh::view::look_to_mat4(glam::Vec3::ZERO, glam::Vec3::NEG_Z, glam::Vec3::Y);
-        p.cycle_target(false, glam::Vec3::ZERO, glam::Vec3::NEG_Z, vp, vp);
+        p.cycle_target(false, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, vp, vp);
         assert_eq!(p.target, 0x0010_1076, "R1: the statue");
-        p.cycle_target(false, glam::Vec3::ZERO, glam::Vec3::NEG_Z, vp, vp);
+        p.cycle_target(false, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, vp, vp);
         assert_eq!(p.target, 0x0010_1076, "R1 again: still the only one with an actor");
         // a click a unit up its upright
         let c = vp * glam::Vec4::new(0.0, 1.0, -10.0, 1.0);
@@ -14734,6 +16672,12 @@ mod commands {
         set(MouseoverCast::MouseoverFirst, true);
         assert_eq!(p.mouseover_target(&heal), Some(pet), "the pet under the mouse");
         assert_eq!(p.mouseover_target(&bolt), None, "the control: a harm goes at the target");
+        // a click on a bar (Live 6292): the pointer is on the bar, not on
+        // whoever is drawn under it
+        CLICK_CAST.with(|f| f.set(true));
+        assert_eq!(p.mouseover_target(&heal), None, "a bar clicked: the target");
+        CLICK_CAST.with(|f| f.set(false));
+        assert_eq!(p.mouseover_target(&heal), Some(pet), "a key again: the pet under the mouse");
         // a friend's utility spell too (petition 3350), never one on a creature
         let utility = |name: &str, desc: &str| net::dump::Ability { id: 11, scope: 1, name: name.into(), desc: desc.into(), ..Default::default() };
         for (name, desc) in [("Superior Invisibility", "Target, invis, 10min"), ("Levitate", "Target, Levitate, 10min"), ("Illusion: Dwarf", "Target, Dwarf form, Faction Change, 10min")] {
@@ -14771,6 +16715,13 @@ mod commands {
         assert!(!starts_attack(&ab(1, "Minor Healing", "Heals the target for 50 hit points")), "a heal");
         assert!(!starts_attack(&ab(1, "Strength", "Increases the target's strength for 30 min")), "a buff");
         assert!(!starts_attack(&ab(0, "Kick", "")), "the player's own");
+        // the necromancer's power path takes power alone, no blow (Live petition 6145)
+        assert!(!starts_attack(&ab(1, "Power Squall", "Target, Drain Group Power by 450")));
+        assert!(!starts_attack(&ab(1, "Soul Tap", "CM: Drains the target's Power and gives it to the caster. Resisted by AR.")));
+        assert!(!starts_attack(&ab(1, "Calidux's Insatiable Appetite", "Level 60 Epic Power path. Power cost: 0, Cast: 0, Recast: 0. 60 epic: drains power from target and gives it to the Necromancer ")));
+        assert!(starts_attack(&ab(1, "Righteous Fury", "Target, Decrease HP by 434 ; Increase 20% based on STR, Drain Power by 73")), "the control: hit points too");
+        assert!(starts_attack(&ab(1, "Spite", "CM: Drains the target's life force, dealing damage and restoring health to the caster. Drains the target's Power and gives it to the caster.")), "the control: hit points too");
+        assert!(starts_attack(&ab(1, "Siphon Life", "Drains the target's life force, dealing damage and restoring health to the caster.")), "the control: a life drain");
         assert!(!starts_attack(&ab(2, "Fire Storm", "decrease hitpoints by 40 (fire damage)")), "the group's");
     }
 
@@ -14808,7 +16759,6 @@ mod commands {
         sent_000f(&mut p);
         assert_eq!(try_(&mut p, 10, foe), (false, true), "on: started when the server took it");
         assert!(sent_000f(&mut p), "as the attack button: 0x000F");
-        assert!(p.attack.by_ability);
         assert_eq!(try_(&mut p, 11, foe), (false, false), "a heal");
         assert_eq!(try_(&mut p, 10, pet), (false, false), "at the pet");
         p.auto_attack = false;
@@ -14820,6 +16770,128 @@ mod commands {
         assert_eq!(try_(&mut p, 10, foe), (false, false), "locked off by the server");
         qol::set_off(0);
         crate::settings::testing::reset(false);
+    }
+
+    /// Extended > Mercenaries > Visibility (jibrish, 2026-12-09: "toggle
+    /// visibility of other peoples, group, raid mercenary's"): a merc is the
+    /// player's own (always drawn), the group's (hired by a group member, or
+    /// on the raid's roster under the player's group), the raid's (another raid
+    /// group's on the roster, or hired by a raid member) or another's; each row
+    /// hides its kind alone; a hidden merc is passed over by a click (what is
+    /// behind it picked). The controls: a player, an NPC
+    /// and a pet of a merc's look are never mercs here.
+    #[test]
+    fn mercs_are_hidden_by_whose_they_are() {
+        use super::mercplay::MercKind;
+        crate::settings::testing::reset(false);
+        let mut p = play();
+        let me: u32 = 0x1DCD_6501;
+        p.session.self_id = Some(u64::from(me));
+        p.player.name = "Rollotomasi".into();
+        let creature = |id: u32, z: f32, name: &str, p256: u8| net::entity::Entity {
+            id,
+            kind: 130,
+            p18: 1,
+            p19: 1,
+            pos: [0.0, 0.0, z],
+            actor_pos: [0.0, 0.0, z],
+            creature: Some(net::entity::Creature { name: name.into(), p256, ..Default::default() }),
+            ..Default::default()
+        };
+        let (own, mates, quiet, hired, byname, stranger, mate, raider, goblin, pet) =
+            (0x0010_0001, 0x0010_0002, 0x0010_0003, 0x0010_0004, 0x0010_0005, 0x0010_0006, 0x1DCD_6502, 0x1DCD_6503, 0x0010_0007, 0x0010_0008);
+        let names = ["Ralthas", "Brann", "Quiet", "Hired", "Byname", "Stranger"];
+        let owners = ["Rollotomasi", "Groupmate", "", "Raider", "Raider", "Someone"];
+        p.session.mercs = Some(net::session::Mercs { own: true, names: names.map(String::from).to_vec(), owners: owners.map(String::from).to_vec(), ..Default::default() });
+        p.group.in_group = true;
+        p.group.members = vec![crate::group::Member { id: mate, name: "Groupmate".into(), ..Default::default() }];
+        let row = |id: u32, name: &str, group: u8, merc: bool| net::session::RaidMember { id, name: name.into(), group, merc, ..Default::default() };
+        p.group.raid = vec![row(me, "Rollotomasi", 1, false), row(mate, "Groupmate", 1, false), row(raider, "Raider", 2, false), row(quiet, "Quiet", 1, true), row(hired, "Hired", 2, true)];
+        for (k, (id, name)) in [(own, "Ralthas"), (mates, "Brann"), (quiet, "Quiet"), (hired, "Hired"), (byname, "Byname"), (stranger, "Stranger")].into_iter().enumerate() {
+            p.entities.slots[k] = Some(creature(id, -9.0 - k as f32, name, 3));
+        }
+        p.entities.slots[6] = Some(creature(mate, -20.0, "Groupmate", 2));
+        p.entities.slots[7] = Some(creature(goblin, -21.0, "pickclaw warrior", 0));
+        p.entities.slots[8] = Some(creature(pet, -22.0, "Stranger", 0));
+        let kind = |p: &Play, slot: usize| p.merc_kind(p.entities.slots[slot].as_ref().unwrap());
+        assert_eq!(
+            (0..9).map(|k| kind(&p, k)).collect::<Vec<_>>(),
+            vec![None, Some(MercKind::Group), Some(MercKind::Group), Some(MercKind::Raid), Some(MercKind::Raid), Some(MercKind::Others), None, None, None],
+            "own; hired by a group member; on the roster under my group; another group's; hired by a raider; a stranger's; the controls"
+        );
+        let hidden = |p: &Play| (0..9).filter(|&k| p.merc_hidden(p.entities.slots[k].as_ref().unwrap())).collect::<Vec<_>>();
+        assert_eq!(hidden(&p), vec![5], "by default others' alone, as the server hides them");
+        let set = |others: bool, group: bool, raid: bool| {
+            let mut c = crate::settings::client();
+            (c.merc_others, c.merc_group, c.merc_raid) = (others, group, raid);
+            crate::settings::set_client(c);
+        };
+        set(false, true, true);
+        assert_eq!(hidden(&p), vec![5], "others' alone");
+        set(true, false, true);
+        assert_eq!(hidden(&p), vec![1, 2], "the group's alone, the player's own kept");
+        set(true, true, false);
+        assert_eq!(hidden(&p), vec![3, 4], "the raid's alone");
+        set(false, false, false);
+        assert_eq!(hidden(&p), vec![1, 2, 3, 4, 5], "all but the player's own");
+        // out of the raid and the group: every merc but the own another's
+        p.group.raid.clear();
+        p.group.in_group = false;
+        set(false, true, true);
+        assert_eq!(hidden(&p), vec![1, 2, 3, 4, 5], "no group, no raid: others' all");
+        // a click through a hidden stranger's merc to the goblin behind it
+        for k in 0..7 {
+            p.entities.slots[k] = None;
+        }
+        p.entities.slots[5] = Some(creature(stranger, -12.0, "Stranger", 3));
+        p.entities.slots[7] = Some(creature(goblin, -14.0, "pickclaw warrior", 0));
+        p.entities.slots[8] = None;
+        let view = glam::camera::rh::view::look_to_mat4(glam::Vec3::new(0.0, 1.0, 0.0), glam::Vec3::NEG_Z, glam::Vec3::Y);
+        let m = crate::walker::projection_to(4.0 / 3.0, 6000.0) * view;
+        let c = m * glam::Vec4::new(0.0, 0.5, -12.0, 1.0);
+        let at = (((c.x / c.w + 1.0) * 0.5 * 640.0) as f64, ((1.0 - c.y / c.w) * 0.5 * 480.0) as f64);
+        assert_eq!(p.creature_at(at, (640, 480), m), Some(goblin), "the hidden merc passed over");
+        set(true, true, true);
+        assert_eq!(p.creature_at(at, (640, 480), m), Some(stranger), "the control: shown, the nearest");
+        crate::settings::testing::reset(false);
+    }
+
+    #[test]
+    fn a_finished_fight_stops_local_swings_and_keeps_the_corpse_lootable() {
+        for toggle in [0, 1] {
+            let mut p = play();
+            let id: u32 = 0x200;
+            p.options.auto_attack = toggle;
+            p.session.record = Some(Vec::new());
+            p.entities.slots[4] = Some(net::entity::Entity {
+                id, kind: net::entity::TYPE_CREATURE, p18: 1, p19: 255,
+                creature: Some(Default::default()), ..Default::default()
+            });
+            p.target_id(id);
+            p.attack_press();
+            p.refresh_target_state();
+            assert!(p.auto_attack, "a live target is still being fought");
+
+            // The server keeps the same entity and ID for looting.
+            let corpse = p.entities.slots[4].as_mut().unwrap();
+            corpse.p18 = 3;
+            corpse.p19 = 0;
+            corpse.creature.as_mut().unwrap().state = 14;
+            p.refresh_target_state();
+            assert!(!p.auto_attack, "swings continued on the corpse with toggle={toggle}");
+            assert_eq!(p.target, id);
+            p.attack_press();
+            assert!(p.session.record.as_ref().unwrap().iter().any(|(_, m)| m.starts_with(&[0x15, 0])));
+
+            let foe = p.entities.slots[4].as_mut().unwrap();
+            foe.p18 = 1;
+            foe.p19 = 255;
+            foe.creature.as_mut().unwrap().state = 0;
+            p.attack_press();
+            p.clear_target();
+            p.refresh_target_state();
+            assert!(!p.auto_attack, "swings continued after clearing the target");
+        }
     }
 
     /// Heirloom 2897: a dead pickclaw shaman with the player's merc standing
@@ -14881,6 +16953,11 @@ mod commands {
         p.click(right(&p), true);
         assert_eq!(p.target, goblin, "the merchant targeted and talked to");
         // a stranger's merc in front of the corpse is not the player's side
+        // (shown: Others' Mercs, Hidden by default, passes it by altogether,
+        // `mercs_are_hidden_by_whose_they_are`)
+        let mut c = crate::settings::client();
+        c.merc_others = true;
+        crate::settings::set_client(c);
         p.entities.slots[5] = Some(creature(goblin, -11.0, "Stranger", 1, 3, 0));
         assert_eq!(right(&p), Some(goblin), "a stranger's merc competes as anyone");
         // with only the player's side under the cursor, its nearest
@@ -14888,6 +16965,69 @@ mod commands {
         p.entities.slots[5] = None;
         p.entities.slots[1] = Some(creature(merc, -9.0, "Ralthas", 1, 3, 0));
         assert_eq!(right(&p), Some(merc), "only the side: its nearest");
+        crate::settings::testing::reset(false);
+    }
+
+    /// On the disc: a body never posed has no node box (its nodes keep
+    /// `VIMatrix44`'s zeroed default, at the world's origin: a box over the
+    /// world, Heirloom 4546), and posed in its bind pose its box is its
+    /// own, about the actor (a treant's 16.6 by 12).
+    /// A box counts only about its creature as it stands (Heirloom 4555):
+    /// a treant's own box does, the same box left 30 away does not, nor a
+    /// person's box stretched over a crowd.
+    #[test]
+    fn a_box_counts_only_on_its_creature() {
+        let foot = glam::Vec3::new(100.0, 5.0, 200.0);
+        let treant = ([91.7, 5.0, 195.6], [108.3, 17.0, 204.0]);
+        assert!(box_fits(treant, foot, foot + glam::Vec3::Y * 12.0));
+        let left = ([121.7, 5.0, 195.6], [138.3, 17.0, 204.0]);
+        assert!(!box_fits(left, foot, foot + glam::Vec3::Y * 12.0), "left where it was");
+        let person = ([99.5, 5.0, 199.5], [100.5, 7.0, 200.5]);
+        assert!(box_fits(person, foot, foot + glam::Vec3::Y * 2.0));
+        let stretched = ([80.0, 5.0, 180.0], [120.0, 7.0, 220.0]);
+        assert!(!box_fits(stretched, foot, foot + glam::Vec3::Y * 2.0), "a person's box over a crowd");
+    }
+
+    #[test]
+    fn a_body_never_posed_has_no_box() {
+        let p = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../run/eqoa.iso");
+        let Ok(mut iso) = iso::Iso::open(&p) else {
+            eprintln!("SKIP: no run/eqoa.iso");
+            return;
+        };
+        let mut lib = Library::new();
+        lib.add("CHAR.ESF", esf::Container::open(iso.read("CHAR.ESF").unwrap()).unwrap());
+        let r = lib.lookup(0x6626_2F1C).unwrap();
+        let mut cs = load_csprite(&lib, r, &mut AnimScene::default(), &mut AnimCache::new(), &mut Rand(1)).unwrap();
+        let mut m = Matrix44::identity();
+        m.m[3].x = F::new(25000.0);
+        m.m[3].z = F::new(15000.0);
+        assert_eq!(node_box(&cs, &m), None, "never posed: no box");
+        for n in &mut cs.h.nodes {
+            let bind = glam::Mat4::from_cols_array_2d(&n.inv_bind_world.to_cols()).inverse();
+            n.world = glam_to_matrix(bind.to_cols_array_2d());
+        }
+        let (lo, hi) = node_box(&cs, &m).expect("posed: a box");
+        assert!(lo[0] > 24980.0 && hi[0] < 25020.0 && lo[2] > 14980.0 && hi[2] < 15020.0, "about the actor: {lo:?} .. {hi:?}");
+        assert!(hi[0] - lo[0] > 15.0 && hi[1] - lo[1] > 11.0, "the treant's own size: {lo:?} .. {hi:?}");
+    }
+
+    /// A big body's breadth is clicked (Heirloom 4502: a fifth of a big
+    /// creature took a click): the click's ray meets its node box, grown by
+    /// the pad and by its size, from outside or from within (the camera
+    /// close by), and misses past its side or when the box is behind it.
+    #[test]
+    fn a_body_box_is_met_by_the_clicks_ray() {
+        let v3 = glam::Vec3::new;
+        let b = ([-8.0, 0.0, 10.0], [8.0, 4.0, 14.0]);
+        let (n, f) = (v3(0.0, 2.0, 0.0), v3(0.0, 2.0, 100.0));
+        assert_eq!(ray_meets_box(n, f, b, 0.0, 0.0), Some(v3(0.0, 2.0, 10.0)), "its front face");
+        assert_eq!(ray_meets_box(v3(9.0, 2.0, 0.0), v3(9.0, 2.0, 100.0), b, 0.0, 0.0), None, "past its side");
+        assert!(ray_meets_box(v3(8.2, 2.0, 0.0), v3(8.2, 2.0, 100.0), b, 0.3, 0.0).is_some(), "the pad takes a near miss");
+        assert!(ray_meets_box(v3(10.0, 2.0, 0.0), v3(10.0, 2.0, 100.0), b, 0.0, 0.15).is_some(), "a big body grows with its size (16 wide: 2.4 a side)");
+        assert_eq!(ray_meets_box(v3(0.0, 2.0, 12.0), v3(0.0, 2.0, 100.0), b, 0.0, 0.0), Some(v3(0.0, 2.0, 12.0)), "the camera within it: met where the ray starts");
+        assert_eq!(ray_meets_box(v3(0.0, 2.0, 20.0), v3(0.0, 2.0, 100.0), b, 0.0, 0.0), None, "behind the camera");
+        assert!(ray_meets_box(v3(-30.0, 2.0, 12.0), v3(30.0, 2.0, 12.0), b, 0.0, 0.0).is_some(), "lengthways along it, as a corpse lying across the view");
     }
 
     /// A small body's upright is picked `MIN_PICK_HEIGHT` tall at least (a
@@ -14917,6 +17057,35 @@ mod commands {
         let c = m * glam::Vec4::new(0.0, 1.5, -30.0, 1.0);
         let at = (((c.x / c.w + 1.0) * 0.5 * 640.0) as f64, ((1.0 - c.y / c.w) * 0.5 * 480.0) as f64);
         assert_eq!(p.creature_at_for(at, (640, 480), m, true), Some(0x0010_0009));
+    }
+
+    /// A click passes through what is not selectable (byte 26 bit 0 clear),
+    /// as CLIENT's pick and the target cycle do (Heirloom 4900): a board's
+    /// name plate, an unseen body standing on the board, took the click and
+    /// its talk was refused. The control: the plate alone is never picked,
+    /// and the board alone is.
+    #[test]
+    fn a_click_passes_through_a_board_plate() {
+        let mut p = play();
+        let at_spot = |id: u32, p18: u8, name: &str| net::entity::Entity {
+            id,
+            kind: 130,
+            p18,
+            p19: 1,
+            pos: [0.0, 0.0, -30.0],
+            actor_pos: [0.0, 0.0, -30.0],
+            creature: Some(net::entity::Creature { name: name.into(), ..Default::default() }),
+            ..Default::default()
+        };
+        let view = glam::camera::rh::view::look_to_mat4(glam::Vec3::new(0.0, 1.0, 0.0), glam::Vec3::NEG_Z, glam::Vec3::Y);
+        let m = crate::walker::projection_to(4.0 / 3.0, 6000.0) * view;
+        let c = m * glam::Vec4::new(0.0, 1.0, -30.0, 1.0);
+        let at = (((c.x / c.w + 1.0) * 0.5 * 640.0) as f64, ((1.0 - c.y / c.w) * 0.5 * 480.0) as f64);
+        p.entities.slots[0] = Some(at_spot(0x0010_0021, 0, "Mercenary Recruitment"));
+        assert_eq!(p.creature_at_for(at, (640, 480), m, true), None, "the plate alone: never picked");
+        p.entities.slots[1] = Some(at_spot(0x0010_0020, 1, "Mercenary Recruitment"));
+        assert_eq!(p.creature_at_for(at, (640, 480), m, true), Some(0x0010_0020), "the board under it");
+        assert_eq!(p.creature_at_for(at, (640, 480), m, false), Some(0x0010_0020), "a left click too");
     }
 
     /// No target cycle takes a familiar (petitions 1881, 1902, 1903): Tab and
@@ -14951,7 +17120,7 @@ mod commands {
         let cycle = |p: &mut Play, group: bool| -> Vec<u32> {
             (0..6)
                 .map(|_| {
-                    p.cycle_target(group, glam::Vec3::ZERO, glam::Vec3::NEG_Z, m, m);
+                    p.cycle_target(group, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, m, m);
                     p.target
                 })
                 .collect()
@@ -14976,6 +17145,10 @@ mod commands {
             ("Healbot", 0x80, 0, true),
             ("healbot ", 0x80, 0, true),
             ("Healbot", 0, 0, false), // no NPC bit: a creature of that name
+            ("Thexian Bonewing", 0x80, 0, true), // Heirloom 5100: Tab kept taking it
+            ("Mini Metal Moogie", 0x80, 0, true),
+            ("Champion's Wisp", 0x80, 0, true),
+            ("Thexian Bonewing", 0, 0, false), // the creature it looks like is still Tab's
             ("Arch Familiar", 0, 3, true),
             ("Gargoyle Familiar", 0, 3, true),
             ("Crazy Contraption", 0, 3, true),
@@ -15037,7 +17210,7 @@ mod commands {
             p.target = u32::MAX;
             (0..4)
                 .map(|_| {
-                    p.cycle_target(false, glam::Vec3::ZERO, glam::Vec3::NEG_Z, game, drawn);
+                    p.cycle_target(false, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, game, drawn);
                     p.target
                 })
                 .collect()
@@ -15179,16 +17352,74 @@ mod commands {
         let view = glam::camera::rh::view::look_to_mat4(eye, forward, Vec3::Y);
         let vp = crate::walker::projection_to(4.0 / 3.0, 6000.0) * view;
         let (player_ray, camera_ray) = (0x301, 0x302);
-        p.entities.slots[0] = Some(cycle_creature(camera_ray, (origin + forward * 8.0 + camera_offset).to_array(), true));
+        p.entities.slots[0] = Some(cycle_creature(camera_ray, (origin + forward * 20.0 + camera_offset).to_array(), true));
         p.entities.slots[1] = Some(cycle_creature(player_ray, (origin + forward * 20.0).to_array(), true));
         // Below and just behind the character on a slope, yet in front of the camera.
         p.entities.slots[2] = Some(cycle_creature(0x303, (origin + Vec3::new(0.0, -2.0, -0.3)).to_array(), true));
         p.cycle_target_from_character(false, &body, vp, vp);
         assert_eq!(p.target, player_ray);
         p.cycle_target_from_character(false, &body, vp, vp);
-        assert_eq!(p.target, camera_ray, "the nearer off-axis target is still in the cycle");
+        assert_eq!(p.target, camera_ray, "the off-axis target is still in the cycle");
         p.cycle_target_from_character(false, &body, vp, vp);
         assert_eq!(p.target, player_ray, "the target downhill behind the player stays out of the cycle");
+    }
+
+    /// Tab and R1 take those on the character's level first, in front then
+    /// near, and those on the floors below and above after them, in both
+    /// interfaces and however far the camera is tilted down.
+    #[test]
+    fn tab_and_r1_take_the_characters_own_level_first() {
+        use glam::Vec3;
+        let origin = Vec3::new(10.0, 20.0, 30.0);
+        let body = WalkPhysics { position: v3(origin.to_array()), ..Default::default() };
+        let (ahead, farther, aside, step, below, above) = (0x401, 0x402, 0x403, 0x404, 0x405, 0x406);
+        let all = [
+            (below, [0.0, -8.0, 12.0]), // nearest and dead ahead, through the floor
+            (above, [0.0, 8.0, 24.0]),
+            (aside, [9.0, 0.0, 20.0]),
+            (farther, [0.0, 0.0, 34.0]),
+            (step, [0.0, 2.5, 28.0]), // up a few steps: the same level
+            (ahead, [0.0, 0.0, 20.0]),
+        ];
+        for pitch in [0.0f32, 20.0, 40.0] {
+            let (sin, cos) = pitch.to_radians().sin_cos();
+            let forward = Vec3::new(0.0, -sin, cos);
+            let eye = origin + Vec3::Y * 1.5 - forward * 12.0;
+            let view = glam::camera::rh::view::look_to_mat4(eye, forward, Vec3::Y);
+            let vp = crate::walker::projection_to(4.0 / 3.0, 6000.0) * view;
+            let seen = |at: [f32; 3]| {
+                let h = vp * (origin + Vec3::from(at)).extend(1.0);
+                h.w > 0.0 && (h.x / h.w).abs() <= 1.0 && (h.y / h.w).abs() <= 1.0
+            };
+            // what a tilted camera leaves out of the picture is no choice
+            let shown: Vec<u32> = all.iter().filter(|c| seen(c.1)).map(|c| c.0).collect();
+            assert!(shown.contains(&below) && shown.contains(&ahead), "pitch {pitch}: {shown:x?}");
+            for pc in [true, false] {
+                let mut p = play();
+                for (slot, (id, at)) in all.into_iter().enumerate() {
+                    p.entities.slots[slot] = Some(cycle_creature(id, (origin + Vec3::from(at)).to_array(), true));
+                }
+                let got: Vec<u32> = shown
+                    .iter()
+                    .map(|_| {
+                        if pc {
+                            p.cycle_target_from_character(false, &body, vp, vp);
+                        } else {
+                            p.cycle_target(false, eye, forward, origin.y, vp, vp);
+                        }
+                        p.target
+                    })
+                    .collect();
+                let level = [ahead, step, farther, aside].into_iter().filter(|id| shown.contains(id)).collect::<Vec<_>>();
+                assert_eq!(got[..level.len()], level[..], "pitch {pitch}, PC {pc}: its own level, in front then near");
+                let mut rest = got[level.len()..].to_vec();
+                rest.sort();
+                let mut others: Vec<u32> = [below, above].into_iter().filter(|id| shown.contains(id)).collect();
+                others.sort();
+                assert_eq!(rest, others, "pitch {pitch}, PC {pc}: the other floors still cycled to, last");
+            }
+        }
+        assert_eq!([0.0, 3.0, -4.5, 6.0, -40.0].map(off_level), [0.0, 0.0, 0.5, 1.0, 1.0]);
     }
 
     /// The raid list's: the wholeness of the roster, what a click may target, L1's
@@ -15221,16 +17452,20 @@ mod commands {
             let m = crate::walker::projection_to(4.0 / 3.0, 6000.0) * view;
             (0..7)
                 .map(|_| {
-                    p.cycle_target(group, glam::Vec3::ZERO, glam::Vec3::NEG_Z, m, m);
+                    p.cycle_target(group, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, m, m);
                     p.target
                 })
                 .collect()
         };
         let group = cycle(&mut p, true);
         assert!(group.contains(&0x103), "L1 reaches the raid member it sees: {group:x?}");
-        assert!(group.contains(&0x105), "and the raid's merc it sees: {group:x?}");
+        assert!(!group.contains(&0x105), "but, Mercs in Raid List Off, not another group's merc: {group:x?}");
         assert!(!group.contains(&0x7F00_0104), "not one out of sight: {group:x?}");
         assert!(!group.contains(&0x200), "not a stranger: {group:x?}");
+        crate::settings::set_client(crate::settings::ClientOptions { raid_mercs: true, ..Default::default() });
+        let shown = cycle(&mut p, true);
+        assert!(shown.contains(&0x105), "On, the raid's merc it sees: {shown:x?}");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
         let tab = cycle(&mut p, false);
         assert!(tab.contains(&0x200), "Tab finds the stranger: {tab:x?}");
         assert!(!tab.contains(&0x103), "and passes the raid member: {tab:x?}");
@@ -15245,7 +17480,8 @@ mod commands {
 
     /// Raid Mercenaries (the owner, 2026-11-13: "lets hide mercs from raid group
     /// display"): Hidden by default, the raid list's rows are its players' alone
-    /// while the roster keeps its merc, which L1's group cycle still reaches;
+    /// while the roster keeps its merc, which L1's group cycle still reaches
+    /// (the player's own group's; the others' see the next test);
     /// Shown, the merc's row too, with its coin. The control: every player's row
     /// either way.
     #[test]
@@ -15273,7 +17509,7 @@ mod commands {
         let m = crate::walker::projection_to(4.0 / 3.0, 6000.0) * view;
         let reached: Vec<u32> = (0..4)
             .map(|_| {
-                p.cycle_target(true, glam::Vec3::ZERO, glam::Vec3::NEG_Z, m, m);
+                p.cycle_target(true, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, m, m);
                 p.target
             })
             .collect();
@@ -15287,6 +17523,197 @@ mod commands {
         crate::settings::set_client(crate::settings::ClientOptions::default());
     }
 
+    /// L1's group cycle in a raid (a raid player's ticket, 2026-12-08: "after
+    /// everyone I have to cycle through all the mercs too"): with Mercs in
+    /// Raid List Off (the default) it passes the other groups' mercs by, as
+    /// the list does, but keeps the player's own group's merc and the other
+    /// groups' players; On, every merc in sight again. Tab passes every raid
+    /// member by either way, and a click still targets the merc.
+    #[test]
+    fn l1_passes_the_other_groups_mercs_unless_shown() {
+        use net::entity::{Entity, TYPE_CREATURE};
+        use net::session::RaidMember;
+        let mut p = play();
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+        let me = 0x1DCD_6501;
+        p.session.self_id = Some(u64::from(me));
+        grouped(&mut p, &[me, 0x101]);
+        let at = |id: u32, x: f32| {
+            Some(Entity { id, kind: TYPE_CREATURE, creature: Some(net::entity::Creature { name: format!("{id:x}"), ..Default::default() }), p18: 1, actor_pos: [x, 0.0, -12.0], ..Default::default() })
+        };
+        // in sight: the own group's merc, another group's player and its merc,
+        // a third group's merc, and a stranger
+        let (own_merc, other_player, other_merc, third_merc, stranger) = (0x105, 0x201, 0x205, 0x305, 0x900);
+        for (i, (id, x)) in [(own_merc, -4.0), (other_player, -2.0), (other_merc, 0.0), (third_merc, 2.0), (stranger, 4.0)].into_iter().enumerate() {
+            p.entities.slots[i] = at(id, x);
+        }
+        let row = |id: u32, group: u8| RaidMember { id, name: format!("m{id}"), class: 9, group, ..Default::default() };
+        let merc = |id: u32, group: u8| RaidMember { merc: true, ..row(id, group) };
+        p.group.raid_page(6, 0, vec![row(me, 1), row(0x101, 1), merc(own_merc, 1), row(other_player, 2), merc(other_merc, 2), merc(third_merc, 3)]);
+        let view = glam::camera::rh::view::look_to_mat4(glam::Vec3::ZERO, glam::Vec3::NEG_Z, glam::Vec3::Y);
+        let m = crate::walker::projection_to(4.0 / 3.0, 6000.0) * view;
+        let cycle = |p: &mut Play, group: bool| -> Vec<u32> {
+            (0..10)
+                .map(|_| {
+                    p.cycle_target(group, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, m, m);
+                    p.target
+                })
+                .collect()
+        };
+
+        let l1 = cycle(&mut p, true);
+        assert!(!l1.contains(&other_merc) && !l1.contains(&third_merc), "Off: L1 passes the other groups' mercs by: {l1:x?}");
+        assert!(l1.contains(&me) && l1.contains(&0x101) && l1.contains(&own_merc) && l1.contains(&other_player), "but keeps the player, its group, its merc and the raid's players: {l1:x?}");
+        let tab = cycle(&mut p, false);
+        assert_eq!(tab.iter().copied().collect::<std::collections::BTreeSet<_>>(), [stranger].into(), "Tab: the stranger alone, as before: {tab:x?}");
+
+        crate::settings::set_client(crate::settings::ClientOptions { raid_mercs: true, ..Default::default() });
+        let l1 = cycle(&mut p, true);
+        assert!(l1.contains(&other_merc) && l1.contains(&third_merc) && l1.contains(&own_merc), "On: every merc in sight again: {l1:x?}");
+        let tab = cycle(&mut p, false);
+        assert!(!tab.contains(&other_merc), "and Tab still passes them by: {tab:x?}");
+
+        // the control: a click on another group's merc targets it, Off too
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+        let c = m * glam::Vec4::new(0.0, 1.0, -12.0, 1.0);
+        let px = ((c.x / c.w + 1.0) * 0.5 * 640.0, (1.0 - c.y / c.w) * 0.5 * 480.0);
+        assert_eq!(p.creature_at((f64::from(px.0), f64::from(px.1)), (640, 480), m), Some(other_merc), "a click still targets it");
+        crate::settings::set_client(crate::settings::ClientOptions::default());
+    }
+
+    #[test]
+    fn group_target_follows_the_member_across_visibility_ids() {
+        let names = ["Me", "Cleric", "Mage", "Bard"].map(String::from);
+        let member = |id| net::entity::Entity {
+            id, kind: net::entity::TYPE_CREATURE, p18: 1, p19: 255,
+            creature: Some(net::entity::Creature { name: "Cleric".into(), p256: 2, ..Default::default() }),
+            ..Default::default()
+        };
+        for click in [true, false] {
+            let mut p = play();
+            p.group.in_group = true;
+            let roster = [0x100, 0x200, 0x300, 0x400];
+            p.group_roster(&roster, &names);
+            p.entities.slots[4] = Some(member(0x200));
+            if click {
+                p.click(Some(0x200), false);
+            } else {
+                for _ in 0..2 {
+                    let m = glam::Mat4::IDENTITY;
+                    p.cycle_target(true, glam::Vec3::ZERO, glam::Vec3::NEG_Z, 0.0, m, m);
+                }
+            }
+            assert_eq!(p.target, 0x200);
+            p.target_info = Some(1);
+            p.session.record = Some(Vec::new());
+            p.group_roster(&roster, &names);
+            p.refresh_target_state();
+            assert_eq!((p.target, p.target_info), (0x200, Some(1)));
+            assert!(p.session.record.as_ref().unwrap().is_empty());
+
+            p.entities.slots[4] = None;
+            let far = 0x7f00_002a;
+            p.group_roster(&[0x100, far, 0x300, 0x400], &names);
+            assert!(p.target_name().is_none());
+            assert_eq!(p.target, far, "the group bar should stay selected");
+            assert_eq!(p.target_info, None);
+            p.entities.slots[8] = Some(member(0x501));
+            p.group_roster(&[0x100, 0x501, 0x300, 0x400], &names);
+            assert_eq!(p.target_name().as_deref(), Some("Cleric"));
+            assert_eq!(p.target, 0x501);
+            assert!(p.session.record.as_ref().unwrap().iter().any(|(_, m)| m.starts_with(&[0x10, 0]) && m[6..] == 0x501u32.to_le_bytes()));
+            p.clear_target();
+            p.group_roster(&roster, &names);
+            assert_eq!(p.target, u32::MAX);
+        }
+    }
+
+    #[test]
+    fn group_target_from_a_bar_click_when_the_member_is_out_of_view() {
+        use crate::hudlayout::{self, Beyond, Piece};
+        let _gpu = crate::GPU_TEST.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(mut ui) = crate::ui::tests::layer() else {
+            eprintln!("SKIP: no graphics adapter");
+            return;
+        };
+        let size = (1280, 720);
+        for pc in [false, true] {
+            crate::settings::testing::reset(false);
+            crate::settings::set_ui_mode(pc).unwrap();
+            hudlayout::testing_reset();
+            let mut p = play();
+            p.group.in_group = true;
+            let names = ["Me", "Bard", "Mage", "Cleric"].map(String::from);
+            let far = 0x7f00_002a;
+            p.group_roster(&[0x100, 0x300, 0x400, far], &names);
+            let state = crate::hud::HudState {
+                group_count: 4,
+                group: p.group.members[1..].iter().map(|m| crate::hud::MemberState {
+                    id: m.id, name: m.name.clone(), ..Default::default()
+                }).collect(),
+                ..Default::default()
+            };
+            let vui = crate::ui::Vui::new(Default::default(), Default::default(), vec![vi::ui::UiTexEntry::default(); 161]);
+            let assets = crate::ui::UiAssets::default();
+            let mut hud = crate::hud::Hud::new();
+            ui.begin(size);
+            hudlayout::frame_begin();
+            hud.draw(&vui, &mut assets.raster(&mut ui), &state);
+            hudlayout::frame_end();
+            p.hud = Some((vui, assets, hud));
+            let pos = hudlayout::frame_point(Piece::Group, [40.0, 201.0], Beyond::of(size));
+            let [x, y] = render::ui::window_from_frame(size, pos);
+            assert!(p.point(crate::mouse::Click::Target(x.into(), y.into()), size, false));
+            assert_eq!(p.target, far, "the third group bar, PC={pc}");
+            p.group_roster(&[0x100, 0x501, 0x400, 0x300], &["Me", "Cleric", "Mage", "Bard"].map(String::from));
+            assert_eq!(p.target, 0x501, "the same character after a reorder, PC={pc}");
+        }
+        crate::settings::testing::reset(false);
+        hudlayout::testing_reset();
+    }
+
+    /// Heirloom 4989: the keyboard's 2 to 5 are the group's others in the
+    /// group window's order wherever the player stands in the roster; CLIENT's
+    /// `SelectTarget` gave two keys the same member past the player's place.
+    #[test]
+    fn group_target_keys_each_take_their_own_member() {
+        let names = ["A", "B", "C", "D"].map(String::from);
+        for roster in [[0x100, 0x200, 0x300, 0x400], [0x200, 0x100, 0x300, 0x400], [0x200, 0x300, 0x100, 0x400], [0x200, 0x300, 0x400, 0x100]] {
+            let mut p = play();
+            p.session.self_id = Some(0x100);
+            p.group.in_group = true;
+            p.group_roster(&roster, &names);
+            let picks: Vec<u32> = (1..=5).map(|k| { p.select_target(k); p.target }).collect();
+            assert_eq!(picks, [0x100, 0x200, 0x300, 0x400, u32::MAX], "roster {roster:x?}");
+        }
+        let mut p = play();
+        p.session.self_id = Some(0x100);
+        p.group.in_group = true;
+        p.group_roster(&[0x300, 0x100], &["A", "B"].map(String::from));
+        let picks: Vec<u32> = (2..=4).map(|k| { p.select_target(k); p.target }).collect();
+        assert_eq!(picks, [0x300, u32::MAX, u32::MAX], "a group of two");
+    }
+
+    #[test]
+    fn group_roster_does_not_guess_a_target_or_override_a_new_choice() {
+        let mut p = play();
+        p.group.in_group = true;
+        let names = ["Me", "Cleric", "Bard"].map(String::from);
+        let same = ["Me", "Cleric", "Cleric"].map(String::from);
+        let other = ["Me", "Mage", "Bard"].map(String::from);
+        for (before, after, target) in [
+            (&names, &other, 0x200), (&names, &same, 0x200), (&same, &names, 0x200),
+            (&names, &names, 0x100), (&names, &names, 0x300), (&names, &names, 0x900),
+        ] {
+            p.group_roster(&[0x100, 0x200, 0x300], before);
+            p.target_id(target);
+            p.session.record = Some(Vec::new());
+            p.group_roster(&[0x100, 0x501, 0x300], after);
+            assert_eq!(p.target, target);
+            assert!(p.session.record.as_ref().unwrap().is_empty());
+        }
+    }
+
     fn grouped(p: &mut Play, ids: &[u32]) {
         p.group.in_group = true;
         p.group.members = ids.iter().map(|&id| crate::group::Member { id, ..Default::default() }).collect();
@@ -15295,9 +17722,11 @@ mod commands {
     /// 0x0036 (case 0x0036, `QuestStage`): the training points as the server
     /// now has them, a refund's as a level's. A change sets them, says word
     /// The player (0x100) in, drawn at (10, 0, 10), and a walk camera on the
-    /// test room there facing 0.5, in camera mode `mode`.
-    fn aim_rig(mode: i32) -> (Play, WalkCamera<Ee>, crate::camreach::testing::Room) {
-        let mut p = play();
+    /// test room there facing 0.5, in camera mode `mode`. The `Play` is
+    /// boxed: a test that makes several in one frame overflowed a debug
+    /// build's 2 MB test thread once `Play` grew (CI, b6251ea0).
+    fn aim_rig(mode: i32) -> (Box<Play>, WalkCamera<Ee>, crate::camreach::testing::Room) {
+        let mut p = Box::new(play());
         p.entities.slots[0] = Some(net::entity::Entity { id: 0x100, kind: 130, ..Default::default() });
         p.self_at = Some(([10.0, 0.0, 10.0], None));
         let mut room = crate::camreach::testing::Room { t: 0, wall: f32::INFINITY };
@@ -15847,6 +18276,51 @@ mod commands {
         assert_eq!(live[21] & !1, 0x76, "circle, the pad read, pressed this frame");
     }
 
+    /// Auto Weapon Swap (jibrish, 2026-12-07): on, 0x0032 is the game's with
+    /// one byte more, 1, after the target; off, the game's alone (the
+    /// control). On a patch whose 0x0032 carries S2's record of the pad, the
+    /// record alone follows the target: that server's bytes are never moved.
+    #[test]
+    fn use_skill_asks_for_auto_weapon_swap_when_on() {
+        struct Rec(std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>);
+        impl net::session::Datagrams for Rec {
+            fn send_to(&mut self, d: &[u8], _: [u8; 4], _: u16) {
+                self.0.borrow_mut().push(d.to_vec());
+            }
+            fn recv_from(&mut self) -> Option<(Vec<u8>, [u8; 4], u16)> {
+                None
+            }
+        }
+        crate::settings::testing::reset(false);
+        // each use on a session of its own, as a login's first
+        let used = |on: bool, r: crate::s2::Rules| -> Vec<u8> {
+            crate::settings::set_client(crate::settings::ClientOptions { auto_weapon_swap: on, ..crate::settings::client() });
+            let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+            let mut s = Session::connect_with(Box::new(Rec(sent.clone())), ([127, 0, 0, 1], 5000), ([127, 0, 0, 1], 10070), "test", [0; 32]).unwrap();
+            s.self_id = Some(0x100);
+            let mut p = Play::new(s, Player::default(), Box::default());
+            p.abilities.insert(7, net::dump::Ability { slot: 3, scope: 1, name: "Arrow Art".into(), ..Default::default() });
+            p.ability_token = 0x55;
+            p.target = 0x4242;
+            crate::s2::with_rules(r, || {
+                p.session.flush();
+                sent.borrow_mut().clear();
+                p.send_0032(7);
+                p.session.flush();
+            });
+            let found = guaranteed(&sent.borrow()).into_iter().find(|m| m.starts_with(&[0x32, 0x00]));
+            found.expect("0x0032 sent")
+        };
+        let game = [0x32, 0x00, 0x55, 0, 0, 0, 3, 0x42, 0x42, 0, 0];
+        assert!(!crate::settings::ClientOptions::default().auto_weapon_swap, "off by default");
+        assert_eq!(used(false, crate::s2::Rules::retail()), game, "the control: off, the game's");
+        let on = used(true, crate::s2::Rules::retail());
+        assert_eq!(on[..11], game[..], "the game's bytes first");
+        assert_eq!(on[11..], [AUTO_WEAPON_SWAP], "then the byte");
+        let record = used(true, crate::s2::Rules { use_skill_record: true, ..crate::s2::Rules::retail() });
+        assert_eq!((record.len(), &record[..11]), (22, &game[..]), "the record alone after the target");
+    }
+
     /// A key put on a bar's slot (the server owner, 2026-11-18: "When players
     /// cast their keybinded spell, it should cast"): with Ability Bars at 4,
     /// bar 3's first slot's key uses slot 10's ability and bar 4's fifth slot
@@ -15869,12 +18343,14 @@ mod commands {
         crate::settings::set_client(crate::settings::ClientOptions { ability_bars: 4, ..crate::settings::client() });
         let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         // a session of its own for each case (its first sends; nothing
-        // acknowledges them here), the bars built as a frame builds them
-        let fresh = || -> Play {
+        // acknowledges them here), the bars built as a frame builds them;
+        // boxed, as the test holds several (a debug build's test thread
+        // has 2 MB of stack)
+        let fresh = || -> Box<Play> {
             let mut s = Session::connect_with(Box::new(Rec(sent.clone())), ([127, 0, 0, 1], 5000), ([127, 0, 0, 1], 10070), "test", [0; 32]).unwrap();
             s.self_id = Some(0x100);
             s.expansion = 2;
-            let mut p = Play::new(s, Player::default(), Box::default());
+            let mut p = Box::new(Play::new(s, Player::default(), Box::default()));
             p.mode = 0;
             for (id, slot, scope, name) in [(1, 0, 1, "Fire Bolt"), (2, 10, 1, "Ice Comet"), (3, 19, 1, "Lightning Strike"), (4, 7, 0, "Gate")] {
                 p.abilities.insert(id, net::dump::Ability { id, valid: 1, slot, scope, name: name.into(), icon_front: 100 + id, ..Default::default() });
@@ -15970,6 +18446,40 @@ mod commands {
         let bars = p.hud_bars();
         p.hud_menus.build(&p.abilities, &p.dump.inventory, &p.gear, bars);
         assert_eq!(op(sends(&mut p, sets, 4), 0x22), Some(vec![0x22, 0x00, 4]), "bare hands taken up");
+
+        let second = crate::hudmenu::SECOND_ITEMS_BAR;
+        crate::settings::set_client(crate::settings::ClientOptions { stacked_bars: true, second_item_bar: true, ..crate::settings::client() });
+        let original_potion = p.dump.inventory.items[0].clone();
+        let mut p = fresh();
+        p.dump.inventory.items.push(original_potion);
+        p.dump.inventory.items.push(net::dump::NetItem {
+            quick_slot: -1, inv_index: 18, quantity: 1,
+            item: net::dump::Item { id: 8, p4c: 2, ..Default::default() }, ..Default::default()
+        });
+        sent.borrow_mut().clear();
+        p.item_outs(vec![crate::itemmenu::ItemOut::QuickSlot(1, 4)]);
+        p.session.flush();
+        assert_eq!(op(guaranteed(&sent.borrow()), 0x0A), None, "the extra slot is prepared locally");
+        let bars = p.hud_bars();
+        let slots = p.second_item_slots().unwrap();
+        p.hud_menus.set_second_item_entries(&p.dump.inventory, slots, 0);
+        p.hud_menus.stacked = true;
+        p.hud_menus.draw_utility(&vui, &mut raster, bars, crate::hudmenu::UtilityLayout::Below, [469, 270]);
+        // The item moved after the last frame. Both entry points resolve it using the current inventory.
+        p.dump.inventory.items.swap(0, 1);
+        p.dump.inventory.items[0].inv_index = 17;
+        let packet = vec![0x3E, 0x00, 17, 0, 0, 0, 0x42, 0x42, 0, 0, 1];
+        assert_eq!(op(sends(&mut p, second, 0), 0x3E), Some(packet.clone()));
+        let click = p.hud_menus.point_utility([477.0, 252.0]).unwrap();
+        sent.borrow_mut().clear();
+        p.hud_key(click);
+        p.session.flush();
+        assert_eq!(op(guaranteed(&sent.borrow()), 0x3E), Some(packet.clone()));
+        crate::settings::set_client(crate::settings::ClientOptions { second_item_bar: false, ..crate::settings::client() });
+        assert_eq!(op(sends(&mut p, second, 0), 0x3E), None);
+        crate::settings::set_client(crate::settings::ClientOptions { second_item_bar: true, ..crate::settings::client() });
+        assert_eq!(op(sends(&mut p, second, 0), 0x3E), Some(packet));
+
         crate::settings::set_client(crate::settings::ClientOptions { pc_mode: true, pc_action_rows: 4, ability_bars: 4, ..crate::settings::client() });
         for slot in 20..40 {
             let mut pc = fresh();
@@ -16225,7 +18735,9 @@ mod commands {
         assert_eq!(p.attack.due, due, "another's hit");
         let now = p.session.now();
         p.damage_indication(&hit(me), 0);
-        assert_eq!(p.attack.due, now.wrapping_sub(crate::attackclock::PRESS_TO_FIRST_HIT).wrapping_add(4000), "the player's own");
+        // the session's clock may tick between the two readings of it
+        let late = p.attack.due.wrapping_sub(now.wrapping_sub(crate::attackclock::PRESS_TO_FIRST_HIT).wrapping_add(4000));
+        assert!((0..100).contains(&(late as i64)), "the player's own: {late} ticks late");
     }
 
     /// A server's patch's Group menu (`s2`, the reference server's player search):
@@ -16360,6 +18872,36 @@ mod commands {
         crate::settings::testing::reset(false);
     }
 
+    #[test]
+    fn name_tag_switches_only_affect_the_matching_prefix() {
+        let mut p = play();
+        p.session.mercs = Some(net::session::Mercs {
+            own: false, names: vec!["Carian".into()], owners: vec!["Owner".into()], classes: vec![(13, 0)],
+        });
+        p.session.surnames.insert("cora".into(), "Stoneheart".into());
+        let roles = [
+            (2, 0, "[OG] Cora", "[PC] [OG] Cora Stoneheart", "pc"),
+            (1, 0, "Banker", "[NPC] Banker", "npc"),
+            (3, 0, "Wolf", "[Pet] Wolf", "pet"),
+            (3, 0, "Carian", "[Merc] Carian", "merc"),
+            (2, 1, "Bert", "[PvP] Bert", "pvp"),
+        ];
+        let mut all = crate::accessibility::Vision::default();
+        all.change(crate::accessibility::MODE, 1);
+        for (_, _, _, _, key) in roles {
+            let mut v = all;
+            v.load(&format!("tag.{key}"), "off");
+            for (p256, p299, name, tagged, role) in roles {
+                let c = net::entity::Creature { p256, p299, name: name.into(), ..Default::default() };
+                let plain = p.plate_name(&c);
+                let (color, text) = p.displayed_plate(&c, &v);
+                assert_eq!(text, if key == role { plain.as_str() } else { tagged });
+                assert_eq!(color, p.displayed_plate(&c, &all).0);
+                assert_eq!(c.name, name);
+            }
+        }
+    }
+
     /// A surname the server told (go-eqoa-server's `/surname`, Live petition
     /// 5648) after a player's name on its plate and in its details box, its
     /// tags before the name read past; none for a merc or a pet of the name,
@@ -16470,6 +19012,17 @@ mod commands {
         let mv = p.mini_view();
         assert_eq!(mv.dots.iter().find(|d| d.0 == [10.0, 0.0]).unwrap().1, rgba("yellow"), "a merchant: Merchants' yellow");
         assert_eq!(mv.dots.iter().find(|d| d.0 == [20.0, 0.0]).unwrap().1, NAME_COLORS[0], "Bankers Default: the name's colour");
+        assert!(mv.dots.iter().all(|d| d.2.is_none()));
+        c.vision.contrast = true;
+        crate::settings::set_client(c);
+        let accessible = p.mini_view();
+        assert_eq!(accessible.names, mv.names);
+        let bank = accessible.dots.iter().find(|d| d.0 == [20.0,0.0]).unwrap();
+        assert_eq!(bank.2, Some(crate::minimapcolor::Role::Bankers));
+        assert_eq!(Some(bank.1), c.vision.color(crate::accessibility::Ink::Bank));
+        let creature = p.entities.slots[2].as_ref().unwrap().creature.as_ref().unwrap();
+        assert_eq!(p.displayed_plate(creature, &c.vision).1, "[NPC] Banker Lars");
+        assert_eq!(p.plate_name(creature), "Banker Lars");
         crate::settings::testing::reset(false);
     }
 
@@ -16675,7 +19228,7 @@ mod commands {
         crate::settings::testing::reset(false);
     }
 
-    /// Mercenary Numbers off (Options > Game): its merc's hits, ticks, procs
+    /// Mercenary Numbers off (Extended > Mercenaries): its merc's hits, ticks, procs
     /// and heals are not drawn, nor its merc's pet's hits, nor another player's merc's heal on it; its
     /// own, its pet's, a player's heal and a hit taken are. The controls: On
     /// draws all of them, and Off on a server with no mercenaries too.
@@ -16789,6 +19342,134 @@ mod commands {
         crate::settings::testing::reset(false);
     }
 
+    /// Spell Effects tells a server that offered to hear it (0x7EE8) the row's
+    /// number (0x7EE9), at once and again when the row moves; the control: no
+    /// offer, nothing told.
+    #[test]
+    fn spell_effects_tell_the_server_the_number() {
+        struct Rec(std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>);
+        impl net::session::Datagrams for Rec {
+            fn send_to(&mut self, d: &[u8], _: [u8; 4], _: u16) {
+                self.0.borrow_mut().push(d.to_vec());
+            }
+            fn recv_from(&mut self) -> Option<(Vec<u8>, [u8; 4], u16)> {
+                None
+            }
+        }
+        crate::settings::testing::reset(false);
+        let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let s = Session::connect_with(Box::new(Rec(sent.clone())), ([127, 0, 0, 1], 5000), ([127, 0, 0, 1], 10070), "test", [0; 32]).unwrap();
+        let mut p = Play::new(s, Player::default(), Box::default());
+        let answers = |p: &mut Play| -> Vec<Vec<u8>> {
+            p.session.flush();
+            let m = guaranteed(&sent.borrow()).into_iter().filter(|m| m.starts_with(&[0xE9, 0x7E])).collect();
+            sent.borrow_mut().clear();
+            m
+        };
+        let set = |n: u8| crate::settings::set_client(crate::settings::ClientOptions { spell_effects: n, ..crate::settings::client() });
+        p.agree_spell_effects();
+        assert!(answers(&mut p).is_empty(), "the control: no offer, nothing told");
+        p.session.spell_effects_offer = true;
+        p.agree_spell_effects();
+        p.agree_spell_effects();
+        assert_eq!(answers(&mut p), vec![vec![0xE9, 0x7E, 64]], "the default 64, told once");
+        set(24);
+        p.agree_spell_effects();
+        assert_eq!(answers(&mut p), vec![vec![0xE9, 0x7E, 24]], "the PS2's: told");
+        set(96);
+        p.agree_spell_effects();
+        p.agree_spell_effects();
+        assert_eq!(answers(&mut p), vec![vec![0xE9, 0x7E, 96]], "moved: told once");
+        crate::settings::testing::reset(false);
+    }
+
+    /// Others' Mercs told to the server as go-eqoa-server's /hide mercs and
+    /// /show mercs (petition 1858; the same mercs): on the first frame in a
+    /// world with mercs, Hidden (the default, as the server's) tells nothing
+    /// and Shown is told; a change told once the Options window (mode 34) is
+    /// closed, a change put back before then nothing; a typed /hide mercs or
+    /// #show mercs sets the row (kept) and nothing more is sent for it. The
+    /// controls: a server with no mercs is told nothing; /hide mercenaries is
+    /// not the command.
+    #[test]
+    fn others_mercs_tells_the_server_hide_mercs() {
+        struct Rec(std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>);
+        impl net::session::Datagrams for Rec {
+            fn send_to(&mut self, d: &[u8], _: [u8; 4], _: u16) {
+                self.0.borrow_mut().push(d.to_vec());
+            }
+            fn recv_from(&mut self) -> Option<(Vec<u8>, [u8; 4], u16)> {
+                None
+            }
+        }
+        crate::settings::testing::reset(false);
+        let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let s = Session::connect_with(Box::new(Rec(sent.clone())), ([127, 0, 0, 1], 5000), ([127, 0, 0, 1], 10070), "test", [0; 32]).unwrap();
+        let mut p = Play::new(s, Player::default(), Box::default());
+        // the chat lines sent (0x000B: the line, wide, and the target)
+        let lines = |p: &mut Play| -> Vec<String> {
+            p.session.flush();
+            let m = guaranteed(&sent.borrow()).into_iter().filter(|m| m.starts_with(&[0x0B, 0x00])).map(|m| net::stream::Reader::new(&m[2..]).wide(200)).collect();
+            sent.borrow_mut().clear();
+            m
+        };
+        let others = |shown: bool| {
+            let mut c = crate::settings::client();
+            c.merc_others = shown;
+            crate::settings::set_client(c);
+        };
+        // no mercs here: nothing, whatever the row
+        others(true);
+        p.agree_hide_mercs();
+        p.agree_hide_mercs();
+        assert!(lines(&mut p).is_empty(), "the control: no mercs, nothing told");
+        // in a world with mercs, Hidden (the default): the first frame tells
+        // nothing, the server has them hidden by default
+        others(false);
+        p.session.mercs = Some(Default::default());
+        p.agree_hide_mercs();
+        assert!(lines(&mut p).is_empty(), "Hidden: nothing told on entering");
+        // shown in the Options window: told once it is closed, once
+        p.mode = 34;
+        others(true);
+        p.agree_hide_mercs();
+        p.mode = 0;
+        p.agree_hide_mercs();
+        p.agree_hide_mercs();
+        assert_eq!(lines(&mut p), vec!["/show mercs".to_string()], "told once, the window closed");
+        // hidden and put back while it is open: nothing
+        p.mode = 34;
+        others(false);
+        p.agree_hide_mercs();
+        others(true);
+        p.mode = 0;
+        p.agree_hide_mercs();
+        // hidden: told
+        others(false);
+        p.agree_hide_mercs();
+        assert_eq!(lines(&mut p), vec!["/hide mercs".to_string()], "a change put back tells nothing; then hidden");
+        // another world entered with Shown: told on its first frame, once
+        others(true);
+        p.session.mercs = None;
+        p.agree_hide_mercs();
+        p.session.mercs = Some(Default::default());
+        p.agree_hide_mercs();
+        p.agree_hide_mercs();
+        // a typed /hide mercs: the row follows, kept, and nothing more is sent
+        p.session.self_id = Some(0x1DCD_6501);
+        p.chat_line("/HIDE mercs");
+        p.agree_hide_mercs();
+        assert_eq!(lines(&mut p), vec!["/show mercs".to_string(), "/HIDE mercs".to_string()], "Shown told on entering; the typed line as typed, alone");
+        assert!(!crate::settings::mercs_shown().0, "the row follows the typed line");
+        p.chat_line("#show Mercs");
+        assert!(crate::settings::mercs_shown().0, "#show mercs too");
+        let kept = String::from_utf8(crate::settings::testing::kept("client.opt").unwrap_or_default()).unwrap();
+        assert!(kept.lines().any(|l| l == "merc_others=shown"), "kept at once: {kept}");
+        p.chat_line("/hide mercenaries");
+        assert!(crate::settings::mercs_shown().0, "the control: not the command");
+        crate::settings::testing::reset(false);
+    }
+
     /// Mercenary Numbers off asks for the tags with every colour Default, where
     /// there are mercenaries alone (the control: nothing asked), and on again
     /// stops them.
@@ -16829,11 +19510,11 @@ mod commands {
         p.session.number_tags_offer = true;
         p.agree_number_tags();
         assert_eq!(answers(&mut p), vec![vec![0x39, 0x7E, 0]], "the control: a server with no mercenaries");
-        assert!(!p.options_wnd.mercs, "nor the row");
+        assert!(!crate::options::mercs_here(), "nor the Mercenaries folder");
         p.session.mercs = Some(Default::default());
         p.agree_number_tags();
         assert_eq!(answers(&mut p), vec![vec![0x39, 0x7E, 1]], "mercenaries: asked");
-        assert!(p.options_wnd.mercs, "and the row");
+        assert!(crate::options::mercs_here(), "and the Mercenaries folder");
         mercs(true);
         p.agree_number_tags();
         assert_eq!(answers(&mut p), vec![vec![0x39, 0x7E, 0]], "on again: stopped");
@@ -17040,7 +19721,7 @@ mod commands {
         assert_eq!(ours(&mut p), vec![vec![0x3B, 0x7E, 0]], "off: stopped");
         assert!(p.meter.shown(View::Fight, "").rows.is_empty(), "off: its fights forgotten");
         p.chat_line("/dps overall");
-        assert_eq!(said(&p), "The DPS meter is off: Extended > Combat, or /dps on.");
+        assert_eq!(said(&p), "The DPS meter is off: Extended > Combat > DPS Meter, or /dps on.");
         crate::settings::testing::reset(false);
     }
 
@@ -17120,18 +19801,18 @@ mod commands {
         p.target = 0x13B875E;
         p.target_info = Some(1);
         p.entities.slots[4] = Some(net::entity::Entity { id: 0x13B875E, kind: 130, p19: 40, ..Default::default() });
-        p.drop_dead_target_info();
+        p.refresh_target_state();
         assert_eq!(p.target_info, Some(1), "the control: alive, the face stays");
         p.entities.slots[4].as_mut().unwrap().p19 = 0;
-        p.drop_dead_target_info();
+        p.refresh_target_state();
         assert_eq!(p.target_info, None, "dead: no face");
         p.entities.slots[4].as_mut().unwrap().p19 = 40;
-        p.drop_dead_target_info();
+        p.refresh_target_state();
         assert_eq!(p.target_info, None, "and not back before a 0x0010");
         // another creature at 0 is not the target's death
         p.target_info = Some(1);
         p.entities.slots[5] = Some(net::entity::Entity { id: 0x42, kind: 130, p19: 0, ..Default::default() });
-        p.drop_dead_target_info();
+        p.refresh_target_state();
         assert_eq!(p.target_info, Some(1));
     }
 
@@ -17147,6 +19828,58 @@ mod commands {
         assert_eq!((p.channel, last_line(&p)), (4, "(word 599)"));
         p.do_action(0x0B01_0000, 0);
         assert_eq!((p.channel, last_line(&p)), (0, "(word 595)"), "Say takes it back");
+    }
+
+    /// Hold to Scroll (petition 4830): a controller's direction held walks the
+    /// bar on, once half a second has passed and then at one pace; let go, or
+    /// with another key, a window or the option off, it stops. Off, a press is
+    /// one step, as the game's.
+    #[test]
+    fn a_direction_held_walks_the_ability_bar_when_on() {
+        crate::settings::testing::reset(false);
+        let mut p = play();
+        p.loading.wait = None;
+        p.mode = 0;
+        p.hud_menus.stacked = false;
+        p.bar_hold_start(139);
+        assert!(p.bar_hold.is_none(), "off by default");
+        crate::settings::set_client(crate::settings::ClientOptions { hold_scroll: true, ..crate::settings::client() });
+        p.bar_hold_start(137);
+        assert!(p.bar_hold.is_none(), "the round of the bars is not held");
+        p.bar_hold_start(139);
+        let t = p.session.now() as i64;
+        let at = p.bar_hold.unwrap().2;
+        assert!((at - t - BAR_HOLD_FIRST).abs() < 100, "half a second first: {}", at - t);
+        let steps = |p: &mut Play| {
+            p.cues.clear();
+            p.bar_hold_tick();
+            p.cues.len()
+        };
+        assert_eq!(steps(&mut p), 0, "not yet");
+        p.bar_hold.as_mut().unwrap().2 = 0;
+        assert_eq!(steps(&mut p), 1, "a step when it is time");
+        assert_eq!(steps(&mut p), 0, "then the next one's time");
+        p.bar_hold_end(138, false);
+        assert!(p.bar_hold.is_some(), "another direction's release is not its");
+        p.bar_hold_end(139, false);
+        assert!(p.bar_hold.is_none(), "let go");
+        p.bar_hold_start(139);
+        p.bar_hold_end(135, true);
+        assert!(p.bar_hold.is_none(), "another key pressed");
+        p.bar_hold_start(139);
+        p.bar_hold.as_mut().unwrap().2 = 0;
+        p.mode = 13;
+        assert_eq!((steps(&mut p), p.bar_hold.is_none()), (0, true), "a window up");
+        // the stacked bars lie across: left and right walk them
+        p.mode = 0;
+        p.hud_menus.stacked = true;
+        p.bar_hold_start(139);
+        assert!(p.bar_hold.is_none());
+        p.bar_hold_start(137);
+        assert!(p.bar_hold.is_some());
+        crate::settings::testing::reset(false);
+        p.bar_hold_tick();
+        assert!(p.bar_hold.is_none(), "turned off");
     }
 
     #[test]
@@ -17194,6 +19927,41 @@ mod commands {
             p.chat_history_key(143, true);
             assert_eq!(p.wnd_chat.as_ref().unwrap().tab(), if pc { 0 } else { 2 }, "a pad in Controller mode can scroll the tab shown");
             p.chat_history_key(143, false);
+        }
+        crate::settings::testing::reset(false);
+    }
+
+    /// R2 held with □ (2026-12-09): the next chat tab, round to Main again,
+    /// in either interface; □ without R2 is play's and shows no tab.
+    #[test]
+    fn r2_with_square_steps_the_chat_tabs() {
+        use crate::chat::{Kind, KINDS, TAB_NAME_MOST, TABS, WndChat};
+        for pc in [false, true] {
+            crate::settings::testing::reset(false);
+            crate::settings::set_ui_mode(pc).unwrap();
+            let mut p = play();
+            p.loading.wait = None;
+            let mut chat = WndChat::new();
+            let mut routes = [0; KINDS];
+            routes[Kind::Tells.index()] = 2;
+            chat.set_tabs(routes, [['\0'; TAB_NAME_MOST]; TABS]);
+            p.wnd_chat = Some(chat);
+            let tab = |p: &Play| p.wnd_chat.as_ref().unwrap().tab();
+            assert!(!p.window_key(133, true), "□ alone is play's");
+            p.window_key(133, false);
+            assert_eq!(tab(&p), 0);
+            p.chat_history_key(143, true);
+            assert_eq!(p.mode, 33, "R2 held");
+            assert_eq!(tab(&p), 0);
+            assert!(p.window_key(133, true), "□ is the history's while R2 is held");
+            p.window_key(133, false);
+            assert_eq!(tab(&p), 2, "□: the next tab");
+            p.window_key(133, true);
+            p.window_key(133, false);
+            assert_eq!(tab(&p), 0, "□ again: round to Main");
+            assert_eq!(p.mode, 33, "R2 still held");
+            p.chat_history_key(143, false);
+            assert_eq!(p.mode, 0, "R2 let go");
         }
         crate::settings::testing::reset(false);
     }
@@ -17247,6 +20015,28 @@ mod commands {
         crate::settings::testing::reset(false);
     }
 
+    /// Heirloom petition 4282: R2 Channel Switch's word goes to the box the
+    /// player is looking at (`add_chat_here`, `WndChat::add_line_here`), not
+    /// to its kind's tab. The control: the game's other lines go by their
+    /// kinds as ever.
+    #[test]
+    fn the_r2_channel_word_is_for_the_box_looked_at() {
+        crate::settings::testing::reset(false);
+        crate::settings::set_client(crate::settings::ClientOptions { r2_channels: true, ..crate::settings::client() });
+        let mut p = play();
+        p.chat_history_key(143, true);
+        assert_eq!(p.mode, 33, "R2 held");
+        p.window_key(137, true);
+        p.window_key(137, false);
+        let (text, .., here) = p.chat_pending.last().unwrap();
+        assert_eq!((text.as_str(), *here), ("(word 598)", true), "Shout, for the box looked at");
+        p.add_chat("Bob: hi".into(), [1.0; 4]);
+        assert!(!p.chat_pending.last().unwrap().5, "the control: a line by its kind");
+        p.chat_history_key(143, false);
+        assert_eq!(p.mode, 0);
+        crate::settings::testing::reset(false);
+    }
+
     /// The run speed is the server's, as `UpdateGame` hands `m_speed` to
     /// the walk each frame: the dump's at world entry (the reference server's
     /// 8.833333), then 0x00F8's `SetSpeed` (Spirit of the Wolf's 11.483333
@@ -17285,6 +20075,19 @@ mod commands {
         assert!(!skins_shown(Some(&c(0x1D))));
         assert!(skins_shown(Some(&c(0))) && skins_shown(Some(&c(4))) && skins_shown(Some(&c(8))));
         assert!(skins_shown(None));
+    }
+
+    /// Footprints are a body's that is on the ground and seen: not a hidden
+    /// one's, a Wisp's or an invisible one's. The control: a plain human's.
+    #[test]
+    fn the_unseen_and_the_wisps_leave_no_footprints() {
+        let seen = net::entity::Creature::default();
+        let invisible = net::entity::Creature { flags262: 1, ..Default::default() };
+        assert!(treads(true, true, false, Some(&seen)) && treads(true, true, false, None), "the control");
+        assert!(!treads(false, true, false, Some(&seen)), "dead, in water, in the air");
+        assert!(!treads(true, false, false, Some(&seen)), "hidden");
+        assert!(!treads(true, true, true, Some(&seen)), "a Wisp");
+        assert!(!treads(true, true, false, Some(&invisible)), "invisible");
     }
 
     /// An invisible Wisp keeps its cape (the owner, 2026-11-11: "let the capes
@@ -17548,6 +20351,43 @@ mod commands {
         assert!(p.focus.is_none());
     }
 
+    /// `/inspect` (Heirloom petition 4854): with no target, or on a server
+    /// that made no offer, it says why and asks nothing; on one that did, the
+    /// answer is the player's name and a line an item, the item's name its
+    /// link (the very id the server sent, a click opening it as one in chat);
+    /// none answered, why. The control: without the links put on each line,
+    /// no line carries one.
+    #[test]
+    fn inspect_lists_the_gear_as_links() {
+        let mut p = play();
+        p.target = u32::MAX;
+        p.chat_line("/inspect");
+        assert_eq!(last_line(&p), "Target a player to inspect them.");
+        p.target = 0x500;
+        p.chat_line("/inspect");
+        assert!(last_line(&p).starts_with("This server does not offer Inspect"));
+        p.session.item_links_offer = true;
+        p.session.agree_item_links(true);
+        p.session.inspect_offer = true;
+        let before = p.chat.len();
+        p.chat_line("/inspect");
+        assert_eq!(p.chat.len(), before, "asked: nothing said until the answer");
+        p.event_no += 1;
+        p.inspect_gear(0x500, Some(("Bob".into(), vec![(2, 11, "Iron Helm".into()), (14, 12, "Rusty Sword".into())])));
+        let n = p.chat_pending.len();
+        let lines: Vec<_> = p.chat_pending[n - 3..].iter().map(|l| (l.0.clone(), l.3.clone())).collect();
+        assert_eq!(lines[0], ("Bob's gear (click an item to see it):".to_string(), vec![]));
+        assert_eq!(lines[1], ("  Iron Helm".to_string(), vec![net::itemlink::ChatLink { start: 2, len: 9, id: 11 }]));
+        assert_eq!(lines[2], ("  Rusty Sword".to_string(), vec![net::itemlink::ChatLink { start: 2, len: 11, id: 12 }]));
+        assert!(p.chat_pending[n - 3..].iter().all(|l| l.5), "into the tab looked at, not by its words (petition 4881)");
+        p.event_no += 1;
+        p.inspect_gear(0x500, None);
+        assert_eq!(last_line(&p), "You can only inspect a player near you.");
+        p.event_no += 1;
+        p.inspect_gear(0x500, Some(("Bob".into(), vec![])));
+        assert_eq!(last_line(&p), "Bob wears nothing.");
+    }
+
     /// A left click on the focus window targets the focus (Heirloom petition
     /// 3228): on it, the window's own; off it, the world's; a focus gone,
     /// the window is not there to click.
@@ -17572,6 +20412,52 @@ mod commands {
         p.target_id(0x600);
         assert!(!p.focus_point(inside), "gone: no window, the world's");
         assert_eq!(p.target, 0x600);
+    }
+
+    /// A left click on the Target of Target bar, where it was last drawn,
+    /// targets the creature it shows. The controls: the option off, off the
+    /// bar, the UI hidden, each the world's click; the bar's creature already
+    /// the target (its own target none), the bar's click and nothing changed.
+    #[test]
+    fn a_click_on_the_target_of_target_bar_targets_its_creature() {
+        use crate::hudlayout::{self, Piece};
+        use crate::mouse::Click;
+        use net::entity::{Creature, Entity, TYPE_CREATURE};
+
+        let mut p = play();
+        let world = p.player.world as i8;
+        let actor = |id, name: &str, target| Entity {
+            id, kind: TYPE_CREATURE, world, p19: 200,
+            creature: Some(Creature { name: name.into(), target, ..Default::default() }),
+            ..Default::default()
+        };
+        p.entities.slots[0] = Some(actor(0x100, "Adventurer", 0));
+        p.entities.slots[1] = Some(actor(0x200, "a gnoll", 0x100));
+        p.target = 0x200;
+        let size = (640, 480);
+        hudlayout::frame_begin();
+        hudlayout::note(Piece::TargetOfTarget, [60.0, 430.0, 180.0, 450.0], [0.0; 2]);
+        hudlayout::frame_end();
+        let at = |f: [f32; 2]| {
+            let w = render::ui::window_from_frame(size, f);
+            Click::Target(w[0].into(), w[1].into())
+        };
+        let (on, off) = (at([120.0, 440.0]), at([200.0, 440.0]));
+
+        assert!(!p.point(on, size, false), "the option off: the world's");
+        assert_eq!(p.target, 0x200);
+        crate::settings::set_client(crate::settings::ClientOptions { target_of_target_bar: true, ..crate::settings::client() });
+        assert!(!p.point(off, size, false), "off the bar: the world's");
+        assert_eq!(p.target, 0x200);
+        crate::hideui::toggle();
+        assert!(!p.point(on, size, false), "the UI hidden: the world's");
+        crate::hideui::toggle();
+        assert_eq!(p.target, 0x200);
+
+        assert!(p.point(on, size, false), "on the bar: its own");
+        assert_eq!(p.target, 0x100, "the gnoll's target is the target");
+        assert!(p.point(on, size, false), "again: the bar's, nothing to change");
+        assert_eq!(p.target, 0x100);
     }
 
     /// Hide UI (`hideui`): a click on the quick menu's title bar turns to the

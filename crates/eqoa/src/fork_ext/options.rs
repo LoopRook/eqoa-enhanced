@@ -19,9 +19,8 @@ const PAGES: [Category; super::CATEGORIES.len() + 1] = host::categories(super::C
 // `STANDARD_PAGE_ITEMS` (the Enhanced page) takes the menu's place with its own title
 // (`WndOptions::extended_window`)
 const _: () = assert!(super::pages_fit(&PAGES));
-// the Enhanced page joins the Other group's menu (upstream's UI menu is full at `MENU_MOST`, sync
-// 2026-11-26): every group's menu must still fit (`menus_fit`)
-const _: () = assert!(super::menus_fit(&PAGES));
+// the Enhanced page has a folder of its own in the first menu (upstream's ten are taken, sync 2026-12-24)
+const _: () = assert!(host::folder_fits(&PAGES, super::CATEGORIES.len(), F_ENHANCED));
 /// The rows of the Enhanced page ahead of the Mods & Addons rows: one per Enhanced HUD toggle (the Stats Box's row,
 /// 2000, went with the mod when it left the bundle on 2026-11-27).
 const HUD_ROWS: usize = 5;
@@ -64,13 +63,15 @@ const ITEM_ARRAY: [(i32, &str); ROW_COUNT] = crate::modhost::option_rows::join_r
 const ID_COUNT: usize = OWN_HUD_IDS.len() + crate::modhost::option_rows::IDS.len();
 const ID_ARRAY: [i32; ID_COUNT] = crate::modhost::option_rows::join_ids(OWN_HUD_IDS, crate::modhost::option_rows::IDS);
 pub(super) const ITEMS: &[(i32, &str)] = &ITEM_ARRAY;
+/// The folder of the first menu the Enhanced page is listed in.
+const F_ENHANCED: &[&str] = &["Enhanced"];
 pub(super) const CATEGORY: Category = Category {
     name: "Enhanced",
     items: &ID_ARRAY,
     note: Note::None,
-    // listed in upstream's Other menu (Extended's groups): its UI menu holds `MENU_MOST` categories since
-    // sync 2026-11-26, so Options > Other > Enhanced
-    group: super::Group::Other,
+    // listed in a folder of its own, after upstream's (its ten folders are taken, sync 2026-12-24):
+    // Options > Extended > Enhanced
+    folder: F_ENHANCED,
 };
 /// The registered rows: upstream's and the fork's own.
 pub(super) fn items() -> impl Iterator<Item = &'static (i32, &'static str)> {
@@ -154,13 +155,13 @@ mod tests {
     #[test]
     fn a_host_with_no_enhanced_rows_still_builds_a_menu() {
         const ALONE: [i32; crate::modhost::option_rows::IDS.len()] = crate::modhost::option_rows::join_ids(&[], crate::modhost::option_rows::IDS);
-        let page = Category { name: "Mods", items: &ALONE, note: Note::None, group: super::super::Group::Other };
+        let page = Category { name: "Mods", items: &ALONE, note: Note::None, folder: F_ENHANCED };
         let with_own = Category { items: CATEGORY.items, ..page };
         assert!(with_own.items.len() > page.items.len(), "control: the build's rows are more");
         let mut pages = super::super::CATEGORIES.to_vec();
         pages.push(page);
         assert!(super::super::pages_fit(&pages));
-        assert!(super::super::menus_fit(&pages));
+        assert!(host::folder_fits(&pages, super::super::CATEGORIES.len(), F_ENHANCED));
         #[cfg(desktop)]
         assert_eq!(page.items, &[1053]);
     }
@@ -303,6 +304,8 @@ mod tests {
             page.dedup();
             assert_eq!(page.len(), n, "a row is listed twice in the interface with pc={pc}");
         }
+        // the client's rows on the game's own Sound page (`SOUND_ROWS`, since sync 2026-12-24) are on no category
+        listed.extend(super::super::SOUND_ROWS.iter().copied());
         listed.sort_unstable();
         listed.dedup();
         assert_eq!(listed, registered);
@@ -356,14 +359,14 @@ mod tests {
         assert_eq!(&cats[first].items[5..7], &[1051, 1052], "then the Mods & Addons rows");
         assert!(!cats[first].items.contains(&2000) && !items().any(|i| i.0 == 2000), "the Stats Box row left with the mod (2026-11-27)");
         assert!(!cats[first].items.contains(&1045) && !items().any(|i| i.0 == 1045), "the Quest Markers row is gone (owner 2026-11-22)");
-        // Extended's groups (upstream, sync 2026-11-15): the Enhanced page closes the Other group's
-        // menu and is in no other group's
-        let groups = &super::super::GROUPS;
-        let other = groups.iter().position(|g| g.0 == super::super::Group::Other).unwrap();
-        let in_other = super::super::group_categories(other);
-        assert_eq!(in_other.last(), Some(&first), "Enhanced last in the Other group's menu");
-        assert!((0..groups.len()).filter(|&g| g != other).all(|g| !super::super::group_categories(g).contains(&first)), "in no other group");
-        w.grp_sel = other as i32;
+        // Extended's folders (upstream, sync 2026-12-24): the Enhanced page is the one page of the last
+        // folder of the first menu, and is in no other folder
+        let tops = super::super::top_folders();
+        let enhanced = tops.iter().position(|&f| f == F_ENHANCED[0]).unwrap();
+        assert_eq!(enhanced, tops.len() - 1, "Enhanced's folder last in the first menu");
+        assert_eq!(super::super::lone(F_ENHANCED), Some(first), "its one page");
+        assert!((0..first).all(|i| cats[i].folder != F_ENHANCED), "in no other folder");
+        w.grp_sel = enhanced as i32;
         w.key(
             &vui,
             &mut NullRaster,
@@ -373,18 +376,8 @@ mod tests {
             &mut cues,
             &mut ups,
         );
-        assert_eq!(w.grp, Some(other), "the Other group's menu open");
-        for (index, category) in [(in_other.len() - 1, &cats[first])] {
-            w.cat_sel = index as i32;
-            w.key(
-                &vui,
-                &mut NullRaster,
-                &mut o,
-                key::CROSS,
-                0,
-                &mut cues,
-                &mut ups,
-            );
+        assert_eq!((w.grp, w.cat), (Some(enhanced), Some(first)), "a folder of one page opens its page at once");
+        for category in [&cats[first]] {
             // the page and the list of pages stay on the 448-high screen (the list ran off it
             // with two fork pages); the window past eight rows has no title bar
             let (top, bottom) = (w.window2.top_left()[1], w.window2.top_left()[1] + w.window2.size[1]);
@@ -463,20 +456,7 @@ mod tests {
                 &mut ups,
             );
         }
-        w.key(
-            &vui,
-            &mut NullRaster,
-            &mut o,
-            key::DOWN,
-            0,
-            &mut cues,
-            &mut ups,
-        );
-        assert_eq!(
-            (w.cat_sel, cues.last()),
-            (in_other.len() as i32 - 1, Some(&9)),
-            "fork category end stops"
-        );
+        assert_eq!((w.grp, w.cat, w.grp_sel), (None, None, enhanced as i32), "Triangle on the page: the first menu, on its folder");
         assert!(
             !change(&mut ClientOptions::default(), 42),
             "upstream IDs belong to upstream"

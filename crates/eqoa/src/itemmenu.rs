@@ -158,7 +158,11 @@ pub fn build_linked(inv: &ItemList, counts: [i32; 4], icon: &dyn Fn(usize) -> i3
 }
 
 /// `VIWndInspect`: the scrolling description, Triangle to close, X to go a
-/// level deeper (the stats) where there is one.
+/// level deeper (the stats) where there is one. Opened on an item outside
+/// the pack (a merchant's, an auction's), Compare Gear at Always sets the
+/// window left of the middle and the comparison beside it
+/// (`set_comparison`, Heirloom ticket 4032), its lines scrolling with the
+/// text.
 #[derive(Default)]
 pub struct Inspect {
     pub depth: i32,
@@ -168,6 +172,10 @@ pub struct Inspect {
     rows: i32,
     top: i32,
     shown: i32,
+    text_width: i32,
+    compare: Option<crate::compare::Inspection>,
+    /// where the comparison was drawn last (frame x0 y0 x1 y1)
+    compare_at: [i32; 4],
     window: Window,
     pub flash: KeyFlash,
     pub visible: bool,
@@ -180,18 +188,34 @@ impl Inspect {
         self.p28 = p;
         self.text = wide(text);
         self.lines = 0;
+        self.compare = None;
+        self.compare_at = [0; 4];
+    }
+
+    /// The comparison beside the text (after `set`, before `focus`).
+    pub fn set_comparison(&mut self, compare: Option<crate::compare::Inspection>) {
+        self.compare = compare;
+        self.compare_at = [0; 4];
+    }
+
+    /// Whether a comparison is shown beside the text.
+    pub fn comparing(&self) -> bool {
+        self.compare.is_some()
     }
 
     /// `OnMessage` 295: the window sized to the text.
     pub fn focus(&mut self, vui: &Vui, r: &mut dyn Raster) {
-        self.window.init(vui, r, [320, 170], 410, 14, 1);
+        let comparing = self.compare.is_some();
+        let x = if comparing { 213 } else { 320 };
+        self.text_width = if comparing { 348 } else { 410 };
+        self.window.init(vui, r, [x, 170], self.text_width, 14, 1);
         let text = self.text.clone();
-        self.lines = self.window.count_lines(vui, r, &text, 410);
+        self.lines = self.window.count_lines(vui, r, &text, self.text_width);
         self.rows = (self.lines + 2).min(17);
         self.top = 0;
         self.shown = self.rows - 2;
-        let w = if self.shown < self.lines { 470 } else { 450 };
-        self.window.init(vui, r, [320, 170], w, self.rows, 1);
+        let w = self.text_width + if self.shown < self.lines { 60 } else { 40 };
+        self.window.init(vui, r, [x, 170], w, self.rows, 1);
         if self.window.is_open() {
             self.window.close(true);
         }
@@ -226,7 +250,9 @@ impl Inspect {
     /// merchant's: a click off it closes it, △).
     pub fn at(&self, p: [f32; 2]) -> bool {
         let (tl, br) = (self.window.top_left(), self.window.bottom_right());
-        (tl[0] as f32..br[0] as f32).contains(&p[0]) && (tl[1] as f32..br[1] as f32).contains(&p[1])
+        let on_text = (tl[0] as f32..br[0] as f32).contains(&p[0]) && (tl[1] as f32..br[1] as f32).contains(&p[1]);
+        let c = self.compare_at;
+        on_text || self.compare.is_some() && (c[0] as f32..c[2] as f32).contains(&p[0]) && (c[1] as f32..c[3] as f32).contains(&p[1])
     }
 
     /// The text's lines and the rows shown of them, as `focus` sized it.
@@ -239,24 +265,29 @@ impl Inspect {
         let white = [1.0; 4];
         self.window.draw(vui, r);
         let text = self.text.clone();
-        if self.shown < self.lines {
-            self.window.draw_frame_vscroll(vui, r, 20, 0, 420, self.shown, self.top as f32 / (self.lines - self.shown) as f32);
-            self.window.text_box(vui, r, &text, 20, 0, 410, self.shown, white, ((self.top as u32) << 24) | 1);
-        } else {
-            self.window.text_box(vui, r, &text, 20, 0, 410, self.shown, white, 1);
+        let text_max = (self.lines - self.shown).max(0);
+        let scroll_max = text_max.max(self.compare.as_ref().map_or(0, |c| c.scroll_max()));
+        let text_top = self.top.min(text_max);
+        if scroll_max > 0 {
+            self.window.draw_frame_vscroll(vui, r, 20, 0, self.text_width + 10, self.shown, self.top as f32 / scroll_max as f32);
+        }
+        self.window.text_box(vui, r, &text, 20, 0, self.text_width, self.shown, white, ((text_top as u32) << 24) | 1);
+        if let Some(c) = &self.compare {
+            use crate::compare::Inspection;
+            self.compare_at = c.draw(vui, r, self.window.bottom_right()[0] + Inspection::GAP, self.window.top_left()[1], Inspection::WIDTH, self.top);
         }
         let w = |id: i32| vui.words.get(id, vui.language).to_string();
         let s = if self.depth > 1 { format!("|x{}   |t{}", w(77), w(161)) } else { format!("|t{}", w(161)) };
         self.window.text(vui, r, &wide(&s), 20, self.rows - 1, white, 1);
-        if self.flash.pulse(139) && self.lines > self.shown {
-            if self.top < self.lines - self.shown {
+        if self.flash.pulse(139) && scroll_max > 0 {
+            if self.top < scroll_max {
                 cues.push(11);
                 self.top += 1;
             } else {
                 cues.push(9);
             }
         }
-        if self.flash.pulse(138) && self.shown < self.lines {
+        if self.flash.pulse(138) && scroll_max > 0 {
             if self.top <= 0 {
                 cues.push(9);
                 self.top = 0;
@@ -299,6 +330,7 @@ pub struct ItemMenu {
     time: i64,
     desc: String,
     slot_name: String,
+    second_item_slots: Option<[Option<usize>; crate::itemquickbar::SLOTS]>,
     window: Window,
     inspect: Inspect,
     quantity: Quantity,
@@ -350,6 +382,7 @@ impl Default for ItemMenu {
             time: 0,
             desc: String::new(),
             slot_name: String::new(),
+            second_item_slots: None,
             window: Window::default(),
             inspect: Inspect::default(),
             quantity: Quantity::default(),
@@ -384,6 +417,16 @@ impl ItemMenu {
         (self.tab, self.menu, self.menus.get(self.tab as usize).map_or(-1, |m| m.list.sel))
     }
 
+    pub fn set_second_item_slots(&mut self, slots: Option<[Option<usize>; crate::itemquickbar::SLOTS]>, inv: &ItemList) {
+        self.second_item_slots = slots;
+        if matches!(self.focus, Focus::Slots) {
+            if self.second_item_slots.is_none() {
+                self.slot %= crate::itemquickbar::SLOTS as i32;
+            }
+            self.update_slot_name(inv);
+        }
+    }
+
     /// A pointer at frame point `p` (`pointer`), to the window with the
     /// focus: a tab is the left or right steps to it (the popup closed
     /// first); a row, its popup's rows, the quick slots (up and down to it,
@@ -397,6 +440,12 @@ impl ItemMenu {
             Focus::MBox => self.mbox.point(p).then_some(key::CROSS).into_iter().collect(),
             Focus::Slots | Focus::Gear => match self.slot_hits.at(p) {
                 Some(i) if i == self.slot => vec![key::CROSS],
+                Some(i) if matches!(self.focus, Focus::Slots) && self.second_item_slots.is_some() => {
+                    let slots = crate::itemquickbar::SLOTS as i32;
+                    let mut keys = crate::pointer::steps(self.slot / slots, i / slots, key::LEFT, key::RIGHT);
+                    keys.extend(crate::pointer::steps(self.slot % slots, i % slots, key::UP, key::DOWN));
+                    keys
+                }
                 Some(i) => crate::pointer::steps(self.slot, i, key::UP, key::DOWN),
                 None => Vec::new(),
             },
@@ -653,7 +702,7 @@ impl ItemMenu {
         self.menus[0].reset();
         self.menus[0].focus(true, now);
         self.focus = Focus::Menu;
-        self.window.init(vui, r, [535, 180], 200, 15, 1);
+        self.window.init(vui, r, [535, 180], 200, DESC_ROWS, 1);
         self.window.open(true);
         self.time = now;
         self.bag.carry = None;
@@ -709,7 +758,17 @@ impl ItemMenu {
     /// over 2-3, any other over 0-1.
     fn change_slot(&mut self, d: i32, inv: &ItemList, now: i64, cues: &mut Vec<i32>) {
         let p4c = inv.items.get(self.item.max(0) as usize).map_or(0, |it| it.item.p4c);
-        if self.slot + d < 0 {
+        if self.second_item_slots.is_some() {
+            let slots = crate::itemquickbar::SLOTS as i32;
+            let next = self.slot + d;
+            let fits = (0..2 * slots).contains(&next)
+                && (d.abs() == slots || self.slot / slots == next / slots)
+                && inv.items.get(self.item as usize).is_some_and(|item| inventory::fits_quick_slot(item, (next % slots) as usize, self.gear.on));
+            if fits {
+                self.slot = next;
+            }
+            cues.push(if fits { 11 } else { 9 });
+        } else if self.slot + d < 0 {
             cues.push(9);
             self.slot = 0;
         } else if self.slot + d >= 4 {
@@ -738,7 +797,13 @@ impl ItemMenu {
 
     /// `UpdateSlotName`: what is on the slot now.
     fn update_slot_name(&mut self, inv: &ItemList) {
-        self.slot_name = inventory::find_by_quick_slot(inv, self.slot as i64).map_or_else(String::new, |i| inv.items[i].item.name.clone());
+        let slots = crate::itemquickbar::SLOTS;
+        let index = if (self.slot as usize) < slots {
+            inventory::find_by_quick_slot(inv, self.slot as i64)
+        } else {
+            self.second_item_slots.as_ref().and_then(|assigned| assigned.get(self.slot as usize - slots).copied().flatten())
+        };
+        self.slot_name = index.and_then(|i| inv.items.get(i)).map_or_else(String::new, |item| item.item.name.clone());
     }
 
     /// The live client's `ChangeGearSlot` (0x013746F8): the set chosen, 0-3.
@@ -950,6 +1015,8 @@ impl ItemMenu {
                     }
                     19 | 138 => self.change_slot(-1, inv, now, cues),
                     20 | 139 => self.change_slot(1, inv, now, cues),
+                    17 | 136 if self.second_item_slots.is_some() => self.change_slot(-(crate::itemquickbar::SLOTS as i32), inv, now, cues),
+                    18 | 137 if self.second_item_slots.is_some() => self.change_slot(crate::itemquickbar::SLOTS as i32, inv, now, cues),
                     _ => {}
                 }
             }
@@ -1200,12 +1267,34 @@ impl ItemMenu {
             vui.blit_ex(r, e.x00, lift, 0, 1.0, 0);
         }
         let width = self.window.size[0];
+        // Compare Gear (`compare`): the item shown beside what it replaces,
+        // a tooltip at its cell or row, while the menu has the focus (the
+        // player's own items: not a merc's window's). Beside the grid it is
+        // in the text's own column, and a long one covered the item's name
+        // (Heirloom petition 4716): it is trimmed to leave the text
+        // MIN_TEXT_ROWS, and the text keeps the rows over it.
+        let popup = self.menu >= 0 && self.menus[self.menu as usize].sub.as_ref().is_some_and(|s| s.visible);
+        let mut compared = None;
+        if self.focus == Focus::Menu && self.menu >= 0 && !popup && self.tabs.is_none() && crate::settings::compare_gear(bags) {
+            let (class, race, level) = self.player;
+            compared = crate::compare::compare(info.inv, shown.max(0) as usize, class, race, level).filter(|_| shown >= 0);
+        }
+        let mut rows = DESC_ROWS;
+        if bags && self.shown_rect().is_some()
+            && let Some(c) = compared.take()
+        {
+            let first = self.window.row_center(vui, r, 0)[1];
+            let pitch = self.window.row_center(vui, r, 1)[1] - first;
+            let (c, left) = share_column(c, first - pitch / 2, pitch);
+            rows = left;
+            compared = Some(c);
+        }
         match self.menu {
             -1 => self.draw_slots(vui, r),
             -2 => self.draw_gear_slots(vui, r),
             _ => {
                 let desc = wide(&self.desc);
-                self.window.text_box(vui, r, &desc, 20, 0, width - 40, 15, white, 3);
+                self.window.text_box(vui, r, &desc, 20, 0, width - 40, rows, white, 3);
             }
         }
         if self.menu == -1 || self.menu == -2 {
@@ -1230,18 +1319,11 @@ impl ItemMenu {
                 m.draw(vui, r, &self.built.0, now, cues);
             }
         }
-        // Compare Gear (`compare`): the item shown beside what it replaces,
-        // a tooltip at its cell or row, while the menu has the focus (the
-        // player's own items: not a merc's window's)
-        let popup = self.menu >= 0 && self.menus[self.menu as usize].sub.as_ref().is_some_and(|s| s.visible);
-        if self.focus == Focus::Menu && self.menu >= 0 && !popup && self.tabs.is_none() && crate::settings::compare_gear(bags) {
-            let (class, race, level) = self.player;
-            if let Some(c) = crate::compare::compare(info.inv, shown.max(0) as usize, class, race, level).filter(|_| shown >= 0)
-                && let Some(anchor) = self.shown_rect()
-            {
-                let (at, w) = compare_at(crate::compare::height(&c), anchor, bags);
-                crate::compare::draw_w(vui, r, &c, info.inv, at, w, 1.0);
-            }
+        if let Some(c) = compared
+            && let Some(anchor) = self.shown_rect()
+        {
+            let (at, w) = compare_at(crate::compare::height(&c), anchor, bags);
+            crate::compare::draw_w(vui, r, &c, info.inv, at, w, 1.0);
         }
         if self.inspect.visible {
             self.inspect.draw(vui, r, cues);
@@ -1295,26 +1377,34 @@ impl ItemMenu {
     /// `DrawSlots`: the slot column, the cursor pulsing on the slot, the
     /// slotted item's name.
     fn draw_slots(&mut self, vui: &Vui, r: &mut dyn Raster) {
-        let mut base = [522, 60];
-        let mut pos = [base[0] + 6, base[1] + 8];
         let (top, mid) = (vui.entry(158), vui.entry(121));
-        vui.blit_ex(r, top.x00, base, 0, 1.0, 0);
-        base[1] += top.uv1[1];
-        for k in 0..4 {
-            let h = if k == 3 { mid.uv1[1] - 4 } else { mid.uv1[1] };
-            vui.blit_ex_size(r, mid.x00, base, [34, h], 0, 1.0, 0);
-            base[1] += h;
-        }
-        vui.blit_ex_size(r, 158, base, [top.uv1[0], 3], 0, 1.0, 2);
         self.slot_hits.clear();
         let icons = if self.gear.on { SLOT_ICONS_LIVE } else { SLOT_ICONS };
-        for (i, &icon) in icons.iter().enumerate() {
-            self.slot_hits.push([pos[0] - 6, pos[1] - 4, pos[0] + 28, pos[1] + 28], i as i32);
-            if i as i32 == self.slot {
-                vui.blit_ex(r, 86, [pos[0] - 25, pos[1] + 2], 3, self.alpha, 1);
+        let second_bar = self.second_item_slots.is_some();
+        for bar in 0..=usize::from(second_bar) {
+            let mut base = [522 + bar as i32 * 56, 60];
+            let mut pos = [base[0] + 6, base[1] + 8];
+            if second_bar {
+                let label = wide(if bar == 0 { "Bar 1" } else { "Bar 2" });
+                vui.draw_centered_string_ex(r, &label, base[0] + 17, base[1] - 9, [1.0; 4], 0, true);
             }
-            vui.blit(r, icon, pos);
-            pos[1] += 32;
+            vui.blit_ex(r, top.x00, base, 0, 1.0, 0);
+            base[1] += top.uv1[1];
+            for k in 0..icons.len() {
+                let h = if k + 1 == icons.len() { mid.uv1[1] - 4 } else { mid.uv1[1] };
+                vui.blit_ex_size(r, mid.x00, base, [34, h], 0, 1.0, 0);
+                base[1] += h;
+            }
+            vui.blit_ex_size(r, 158, base, [top.uv1[0], 3], 0, 1.0, 2);
+            for (i, &icon) in icons.iter().enumerate() {
+                let slot = (bar * icons.len() + i) as i32;
+                self.slot_hits.push([pos[0] - 6, pos[1] - 4, pos[0] + 28, pos[1] + 28], slot);
+                if slot == self.slot {
+                    vui.blit_ex(r, 86, [pos[0] - 25, pos[1] + 2], 3, self.alpha, 1);
+                }
+                vui.blit(r, icon, pos);
+                pos[1] += 32;
+            }
         }
         let width = self.window.size[0];
         let name = wide(&self.slot_name);
@@ -1359,6 +1449,22 @@ impl ItemMenu {
     }
 }
 
+/// The description window's rows.
+const DESC_ROWS: i32 = 15;
+/// The comparison's lowest foot: above the start menu's bottom rail.
+const COMPARE_BOTTOM: i32 = 334;
+
+/// The grid's right column shared by the item's text, its first row's top at
+/// `top` and its rows `pitch` apart, and the comparison at the column's foot:
+/// the comparison trimmed to leave `compare::MIN_TEXT_ROWS`, and the rows the
+/// text has over it.
+fn share_column(c: crate::compare::Compare, top: i32, pitch: i32) -> (crate::compare::Compare, i32) {
+    let least = crate::compare::MIN_TEXT_ROWS;
+    let c = crate::compare::fit(c, COMPARE_BOTTOM - top - least * pitch);
+    let rows = ((COMPARE_BOTTOM - crate::compare::height(&c) - top) / pitch.max(1)).clamp(least, DESC_ROWS);
+    (c, rows)
+}
+
 /// Where Compare Gear's panel (`h` high) goes, and how wide, for the item
 /// shown at `anchor` (its cell or its row): beside the grid, never over it
 /// (Heirloom petition 3267: under the cell it hid most of the grid round
@@ -1366,7 +1472,7 @@ impl ItemMenu {
 /// `compare::WIDTH_BESIDE` wide; beside the list, in the middle of the
 /// picture, level with the row. Kept above the start menu's bottom rail.
 fn compare_at(h: i32, anchor: [i32; 4], bags: bool) -> ([i32; 2], i32) {
-    const BOTTOM: i32 = 334;
+    const BOTTOM: i32 = COMPARE_BOTTOM;
     if bags {
         let g = crate::bags::grid_rect();
         // right of the grid's frame (8 out from its cells), to the picture's edge
@@ -1400,6 +1506,25 @@ mod tests {
         }
         let row = [32, 92, 146, 136];
         assert_eq!(compare_at(100, row, false), ([180, 92], crate::compare::WIDTH), "the control: the list's");
+    }
+
+    /// Heirloom petition 4716: a comparison of many stats covered the item's
+    /// name at Bags. The text keeps its first rows, clear of the panel, the
+    /// stats that change kept first; the control: a short one is left whole
+    /// and the text has the more rows.
+    #[test]
+    fn a_long_comparison_leaves_the_items_name() {
+        use crate::compare::{height, Compare, Line, MIN_TEXT_ROWS};
+        let of = |n: i64| Compare { index: 0, replaced: vec![1], lines: (0..n).map(|i| Line { stat: i, new: if i % 2 == 0 { 5 } else { 2 }, worn: 2 }).collect(), usable: true, more: 0 };
+        let (top, pitch) = (41, 18);
+        let (long, rows) = share_column(of(18), top, pitch);
+        assert!(COMPARE_BOTTOM - height(&of(18)) < top + pitch, "the case: it covered the name");
+        assert!(rows >= MIN_TEXT_ROWS && top + rows * pitch <= COMPARE_BOTTOM - height(&long), "{rows} rows over {} high", height(&long));
+        assert!(long.lines.iter().take(9).all(|l| l.diff() != 0), "the changes first: {:?}", long.lines);
+        assert!(long.more > 0 && long.lines.len() + long.more == 18, "what is left out is said: {} and {}", long.lines.len(), long.more);
+        let (short, more) = share_column(of(3), top, pitch);
+        assert_eq!(short, of(3), "the control: whole, in order");
+        assert!(more > rows && top + more * pitch <= COMPARE_BOTTOM - height(&short), "{more} rows");
     }
 
     fn it(wear: i64, p4c: i64, p54: i64, qty: i64) -> NetItem {
@@ -1475,7 +1600,7 @@ mod tests {
         };
         let words = vui.words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let menu = || {
             let mut m = ItemMenu::default();
             m.set_built(build(&inv, [30, 30, 30, 40], &|_| -1, &|_| true));
@@ -1545,7 +1670,7 @@ mod tests {
         let mut vui = crate::pointer::testing::vui();
         let words = vui.words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let mut m = ItemMenu::default();
         m.set_built(build(&inv, [30, 30, 30, 40], &|_| -1, &|_| true));
         vui.time = 1_000;
@@ -1574,7 +1699,7 @@ mod tests {
         let inv = ItemList { p04: 0, items: vec![it(-1, 2, 0, 1), it(-1, 2, 0, 1)] };
         let words = crate::pointer::testing::vui().words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let menu = |side: i32| {
             let mut vui = posts::vui();
             vui.time = 1_000;
@@ -1681,7 +1806,7 @@ mod tests {
         let inv = ItemList { p04: 0, items: vec![it(12, 0, 0, 1), worn, it(5, 0, 0, 1)] };
         let words = vui.words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let mut r = crate::pointer::testing::NullRaster;
         let menu = |gear: Option<crate::gear::View>| {
             let mut m = ItemMenu::default();
@@ -1751,7 +1876,7 @@ mod tests {
         let inv = ItemList { p04: 0, items: vec![it(-1, 7, 0, 1), it(-1, 2, 0, 1)] };
         let words = vui.words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let mut r = crate::pointer::testing::NullRaster;
         for live in [false, true] {
             let mut m = ItemMenu::default();
@@ -1781,6 +1906,38 @@ mod tests {
             m.key(&vui, &mut r, 20, true, &inv, &info, false, &mut cues, &mut out);
             assert_eq!((m.slot, &cues[1..]), (1, &[11, 9][..]), "live {live}: a potion to 1, not 2");
         }
+    }
+
+    #[test]
+    fn prepare_can_choose_the_second_item_bar_with_the_pointer_or_controller() {
+        let vui = gear_vui();
+        let inv = ItemList { p04: 0, items: vec![it(-1, 2, 0, 1)] };
+        let info = Info { words: &vui.words, inv: &inv, hp: [0; 4], base: &[0; 29], cur: None, class: 0, level: 1, attack_words: &[] };
+        let mut r = crate::pointer::testing::NullRaster;
+        let mut menu = ItemMenu::default();
+        menu.set_built(build(&inv, [30, 30, 30, 40], &|_| -1, &|_| true));
+        menu.set_gear(gear_view([true; 4]));
+        menu.set_second_item_slots(Some([None; 4]), &inv);
+        let (mut cues, mut out) = (Vec::new(), Vec::new());
+        menu.action(0, 0x0207_0000, 0, &inv, &info, &vui, &mut r, false, &mut cues, &mut out);
+        menu.draw_slots(&vui, &mut r);
+        let second_potion = [592.0, 114.0];
+        for key in menu.point(second_potion) {
+            menu.key(&vui, &mut r, key, true, &inv, &info, false, &mut cues, &mut out);
+        }
+        assert_eq!(menu.slot, 5);
+        menu.key(&vui, &mut r, key::DOWN, true, &inv, &info, false, &mut cues, &mut out);
+        assert_eq!(menu.slot, 5, "a potion cannot be put on a gem slot");
+        for key in menu.point(second_potion) {
+            menu.key(&vui, &mut r, key, true, &inv, &info, false, &mut cues, &mut out);
+        }
+        assert_eq!(out, [ItemOut::QuickSlot(0, 5)]);
+
+        out.clear();
+        menu.action(0, 0x0207_0000, 0, &inv, &info, &vui, &mut r, false, &mut cues, &mut out);
+        menu.key(&vui, &mut r, key::RIGHT, true, &inv, &info, false, &mut cues, &mut out);
+        menu.key(&vui, &mut r, key::CROSS, true, &inv, &info, false, &mut cues, &mut out);
+        assert_eq!(out, [ItemOut::QuickSlot(0, 4)]);
     }
 
     /// Records where whole surfaces are blitted (the sets' badges and icons).
@@ -1822,7 +1979,7 @@ mod tests {
         let inv = ItemList { p04: 0, items: vec![worn] };
         let words = vui.words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let mut m = ItemMenu::default();
         m.set_built(build(&inv, [30, 30, 30, 40], &|_| -1, &|_| true));
         m.set_gear(gear_view([false; 4]));
@@ -1873,7 +2030,7 @@ mod tests {
         }
         let words = vui.words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let mut m = ItemMenu::default();
         m.set_built(build_linked(&inv, [30, 30, 30, 40], &|_| -1, &|_| true, true));
         let (mut out, mut cues) = (Vec::new(), Vec::new());
@@ -1915,7 +2072,7 @@ mod tests {
         let inv = ItemList { p04: 0, items: vec![it(-1, 2, 0, 1), helm, it(-1, 0, 0, 5)] };
         let words = vui.words.clone();
         let base = [0; 29];
-        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, class: 0, level: 1, attack_words: &[] };
+        let info = Info { words: &words, inv: &inv, hp: [0; 4], base: &base, cur: None, class: 0, level: 1, attack_words: &[] };
         let fresh = || {
             let mut m = ItemMenu::default();
             m.set_built(build(&inv, [40, 40, 40, 40], &|_| -1, &|_| true));

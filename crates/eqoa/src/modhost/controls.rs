@@ -1233,7 +1233,7 @@ mod tests {
         );
     }
     /// The stats window mod is not shipped any more, but a player may have a saved key for it
-    /// (`mod.example_mod.toggle=f1`; here F2, a key the game leaves free as his F1 is once Controls moved off it: a mod's
+    /// (`mod.example_mod.toggle=f1`; here Insert, a key the game leaves free as his F1 is once Controls moved off it: a mod's
     /// default key never takes one the game has). Nothing registers that binding, so the saved line makes no Controls row,
     /// fires nothing, raises nothing and holds no key: another mod's binding on the same key gets it. Control: a mod that
     /// DOES register that binding gets the saved key (so the line is read when asked for, and only then).
@@ -1242,19 +1242,19 @@ mod tests {
         crate::modhost::build_slots::use_test_build();
         crate::settings::testing::reset(false);
         reset_in_memory();
-        crate::settings::testing::put(KEYS_FILE, b"mod.example_mod.toggle=f2
+        crate::settings::testing::put(KEYS_FILE, b"mod.example_mod.toggle=insert
 ");
         assert_eq!(extra_rows(), 0, "no row for a binding nobody registers");
         assert_eq!(get_key("example_mod", "toggle"), None);
-        assert_eq!(dispatch_keypress("f2"), None, "the saved key fires nothing");
-        register("alpha", "open", "f2", "Alpha");
-        assert_eq!(get_key("alpha", "open").as_deref(), Some("f2"), "and it does not hold the key: another mod's binding gets it");
-        assert_eq!(dispatch_keypress("f2"), Some(("alpha".into(), "open".into())));
+        assert_eq!(dispatch_keypress("insert"), None, "the saved key fires nothing");
+        register("alpha", "open", "insert", "Alpha");
+        assert_eq!(get_key("alpha", "open").as_deref(), Some("insert"), "and it does not hold the key: another mod's binding gets it");
+        assert_eq!(dispatch_keypress("insert"), Some(("alpha".into(), "open".into())));
         assert_eq!(extra_rows(), 1);
         // control: a mod that registers the binding is given its saved key
         reset_in_memory();
         register("example_mod", "toggle", "", "Toggle");
-        assert_eq!(get_key("example_mod", "toggle").as_deref(), Some("f2"));
+        assert_eq!(get_key("example_mod", "toggle").as_deref(), Some("insert"));
         crate::settings::testing::reset(false);
         reset_in_memory();
     }
@@ -1266,19 +1266,19 @@ mod tests {
         reset_in_memory();
         crate::settings::testing::put("keys.opt", b"key.attack=q\nkey.hide_ui=z\n");
         register("example_mod", "toggle", "b", "Stats");
-        assert!(set_key("example_mod", "toggle", "f2"));
+        assert!(set_key("example_mod", "toggle", "insert"));
         reset_in_memory();
         register("example_mod", "toggle", "b", "Stats");
-        assert_eq!(get_key("example_mod", "toggle"), Some("f2".into()));
+        assert_eq!(get_key("example_mod", "toggle"), Some("insert".into()));
         let text = String::from_utf8(crate::settings::testing::kept("keys.opt").unwrap()).unwrap();
         assert!(text.contains("key.attack=q") && text.contains("key.hide_ui=z"));
         assert!(!text.contains("mod."));
         let mod_text =
             String::from_utf8(crate::settings::testing::kept(KEYS_FILE).unwrap()).unwrap();
-        assert!(mod_text.contains("mod.example_mod.toggle=f2"));
+        assert!(mod_text.contains("mod.example_mod.toggle=insert"));
         assert_eq!(dispatch_keypress("b"), None);
         assert_eq!(
-            dispatch_keypress("f2"),
+            dispatch_keypress("insert"),
             Some(("example_mod".into(), "toggle".into()))
         );
         crate::settings::testing::reset(false);
@@ -1408,9 +1408,9 @@ mod tests {
         for pc in [true, false] {
             interface(pc);
             register("alpha", "act", "y", "Act");
-            assert!(set_key("alpha", "act", "f2"));
+            assert!(set_key("alpha", "act", "insert"));
             reset_defaults();
-            assert_eq!(get_key("alpha", "act").as_deref(), Some(if pc { "f2" } else { "y" }), "pc={pc}");
+            assert_eq!(get_key("alpha", "act").as_deref(), Some(if pc { "insert" } else { "y" }), "pc={pc}");
         }
         crate::settings::testing::reset(false);
         reset_in_memory();

@@ -124,11 +124,13 @@ impl Filter {
 
 /// The words a gem's name holds (the jewelcrafting stones' names, and "gem"
 /// itself): a whole word of the name, any case.
-const GEM_WORDS: [&str; 53] = [
+const GEM_WORDS: [&str; 54] = [
     "gem", "jewel", "diamond", "ruby", "sapphire", "emerald", "pearl", "opal", "jade", "jasper", "onyx", "amber", "topaz", "garnet", "amethyst", "ametrine",
     "citrine", "quartz", "peridot", "bloodstone", "carnelian", "malachite", "hematite", "lapis", "lazuli", "lazulite", "moonstone", "nephrite", "agate",
     "beryl", "aquamarine", "heliodor", "achroite", "amblygonite", "apatite", "dravite", "enstatite", "idocrase", "indicolite", "jacinth", "kyanite",
     "leucite", "pectolite", "rhodizite", "rubellite", "schorl", "sinhalite", "turquoise", "zircon", "tourmaline", "spinel", "sunstone", "starstone",
+    // the Zaoran Plateau's glowing black marble, "a gem of Zaoran Plateau" (Heirloom 4296)
+    "marble",
 ];
 
 /// Whether an item's name names a gem (`GEM_WORDS`, whole words).
@@ -355,6 +357,14 @@ pub struct Cell {
     pub carried: bool,
 }
 
+/// How a cell of gear the player cannot wear is drawn (petition 3903): its
+/// icon at this alpha over the grid's dark backing (darkened, as a carried
+/// item is faded), in a red frame. The UI's solid fill is opaque under an
+/// alpha test (`fill_fan`: the old red wash at 0.3 never showed), so the
+/// darkening is the icon's own blend.
+pub const UNUSABLE_ALPHA: f32 = 0.35;
+pub const UNUSABLE_FRAME: [f32; 4] = [0.85, 0.12, 0.08, 1.0];
+
 /// The grid: the backdrop, each cell shown (an icon or an empty slot, a
 /// stack's count at its bottom right, a worn item's gold frame, a red wash
 /// on what cannot be worn), the selection's pulsing frame (cyan while an
@@ -409,9 +419,13 @@ pub fn draw_grid(vui: &Vui, r: &mut dyn Raster, grid: &Grid, bag: &Bag, cells: &
                 rect(r, [0.0, 0.0, 0.0, 0.35], at, [rc[2], rc[3]]);
             }
             Some(cell) => {
-                draw_icon(vui, r, cell.icon, at, CELL, if cell.carried { 0.45 } else { 1.0 });
+                // what cannot be worn darkened and framed red (Heirloom
+                // petition 3903: "darken" it, so the gear that matters
+                // stands out), in the bank's grids as in the pack's
+                let alpha = if cell.carried { 0.45 } else if cell.unusable { UNUSABLE_ALPHA } else { 1.0 };
+                draw_icon(vui, r, cell.icon, at, CELL, alpha);
                 if cell.unusable {
-                    rect(r, [0.8, 0.05, 0.05, 0.3], at, [rc[2], rc[3]]);
+                    outline(r, UNUSABLE_FRAME, [rc[0] + 1, rc[1] + 1, rc[2] - 1, rc[3] - 1], 1);
                 }
                 if cell.worn {
                     outline(r, [0.95, 0.78, 0.3, 1.0], rc, 1);
@@ -556,6 +570,7 @@ mod tests {
         assert_eq!(kept(Filter::Crafting), vec!["iron ore", "Sapphire", "Polished Gem"]);
         assert_eq!(kept(Filter::Consumables), vec!["Bread", "Portal Stone"]);
         assert!(!is_gem("Pearlescent Shard") && is_gem("Black Star Gem") && is_gem("cat's eye agate"));
+        assert!(is_gem("glowing black marble"), "the plateau's gems all sort as gems (Heirloom 4296)");
         let ale = item("Amber Ale", -1, -1, 2, 0);
         assert!(!Filter::Gems.keeps(&ale) && Filter::Consumables.keeps(&ale), "a drink named for a stone");
         assert_eq!(Filter::Consumables.step(1), Filter::All);

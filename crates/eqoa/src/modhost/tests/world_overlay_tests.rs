@@ -307,7 +307,7 @@ fn plate_points_are_the_ones_play_plates_would_draw() {
     let src = include_str!("../../play.rs").replace("\r\n", "\n");
     assert!(src.contains("let (Some(c), Some(at)) = (&e.creature, p.name_at) else { continue };"));
     assert!(src.contains("if c.name.is_empty() || !p.shown {"));
-    assert!(src.contains("out.push(Plate { at, color: self.name_color(c)"));
+    assert!(src.contains("out.push(Plate { at, color, name, tag: self.merc_tag(c)"));
 }
 
 #[test]

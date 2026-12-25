@@ -239,6 +239,7 @@ impl Shared {
         }
         self.wind.mix(&mut self.pcm[from..]);
         crate::modhost::mix_mod_sound(&mut self.pcm[from..]);
+        crate::finale::soundtrack(&mut self.pcm[from..]);
     }
 }
 
@@ -668,6 +669,7 @@ impl Audio {
     /// the wall clock while one is looked for, and with `EQOA_AUDIO=0` on the
     /// wall clock for good.
     pub fn open(disc: Box<dyn Disc>) -> Audio {
+        let disc = crate::arenamusic::ArenaDisc::wrap(disc);
         let shared = Arc::new(Mutex::new(Shared::new(disc)));
         let now = Instant::now();
         if std::env::var("EQOA_AUDIO").is_ok_and(|v| v == "0") {
@@ -949,6 +951,7 @@ impl Audio {
 
     /// The driver with no output and no thread: `render` advances it.
     pub fn offline(disc: Box<dyn Disc>) -> Audio {
+        let disc = crate::arenamusic::ArenaDisc::wrap(disc);
         let shared = Arc::new(Mutex::new(Shared::new(disc)));
         Self::with_shared(shared, None, "offline".into())
     }
@@ -958,6 +961,7 @@ impl Audio {
     /// asked for (`web::bgm`).
     #[cfg(target_arch = "wasm32")]
     pub fn web(disc: Box<dyn Disc>, fetch: Box<dyn FnMut()>) -> Audio {
+        let disc = crate::arenamusic::ArenaDisc::wrap(disc);
         let shared = Arc::new(Mutex::new(Shared::new(disc)));
         let mut a = Self::with_shared(shared, None, "the page's AudioWorklet".into());
         a.page = Some(Page { fetch, base: None, lead: LEAD_START, last: None, moves: Default::default(), dry: 0, wall: web_time::Instant::now(), gain: 1.0 });
@@ -1483,6 +1487,11 @@ mod tests {
 
     /// While no device takes the frames the driver keeps to the wall clock,
     /// from where it was; the control: with the wall clock off it waits.
+    /// A `sleep` is a minimum and a busy machine wakes it late, so the frames
+    /// are held to the time that really passed since the clock was started,
+    /// read from the same `Instant`, not to the 200 ms asked for: never ahead
+    /// of it, and at least half of the 200 ms behind it (the thread runs
+    /// every 10 ms).
     #[test]
     fn with_no_output_the_driver_keeps_the_wall_clock() {
         let a = Audio::offline(Box::new(snd::NoDisc));
@@ -1491,10 +1500,17 @@ mod tests {
         wall_clock(a.shared.clone());
         std::thread::sleep(Duration::from_millis(60));
         assert_eq!(now(&a), 480, "off: the driver waits");
-        a.shared.lock().unwrap().wall_from(Instant::now());
+        let from = Instant::now();
+        a.shared.lock().unwrap().wall_from(from);
         std::thread::sleep(Duration::from_millis(200));
         let n = now(&a);
-        assert!((480 + 4800..480 + 14400).contains(&n), "about 200 ms of 48 kHz frames on the wall clock ({n})");
+        let passed = from.elapsed();
+        let most = (passed.as_secs_f64() * 48000.0) as u64;
+        assert!(
+            (480 + 4800..=480 + most).contains(&n),
+            "frames of 48 kHz on the wall clock: {} in {passed:?} (between 4800 and {most})",
+            n - 480
+        );
         assert!(a.shared.lock().unwrap().pcm.is_empty(), "dropped, not kept");
     }
 }

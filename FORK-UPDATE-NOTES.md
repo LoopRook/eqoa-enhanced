@@ -2,6 +2,12 @@
 
 Upstream changes remain in UPDATE-NOTES.md.
 
+## 2026-12-25 · Enhanced 0.8.2
+
+- **Synced with upstream (about 280 changes):** each character keeps its own settings; a music player for the disc's soundtrack; four optional PC cursors with a size slider; colour-vision presets and HUD cues; separate first- and third-person camera turn speeds; clearing one key binding in Controls; macros on almost any key; /inspect lists a player's worn gear; mercenary spell sets (save, load, rename, delete); bank search and more bank sorts; footprints in sand and snow; Freecam; Auction search finds crafting gems; sign-in and password fixes; many Auto Cast, targeting, decoration and water fixes.
+- **The Enhanced page has its own folder in Extended's first menu:** it is now **Options > Extended > Enhanced** (it was under Other, which upstream's new folder menu no longer has). Open Mods Folder, Addon Manager and the mod toggles are on that page as before.
+- **Map Search opens with Insert:** F2 is now the game's Freecam, so Map Search's default key moved to Insert. If you had rebound it, you keep your own key.
+
 ## 2026-12-03 · Enhanced 0.8.1
 
 - **Synced with upstream (15 changes):** the bank sorts its bag items A-Z, Z-A or by type; Options > Game: Mercenary Numbers shows or hides mercenaries' numbers; damage and healing numbers can be resized (dealt and taken); mail to the other server keeps a name's server mark; the PC client asks for the faster graphics card; a Board of Memories form to register in; fixes to decorations and the String of Lights while the camera zooms, auto-cast's reading of buffs and attacks, spell cooldown lockouts, name plates with quest marks and pet dyes.

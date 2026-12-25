@@ -100,6 +100,17 @@ for (const ev of ['pointerdown', 'keydown']) {
       if (p && typeof p.catch === 'function') p.catch((e) => console.log(`the pointer lock was refused: ${e && e.message ? e.message : e}`));
       return p;
     };
+  } else {
+    // a browser with no pointer lock at all (Safari on an iPhone or iPad):
+    // winit's call threw "requestPointerLock is not a function" and stopped
+    // the client (Heirloom crash report 4680). No lock is a refused one, as
+    // above: the drag goes on with the cursor.
+    Element.prototype.requestPointerLock = function () {
+      console.log('this browser has no pointer lock');
+    };
+  }
+  if (typeof Document.prototype.exitPointerLock !== 'function') {
+    Document.prototype.exitPointerLock = function () {};
   }
 }
 
@@ -185,7 +196,12 @@ const session = {
 // new one could be had (the client's web::give_up): the next loads draw on
 // WebGL2 (web::webgl_chosen) until the start card's "Try WebGPU again", or
 // ?webgpu in the address for one load. Kept as "<when>: <why>".
-window.eqoaWebglKept = () => !params.has('webgpu') && !!store.get('webglKept');
+// A browser from before WebGPU told a page what its adapter is (GPUAdapter.info:
+// Chrome 121) is the same: the client reads it at the start and died on "Cannot
+// read properties of undefined (reading 'description')" (Chrome 116, reports
+// 2026-11-25 on), so there it draws on WebGL2.
+const OLD_WEBGPU = !!navigator.gpu && typeof GPUAdapter === 'function' && !('info' in GPUAdapter.prototype);
+window.eqoaWebglKept = () => OLD_WEBGPU || !params.has('webgpu') && !!store.get('webglKept');
 window.eqoaWebglKeep = (why) => store.set('webglKept', `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC: ${String(why).slice(0, 300)}`);
 // a test's: the graphics device lost at the next frame (gpulost::test), the
 // page recovering from it as from a real loss
@@ -258,7 +274,8 @@ function error(where, text) {
 
 // ---- the gate: the disc image, then the game from its boot
 
-let started = false; // the game or the viewer began: a reload would end it
+// the game or the viewer began: a reload would end it (`?ingame` for web/pagetest.py)
+let started = new URLSearchParams(location.search).has('ingame');
 
 // The game server when the game's Network Setup names none: given, or this
 // page's host. Kept a name, not resolved here: the client resolves it through
@@ -407,7 +424,7 @@ const typeHere = () => {
 // the browser from its paste, and the paste event is the one way to read the
 // clipboard that asks the player nothing. For it the focus goes to the hidden
 // input, as every browser fires it there, and the text goes to the client whole,
-// which keeps only what a console's keyboard can type (`editbox::paste_chars`). A
+// which filters it for the active field (`EditBox::paste`). A
 // phone's paste into that input comes the same way. With no edit box up, Copy takes
 // the chat lines selected, or the newest (`chat::copy_text`); its release stops here
 // too, as the game never saw the press (a C let go ends R2's history).
@@ -467,6 +484,35 @@ addEventListener('keyup', (e) => {
   copyKey = null;
   e.stopImmediatePropagation();
 }, true);
+// Settings Transfer's Copy Settings Code (`acctsettings`, `web::copy_text`): the
+// code on the clipboard, by navigator.clipboard where the page has one (https),
+// else a hidden text area's selection copied (`execCommand`, which a page over
+// http still has), the focus then back where it was. Whether it went.
+window.eqoaCopyText = (text) => {
+  const t = String(text);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).catch((err) => console.log(`copy: ${err && err.message ? err.message : err}`));
+    return true;
+  }
+  const back = document.activeElement;
+  const area = document.createElement('textarea');
+  area.value = t;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.left = '-9999px';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch (err) {
+    console.log(`copy: ${err && err.message ? err.message : err}`);
+  }
+  area.remove();
+  if (back && back.focus) back.focus({ preventScroll: true });
+  return ok;
+};
 typed.addEventListener('paste', (e) => {
   const text = e.clipboardData && e.clipboardData.getData('text/plain');
   if (text === undefined || text === null || !clientReady) return;
@@ -491,6 +537,17 @@ window.eqoaWantText = (on, fromController) => {
 window.eqoaFocusTouchText = () => {
   if (controllerChat) typeHere();
 };
+// A pointerdown or pointerup that is not a touch and changed no button
+// (`button` -1, the Pointer Events spec's "no change": Android Chrome sends
+// one for a pen or an emulated mouse) panics winit 0.30's web backend
+// ("no mouse button released", pointer.rs:95; crash reports 2026-11-26 and
+// 2026-12-05, both Android Chrome). It presses or releases nothing, so it
+// stops here, before any canvas (a rebuilt one too) hears it.
+for (const type of ['pointerdown', 'pointerup']) {
+  addEventListener(type, (e) => {
+    if (e.button < 0 && e.pointerType !== 'touch' && e.target instanceof HTMLCanvasElement) e.stopImmediatePropagation();
+  }, true);
+}
 onCanvas('pointerdown', (e) => {
   lastTouch = e.pointerType === 'touch';
   $('eqoa').focus();
@@ -761,6 +818,10 @@ async function checkGraphics() {
   const say = (cls, text) => { state.className = 'state ' + cls; state.textContent = text; };
   if (params.has('webgl')) {
     say('meh', 'Graphics: WebGL2, chosen by ?webgl in the address.');
+    return;
+  }
+  if (OLD_WEBGPU) {
+    say('meh', 'Graphics: WebGL2. This browser is too old for the faster WebGPU: updating it turns that on.');
     return;
   }
   if (window.eqoaWebglKept()) {
@@ -1279,7 +1340,8 @@ installWhat();
 // v/<build>/, kept as it is for good), and version.json beside the page names
 // the newest. A tab left open asks now and then: on an untouched gate
 // it reloads at once, nothing being lost; anywhere else it says so, and the
-// player reloads when it suits them: Later holds for half an hour (as the
+// player reloads when it suits them (in the game, never by itself and only
+// after a second press: updateInGame): Later holds for half an hour (as the
 // native game's question, update.rs's LATER), or until a newer build. The
 // notice says what is new in it: the sections of the new build's update
 // notes (build.sh's update-notes.md) this page's own lack, as the game's
@@ -1369,14 +1431,30 @@ async function checkUpdate(force) {
   }
   if (!later || later.build !== latest || Date.now() >= later.until) {
     const news = await whatsNew(latest);
-    notices.notice('update', '', (started
-      ? 'A new version of the client is out. Reloading leaves the game, and you sign in again.'
-      : 'A new version of the client is out.') + (news ? `\n\nWhat's new:\n${news}` : ''), [
-      ['Reload', () => { session.set('reloadedFor', latest); location.reload(); }, true],
-      ['Later', () => { later = { build: latest, until: Date.now() + LATER_MS }; notices.notice('update'); }],
-    ]);
+    if (started) updateInGame(latest, news);
+    else {
+      notices.notice('update', '', 'A new version of the client is out.' + (news ? `\n\nWhat's new:\n${news}` : ''), [
+        ['Reload', () => { session.set('reloadedFor', latest); location.reload(); }, true],
+        ['Later', () => { later = { build: latest, until: Date.now() + LATER_MS }; notices.notice('update'); }],
+      ]);
+    }
   }
   return latest;
+}
+// The game is running: a new build never takes the page by itself (the owner,
+// 2026-12-20: players dropped mid-game as each build came out, the notice's
+// Reload a tap away on a phone's screen). One short line says a new version
+// is ready, to load when the player is ready; Reload asks once more before it
+// leaves the game, What's new opens the notes, Later puts it away.
+function updateInGame(b, news, open) {
+  const ready = 'A new version is ready \u2014 reload when you are ready.';
+  const later_ = ['Later', () => { later = { build: b, until: Date.now() + LATER_MS }; notices.notice('update'); }];
+  const reload = ['Reload\u2026', () => notices.notice('update', '', 'Reload now? It leaves the game, and you sign in again.', [
+    ['Reload now', () => { session.set('reloadedFor', b); location.reload(); }],
+    ['Not yet', () => updateInGame(b, news)],
+  ])];
+  const acts = news && !open ? [reload, ['What\u2019s new', () => updateInGame(b, news, true)], later_] : [reload, later_];
+  notices.notice('update', '', ready + (open && news ? `\n\nWhat's new:\n${news}` : ''), acts);
 }
 // Update Notices, as the client keeps them (on until the client is loaded,
 // or if it cannot say).

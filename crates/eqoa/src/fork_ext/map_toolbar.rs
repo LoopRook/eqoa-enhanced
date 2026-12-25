@@ -71,6 +71,9 @@ mod tests {
             places: None,
             // not opened on a town (upstream's own chrome fixture, map/chrome.rs)
             town: false,
+            filter: None,
+            quest_filter: None,
+            quest_list: None,
         }
     }
 

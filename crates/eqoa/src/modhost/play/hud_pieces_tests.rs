@@ -1816,6 +1816,7 @@ fn spell_and_utility_bars_hide_draw_and_clicks_in_both_layouts() {
     let bars = crate::hudmenu::Bars {
         abilities: 2,
         gear: true,
+        second_item_bar: false,
     };
     menus.build(&abilities, &ItemList::default(), &Default::default(), bars);
     let no_name = |_: u32, _: i64| Vec::new();
